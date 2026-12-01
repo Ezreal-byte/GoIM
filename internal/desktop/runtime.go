@@ -20,60 +20,64 @@ import (
 )
 
 type desktopRuntime struct {
-	messageSound        *ringtoneSession
-	geometry            windowLayoutStore
-	ui                  *UI
-	backend             domain.Backend
-	application         *app.Application
-	post                func(func())
-	window              *app.Window
-	mainCanvas          gfx.Canvas
-	conversationWindows map[string]*detachedConversationWindow
-	printWindows        map[string]*printWindowEntry
-	historyWindows      map[string]*historyWindowEntry
-	historyPending      string
-	tray                *app.StatusItem
-	seen                map[string]bool
-	heardTransfers      map[string]bool
-	badge               int
-	trayRevision        uint64
-	trayPrivate         bool
-	traySummary         string
-	trayHover           bool
-	trayPanelHover      bool
-	trayPanel           *unreadTrayPanel
-	trayReminderPaused  bool
-	trayLanguage        string
-	global              string
-	globalRejected      string
-	stopGlobal          func()
-	screenshotGlobal    string
-	screenshotRejected  string
-	stopScreenshot      func()
-	notificationError   bool
-	trayNormal          app.StatusIcon
-	trayFlash           app.StatusIcon
-	flashTimer          *time.Timer
-	flashDue            time.Time
-	flashUntil          time.Time
-	flashOn             bool
-	screenshotRunning   atomic.Bool
-	screenshotContext   context.Context
-	captureCancel       context.CancelFunc
-	captureDismissed    bool
-	screenshotConcealed bool
-	viewerWindow        *app.Window
-	viewerWake          app.Invalidator
-	viewerPending       bool
-	viewerSavePath      string
-	viewerSaving        bool
-	windowRevision      uint64
-	detachedRevision    uint64
-	voiceWindow         *app.Window
-	voiceView           *UI
-	voiceDismissedID    string
-	voicePopupFailed    string
-	systemInvitation    *systemCallInvitation
+	messageSound         *ringtoneSession
+	geometry             windowLayoutStore
+	ui                   *UI
+	backend              domain.Backend
+	application          *app.Application
+	post                 func(func())
+	window               *app.Window
+	mainCanvas           gfx.Canvas
+	conversationWindows  map[string]*detachedConversationWindow
+	printWindows         map[string]*printWindowEntry
+	historyWindows       map[string]*historyWindowEntry
+	historyPending       string
+	tray                 *app.StatusItem
+	seen                 map[string]bool
+	heardTransfers       map[string]bool
+	badge                int
+	trayRevision         uint64
+	trayPrivate          bool
+	traySummary          string
+	trayHover            bool
+	trayPanelHover       bool
+	trayPanel            *unreadTrayPanel
+	trayReminderPaused   bool
+	trayLanguage         string
+	global               string
+	globalRejected       string
+	stopGlobal           func()
+	screenshotGlobal     string
+	screenshotRejected   string
+	stopScreenshot       func()
+	notificationError    bool
+	trayNormal           app.StatusIcon
+	trayFlash            app.StatusIcon
+	flashTimer           *time.Timer
+	flashDue             time.Time
+	flashUntil           time.Time
+	flashOn              bool
+	mainWindowHandle     uintptr
+	taskbarFlashing      bool
+	flashTaskbarHook     func(target string, window windowGeometry, title string)
+	stopTaskbarFlashHook func(target string, window windowGeometry, title string)
+	screenshotRunning    atomic.Bool
+	screenshotContext    context.Context
+	captureCancel        context.CancelFunc
+	captureDismissed     bool
+	screenshotConcealed  bool
+	viewerWindow         *app.Window
+	viewerWake           app.Invalidator
+	viewerPending        bool
+	viewerSavePath       string
+	viewerSaving         bool
+	windowRevision       uint64
+	detachedRevision     uint64
+	voiceWindow          *app.Window
+	voiceView            *UI
+	voiceDismissedID     string
+	voicePopupFailed     string
+	systemInvitation     *systemCallInvitation
 
 	remoteDesktopView        *remoteDesktopView
 	remoteDesktopDismissedID string
@@ -85,6 +89,8 @@ type detachedConversationWindow struct {
 	ui              *UI
 	window          *app.Window
 	restoreOnUnlock bool
+	windowHandle    uintptr
+	taskbarFlashing bool
 }
 
 // Run owns the native window and optional tray. The same lifecycle is exercised
@@ -237,11 +243,19 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 			}
 			allow()
 		}
+		activated := config.OnActivate
+		config.OnActivate = func() {
+			r.stopAttention()
+			if activated != nil {
+				activated()
+			}
+		}
 		window, err := application.OpenWindow(config, &r.mainCanvas)
 		if err != nil {
 			return err
 		}
 		r.window = window
+		r.captureMainWindowHandle()
 		shell.attachNativeWindow(window)
 		shell.refreshSystemUnlockMethod()
 		shell.panels.refreshSystemUnlock = shell.refreshSystemUnlockMethod
@@ -349,12 +363,16 @@ func (r *desktopRuntime) observe() {
 	r.syncVoiceWindow(s, locked)
 	r.syncRemoteDesktop(s, locked)
 	attention := false
+	var attentionConversations map[string]bool
 	unread := 0
 	for _, c := range s.Conversations {
 		unread += c.Unread
 	}
 	if unread == 0 {
 		r.stopAttention()
+	}
+	if s.Settings.DisableTaskbarFlash {
+		r.stopTaskbarFlash()
 	}
 	if unread != r.badge {
 		r.badge = unread
@@ -387,6 +405,10 @@ func (r *desktopRuntime) observe() {
 			continue
 		}
 		attention = true
+		if attentionConversations == nil {
+			attentionConversations = make(map[string]bool)
+		}
+		attentionConversations[m.ConversationID] = true
 		name := s.Peer(m.SenderID).Name
 		if m.Nickname != "" {
 			name = m.Nickname
@@ -443,6 +465,18 @@ func (r *desktopRuntime) observe() {
 	}
 	if attention && unread > 0 {
 		r.startAttention(time.Now())
+	}
+	if !s.Settings.DisableTaskbarFlash && ((attention && unread > 0) || transferAttention) {
+		if !r.window.Hidden() && (!mainForeground || r.window.Minimized()) {
+			r.flashMainTaskbar()
+		}
+		for convID := range attentionConversations {
+			if detached := r.conversationWindows[convID]; detached != nil &&
+				!detached.window.Hidden() &&
+				(!detached.ui.foreground(detached.window) || detached.window.Minimized()) {
+				r.flashDetachedTaskbar(detached)
+			}
+		}
 	}
 }
 

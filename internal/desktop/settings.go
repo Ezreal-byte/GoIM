@@ -390,6 +390,17 @@ func (p *Panels) drawSettingsNotifications(f ui.C, theme ui.Theme, state domain.
 				}
 			})
 		})
+		if taskbarFlashSupported() {
+			p.settingsRow(f, theme, i18n.T("任务栏闪动"), i18n.T("收到新消息时闪动任务栏图标"), func() {
+				p.settingsControl(f, 80, func() {
+					enabled := ui.State[bool](f, "taskbar-flash")
+					*enabled = !settings.DisableTaskbarFlash
+					if ui.Switch(f, enabled, "").Hit(p.settingsExtra.taskbarFlash, i18n.T("任务栏闪动")).Changed() {
+						p.submitBool(submit, state, "disable_taskbar_flash", !*enabled)
+					}
+				})
+			})
+		}
 		p.settingsRow(f, theme, i18n.T("打开消息预览"), i18n.T("在通知和托盘中显示发件人与消息内容"), func() {
 			p.settingsControl(f, 80, func() {
 				enabled := ui.State[bool](f, "notification-preview")
