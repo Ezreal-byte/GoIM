@@ -654,6 +654,8 @@ func (n *Node) setting(c domain.Command) error {
 		settings.DesktopNotifications = c.Bool
 	case "sound":
 		settings.Sound = c.Bool
+	case "disable_taskbar_flash":
+		settings.DisableTaskbarFlash = c.Bool
 	case "voice_microphone", "voice_speaker":
 		value := strings.TrimSpace(c.Value)
 		if len(value) > 512 || strings.IndexFunc(value, func(r rune) bool {

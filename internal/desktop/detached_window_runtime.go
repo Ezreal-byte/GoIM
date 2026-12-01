@@ -37,9 +37,19 @@ func (r *desktopRuntime) openDetachedConversation(conversationID string) bool {
 			entry.conceal(true)
 		}
 	}
+	baseActivate := config.OnActivate
+	config.OnActivate = func() {
+		if entry := r.conversationWindows[conversationID]; entry != nil {
+			r.stopDetachedTaskbarFlash(entry)
+		}
+		if baseActivate != nil {
+			baseActivate()
+		}
+	}
 	baseClosed := config.OnClosed
 	config.OnClosed = func() {
 		if entry := r.conversationWindows[conversationID]; entry != nil && entry.window == window {
+			r.stopDetachedTaskbarFlash(entry)
 			delete(r.conversationWindows, conversationID)
 			r.ui.restoreDetachedConversation(conversationID)
 		}
@@ -61,10 +71,12 @@ func (r *desktopRuntime) openDetachedConversation(conversationID string) bool {
 	}
 	window = opened
 	detached.attachNativeWindow(window)
-	r.conversationWindows[conversationID] = &detachedConversationWindow{
+	entry := &detachedConversationWindow{
 		id: conversationID, ui: detached, window: opened,
 	}
+	r.conversationWindows[conversationID] = entry
 	opened.Show()
+	entry.windowHandle = findNativeWindowHandle(opened, detached.detachedTitle())
 	return true
 }
 

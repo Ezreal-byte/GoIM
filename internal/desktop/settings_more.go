@@ -18,7 +18,7 @@ import (
 type panelSettingsExtra struct {
 	systemMethod                                                                                        systemauth.VerificationMethod
 	systemUnlockAvailable                                                                               bool
-	background, clearBackground, notificationPrivacy, offline, discovery, acceptImages                  gfx.ID
+	background, clearBackground, notificationPrivacy, taskbarFlash, offline, discovery, acceptImages    gfx.ID
 	profile, connect, connectAddress, lockStartup, lockSystem, passwordOld, passwordNew, passwordRepeat gfx.ID
 	passwordSave                                                                                        gfx.ID
 	transparency                                                                                        ui.SliderState
@@ -161,6 +161,7 @@ func (s *panelSettingsExtra) init(tree *gfx.Tree, scope gfx.Scope) {
 	s.background = tree.ID(scope, "background-choose")
 	s.clearBackground = tree.ID(scope, "background-clear")
 	s.notificationPrivacy = tree.ID(scope, "notification-private")
+	s.taskbarFlash = tree.ID(scope, "notification-taskbar-flash")
 	s.offline = tree.ID(scope, "offline-contacts")
 	s.discovery = tree.ID(scope, "auto-discovery")
 	s.dns.serverID = tree.ID(scope, "discovery-dns-server")

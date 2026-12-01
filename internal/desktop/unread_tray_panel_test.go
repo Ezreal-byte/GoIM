@@ -326,6 +326,7 @@ type trayReminderTestWindow struct {
 }
 
 func (w trayReminderTestWindow) Close()                { w.closed() }
+func (trayReminderTestWindow) Show()                   {}
 func (trayReminderTestWindow) Hide()                   {}
 func (trayReminderTestWindow) Frame() (gfx.Rect, bool) { return gfx.Rect{}, false }
 

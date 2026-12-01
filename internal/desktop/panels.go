@@ -1462,6 +1462,8 @@ func (pending *panelPendingSetting) matches(settings domain.Settings) bool {
 			return settings.DesktopNotifications == pending.boolean
 		case "sound":
 			return settings.Sound == pending.boolean
+		case "disable_taskbar_flash":
+			return settings.DisableTaskbarFlash == pending.boolean
 		case "auto_accept":
 			return settings.AutoAccept == pending.boolean
 		case "show_title_github":

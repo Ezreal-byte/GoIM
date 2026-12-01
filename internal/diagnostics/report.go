@@ -83,6 +83,7 @@ func Build(input Input) string {
 	fact("launch at login", valueWhen(input.Autostart != "", input.Autostart, "unknown"))
 	fact("close to tray", strconv.FormatBool(settings.CloseToTray))
 	fact("desktop notifications", strconv.FormatBool(settings.DesktopNotifications))
+	fact("taskbar flash", valueWhen(settings.DisableTaskbarFlash, "disabled", "enabled"))
 	fact("notification preview", valueWhen(settings.HideNotificationText, "hidden", "shown"))
 	fact("auto discovery", valueWhen(settings.DisableAutoDiscovery, "disabled", "enabled"))
 	fact("custom background", valueWhen(strings.TrimSpace(settings.Background) != "", "configured", "none"))

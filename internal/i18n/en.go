@@ -439,6 +439,8 @@ var en = map[string]string{
 	"收到新消息时提醒":                           "Show an alert for new messages",
 	"提示音":                                "Notification sound",
 	"消息免打扰的会话不播放提示音":                     "Muted chats do not play sounds",
+	"任务栏闪动":                              "Flash taskbar",
+	"收到新消息时闪动任务栏图标":                      "Flash the taskbar icon when a new message arrives",
 	"打开消息预览":                             "Show message previews",
 	"在通知和托盘中显示发件人与消息内容":                  "Show senders and message content in notifications and the tray",
 	"通知仅提示收到新消息":                         "Show only that a message arrived",
