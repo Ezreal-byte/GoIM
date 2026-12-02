@@ -10,6 +10,8 @@ param(
     [string]$Version = '3.4.3055',
     [string]$Peer,
     [string]$SandboxOriginalDir = '/opt/goim-lab/original',
+    [string]$SandboxDistro = 'GoIM-Neiwangtong-Lab',
+    [switch]$Profile,
     [switch]$Avatar,
     [switch]$TextReceipt,
     [switch]$SandboxSuite,
@@ -34,7 +36,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $env:GOWORK = 'off'
-$special = @($LargeFile, $StockLargeFile, $OfflineReplay, $OfflineSend, $MultiGroup, $GroupManagement, $GroupPhoto, $GroupFile, $GroupFileResume, $GroupFolder, $GroupFolderRetry, $Emoticons, $AvatarUpdate, $TextRecall,
+$special = @($LargeFile, $StockLargeFile, $OfflineReplay, $OfflineSend, $MultiGroup, $GroupManagement, $GroupPhoto, $GroupFile, $GroupFileResume, $GroupFolder, $GroupFolderRetry, $Emoticons, $AvatarUpdate, $Profile, $TextRecall,
     $ResumeReceive, $DirectoryRetry, $DirectoryResend | Where-Object { $_ })
 if ($special.Count -gt 1 -or ($special.Count -gt 0 -and $Mode -ne 'Sandbox')) {
     throw 'Each special check requires a separate Sandbox run.'
@@ -71,7 +73,7 @@ function Invoke-ReferenceSandbox {
     if ($Bind -or $Target -or $Vmx -or $Peer -or $Avatar -or $Version -ne '3.4.3055') {
         throw 'Sandbox mode uses the stock 3.4.3055 client, a fresh profile, and fixed isolated addresses.'
     }
-    $distro = 'GoIM-Neiwangtong-Lab'
+    $distro = $SandboxDistro
     $linux = @('-d', $distro, '-u', 'nwtlab', '--exec')
     $stage = (& wsl.exe @linux mktemp -d /tmp/goim-nwt-tools.XXXXXXXX | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $stage -cnotmatch '^/tmp/goim-nwt-tools\.[A-Za-z0-9]{8}$') {
@@ -107,6 +109,7 @@ function Invoke-ReferenceSandbox {
                 @{ Name = 'three-client-group'; Option = '--multi-group' },
                 @{ Name = 'resume-on-original'; Option = '--resume-receive' },
                 @{ Name = 'avatar-update'; Option = '--avatar-update' },
+                @{ Name = 'profile'; Option = '--profile' },
                 @{ Name = 'text-recall'; Option = '--text-recall' },
                 @{ Name = 'group-recall'; Option = '--group-recall' },
                 @{ Name = 'original-group-dismiss'; Option = '--group-dismiss' },
@@ -161,7 +164,8 @@ function Invoke-ReferenceSandbox {
                 @{ Name = 'to-original'; Option = "$prefix-to-reference" }
             )
         } else {
-            $option = if ($OfflineReplay) { '--offline-replay' }
+            $option = if ($Profile) { '--profile' }
+                      elseif ($OfflineReplay) { '--offline-replay' }
                       elseif ($OfflineSend) { '--offline-send' }
                       elseif ($MultiGroup) { '--multi-group' }
                       elseif ($GroupPhoto) { '--group-photo' }

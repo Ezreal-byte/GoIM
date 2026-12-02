@@ -42,6 +42,14 @@ pwsh -File scripts/test-neiwangtong.ps1 -Mode Sandbox -SandboxSuite
 pwsh -File scripts/test-neiwangtong.ps1 -Mode Sandbox
 ```
 
+个人资料专项使用真实 GoIM 后端。原版先填写单位、多级部门、电话、手机、邮箱及含 `&`、`<`、`>` 的签名，然后依次切换女、男、女。每次都核对完整资料，再重启 GoIM，验证同一身份重连后的握手资料。原版使用 `SEX=0` 表示男、`SEX=1` 表示女。缺失、空值、未知性别和清空其他字段另由独立 XML 报文回归覆盖。
+
+```powershell
+pwsh -File scripts/test-neiwangtong.ps1 -Mode Sandbox -Profile
+```
+
+使用其他名称的专用 WSL 发行版时，可以通过 `-SandboxDistro` 指定，例如 `-SandboxDistro GoIM-Profile-Lab`。发行版仍需按下文准备依赖并关闭 Windows 驱动器挂载和互操作。个人资料专项也会随 `-SandboxSuite` 执行。
+
 离线投递使用独立的原版档案和连接，避免其他聊天和传输场景影响重连：
 
 ```powershell

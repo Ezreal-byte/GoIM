@@ -826,9 +826,10 @@ func (s *Service) receiveProfile(id string, remote netip.AddrPort, info wireProf
 	p.peer.Name, p.peer.Group, p.peer.Sign = info.Name, info.Group, info.Sign
 	p.peer.Company, p.peer.Department, p.peer.Phone, p.peer.Mobile, p.peer.Email = info.Company, info.Department, info.Phone, info.Mobile, info.Email
 	p.peer.Gender = ""
-	if info.Sex == 1 {
+	switch strings.TrimSpace(info.Sex) {
+	case sexMale:
 		p.peer.Gender = "male"
-	} else if info.Sex == 2 {
+	case sexFemale:
 		p.peer.Gender = "female"
 	}
 	p.peer.Status, p.peer.Online = info.Status, true
@@ -1444,11 +1445,11 @@ func (s *Service) AcknowledgeFileReceive(peerID string, taskID uint64, done, tot
 
 func localWireProfile(p Peer, png []byte) wireProfile {
 	info := wireProfile{Name: p.Name, Group: p.Group, Sign: p.Sign, Status: p.Status,
-		Company: p.Company, Department: p.Department, Phone: p.Phone, Mobile: p.Mobile, Email: p.Email}
+		Sex: sexUnspecified, Company: p.Company, Department: p.Department, Phone: p.Phone, Mobile: p.Mobile, Email: p.Email}
 	if p.Gender == "male" {
-		info.Sex = 1
+		info.Sex = sexMale
 	} else if p.Gender == "female" {
-		info.Sex = 2
+		info.Sex = sexFemale
 	}
 	if len(png) != 0 {
 		digest := md5.Sum(png)

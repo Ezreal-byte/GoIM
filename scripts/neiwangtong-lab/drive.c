@@ -372,6 +372,60 @@ static int stock_avatar(const wchar_t *exe, const wchar_t *path) {
     return choose_stock_photo(exe, wait_for_window(exe, L"个人信息", L"SkinDialog"), path, FALSE);
 }
 
+static BOOL profile_text(HWND profile, int y, const wchar_t *text) {
+    if (!activate_control(profile, 155, y)) return FALSE;
+    Sleep(120);
+    return enter_fixture_text(profile, text);
+}
+
+static int stock_profile(const wchar_t *exe, const wchar_t *gender) {
+    BOOL female = !wcscmp(gender, L"female");
+    if (!female && wcscmp(gender, L"male")) return fail("invalid stock profile fixture");
+    dismiss_guide(exe);
+    struct window_query main_query = {exe, L"单位名称", L"SkinDialog", NULL};
+    EnumWindows(match_window, (LPARAM)&main_query);
+    BOOL fresh = main_query.result != NULL;
+    if (!main_query.result) {
+        main_query.title = L"测试单位 & 研发";
+        EnumWindows(match_window, (LPARAM)&main_query);
+    }
+    HWND main = main_query.result;
+    RECT size;
+    if (!main || !GetClientRect(main, &size) || size.right != 304 || size.bottom != 574 ||
+        !activate_control(main, 57, 98)) return fail("could not open the original self profile");
+    HWND profile = wait_for_window(exe, L"个人信息", L"SkinDialog");
+    if (!profile || !GetClientRect(profile, &size) || size.right != 324 || size.bottom != 524 ||
+        !SetWindowPos(profile, HWND_TOP, 180, 82, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW) ||
+        !focus_chat(profile) || !activate_control(profile, 266, 124))
+        return fail("could not edit the stock profile fixture");
+    Sleep(650);
+    // Only populate the empty fields on the first visit. Later visits change
+    // just the gender, so retaining the other values is checked as well.
+    if (fresh && (!profile_text(profile, 209, L"资料核验 & <签名>") ||
+        !profile_text(profile, 275, L"测试单位 & 研发") ||
+        !profile_text(profile, 308, L"研发/测试") ||
+        !profile_text(profile, 341, L"010-12345678") ||
+        !profile_text(profile, 374, L"13800138000") ||
+        !profile_text(profile, 407, L"qa+profile@example.com")))
+        return fail("could not enter the stock profile fields");
+    if (!activate_control(profile, 280, 242)) return fail("could not open the stock gender selector");
+    Sleep(200);
+    POINT item = {155, female ? 292 : 268};
+    if (!ClientToScreen(profile, &item)) return fail("could not locate the stock gender item");
+    HWND menu = GetAncestor(WindowFromPoint(item), GA_ROOT);
+    DWORD owner = 0, actual = 0;
+    GetWindowThreadProcessId(profile, &owner);
+    if (!menu || menu == profile || !GetWindowThreadProcessId(menu, &actual) || actual != owner ||
+        !ScreenToClient(menu, &item) || !activate_control(menu, item.x, item.y))
+        return fail("could not choose the stock gender");
+    Sleep(400);
+    if (!focus_chat(profile) || !activate_control(profile, 229, 124)) return fail("could not save the stock profile");
+    Sleep(400);
+    if (!activate_control(profile, 309, 27)) return fail("could not close the stock profile");
+    for (int i = 0; i < 40 && IsWindowVisible(profile); ++i) Sleep(50);
+    return IsWindowVisible(profile) ? fail("the stock profile did not close") : 0;
+}
+
 static int group_photo(const wchar_t *exe, HWND chat, const wchar_t *value, BOOL edit) {
     BOOL red = !wcscmp(value, L"red"), green = !wcscmp(value, L"green");
     if (!edit && !red && !green && wcscmp(value, L"default")) return fail("unexpected group photo color");
@@ -415,6 +469,8 @@ static int group_photo(const wchar_t *exe, HWND chat, const wchar_t *value, BOOL
 int wmain(int argc, wchar_t **argv) {
     if (argc < 4 || argc > 5) return fail("invalid reference driver arguments");
     const wchar_t *exe = argv[1], *action = argv[2], *chat_name = argv[3];
+    if (!wcscmp(action, L"stock-profile") && argc == 5 && !wcsncmp(chat_name, L"GoIM QA ", 8))
+        return stock_profile(exe, argv[4]);
     if (!wcscmp(action, L"stock-avatar") && argc == 5 && !wcsncmp(chat_name, L"GoIM QA ", 8))
         return stock_avatar(exe, argv[4]);
     if (!wcscmp(action, L"stock-presence") && argc == 5 && !wcsncmp(chat_name, L"GoIM QA ", 8)) {

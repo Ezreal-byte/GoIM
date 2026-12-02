@@ -39,6 +39,7 @@ type options struct {
 	labOfflineSend      bool
 	labMultiGroup       bool
 	labAvatarUpdate     bool
+	labProfile          bool
 	labTextRecall       bool
 	labGroupRecall      bool
 	labGroupDismiss     bool
@@ -105,6 +106,7 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	flags.BoolVar(&opt.labOfflineSend, "lab-offline-send", false, "Queue data in the GoIM backend until the original returns")
 	flags.BoolVar(&opt.labMultiGroup, "lab-multi-group", false, "Check a GoIM group with two original clients on the isolated LAN")
 	flags.BoolVar(&opt.labAvatarUpdate, "lab-avatar-update", false, "Check whether the original downloads a GoIM avatar after a profile update")
+	flags.BoolVar(&opt.labProfile, "lab-profile", false, "Verify original profile fields and gender changes against the GoIM backend")
 	flags.BoolVar(&opt.labTextRecall, "lab-text-recall", false, "Verify both directions of direct text recall against the original")
 	flags.BoolVar(&opt.labGroupRecall, "lab-group-recall", false, "Verify both directions of group text recall against the original")
 	flags.BoolVar(&opt.labGroupDismiss, "lab-group-dismiss", false, "Verify that GoIM accepts dismissal from the original group owner")
@@ -141,7 +143,7 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	}
 	special := 0
 	for _, enabled := range []bool{opt.labLargeFile, opt.labOffline, opt.labOfflineSend, opt.labMultiGroup, opt.labAvatarUpdate,
-		opt.labTextRecall, opt.labGroupRecall, opt.labGroupDismiss, opt.labGroupKick, opt.labGroupFile, opt.labGroupFileResume, opt.labGroupFolder, opt.labEmoticons,
+		opt.labTextRecall, opt.labGroupRecall, opt.labGroupDismiss, opt.labGroupKick, opt.labGroupFile, opt.labGroupFileResume, opt.labGroupFolder, opt.labEmoticons, opt.labProfile,
 		opt.labGroupFileRetry, opt.labGroupFolderRetry, opt.labStockFolderRetry, opt.labResume, opt.labDirectory, opt.labFolderResend, opt.labGroupPhoto} {
 		if enabled {
 			special++
@@ -235,12 +237,15 @@ func wait[T any](ctx context.Context, timeout time.Duration, events <-chan T, ma
 
 func verify(ctx context.Context, opt options) report {
 	groupCheck := opt.labTextRecall || opt.labGroupRecall || opt.labGroupFile || opt.labGroupFolder || opt.labEmoticons
-	if opt.labOfflineSend || opt.labMultiGroup || groupCheck {
+	if opt.labOfflineSend || opt.labMultiGroup || opt.labProfile || groupCheck {
 		if err := requireSandboxLink(opt.bind); err != nil {
 			r := report{Mode: "sandbox", Target: opt.target.String()}
 			r.run("sandbox_link", func() (string, error) { return "", err })
 			return r
 		}
+	}
+	if opt.labProfile {
+		return verifyProfiles(ctx, opt)
 	}
 	if opt.labOfflineSend {
 		return verifyOfflineSend(ctx, opt)

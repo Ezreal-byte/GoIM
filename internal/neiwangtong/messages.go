@@ -466,6 +466,14 @@ type wireAvatar struct {
 	Hash string `xml:",chardata"`
 }
 
+// Native 3.4 uses zero-based gender values. Keep the wire text so an omitted
+// SEX is distinct from the explicit male value "0".
+const (
+	sexMale        = "0"
+	sexFemale      = "1"
+	sexUnspecified = "2"
+)
+
 type wireProfile struct {
 	CorpID       string     `xml:"CORP_ID"`
 	CorpTime     uint64     `xml:"CORP_TIME"`
@@ -473,7 +481,7 @@ type wireProfile struct {
 	Group        string     `xml:"GROUP"`
 	Company      string     `xml:"CORPORATION"`
 	Department   string     `xml:"DEPARTMENT"`
-	Sex          uint32     `xml:"SEX"`
+	Sex          string     `xml:"SEX"`
 	Post         string     `xml:"POST"`
 	Phone        string     `xml:"TEL"`
 	Mobile       string     `xml:"MOBILE"`
