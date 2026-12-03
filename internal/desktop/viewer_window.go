@@ -37,6 +37,7 @@ func (r *desktopRuntime) syncViewer() {
 	var window *app.Window
 	var canvas gfx.Canvas
 	config := u.imageViewerConfig()
+	u.viewerVideoPage.SetInvalidator(&r.viewerWake)
 	config.Invalidator = &r.viewerWake
 	config.OnWake = r.saveViewerOriginal
 	config.OnClosed = func() {

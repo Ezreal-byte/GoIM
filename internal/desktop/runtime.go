@@ -177,7 +177,7 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 			r.viewerPending = true
 			shell.invalidator.Invalidate()
 		}
-		shell.presentDetached = r.openDetachedConversation
+		shell.presentDetached = r.presentDetachedConversation
 		shell.presentHistory = r.requestHistoryWindow
 		shell.panels.presentPrint = r.openPrintWindow
 		shell.dismissViewer = r.closeViewer

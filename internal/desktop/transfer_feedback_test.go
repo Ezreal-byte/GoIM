@@ -1,15 +1,14 @@
 package desktop
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/vivaui/viva/gfx"
+	vivavideo "github.com/vivaui/viva/ui/video"
 	"goim/internal/desktop/fileglyph"
 	"goim/internal/domain"
-	"goim/internal/media"
 )
 
 func TestTransferMediaPreviewUsesSelectedLocalCopy(t *testing.T) {
@@ -49,11 +48,14 @@ func TestTransferMediaPreviewUsesSelectedLocalCopy(t *testing.T) {
 			t.Fatalf("preview did not open for transfer %q", id)
 		}
 		if id == "video" {
-			if h.ui.viewerPath() != video || h.ui.surface.viewer.video == nil {
+			h.waitFor(func() bool { return !h.ui.surface.viewer.videoPending })
+			if h.ui.viewerPath() != video {
 				t.Fatal("transfer did not open the video player")
 			}
-			if _, err := os.Stat(media.HelperPath()); err == nil {
-				h.waitFor(func() bool { return h.ui.surface.viewer.video.Snapshot().Frame.Number > 1 })
+			if p := h.ui.surface.viewer.video; p != nil {
+				h.waitFor(func() bool { return p.State() != vivavideo.Loading })
+			} else if h.ui.surface.viewer.videoError == "" {
+				t.Fatal("unsupported media did not explain the failure")
 			}
 		} else {
 			if h.ui.viewerPath() != path {

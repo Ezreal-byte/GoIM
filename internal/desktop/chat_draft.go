@@ -338,7 +338,9 @@ func (u *UI) drawMixedChatComposer(f ui.C, draft *mixedChatDraft) {
 						if neighbor >= 0 && neighbor < len(draft.files) {
 							file := draft.files[neighbor].file
 							bitmap := u.fileBitmap(file.SourcePath)
-							if fileIsImage(file) && bitmapReady(bitmap) {
+							if file.Video() {
+								fieldHeight = max(fieldHeight, 82)
+							} else if fileIsImage(file) && bitmapReady(bitmap) {
 								fieldHeight = max(fieldHeight, max(24, fitDraftBitmap(bitmap, gfx.Rect{Width: 138, Height: 82}).Height))
 							} else {
 								fieldHeight = max(fieldHeight, u.textExtent(28, 14))
@@ -443,7 +445,9 @@ func (u *UI) drawDraftFile(f ui.C, attachment draftFile, right int) {
 	if selected {
 		box.Background(u.palette.selected).Border(2, u.theme.Ring)
 	}
-	if image && bitmapReady(bitmap) {
+	if file.Video() {
+		box.Size(138, 82).Children(func() { u.drawVideoPreview(f, attachment.id, "draft/"+file.ID, file.SourcePath, 138, 82) })
+	} else if image && bitmapReady(bitmap) {
 		fitted := fitDraftBitmap(bitmap, gfx.Rect{Width: 138, Height: 82})
 		box.Size(max(30, fitted.Width), max(24, fitted.Height)).Draw(func(d *ui.DrawContext) {
 			rect := d.Rect
@@ -462,9 +466,13 @@ func (u *UI) drawDraftFile(f ui.C, attachment draftFile, right int) {
 	if draft.selectedFile() == right-1 {
 		u.mentionEditor = box
 	}
-	if box.DoubleClicked() && image {
-		u.selectDraftText(draft, right)
-		draft.texts[right].editor.MoveTo(0, false)
+	if (box.DoubleClicked() && image) || (box.Clicked() && file.Video()) {
+		if file.Video() {
+			u.selectDraftFile(draft, right-1)
+		} else {
+			u.selectDraftText(draft, right)
+			draft.texts[right].editor.MoveTo(0, false)
+		}
 		u.openMediaViewer(imageViewerState{fileID: file.ID, conversationID: u.selected, fromDraft: true, images: []domain.File{file}})
 	} else if box.Clicked() {
 		u.selectDraftFile(draft, right-1)

@@ -221,11 +221,6 @@ func (u *UI) drawChatHeader(f ui.C, conversation domain.Conversation) {
 			}
 			u.peerNameLine(f, title, username, 17)
 			ui.Row(f).Items(ui.Center).Gap(7).Children(func() {
-				dot := u.palette.secondaryText
-				if online {
-					dot = u.palette.success
-				}
-				ui.Stack(f).Size(6, 6).Radius(3).Background(dot)
 				ui.Text(f, subtitle).FontSize(textSize(f, 11.5)).Muted().Ellipsis()
 			})
 		})
@@ -470,7 +465,7 @@ func (u *UI) messageTime(f ui.C, message domain.Message, own bool) {
 
 func (u *UI) ownMessageAvatar(f ui.C) {
 	self := u.state.Self
-	u.avatarWithPresence(f, self.Name, self.Avatar, 34, false, false, ui.Color{})
+	u.avatarPresence(f, self.Name, self.Avatar, 34, self.Presence, true, u.palette.chat)
 }
 
 func (u *UI) drawImageMessage(f ui.C, conversation domain.Conversation, message domain.Message, own bool, maxWidth float32) {
@@ -554,6 +549,10 @@ func chatImageThumbnail(bitmap gfx.Bitmap, maxWidth float32) (float32, float32) 
 
 func (u *UI) drawFileMessage(f ui.C, conversation domain.Conversation, message domain.Message, own bool, maxWidth float32) {
 	file := u.state.File(message.FileID)
+	if file.Video() {
+		u.drawVideoMessage(f, conversation, message, file, own, maxWidth)
+		return
+	}
 	if file.Name == "" {
 		file.Name = displayFileName(file, message)
 	}
@@ -571,9 +570,6 @@ func (u *UI) drawFileMessage(f ui.C, conversation domain.Conversation, message d
 				ui.Text(f, u.messageSenderName(conversation, message)).FontSize(textSize(f, 11.5)).Muted().Ellipsis()
 			}
 			action := "查看详情"
-			if file.Video() && u.fileLocalPath[file.ID] != "" {
-				action = "播放视频"
-			}
 			cardWidth := min(float32(380), maxWidth)
 			card := ui.Column(f).Width(cardWidth).Pad(14).Radius(radiusControl).
 				Background(u.palette.fileCard).Border(1, u.palette.fileBorder).Gap(10).
@@ -631,11 +627,7 @@ func (u *UI) drawFileMessage(f ui.C, conversation domain.Conversation, message d
 				})
 			u.messageContextPointer(f.Canvas(), u.fileButtonIDs[file.ID], message)
 			if card.Clicked() {
-				if file.Video() && u.fileLocalPath[file.ID] != "" {
-					u.openImageViewer(file.ID)
-				} else {
-					u.openFileDetail(file.ID, "chat")
-				}
+				u.openFileDetail(file.ID, "chat")
 			}
 			ui.Row(f).Items(ui.Center).Gap(6).Children(func() {
 				u.messageTime(f, message, own)

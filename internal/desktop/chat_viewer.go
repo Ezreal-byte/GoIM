@@ -2,14 +2,13 @@ package desktop
 
 import (
 	"github.com/vivaui/viva/gfx"
-	"goim/internal/media"
 	"math"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/ui"
+	"github.com/vivaui/viva/ui/video"
 
 	"goim/internal/domain"
 	"goim/internal/i18n"
@@ -26,12 +25,9 @@ type imageViewerState struct {
 	menuOpen      bool
 	menuAtPointer bool
 	menuAt        ui.Rect
-	video         *media.Player
-	videoPosition time.Duration
-	videoFrame    gfx.Bitmap
+	video         *video.Player
+	videoPending  bool
 	videoError    string
-	videoEnded    bool
-	videoID       uint64
 	hover         components.HoverTooltip
 	fullscreen    bool
 	fit           bool
@@ -108,7 +104,7 @@ func (u *UI) openMediaViewer(view imageViewerState) {
 	if u.lockVisible() {
 		return
 	}
-	u.surface.viewer.video.Stop()
+	u.stopViewerVideo()
 	u.closeChatPickers()
 	u.moreOpen = false
 	u.memberMenu = ""
@@ -131,9 +127,7 @@ func (u *UI) closeImageViewer() {
 		u.focusChat = true
 		u.invalidator.Invalidate()
 	}
-	surface.viewer.video.Stop()
-	surface.viewer.video = nil
-	surface.viewer.videoFrame = gfx.Bitmap{}
+	u.stopViewerVideo()
 	surface.viewer.open = false
 	surface.viewer.drag = false
 	surface.viewer.cached = gfx.Bitmap{}
@@ -205,12 +199,8 @@ func (u *UI) navigateImageViewer(offset int) {
 
 func (u *UI) selectImageViewerFile(fileID string) {
 	state := &u.surface.viewer
-	state.video.Stop()
-	state.video = nil
-	state.videoFrame = gfx.Bitmap{}
+	u.stopViewerVideo()
 	state.videoError = ""
-	state.videoEnded = false
-	state.videoPosition = 0
 	state.fileID = fileID
 	state.fit = true
 	state.zoom = 1

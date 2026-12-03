@@ -2,11 +2,32 @@ package desktop
 
 import (
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
 
 	"goim/internal/domain"
 	"goim/internal/i18n"
 )
+
+// A row can request a window while its page is painting. Creating a native
+// window synchronously deactivates the main window and reenters its painter.
+// Finish the current frame before native focus/visibility callbacks run.
+func (r *desktopRuntime) presentDetachedConversation(conversationID string) bool {
+	if r.application == nil || r.post == nil || r.ui.lockVisible() {
+		return false
+	}
+	r.post(func() {
+		if !r.openDetachedConversation(conversationID) {
+			r.ui.restoreDetachedConversation(conversationID)
+			if r.ui.selected == "" && r.ui.detachedBlank {
+				r.ui.selectConversation(conversationID)
+			}
+			r.ui.showToast(i18n.T("无法打开独立会话窗口"), i18n.T("请稍后重试。"), components.ToastWarning)
+			r.ui.invalidator.Invalidate()
+		}
+	})
+	return true
+}
 
 func (r *desktopRuntime) openDetachedConversation(conversationID string) bool {
 	if r.application == nil || r.backend == nil || r.conversationWindows == nil || r.ui.lockVisible() {

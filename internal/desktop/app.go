@@ -121,6 +121,8 @@ type conversationCardData struct {
 	preview    string
 	updatedAt  time.Time
 	online     bool
+	presence   domain.Presence
+	personal   bool
 	pinned     bool
 	muted      bool
 	unread     int
@@ -623,6 +625,9 @@ type UI struct {
 	mediaImageQueued    map[string]uint64
 	mediaDesiredImages  map[string]bool
 	mediaPendingBitmaps map[string]gfx.Bitmap
+	videoPreviews       videoPreviewCache
+	viewerVideoPage     *ui.Page
+	viewerVideoGen      uint64
 	iconMessage         gfx.Icon
 	iconUsers           gfx.Icon
 	iconTransfers       gfx.Icon
@@ -826,6 +831,9 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 	}
 	u.titlePage, u.railPage, u.sidebarPage = page("title"), page("rail"), page("sidebar")
 	u.chatPage, u.drawerPage = page("chat"), page("drawer")
+	u.chatPage.SetInvalidator(&u.invalidator)
+	u.viewerVideoPage = page("viewer-video")
+	u.viewerVideoPage.SetInvalidator(&u.invalidator)
 	u.dialogPage, u.mentionPage, u.emojiPage = page("dialog"), page("mention"), page("emoji")
 	u.previewPage = page("conversation-preview")
 	u.voiceFallbackPage = page("incoming-call")
@@ -898,11 +906,12 @@ func (u *UI) Close() {
 	u.closeOnce.Do(func() {
 		u.lockUI.cancelSystemUnlock()
 		u.panels.closeMemberProject()
-		u.surface.viewer.video.Stop()
+		u.stopViewerVideo()
+		u.videoPreviews.close()
 		u.voiceAudio.close()
 		u.videoMedia.close()
 		for _, page := range []*ui.Page{
-			u.titlePage, u.railPage, u.sidebarPage, u.chatPage, u.drawerPage,
+			u.titlePage, u.railPage, u.sidebarPage, u.chatPage, u.drawerPage, u.viewerVideoPage,
 			u.dialogPage, u.mentionPage, u.emojiPage, u.surface.workspace, u.panels.page, u.voiceFallbackPage, u.lockUI.page,
 		} {
 			page.Close()
@@ -1436,6 +1445,8 @@ func (u *UI) initIDs() {
 }
 
 func (u *UI) paint(canvas *gfx.Canvas, size ui.Size) {
+	u.videoPreviews.begin()
+	defer u.finishVideoPreviews()
 	if u.lockUI.restoreMotion {
 		canvas.SetReduceMotion(false)
 		u.lockUI.restoreMotion = false
@@ -1602,7 +1613,7 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 			avatarSlot = ui.Stack(f).Size(avatarSize, avatarSize).HitWith(u.ids.profileAvatar, i18n.T("编辑个人资料"),
 				gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("编辑昵称和头像")}).
 				Children(func() {
-					u.avatarStatusOn(f, selfName, selfAvatar, avatarSize, u.state.Self.Presence != domain.PresenceInvisible, u.palette.rail)
+					u.avatarPresence(f, selfName, selfAvatar, avatarSize, u.state.Self.Presence, true, u.palette.rail)
 				})
 			ui.Row(f).Height(avatarGap)
 			messages = u.railItemBadged(f, u.ids.navMessages, u.iconMessage, i18n.T("消息"),
@@ -1899,11 +1910,10 @@ func (u *UI) selfContactRow(f ui.C) {
 		HitWith(u.ids.selfRow, name+i18n.T("，个人资料"),
 			gfx.HitOptions{Role: gfx.RoleButton, Selected: selected, Hint: i18n.T("编辑个人资料")}).
 		Children(func() {
-			u.avatarStatus(f, name, u.selfAvatarPath(), 34, true)
+			u.avatarPresence(f, name, u.selfAvatarPath(), 34, self.Presence, true, u.palette.sidebar)
 			ui.Column(f).Grow(1).Basis(0).MinWidth(0).Gap(2).Justify(ui.Center).Children(func() {
 				ui.Row(f).Items(ui.Center).Gap(6).Children(func() {
 					ui.Text(f, name).FontSize(textSize(f, 14)).Weight(gfx.WeightMedium).Ellipsis()
-					ui.Stack(f).Size(6, 6).Radius(3).Background(u.palette.success)
 				})
 				ui.Text(f, i18n.T("个人资料 · 本机")).FontSize(textSize(f, 11)).Muted().Ellipsis()
 			})
@@ -2094,9 +2104,13 @@ func (u *UI) contactRow(f ui.C, peer domain.Peer) {
 	row := u.sidebarRow(f, selected).Height(u.textExtent(sidebarContactHeight, 30)).PadSides(8, 7, 8, 7).
 		HitWith(id, peer.DisplayName(), gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
 		Children(func() {
-			u.avatarStatus(f, peer.Name, peer.Avatar, 34, peer.VisibleOnline())
+			u.peerAvatarStatus(f, peer.Name, peer.Avatar, 34, peer, u.palette.sidebar)
 			ui.Column(f).Grow(1).Gap(2).Justify(ui.Center).Children(func() {
-				u.peerNameLine(f, peer.DisplayName(), remarkUsername(peer), 14)
+				color := u.theme.Foreground
+				if !peer.VisibleOnline() {
+					color = u.palette.secondaryText
+				}
+				u.peerNameLineColor(f, peer.DisplayName(), remarkUsername(peer), 14, color)
 				subtitle := peerPresenceLabel(peer)
 				if peer.Transport != domain.TransportGoIM {
 					subtitle += " · " + contactClientLabel(peer)
@@ -2119,7 +2133,16 @@ func (u *UI) contactRow(f ui.C, peer domain.Peer) {
 		u.contactDropTarget(row, id)
 	}
 	if row.Clicked() {
-		u.showContact(peer.ID)
+		if row.DoubleClicked() {
+			if conversation := u.directByPeer[peer.ID]; u.detached[conversation] {
+				u.showDetachedConversation(conversation)
+			} else {
+				u.setSection(sectionMessages)
+				u.startChat(peer.ID)
+			}
+		} else {
+			u.showContact(peer.ID)
+		}
 	}
 	u.drawSidebarDivider(f)
 }
@@ -2195,11 +2218,15 @@ func (u *UI) drawSidebarDivider(f ui.C) {
 }
 
 func (u *UI) conversationCardBody(f ui.C, card conversationCardData) {
-	u.avatarStatus(f, card.avatarName, card.avatarPath, 38, card.online)
+	u.avatarPresence(f, card.avatarName, card.avatarPath, 38, card.presence, card.personal, u.palette.sidebar)
 	ui.Column(f).Grow(1).Basis(0).MinWidth(0).Gap(3).Justify(ui.Center).Children(func() {
 		ui.Row(f).FillWidth().Items(ui.Center).Gap(5).Children(func() {
 			ui.Column(f).Grow(1).Basis(0).MinWidth(0).Children(func() {
-				u.peerNameLine(f, card.title, card.username, 14)
+				color := u.theme.Foreground
+				if card.personal && !card.online {
+					color = u.palette.secondaryText
+				}
+				u.peerNameLineColor(f, card.title, card.username, 14, color)
 			})
 			if card.pinned {
 				ui.Icon(f, u.iconPin).Size(12, 12).Color(u.palette.secondaryText)
@@ -2314,7 +2341,8 @@ func (u *UI) conversationCard(conversation domain.Conversation) conversationCard
 		card.avatarPath = group.Avatar
 	} else {
 		peer := u.state.Peer(conversation.PeerID)
-		card.online = peer.ID != "" && peer.Online
+		card.online = peer.ID != "" && peer.VisibleOnline()
+		card.presence, card.personal = visiblePeerPresence(peer), true
 		card.avatarPath = peer.Avatar
 		card.username = remarkUsername(peer)
 		if peer.Name != "" {

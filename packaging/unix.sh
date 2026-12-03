@@ -50,7 +50,7 @@ case "$platform" in
         fi
         remote_recommends=
         if $remote_helper; then
-            remote_recommends=', libpulse0, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, libxcb-randr0, libxcb-shm0, libxtst6, libxfixes3'
+            remote_recommends=', libpulse0, libxcb-randr0, libxcb-shm0, libxtst6, libxfixes3'
         fi
         (cd "$script_dir/.." && GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -trimpath \
             -ldflags "-s -w -X goim/internal/buildinfo.UpdatePublicKey=$update_key" \
@@ -73,7 +73,7 @@ Architecture: $arch
 Maintainer: GoIM maintainers <71426102+Ezreal-byte@users.noreply.github.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: libc6 (>= 2.31), libx11-6, libx11-xcb1, libxcb1, libxkbcommon0, libxkbcommon-x11-0, libvulkan1, libasound2, libxrandr2, libxinerama1, libfontconfig1
-Recommends: mesa-vulkan-drivers, fonts-noto-cjk$remote_recommends
+Recommends: mesa-vulkan-drivers, fonts-noto-cjk, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav$remote_recommends
 Homepage: https://ezreal-byte.github.io/GoIM/
 Description: Native LAN messenger and file sharing
  Direct and group chat, peer-to-peer transfers and browser file sharing.

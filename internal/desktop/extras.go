@@ -640,6 +640,38 @@ func (u *UI) avatarStatusOn(f ui.C, name, path string, size float32, online bool
 }
 
 func (u *UI) avatarWithPresence(f ui.C, name, path string, size float32, online, presence bool, ring ui.Color) {
+	status := domain.PresenceOffline
+	if online {
+		status = domain.PresenceOnline
+	}
+	u.avatarPresence(f, name, path, size, status, presence, ring)
+}
+
+func visiblePeerPresence(peer domain.Peer) domain.Presence {
+	if !peer.VisibleOnline() {
+		return domain.PresenceOffline
+	}
+	if peer.Presence == "" {
+		return domain.PresenceOnline
+	}
+	return peer.Presence
+}
+
+func (u *UI) peerAvatarStatus(f ui.C, name, path string, size float32, peer domain.Peer, ring ui.Color) {
+	u.avatarPresence(f, name, path, size, visiblePeerPresence(peer), true, ring)
+}
+
+var presenceOffline = viewerLineIcon(
+	gfx.MoveTo(21, 12), gfx.CubicTo(21, 17, 17, 21, 12, 21),
+	gfx.CubicTo(7, 21, 3, 17, 3, 12), gfx.CubicTo(3, 7, 7, 3, 12, 3),
+	gfx.CubicTo(17, 3, 21, 7, 21, 12), gfx.ClosePath(),
+	gfx.MoveTo(8, 12), gfx.LineTo(16, 12),
+)
+
+func (u *UI) avatarPresence(f ui.C, name, path string, size float32, status domain.Presence, presence bool, ring ui.Color) {
+	if status == "" {
+		status = domain.PresenceOnline
+	}
 	if name == "" {
 		name = "?"
 	}
@@ -662,13 +694,19 @@ func (u *UI) avatarWithPresence(f ui.C, name, path string, size float32, online,
 		if !presence {
 			return
 		}
-		dot := max(8, size*0.22)
+		dot := max(12, size*0.32)
 		color := u.palette.secondaryText
-		if online {
-			color = u.palette.success
+		icon := presenceOffline
+		for _, entry := range profilePresences {
+			if status == entry.value {
+				icon, color = entry.icon, entry.color
+				break
+			}
 		}
-		ui.Stack(f).Size(dot, dot).Absolute().Right(0).Bottom(0).Radius(dot/2).
-			Background(color).Border(2, ring)
+		ui.Stack(f).Size(dot, dot).Absolute().Right(0).Bottom(0).Radius(dot / 2).
+			Background(ring).Items(ui.Center).Justify(ui.Center).Children(func() {
+			ui.Icon(f, icon).Size(dot-2, dot-2).Color(color)
+		})
 	})
 }
 

@@ -80,6 +80,8 @@ func (u *UI) DetachedConfig() app.Config {
 }
 
 func (u *UI) paintDetached(canvas *gfx.Canvas, size ui.Size) {
+	u.videoPreviews.begin()
+	defer u.finishVideoPreviews()
 	u.theme = themeForSettings(u.state.Settings)
 	u.palette = paletteFor(u.theme, u.state.Settings.ColorScheme)
 	u.textMenu = localizedTextMenuLabels()
