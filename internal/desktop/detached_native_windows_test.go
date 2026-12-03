@@ -125,7 +125,7 @@ func TestNativeVideoPreviewAndViewerKeepsMainWindow(t *testing.T) {
 		}
 		r.window = w
 		u.attachNativeWindow(w)
-		deadline := time.Now().Add(8 * time.Second)
+		deadline := time.Now().Add(15 * time.Second)
 		var check func()
 		check = func() {
 			ready := 0
@@ -151,10 +151,23 @@ func TestNativeVideoPreviewAndViewerKeepsMainWindow(t *testing.T) {
 				return
 			}
 			u.openConversationMedia("native-video", "conv-alice")
-			a.PostAfter(1200*time.Millisecond, func() {
+			viewerDeadline := time.Now().Add(15 * time.Second)
+			var checkViewer func()
+			checkViewer = func() {
 				p := u.surface.viewer.video
-				if r.viewerWindow == nil || p == nil || p.Err() != nil || p.Position() == 0 {
-					failure = fmt.Errorf("native viewer did not play: window=%v player=%v", r.viewerWindow != nil, p != nil)
+				if p != nil && p.Err() != nil {
+					failure = p.Err()
+					a.Quit()
+					return
+				}
+				if r.viewerWindow == nil || p == nil || p.State() != video.Ready || p.Position() == 0 {
+					if time.Now().After(viewerDeadline) {
+						failure = fmt.Errorf("native viewer did not render and play: window=%v player=%v", r.viewerWindow != nil, p != nil)
+						a.Quit()
+					} else {
+						a.PostAfter(100*time.Millisecond, checkViewer)
+					}
+					return
 				}
 				u.closeImageViewer()
 				a.PostAfter(100*time.Millisecond, func() {
@@ -163,7 +176,8 @@ func TestNativeVideoPreviewAndViewerKeepsMainWindow(t *testing.T) {
 					}
 					a.Quit()
 				})
-			})
+			}
+			a.PostAfter(100*time.Millisecond, checkViewer)
 		}
 		a.PostAfter(200*time.Millisecond, check)
 		return nil

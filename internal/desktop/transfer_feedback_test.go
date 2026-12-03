@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/vivaui/viva/gfx"
-	vivavideo "github.com/vivaui/viva/ui/video"
 	"goim/internal/desktop/fileglyph"
 	"goim/internal/domain"
 )
@@ -52,9 +51,9 @@ func TestTransferMediaPreviewUsesSelectedLocalCopy(t *testing.T) {
 			if h.ui.viewerPath() != video {
 				t.Fatal("transfer did not open the video player")
 			}
-			if p := h.ui.surface.viewer.video; p != nil {
-				h.waitFor(func() bool { return p.State() != vivavideo.Loading })
-			} else if h.ui.surface.viewer.videoError == "" {
+			// This driver verifies the chosen source and viewer routing. GPU
+			// decoding is checked by the native-window regression separately.
+			if h.ui.surface.viewer.video == nil && h.ui.surface.viewer.videoError == "" {
 				t.Fatal("unsupported media did not explain the failure")
 			}
 		} else {
