@@ -1,0 +1,110 @@
+name: Stage draft release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Release workflow run ID
+        required: true
+        type: string
+      tag:
+        description: Existing stable release tag (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: draft-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_RUN: ${{ inputs.run_id }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Verify the successful source run and existing draft
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RELEASE_RUN" > source-run.json
+          gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha > tag-commit.txt
+          gh release view "$RELEASE_TAG" --json isDraft,tagName > draft.json
+          python3 - <<'PY'
+          import json, os, pathlib
+          run = json.loads(pathlib.Path('source-run.json').read_text())
+          draft = json.loads(pathlib.Path('draft.json').read_text())
+          assert run['repository']['full_name'] == os.environ['GH_REPO']
+          assert run['path'].split('@')[0] == '.github/workflows/release.yml'
+          assert run['event'] == 'push' and run['status'] == 'completed' and run['conclusion'] == 'success'
+          assert run['head_sha'] == pathlib.Path('tag-commit.txt').read_text().strip()
+          assert draft['isDraft'] and draft['tagName'] == os.environ['RELEASE_TAG']
+          PY
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          pattern: GoIM-*
+          merge-multiple: true
+          path: release
+      - name: Verify packages and prepare the asset list
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          root = pathlib.Path('release')
+          version = os.environ['RELEASE_TAG'].removeprefix('v')
+          formats = {'windows': ('.zip', '-Setup.exe'), 'linux': ('.tar.gz', '.deb'), 'darwin': ('.zip', '.dmg')}
+          packages = {f'GoIM_{version}_{o}_{a}{ext}' for o in formats for a in ('amd64', 'arm64') for ext in formats[o]}
+          packages.update(f'GoIM_{version}_linux_{a}-file-dialog-sources.tar.xz' for a in ('amd64', 'arm64'))
+          sums = {name: sha for sha, name in (line.split() for line in (root/'SHA256SUMS').read_text().splitlines() if line.strip())}
+          assert sums.keys() == packages
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          for name in packages:
+              assert digest(root/name) == sums[name], name
+              assert (root/(name+'.sha256')).read_text().split() == [sums[name], name], name
+          assets = packages | {n+'.sha256' for n in packages} | {
+              'SHA256SUMS', 'goim-update.json', 'goim-update.json.sig',
+              'goim-update.json.deb-amd64', 'goim-update.json.deb-arm64'}
+          assert {p.name for p in root.iterdir()} == assets | {'RELEASE_NOTES.md'}
+          notes = (root/'RELEASE_NOTES.md').read_text(encoding='utf-8')
+          commit = pathlib.Path('tag-commit.txt').read_text().strip()
+          assert f'# GoIM {version}' in notes and commit in notes
+          for name in assets:
+              assert (root/name).is_file() and (root/name).stat().st_size > 0, name
+          pathlib.Path('assets.txt').write_text(''.join(f'release/{n}\n' for n in sorted(assets)))
+          pathlib.Path('asset-digests.json').write_text(json.dumps({n: digest(root/n) for n in assets}))
+          PY
+      - name: Upload only to the draft
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
+          mapfile -t assets < assets.txt
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
+          gh release edit "$RELEASE_TAG" --draft --notes-file release/RELEASE_NOTES.md
+      - name: Verify uploaded digests and draft state
+        run: |
+          gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG" > uploaded-release.json
+          python3 - <<'PY'
+          import json, os, pathlib
+          release = json.loads(pathlib.Path('uploaded-release.json').read_text())
+          digests = json.loads(pathlib.Path('asset-digests.json').read_text())
+          assert release['draft'] and release['published_at'] is None
+          assert release['tag_name'] == os.environ['RELEASE_TAG']
+          uploaded = {a['name']: a for a in release['assets']}
+          assert uploaded.keys() == digests.keys()
+          for name, sha in digests.items():
+              asset = uploaded[name]
+              assert asset['state'] == 'uploaded' and asset['size'] == pathlib.Path('release', name).stat().st_size, name
+              assert asset['digest'] == 'sha256:'+sha, name
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write(f"Prepared draft [{release['tag_name']}]({release['html_url']}) with {len(uploaded)} verified assets.\n")
+          PY
