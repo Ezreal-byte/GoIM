@@ -25,6 +25,8 @@ jobs:
           cache: false
       - name: Prepare official 3.4.3055 and UI driver
         shell: pwsh
+        env:
+          GOIM_NWT_CASE: ${{ inputs.check || 'boundary' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $installer = Join-Path $env:RUNNER_TEMP 'nwt-3.4.3055.exe'
@@ -46,9 +48,9 @@ jobs:
           go test -c -o $checker ./cmd/neiwangtong-check
           if ($LASTEXITCODE -ne 0) { throw 'Could not build the checker' }
           "GOIM_NWT_CHECKER=$checker" >> $env:GITHUB_ENV
-          if ('${{ inputs.check }}' -eq 'presence') {
-            New-NetIPAddress -InterfaceIndex 1 -AddressFamily IPv4 -IPAddress '198.18.0.1' -PrefixLength 24 -SkipAsSource $false | Out-Null
-            New-NetIPAddress -InterfaceIndex 1 -AddressFamily IPv4 -IPAddress '198.18.0.2' -PrefixLength 24 -SkipAsSource $true | Out-Null
+          if ($env:GOIM_NWT_CASE -eq 'presence') {
+            New-NetIPAddress -InterfaceIndex 1 -AddressFamily IPv4 -IPAddress '198.18.0.1' -PrefixLength 24 -SkipAsSource $false -PolicyStore ActiveStore | Out-Null
+            New-NetIPAddress -InterfaceIndex 1 -AddressFamily IPv4 -IPAddress '198.18.0.2' -PrefixLength 24 -SkipAsSource $true -PolicyStore ActiveStore | Out-Null
           }
           Set-NetFirewallProfile -All -Enabled True
           $interfaces = @(Get-NetIPInterface | Where-Object InterfaceIndex -ne 1 | Select-Object -ExpandProperty InterfaceAlias -Unique)

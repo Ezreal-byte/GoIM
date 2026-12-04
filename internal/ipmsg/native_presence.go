@@ -6,6 +6,7 @@ import (
 	"net/netip"
 )
 
+// ErrNativePreferred reports an established native Neiwangtong connection.
 var ErrNativePreferred = errors.New("IPMSG peer already connected through native Neiwangtong")
 
 // SetNativePeers takes only addresses with a completed native handshake. It
