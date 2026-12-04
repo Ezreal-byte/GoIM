@@ -2,7 +2,7 @@ name: Go tests
 
 on:
   push:
-    branches: ['main', 'codex/**']
+    branches: ['main']
   pull_request:
   workflow_dispatch:
 
@@ -13,8 +13,9 @@ permissions:
 env:
   GOWORK: 'off'
 
-# A newer pull-request push supersedes the older run. Main and long-lived
-# branches queue instead so every pushed commit finishes its full suite.
+# Pull-request updates supersede older PR runs. Main pushes queue so every
+# merged commit finishes its suite. Feature branches run through their PR;
+# workflow_dispatch remains available before a PR is opened.
 concurrency:
   group: go-tests-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
