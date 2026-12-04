@@ -80,7 +80,7 @@ static void capture_stock_chat(HWND chat, RECT rect) {
     HBITMAP bitmap = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &pixels, NULL, 0);
     if (dc && bitmap) {
         HGDIOBJ previous = SelectObject(dc, bitmap);
-        if (PrintWindow(chat, dc, 2) || BitBlt(dc, 0, 0, rect.right, rect.bottom, screen, 0, 0, SRCCOPY)) {
+        if (BitBlt(dc, 0, 0, rect.right, rect.bottom, screen, 0, 0, SRCCOPY)) {
             DWORD size = rect.right * rect.bottom * 4;
             BITMAPFILEHEADER header = {0x4d42, sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + size, 0, 0,
                                        sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER)};
@@ -469,49 +469,6 @@ static int group_photo(const wchar_t *exe, HWND chat, const wchar_t *value, BOOL
 int wmain(int argc, wchar_t **argv) {
     if (argc < 4 || argc > 5) return fail("invalid reference driver arguments");
     const wchar_t *exe = argv[1], *action = argv[2], *chat_name = argv[3];
-    if (!wcscmp(action, L"stock-enable-ipmsg") && argc == 4 && !wcsncmp(chat_name, L"GoIM QA ", 8)) {
-        // Locations follow the pinned installer's MainDialog, OptionDialog
-        // and NetworkDialog layouts, at 96 dpi on the disposable stock VM.
-        dismiss_guide(exe);
-        HWND main = wait_for_window(exe, L"单位名称", L"SkinDialog");
-        RECT r;
-        if (!main || !GetClientRect(main, &r) || r.right != 304 || r.bottom != 574 ||
-            !focus_chat(main) || !activate_control(main, 45, r.bottom - 28))
-            return fail("could not open stock settings");
-        HWND options = wait_for_window(exe, L"系统设置", L"SkinDialog");
-        if (!options || !GetClientRect(options, &r) || r.right != 624 || r.bottom != 459)
-            return fail("expected the pinned stock settings layout");
-        ShowWindow(options, SW_RESTORE);
-        SetWindowPos(options, HWND_TOPMOST, 80, 80, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
-        if (!focus_chat(options)) return fail("could not focus stock network options");
-        POINT tab = {65, 113};
-        ClientToScreen(options, &tab);
-        if (!click_fixture_screen(tab, options, FALSE)) return fail("could not select stock network options");
-        Sleep(400);
-        POINT button = {360, 90};
-        ClientToScreen(options, &button);
-        if (!click_fixture_screen(button, options, FALSE)) return fail("could not open stock network settings");
-        HWND network = wait_for_window(exe, L"网络设置", L"SkinDialog");
-        if (!network || !GetClientRect(network, &r) || r.right != 374 || r.bottom != 459) {
-            if (GetClientRect(options, &r)) capture_stock_chat(options, r);
-            EnumWindows(describe_window, (LPARAM)exe);
-            return fail("expected the pinned stock network layout");
-        }
-        ShowWindow(network, SW_RESTORE);
-        SetWindowPos(network, HWND_TOPMOST, 160, 110, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
-        if (!focus_chat(network)) return fail("could not focus stock network settings");
-        POINT checkbox = {70, 216};
-        ClientToScreen(network, &checkbox);
-        if (!click_fixture_screen(checkbox, network, FALSE)) return fail("could not enable stock IPMSG interoperability");
-        Sleep(250);
-        capture_stock_chat(network, r);
-        POINT save = {95, r.bottom - 45};
-        ClientToScreen(network, &save);
-        if (!click_fixture_screen(save, network, FALSE)) return fail("could not save stock IPMSG settings");
-        Sleep(350);
-        PostMessageW(options, WM_CLOSE, 0, 0);
-        return 0;
-    }
     if (!wcscmp(action, L"stock-profile") && argc == 5 && !wcsncmp(chat_name, L"GoIM QA ", 8))
         return stock_profile(exe, argv[4]);
     if (!wcscmp(action, L"stock-avatar") && argc == 5 && !wcsncmp(chat_name, L"GoIM QA ", 8))
