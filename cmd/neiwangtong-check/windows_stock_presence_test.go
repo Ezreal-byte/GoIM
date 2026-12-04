@@ -24,7 +24,7 @@ func TestWindowsStockNativePresencePreference(t *testing.T) {
 	if _, err := rand.Read(id[:]); err != nil {
 		t.Fatal(err)
 	}
-	bind, remote := netip.MustParseAddr("127.0.0.2"), netip.MustParseAddr("127.0.0.1")
+	bind, remote := netip.MustParseAddr("198.18.0.2"), netip.MustParseAddr("198.18.0.1")
 	name := fmt.Sprintf("GoIM presence QA %x", id[:4])
 	acks := make(chan uint64, 1)
 	native, err := neiwangtong.Start(neiwangtong.Config{ID: id, GoIM: true, Profile: neiwangtong.Peer{Name: name},
