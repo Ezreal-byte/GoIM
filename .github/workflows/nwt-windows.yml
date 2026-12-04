@@ -75,6 +75,15 @@ jobs:
               if (@(Get-NetUDPEndpoint -LocalPort 9011 -OwningProcess $p.Id -ErrorAction SilentlyContinue).Count -gt 0) { $bound=$true;break }
             }
             if (!$bound) { throw "Stock client never opened UDP 9011, main window: $($p.MainWindowTitle)" }
+            if ($env:GOIM_NWT_CASE -eq 'presence' -and !@(Get-NetUDPEndpoint -LocalPort 2425 -OwningProcess $p.Id -ErrorAction SilentlyContinue).Count) {
+              & $env:GOIM_NWT_DRIVER $app.FullName 'stock-enable-ipmsg' 'GoIM QA presence'
+              if ($LASTEXITCODE -ne 0) { throw 'Cannot enable stock IPMSG compatibility' }
+              foreach ($i in 1..15) {
+                if (@(Get-NetUDPEndpoint -LocalPort 2425 -OwningProcess $p.Id -ErrorAction SilentlyContinue).Count) { break }
+                Start-Sleep -Seconds 1
+              }
+              if (!@(Get-NetUDPEndpoint -LocalPort 2425 -OwningProcess $p.Id -ErrorAction SilentlyContinue).Count) { throw 'Stock IPMSG port is still disabled' }
+            }
             Get-NetTCPConnection -State Listen -OwningProcess $p.Id -ErrorAction SilentlyContinue | Select-Object LocalAddress, LocalPort | Format-Table
             Get-NetUDPEndpoint -OwningProcess $p.Id -ErrorAction SilentlyContinue | Select-Object LocalAddress, LocalPort | Format-Table
             $testName = if ($env:GOIM_NWT_CASE -eq 'presence') { 'TestWindowsStockNativePresencePreference' } else { 'TestWindowsStockReceiverBoundary' }
