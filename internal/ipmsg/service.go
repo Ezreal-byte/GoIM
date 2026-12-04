@@ -84,23 +84,25 @@ type localProfile struct {
 const goIMDiscoveryMarker = "\nGOIM:1"
 
 type Service struct {
-	ctx       context.Context
-	cancel    context.CancelFunc
-	cfg       Config
-	udp       *net.UDPConn
-	tcp       net.Listener
-	packet    atomic.Uint64
-	profile   atomic.Pointer[localProfile]
-	broadcast atomic.Bool
+	ctx        context.Context
+	cancel     context.CancelFunc
+	cfg        Config
+	udp        *net.UDPConn
+	tcp        net.Listener
+	packet     atomic.Uint64
+	profile    atomic.Pointer[localProfile]
+	broadcast  atomic.Bool
+	presenceMu sync.Mutex // orders native preference changes with presence writes
 
-	mu       sync.Mutex
-	peers    map[string]*peerState
-	files    map[fileKey]servingFile
-	probes   map[netip.AddrPort][]chan Peer
-	receipts map[messageReceiptKey]messageReceipt
-	wg       sync.WaitGroup
-	active   sync.Map // accepted file connections, closed during shutdown
-	slots    chan struct{}
+	mu          sync.Mutex
+	peers       map[string]*peerState
+	nativePeers map[netip.Addr]bool
+	files       map[fileKey]servingFile
+	probes      map[netip.AddrPort][]chan Peer
+	receipts    map[messageReceiptKey]messageReceipt
+	wg          sync.WaitGroup
+	active      sync.Map // accepted file connections, closed during shutdown
+	slots       chan struct{}
 }
 
 func Start(cfg Config) (*Service, error) {
@@ -410,10 +412,14 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 		return
 	}
 	if strings.Contains(message.Extra, goIMDiscoveryMarker) &&
-		(message.baseCommand() == commandEntry || message.baseCommand() == commandAnswer || message.baseCommand() == commandExit || message.baseCommand() == commandAbsence) {
+		(message.baseCommand() == commandEntry || message.baseCommand() == commandAnswer || message.baseCommand() == commandExit || message.baseCommand() == commandAbsence || message.baseCommand() == commandGetInfo || message.baseCommand() == commandSendInfo) {
 		return
 	}
 	base := message.baseCommand()
+	if base == commandGetInfo || base == commandSendInfo {
+		s.handleInfo(message, from)
+		return
+	}
 	if base == commandReceived {
 		s.receiveMessageReceipt(message, from)
 		return
@@ -488,12 +494,7 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 		s.answer(s.peer(id))
 	}
 	if presence {
-		s.mu.Lock()
-		for _, done := range s.probes[address] {
-			done <- peer
-		}
-		delete(s.probes, address)
-		s.mu.Unlock()
+		s.notifyProbes(address, peer)
 	}
 
 	switch message.baseCommand() {
@@ -524,8 +525,14 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 }
 
 func (s *Service) answer(state *peerState) {
+	s.presenceMu.Lock()
+	defer s.presenceMu.Unlock()
 	profile := s.profile.Load()
-	if profile.hidden {
+	if profile.hidden || state == nil {
+		return
+	}
+	if state.peer.Neiwangtong && s.prefersNative(state.addr.AddrPort().Addr()) {
+		_ = s.sendPacket(state, s.presencePacket(profile, commandExit))
 		return
 	}
 	_ = s.sendPacket(state, s.presencePacket(profile, s.statusCommand(commandAnswer, profile)))
@@ -535,6 +542,12 @@ func (s *Service) announce(command uint32) {
 	if s == nil || s.udp == nil {
 		return
 	}
+	s.presenceMu.Lock()
+	defer s.presenceMu.Unlock()
+	s.announcePresence(command)
+}
+
+func (s *Service) announcePresence(command uint32) {
 	profile := s.profile.Load()
 	if profile.hidden && command != commandExit {
 		return
@@ -544,12 +557,13 @@ func (s *Service) announce(command uint32) {
 		command = s.statusCommand(command, profile)
 	}
 	packet := s.presencePacket(profile, command)
-	if command&0xff == commandAbsence || command == commandExit {
+	selective := s.hasNativePeers()
+	if command&0xff == commandAbsence || command == commandExit || selective {
 		// A known peer can be on another subnet or a non-default port.
 		s.mu.Lock()
 		var targets []netip.AddrPort
 		for _, state := range s.peers {
-			if state.peer.Online {
+			if state.peer.Online && (command == commandExit || !state.peer.Neiwangtong || !s.nativePeers[state.addr.AddrPort().Addr().Unmap()]) {
 				targets = append(targets, state.addr.AddrPort())
 			}
 		}
@@ -561,8 +575,9 @@ func (s *Service) announce(command uint32) {
 	if !s.broadcast.Load() {
 		return
 	}
+	packet = s.discoveryPacket(profile, command)
 	var withFiles []byte
-	if command == commandEntry && s.FilesAvailable() {
+	if !selective && command == commandEntry && s.FilesAvailable() {
 		withFiles = s.presencePacket(profile, s.statusCommand(command, profile))
 	}
 	for _, address := range broadcastAddresses(s.cfg.Port, s.cfg.BindIP) {
@@ -622,13 +637,23 @@ func (s *Service) Probe(ctx context.Context, address netip.AddrPort) (Peer, erro
 		s.mu.Unlock()
 	}()
 	for range 3 {
-		if _, err := s.udp.WriteToUDPAddrPort(s.presencePacket(profile, commandEntry), address); err != nil {
+		s.presenceMu.Lock()
+		command := uint32(commandEntry)
+		if s.prefersNative(address.Addr()) {
+			command = commandGetInfo
+		}
+		_, err := s.udp.WriteToUDPAddrPort(s.presencePacket(profile, command), address)
+		s.presenceMu.Unlock()
+		if err != nil {
 			return Peer{}, err
 		}
 		timer := time.NewTimer(700 * time.Millisecond)
 		select {
 		case peer := <-done:
 			timer.Stop()
+			if peer.Neiwangtong && s.prefersNative(address.Addr()) {
+				return peer, ErrNativePreferred
+			}
 			return peer, nil
 		case <-ctx.Done():
 			timer.Stop()

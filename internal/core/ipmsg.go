@@ -37,6 +37,9 @@ func (n *Node) connectLegacy(address string) error {
 	}
 	peer, err := service.Probe(n.ctx, target)
 	if err != nil {
+		if errors.Is(err, ipmsgproto.ErrNativePreferred) {
+			return errors.New("已通过内网通原生协议连接，无需再建立飞鸽／飞秋连接")
+		}
 		if errors.Is(err, context.DeadlineExceeded) {
 			return fmt.Errorf("旧版设备 %s 未回复 UDP 探测，请检查客户端互通设置和防火墙", target)
 		}

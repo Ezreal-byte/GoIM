@@ -23,6 +23,8 @@ const (
 	commandAbsence  = 0x00000004
 	commandSend     = 0x00000020
 	commandReceived = 0x00000021
+	commandGetInfo  = 0x00000040
+	commandSendInfo = 0x00000041
 	commandGetFile  = 0x00000060
 
 	optionAbsence   = 0x00000100
