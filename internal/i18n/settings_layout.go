@@ -7,6 +7,14 @@ package i18n
 var settingsEnglish = [...]struct {
 	source, translated string
 }{
+	{"允许接收方重复下载", "Allow recipients to download again"},
+	{"仅限 GoIM 聊天文件。停止提供下载、撤回消息或源文件失效后不可再下载。", "For GoIM chat files only. Downloads stop when access is withdrawn, the message is recalled, or the source file becomes unavailable."},
+	{"重新下载", "Download again"},
+	{"正在请求重新下载", "Requesting another download"},
+	{"停止提供下载", "Stop providing downloads"},
+	{"发送方已关闭文件重复下载", "The sender has disabled repeat downloads."},
+	{"发送方已停止提供文件下载", "The sender has stopped providing this file."},
+	{"此文件无法重新下载，请让对方重新发送", "This file cannot be downloaded again. Ask the sender to resend it."},
 	{"未启用", "Not configured"},
 	{"所选网卡缺少与目标匹配的 IP 地址", "The selected interface has no IP address matching the destination."},
 	{"自动", "Automatic"},

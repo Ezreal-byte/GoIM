@@ -450,6 +450,13 @@ func (p *Panels) drawSettingsTransfers(f ui.C, theme ui.Theme, state domain.Stat
 				}
 			})
 		})
+		p.settingsRow(f, theme, i18n.T("允许接收方重复下载"), i18n.T("仅限 GoIM 聊天文件。停止提供下载、撤回消息或源文件失效后不可再下载。"), func() {
+			enabled := ui.State[bool](f, "allow-file-redownload")
+			*enabled = !settings.DisableFileRedownload
+			if ui.Switch(f.Part("allow-file-redownload"), enabled, i18n.T("允许接收方重复下载")).Changed() {
+				p.submitBool(submit, state, "allow_file_redownload", *enabled)
+			}
+		})
 		p.settingsRow(f, theme, i18n.T("网页上传需要确认"), i18n.T("在传入列表逐个确认。临时关闭 10 分钟后自动恢复。"), func() {
 			enabled := ui.State[bool](f, "web-upload-approval")
 			*enabled = state.DeviceShare.AutoAcceptUntil.IsZero()

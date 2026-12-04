@@ -54,6 +54,8 @@ type envelope struct {
 	PrintToken                   string             `json:",omitempty"`
 	TransferID                   string
 	ShareRequestID               string `json:",omitempty"`
+	Revoked                      bool   `json:",omitempty"`
+	RetryOf                      string `json:",omitempty"` // original transfer authorizing a replacement offer
 	Offset                       int64
 	Status                       string
 	Error                        string

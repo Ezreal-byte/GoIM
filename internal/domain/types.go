@@ -305,6 +305,7 @@ type Transfer struct {
 	RemotePacket      string `json:",omitempty"`
 	RemoteRevision    string `json:",omitempty"` // fingerprint of a stock direct-file source path, size and modification time
 	RemoteOfferClosed bool   `json:",omitempty"` // sender explicitly withdrew a completed stock file invitation
+	RedownloadPending bool   `json:",omitempty"` // waiting for a new authorized native offer; the completed record stays intact
 	RemoteFile        string `json:",omitempty"`
 	RemoteImageMD5    string `json:",omitempty"` // legacy inline image asset digest
 	RemoteShareID     string `json:",omitempty"` // Neiwangtong group attachment
@@ -326,6 +327,13 @@ type Transfer struct {
 func (t Transfer) CanRelocateFailedReceive() bool {
 	return t.Direction == "receive" && t.Status == "failed" && t.LegacyTransport == TransportNeiwangtong &&
 		!t.Revoked && t.PrintJobID == "" && t.RemoteImageMD5 == ""
+}
+
+// CanRedownload describes a completed GoIM chat attachment, not a legacy invitation.
+func (t Transfer) CanRedownload(f File) bool {
+	return t.Direction == "receive" && t.Status == "completed" && !t.Revoked && !t.RedownloadPending &&
+		t.LegacyTransport == "" && t.WebSender == "" && t.PrintJobID == "" && !t.FromShare &&
+		f.ID != "" && !f.Shared && !f.InlineImage && !f.Folder
 }
 
 // PrintCapabilities is the portable subset of printer options both sides can
@@ -480,6 +488,7 @@ type Settings struct {
 	DNSDiscovery                 DNSDiscoveryConfig `json:",omitzero"`
 	AutoAcceptImages             bool
 	ManualVideoReceive           bool
+	DisableFileRedownload        bool `json:",omitempty"` // zero value allows GoIM chat recipients to download again
 	// DisableAutoUpdateCheck preserves the zero value as the desired default:
 	// existing profiles keep checking for updates unless the user opts out.
 	DisableAutoUpdateCheck bool
@@ -826,6 +835,7 @@ const (
 	CancelPrintJob       CommandKind = "cancel_print_job"
 	CancelTransfer       CommandKind = "cancel_transfer"
 	RetryTransfer        CommandKind = "retry_transfer"
+	StopFileDownload     CommandKind = "stop_file_download"
 	CreateGroup          CommandKind = "create_group"
 	InviteMembers        CommandKind = "invite_members"
 	AcceptInvite         CommandKind = "accept_invite"

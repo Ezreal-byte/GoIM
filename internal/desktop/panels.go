@@ -1005,6 +1005,11 @@ func panelBuildTransfer(state domain.State, transfer domain.Transfer, file domai
 		}
 	case "completed":
 		entry.open, entry.reveal = entry.path != "", entry.path != ""
+		entry.retry = transfer.CanRedownload(file)
+		entry.cancel = transfer.RedownloadPending
+		if transfer.RedownloadPending {
+			entry.status = i18n.T("正在请求重新下载")
+		}
 	}
 	return entry
 }
@@ -1480,6 +1485,8 @@ func (pending *panelPendingSetting) matches(settings domain.Settings) bool {
 			return settings.DisableAutoDiscovery == pending.boolean
 		case "auto_receive_videos":
 			return !settings.ManualVideoReceive == pending.boolean
+		case "allow_file_redownload":
+			return !settings.DisableFileRedownload == pending.boolean
 		case "share_download_stats":
 			return settings.ShareDownloadStats == pending.boolean
 		case "auto_accept_images":
