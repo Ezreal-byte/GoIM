@@ -155,6 +155,41 @@ jobs:
       - name: Run the race detector
         run: go test -race ./internal/core ./internal/desktop ./internal/ipmsg ./internal/neiwangtong ./internal/localsend -count=1 -timeout=300s
 
+  linux-native-video:
+    name: Linux native video on ${{ matrix.runner }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    env:
+      VIVA_REQUIRE_GSTREAMER: '1'
+      VIVA_LINUX_VIDEO_NATIVE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: go.sum
+      - name: Install native video and isolated display dependencies
+        run: |
+          if [[ "$RUNNER_ARCH" == X64 && -f /etc/apt/apt-mirrors.txt ]]; then
+            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
+          apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y xvfb libx11-6 libx11-xcb1 libxcb1 libxcb-shape0 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 fonts-dejavu-core libvulkan1 mesa-vulkan-drivers libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+      - name: Verify the pinned engine and paused native view
+        run: |
+          go test -race github.com/vivaui/viva/internal/media -run '^TestGStreamer' -count=1 -timeout=90s -v
+          go test github.com/vivaui/viva/ui/video -run '^TestPausedViewDoesNotRebindWakeAndFollowsItsPage$' -count=10 -timeout=30s
+          for attempt in 1 2 3; do
+            xvfb-run -a go test github.com/vivaui/viva/ui/video -run '^TestLinuxNativeVideoView$' -count=1 -timeout=30s -v
+          done
+
   macos-typography:
     name: macOS desktop build and typography
     needs: changes
