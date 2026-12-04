@@ -42,6 +42,16 @@ func TestWindowsStockNativePresencePreference(t *testing.T) {
 	defer native.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
+	legacy, err := ipmsg.Start(ipmsg.Config{Host: "goim-presence-qa", User: name, Name: name,
+		BindIP: bind, Port: 2425, DisableBroadcast: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer legacy.Close()
+	compat, err := legacy.Probe(ctx, netip.AddrPortFrom(remote, 2425))
+	if err != nil || !compat.Neiwangtong {
+		t.Fatalf("initial stock legacy discovery: peer=%+v err=%v", compat, err)
+	}
 	peer, err := native.ProbePeer(ctx, netip.AddrPortFrom(remote, 9011), 9012, 9013)
 	if err != nil {
 		t.Fatal(err)
@@ -49,16 +59,10 @@ func TestWindowsStockNativePresencePreference(t *testing.T) {
 	if peer.GoIM || peer.Version != "3.4.3055" {
 		t.Fatalf("unexpected stock peer: %+v", peer)
 	}
-	legacy, err := ipmsg.Start(ipmsg.Config{Host: "goim-presence-qa", User: name, Name: name,
-		BindIP: bind, Port: 19025, DisableBroadcast: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer legacy.Close()
 	legacy.SetNativePeers([]netip.Addr{remote})
-	compat, err := legacy.Probe(ctx, netip.AddrPortFrom(remote, 2425))
+	compat, err = legacy.Probe(ctx, netip.AddrPortFrom(remote, 2425))
 	if !errors.Is(err, ipmsg.ErrNativePreferred) || !compat.Neiwangtong {
-		t.Fatalf("stock GETINFO must identify its legacy wire without another login: peer=%+v err=%v", compat, err)
+		t.Fatalf("stock legacy login must stay retired after the native handshake: peer=%+v err=%v", compat, err)
 	}
 	if err := native.SendTextWithID(peer.ID, 201, "Native presence preference QA"); err != nil {
 		t.Fatal(err)
@@ -71,5 +75,5 @@ func TestWindowsStockNativePresencePreference(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("stock did not acknowledge the native message:", ctx.Err())
 	}
-	t.Log("Official 3.4.3055 completed native handshake, answered non-login discovery as Neiwangtong, and retained the native message route")
+	t.Log("Official 3.4.3055 completed legacy discovery and native handshake; the legacy login was withdrawn, a repeated legacy probe was suppressed, and the native message was acknowledged")
 }

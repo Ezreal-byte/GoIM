@@ -67,6 +67,9 @@ func TestNativeHandshakeWithdrawsOnlyNeiwangtongPresence(t *testing.T) {
 	if p := readPresencePacket(t, native); p.baseCommand() != commandExit {
 		t.Fatalf("native alias was not withdrawn: %+v", p)
 	}
+	if _, err := s.Probe(t.Context(), native.LocalAddr().(*net.UDPAddr).AddrPort()); !errors.Is(err, ErrNativePreferred) {
+		t.Fatalf("known native endpoint was probed again: %v", err)
+	}
 	for _, command := range []uint32{commandEntry, commandAbsence} {
 		p, err := parsePacket(s.discoveryPacket(s.profile.Load(), command))
 		if err != nil || p.Command != commandGetInfo || p.Extra != "" {

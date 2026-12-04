@@ -619,6 +619,17 @@ func (s *Service) Probe(ctx context.Context, address netip.AddrPort) (Peer, erro
 		return Peer{}, errors.New("IPMSG requires a unicast IPv4 address")
 	}
 	address = netip.AddrPortFrom(ip, address.Port())
+	s.mu.Lock()
+	if s.nativePeers[ip] {
+		for _, state := range s.peers {
+			if state.peer.Online && state.peer.Neiwangtong && state.addr.Port == int(address.Port()) && state.addr.IP.Equal(ip.AsSlice()) {
+				peer := state.peer
+				s.mu.Unlock()
+				return peer, ErrNativePreferred
+			}
+		}
+	}
+	s.mu.Unlock()
 	profile := s.profile.Load()
 	if profile.hidden {
 		return Peer{}, errors.New("IPMSG discovery is unavailable while invisible")
