@@ -245,6 +245,7 @@ func (n *Node) receiveNeiwangtongPeer(peer neiwangtong.Peer) {
 		Details:   domain.ProfileDetails{Gender: peer.Gender, Company: peer.Company, Department: peer.Department, Phone: peer.Phone, Mobile: peer.Mobile, Email: peer.Email},
 		Transport: transportNWT, ClientType: domain.ClientNeiwangtong,
 	})
+	n.syncLegacyNativePeers()
 }
 
 func (n *Node) receiveNeiwangtongFile(peerID string, offer neiwangtong.XMLSendFile) {

@@ -309,6 +309,7 @@ func (n *Node) applyIPMSG(cfg domain.CompatibilityConfig) error {
 	if old != nil {
 		old.Close()
 	}
+	n.syncLegacyNativePeers()
 	if service != nil {
 		service.SetBroadcastEnabled(broadcast)
 	}
@@ -381,6 +382,7 @@ func (n *Node) applyNeiwangtong(cfg domain.CompatibilityConfig) error {
 	if old != nil {
 		old.Close()
 	}
+	n.syncLegacyNativePeers()
 	if service != nil {
 		service.SetBroadcastEnabled(broadcast)
 	}
