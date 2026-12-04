@@ -195,7 +195,7 @@ func (n *Node) sendFileWithLink(convID, path string, shared bool, target string,
 	})
 	return errors.Join(err, denied)
 }
-func (n *Node) reofferFile(previous domain.Transfer, reuseID string) error {
+func (n *Node) reofferFile(previous domain.Transfer, reuseID string, remoteRequest bool) error {
 	var denied error
 	err := n.durable(func(p *persisted) []pending {
 		i := transferIndex(&p.State, previous.ID)
@@ -204,6 +204,10 @@ func (n *Node) reofferFile(previous domain.Transfer, reuseID string) error {
 			return nil
 		}
 		t := p.State.Transfers[i]
+		if remoteRequest && (t.Revoked || t.Status == "completed" && !t.FromShare && p.State.Settings.DisableFileRedownload) {
+			denied = errors.New("发送方已停止提供文件下载")
+			return nil
+		}
 		if t.Direction != "send" || t.PeerID != previous.PeerID || t.FileID != previous.FileID {
 			denied = errors.New("无效的重新接收请求")
 			return nil
@@ -228,7 +232,11 @@ func (n *Node) reofferFile(previous domain.Transfer, reuseID string) error {
 		if reuseID != "" && (t.Revoked || t.Status != "failed" && t.Status != "waiting") {
 			return nil
 		}
-		return []pending{appendFileOffer(&p.State, t.PeerID, t.ConversationID, f, reuseID, t.FromShare)}
+		offer := appendFileOffer(&p.State, t.PeerID, t.ConversationID, f, reuseID, t.FromShare)
+		if remoteRequest {
+			offer.Envelope.RetryOf = t.ID
+		}
+		return []pending{offer}
 	})
 	return errors.Join(err, denied)
 }
@@ -347,8 +355,25 @@ func (n *Node) receiveOffer(peer string, e envelope) error {
 		if !strings.HasPrefix(f.ConversationID, "group:") {
 			ensureDirect(s, s.Peer(peer))
 		}
+		if e.RetryOf != "" && transferIndex(s, e.TransferID) < 0 {
+			if i := transferIndex(s, e.RetryOf); i >= 0 {
+				original := s.Transfers[i]
+				if original.PeerID == peer && original.FileID == f.ID && !original.RedownloadPending && original.Status != "retry_requested" {
+					// A cancelled request must not turn into a new download when
+					// its authorized reply arrives late. Duplicate live offers
+					// are handled normally by their existing transfer identity.
+					suppressed = true
+					p.TransferTombstones[peer+":"+e.TransferID] = "cancelled"
+					return []pending{{PeerID: peer, Envelope: envelope{Type: "file_status", TransferID: e.TransferID, Status: "cancelled"}}}
+				}
+			}
+		}
 		for i := range s.Transfers {
 			v := &s.Transfers[i]
+			if v.FileID == f.ID && v.PeerID == peer && v.Direction == "receive" && v.RedownloadPending {
+				v.RedownloadPending = false
+				requested = true
+			}
 			if v.FileID == f.ID && v.PeerID == peer && v.Direction == "receive" && v.Status == "retry_requested" {
 				v.Status = "cancelled"
 				v.Error = "已重新发起接收"
@@ -765,6 +790,10 @@ func (n *Node) serveFile(conn *tls.Conn, e envelope, peer string) {
 	t := s.Transfers[i]
 	f := s.File(e.File.ID)
 	if t.Direction != "send" || t.PeerID != peer || t.FileID != f.ID || f.SenderID != s.Self.ID || e.Offset < 0 || e.Offset > f.Size || t.Status == "cancelled" || t.Status == "rejected" || t.Revoked || t.FromShare && (!f.Shared || f.ShareProtected) {
+		return
+	}
+	if t.Status == "completed" && !t.FromShare && s.Settings.DisableFileRedownload {
+		_ = writeFrame(conn, envelope{Type: "file_error", Status: "发送方已关闭文件重复下载"})
 		return
 	}
 	if strings.HasPrefix(t.ConversationID, "group:") {

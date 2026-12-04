@@ -369,6 +369,7 @@ type appIDs struct {
 	fileSave        gfx.ID
 	fileRefresh     gfx.ID
 	fileBatchCancel gfx.ID
+	fileStop        gfx.ID
 
 	confirmScope   gfx.ID
 	confirmDismiss gfx.ID
@@ -569,6 +570,7 @@ type UI struct {
 	directByPeer     map[string]string
 	groupNicknames   map[string]string
 	transfersFor     map[string][]domain.Transfer
+	fileSummaries    map[string]string
 	fileLocalPath    map[string]string
 	fileAvailable    map[string]bool
 	mediaFiles       map[string]mediaFileRequest
@@ -1423,6 +1425,7 @@ func (u *UI) initIDs() {
 	u.ids.fileSave = u.tree.ID(u.ids.dialog, "file-save")
 	u.ids.fileRefresh = u.tree.ID(u.ids.dialog, "file-refresh")
 	u.ids.fileBatchCancel = u.tree.ID(u.ids.dialog, "file-batch-cancel")
+	u.ids.fileStop = u.tree.ID(u.ids.dialog, "file-stop-downloads")
 
 	u.ids.confirmScope = u.tree.ID(u.ids.dialog, "confirm-scope")
 	u.ids.confirmDismiss = u.tree.ID(u.ids.dialog, "confirm-dismiss")
@@ -2452,8 +2455,10 @@ func (u *UI) rebuildPresentation(oldError string) {
 			u.transfersFor[transfer.FileID] = append(u.transfersFor[transfer.FileID], transfer)
 		}
 	}
+	u.fileSummaries = make(map[string]string, len(u.transfersFor))
 	for fileID := range u.transfersFor {
 		transfers := u.transfersFor[fileID]
+		u.fileSummaries[fileID] = summarizeFileTransfers(transfers)
 		sort.SliceStable(transfers, func(i, j int) bool {
 			left := u.state.Peer(transfers[i].PeerID).Name
 			right := u.state.Peer(transfers[j].PeerID).Name

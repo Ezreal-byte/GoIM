@@ -623,6 +623,11 @@ func (u *UI) drawFileMessage(f ui.C, conversation domain.Conversation, message d
 								break
 							}
 						}
+						if t := u.redownloadCandidate(file); t.ID != "" {
+							if namedButton(f, u.fileRetryIDs[t.ID], i18n.T("重新下载")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().Clicked() {
+								u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: t.ID})
+							}
+						}
 					}
 				})
 			u.messageContextPointer(f.Canvas(), u.fileButtonIDs[file.ID], message)
@@ -1389,6 +1394,9 @@ func transferNeedsAttention(transfer domain.Transfer) bool {
 	if transfer.Revoked {
 		return false
 	}
+	if transfer.RedownloadPending {
+		return true
+	}
 	switch transfer.Status {
 	case "transferring", "verifying", "offered", "waiting", "retry_requested":
 		return true
@@ -1404,6 +1412,9 @@ func transferRateLabel(t domain.Transfer) string {
 }
 
 func (u *UI) transferProgressLabel(transfer domain.Transfer) string {
+	if transfer.RedownloadPending {
+		return transferPeerLabel(u, transfer) + " · " + i18n.T("正在请求重新下载")
+	}
 	fraction := transferFraction(transfer)
 	label := intString(int(fraction*100)) + "%"
 	if rate := transferRateLabel(transfer); rate != "" {
@@ -1429,12 +1440,21 @@ func (u *UI) transferProgressLabel(transfer domain.Transfer) string {
 }
 
 func (u *UI) transferSummary(file domain.File) string {
-	transfers := u.transfersFor[file.ID]
+	return u.fileSummaries[file.ID]
+}
+
+func summarizeFileTransfers(transfers []domain.Transfer) string {
 	if len(transfers) == 0 {
 		return i18n.T("文件邀请 · 等待状态同步")
 	}
 	received, transferring, waiting, failed := 0, 0, 0, 0
+	latest := make(map[string]domain.Transfer, len(transfers))
 	for _, transfer := range transfers {
+		if old, ok := latest[transfer.PeerID]; !ok || !old.UpdatedAt.After(transfer.UpdatedAt) {
+			latest[transfer.PeerID] = transfer
+		}
+	}
+	for _, transfer := range latest {
 		switch transfer.Status {
 		case "completed":
 			received++

@@ -963,6 +963,10 @@ func (u *UI) drawTransferRowActions(f ui.C, transfer domain.Transfer) {
 		return
 	}
 	switch {
+	case transfer.CanRedownload(u.state.File(transfer.FileID)):
+		if namedButton(f, u.fileRetryIDs[transfer.ID], i18n.T("重新下载")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().Clicked() {
+			u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: transfer.ID})
+		}
 	case transfer.Direction == "receive" && (transfer.Status == "offered" || transfer.Status == "waiting"):
 		if namedButton(f, u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Height(u.textExtent(40, 18)).FontSize(textSize(f, 14)).Clicked() {
 			u.submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: transfer.ID})
@@ -998,7 +1002,7 @@ func (u *UI) drawTransferRowActions(f ui.C, transfer domain.Transfer) {
 func (u *UI) drawFileActions(f ui.C, file domain.File) {
 	localPath := u.fileLocalPath[file.ID]
 	localAvailable := u.fileAvailable[file.ID]
-	ui.Row(f).MinHeight(u.textExtent(36, 16)).Gap(8).Items(ui.Center).Children(func() {
+	ui.Flow(f).MinHeight(u.textExtent(36, 16)).Gap(8).Items(ui.Center).Children(func() {
 		if localPath != "" && localAvailable {
 			if namedButton(f, u.ids.fileOpen, i18n.T("打开文件")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).
 				Disabled(u.panels.localActionPending(localPath, false)).Clicked() {
@@ -1013,6 +1017,16 @@ func (u *UI) drawFileActions(f ui.C, file domain.File) {
 			label := i18n.T("取消全部（") + intString(cancellable) + "）…"
 			if namedButton(f, u.ids.fileBatchCancel, label).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().Clicked() {
 				u.requestBatchCancel(file)
+			}
+		}
+		if file.SenderID == u.state.Self.ID && !file.Shared && !file.Folder && !file.InlineImage {
+			for _, t := range u.transfersFor[file.ID] {
+				if t.Direction == "send" && t.LegacyTransport == "" && !t.Revoked && t.PrintJobID == "" {
+					if namedButton(f, u.ids.fileStop, i18n.T("停止提供下载")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().Clicked() {
+						u.submit(domain.Command{Kind: domain.StopFileDownload, FileID: file.ID})
+					}
+					break
+				}
 			}
 		}
 	})
@@ -1143,6 +1157,9 @@ func transferStatusText(transfer domain.Transfer) string {
 	if transfer.Revoked {
 		return i18n.T("发送方已撤回")
 	}
+	if transfer.RedownloadPending {
+		return i18n.T("正在请求重新下载")
+	}
 	switch transfer.Status {
 	case "offered":
 		return i18n.T("等待接收")
@@ -1168,6 +1185,19 @@ func transferStatusText(transfer domain.Transfer) string {
 	default:
 		return transfer.Status
 	}
+}
+
+func (u *UI) redownloadCandidate(file domain.File) domain.Transfer {
+	var candidate domain.Transfer
+	for _, t := range u.transfersFor[file.ID] {
+		if t.RedownloadPending || t.Direction == "receive" && !panelTransferIsFinished(t.Status) {
+			return domain.Transfer{}
+		}
+		if t.CanRedownload(file) {
+			candidate = t
+		}
+	}
+	return candidate
 }
 
 func fileTypeSuffix(file domain.File) string {

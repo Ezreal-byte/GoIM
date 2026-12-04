@@ -25,6 +25,17 @@ func (n *Node) receiveFileStatus(peer string, e envelope) error {
 			return nil
 		}
 		t := &p.State.Transfers[i]
+		if t.PeerID == peer && t.Direction == "receive" && t.Status == "completed" {
+			if e.Revoked {
+				t.Revoked, t.RedownloadPending = true, false
+			} else if t.RedownloadPending && (e.Status == "cancelled" || e.Status == "rejected" || e.Status == "failed") {
+				t.RedownloadPending = false
+				if len(e.Error) <= 2048 {
+					p.State.Error = e.Error
+				}
+			}
+			return nil
+		}
 		if t.ShareProject != "" || t.PeerID != peer || terminalTransfer(t.Status) {
 			return nil
 		}
@@ -40,6 +51,9 @@ func (n *Node) receiveFileStatus(peer string, e envelope) error {
 		case "cancelled", "rejected":
 			if receiveAlreadyPublished(p, t.ID) {
 				return nil
+			}
+			if e.Revoked {
+				t.Revoked = true
 			}
 			p.TransferTombstones[peer+":"+e.TransferID] = e.Status
 			if cancel := n.transfers[t.ID]; cancel != nil {
@@ -74,6 +88,9 @@ func (n *Node) receiveFileStatus(peer string, e envelope) error {
 	})
 }
 func (n *Node) retryTransfer(t domain.Transfer) error {
+	if t.Status == "completed" {
+		return n.redownloadFile(t)
+	}
 	if t.ShareRequest {
 		if t.Status != "cancelled" && t.Status != "rejected" && t.Status != "failed" {
 			return nil
@@ -99,9 +116,6 @@ func (n *Node) retryTransfer(t domain.Transfer) error {
 	n.mu.Unlock()
 	if recalled {
 		return errors.New("文件消息已撤回")
-	}
-	if t.Status == "completed" {
-		return nil
 	}
 	s := n.snapshot(false)
 	if t.Direction == "receive" {
@@ -141,7 +155,7 @@ func (n *Node) retryTransfer(t domain.Transfer) error {
 		(t.Status == "failed" || t.Status == "waiting") && t.RemotePacket != "" && t.RemoteFile != "" {
 		transferID = t.ID
 	}
-	return n.reofferFile(t, transferID)
+	return n.reofferFile(t, transferID, false)
 }
 func (n *Node) receiveFileRetry(peer string, e envelope) error {
 	s := n.snapshot(false)
@@ -155,6 +169,9 @@ func (n *Node) receiveFileRetry(peer string, e envelope) error {
 	}
 	if t.Revoked {
 		return n.denyFileRetry(peer, e.TransferID, "发送方已取消，请等待重新发送")
+	}
+	if t.Status == "completed" && !t.FromShare && s.Settings.DisableFileRedownload {
+		return n.denyFileRetry(peer, e.TransferID, "发送方已关闭文件重复下载")
 	}
 	if t.Status == "transferring" {
 		return nil
@@ -176,7 +193,10 @@ func (n *Node) receiveFileRetry(peer string, e envelope) error {
 			return n.denyFileRetry(peer, e.TransferID, "群文件权限已失效")
 		}
 	}
-	return n.reofferFile(t, "")
+	if err := n.reofferFile(t, "", true); err != nil {
+		return n.denyFileRetry(peer, e.TransferID, err.Error())
+	}
+	return nil
 }
 func (n *Node) denyFileRetry(peer, id, reason string) error {
 	return n.durable(func(*persisted) []pending {

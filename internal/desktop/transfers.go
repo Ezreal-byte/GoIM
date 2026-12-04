@@ -360,7 +360,11 @@ func (p *Panels) drawTransferActions(f ui.C, theme ui.Theme, columns panelTableC
 		if entry.accept && namedButton(f, entry.ids.accept, i18n.T("接收")).Small().Clicked() {
 			submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: entry.transfer.ID})
 		}
-		if entry.retry && namedButton(f, entry.ids.retry, i18n.T("重试")).Small().Outline().Clicked() {
+		retryLabel := i18n.T("重试")
+		if entry.transfer.Status == "completed" {
+			retryLabel = i18n.T("重新下载")
+		}
+		if entry.retry && namedButton(f, entry.ids.retry, retryLabel).Small().Outline().Clicked() {
 			submit(domain.Command{Kind: domain.RetryTransfer, TransferID: entry.transfer.ID})
 		}
 		if entry.open {

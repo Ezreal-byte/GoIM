@@ -247,6 +247,7 @@ func applyMessageRecall(p *persisted, m domain.Message) []string {
 				continue
 			}
 			t.Revoked = true
+			t.RedownloadPending = false
 			if t.Status == "completed" {
 				continue
 			}

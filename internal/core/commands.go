@@ -123,6 +123,8 @@ func (n *Node) execute(c domain.Command) error {
 			path = c.Paths[0]
 		}
 		n.startReceive(c.TransferID, path)
+	case domain.StopFileDownload:
+		return n.stopFileDownload(c.FileID)
 	case domain.RetryTransfer:
 		if strings.HasPrefix(c.TransferID, "ls-") {
 			return n.executeLocalSend(c)
@@ -176,6 +178,15 @@ func (n *Node) execute(c domain.Command) error {
 			}
 			v := &p.State.Transfers[i]
 			t = *v
+			if v.RedownloadPending {
+				v.RedownloadPending = false
+				for id, delivery := range p.Outbox {
+					if delivery.PeerID == v.PeerID && delivery.Envelope.Type == "file_retry" && delivery.Envelope.TransferID == v.ID {
+						delete(p.Outbox, id)
+					}
+				}
+				return nil
+			}
 			if terminalTransfer(v.Status) || receiveAlreadyPublished(p, v.ID) {
 				return nil
 			}
@@ -608,6 +619,8 @@ func (n *Node) setting(c domain.Command) error {
 		settings.DNSDiscovery = cfg
 	case "auto_receive_videos":
 		settings.ManualVideoReceive = !c.Bool
+	case "allow_file_redownload":
+		settings.DisableFileRedownload = !c.Bool
 	case "share_download_stats":
 		settings.ShareDownloadStats = c.Bool
 	case "auto_accept_images":

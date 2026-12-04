@@ -52,6 +52,7 @@ var searchableSettings = []settingSearchItem{
 	{panelSettingsNetwork, "发现状态", "高级网络设置 跨网段发现 DNS status"},
 	{panelSettingsTransfers, "默认保存位置", "文件接收 下载目录 download folder"},
 	{panelSettingsTransfers, "同名文件", "重命名 duplicate rename"},
+	{panelSettingsTransfers, "允许接收方重复下载", "聊天文件 再次下载 download again repeat"},
 	{panelSettingsTransfers, "网页上传需要确认", "网页接收 临时免确认 web upload approval"},
 	{panelSettingsTransfers, "自动接收聊天图片", "图片下载 image photo"},
 	{panelSettingsTransfers, "自动接收聊天视频", "视频下载 video"},

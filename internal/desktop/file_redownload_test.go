@@ -1,0 +1,121 @@
+package desktop
+
+import (
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
+
+	"goim/internal/domain"
+)
+
+func redownloadUIState(dir, transport string) domain.State {
+	now := time.Now()
+	settings := domain.DefaultSettings(dir)
+	settings.LastSection = "messages"
+	return domain.State{
+		Self:     domain.Peer{ID: "self", Name: "我", Online: true},
+		Peers:    []domain.Peer{{ID: "sender", Name: "Alice", Online: true, Transport: transport}},
+		Settings: settings, Revision: 1,
+		Conversations: []domain.Conversation{{ID: "chat", Kind: "direct", PeerID: "sender", Title: "Alice", UpdatedAt: now}},
+		Messages:      []domain.Message{{ID: "file", ConversationID: "chat", SenderID: "sender", Kind: "file", FileID: "file", Text: "项目.txt", CreatedAt: now}},
+		Files:         []domain.File{{ID: "file", Name: "项目.txt", Size: 32, SenderID: "sender", ConversationID: "chat", CreatedAt: now}},
+		Transfers: []domain.Transfer{{ID: "received", FileID: "file", ConversationID: "chat", PeerID: "sender", Direction: "receive",
+			Status: "completed", Name: "项目.txt", Size: 32, Done: 32, Path: filepath.Join(dir, "deleted.txt"), LegacyTransport: transport, UpdatedAt: now}},
+	}
+}
+
+func TestCompletedChatFileHasRedownloadActionOnlyForGoIM(t *testing.T) {
+	for _, transport := range []string{"", domain.TransportNeiwangtong, domain.TransportIPMSG, domain.TransportLocalSend} {
+		t.Run("transport="+transport, func(t *testing.T) {
+			state := redownloadUIState(t.TempDir(), transport)
+			h := newShellTestHarness(t, state)
+			h.settle()
+			_, shown := h.findHitLabel("重新下载")
+			if shown != (transport == "") {
+				t.Fatalf("redownload action for %q: %v", transport, shown)
+			}
+			if shown {
+				h.clickLabel("重新下载")
+				commands := h.backend.commandLog()
+				if len(commands) == 0 || commands[len(commands)-1].Kind != domain.RetryTransfer || commands[len(commands)-1].TransferID != "received" {
+					t.Fatalf("wrong repeat-download command: %+v", commands)
+				}
+				state.Transfers[0].RedownloadPending = true
+				state.Revision++
+				h.publish(state)
+				if _, shown := h.findHitLabel("重新下载"); shown || !h.hasText("接收自 Alice · 正在请求重新下载") {
+					t.Fatal("pending download did not replace the repeat action")
+				}
+			}
+			requireShellLayout(t, h.snapshot())
+		})
+	}
+}
+
+func TestChatFileSenderCanStopProvidingDownloads(t *testing.T) {
+	state := redownloadUIState(t.TempDir(), "")
+	state.Files[0].SenderID, state.Messages[0].SenderID, state.Transfers[0].Direction = "self", "self", "send"
+	h := newShellTestHarness(t, state)
+	h.settle()
+	h.clickID(h.ui.fileButtonIDs["file"])
+	h.clickLabel("停止提供下载")
+	commands := h.backend.commandLog()
+	if len(commands) == 0 || commands[len(commands)-1].Kind != domain.StopFileDownload || commands[len(commands)-1].FileID != "file" {
+		t.Fatalf("wrong stop-download command: %+v", commands)
+	}
+	requireShellLayout(t, h.snapshot())
+}
+
+func TestChatFileRedownloadSettingAndTransferAction(t *testing.T) {
+	state := redownloadUIState(t.TempDir(), "")
+	h := panelTestNewHarness(t, panelModuleSettings, state)
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsTransfers)))
+	h.clickLabelRole("允许接收方重复下载", gfx.RoleSwitch)
+	command := h.requireLastCommand()
+	if command.Kind != domain.SetSetting || command.Setting != "allow_file_redownload" || command.Bool {
+		t.Fatalf("wrong repeat-download setting: %+v", command)
+	}
+	h.requireLayout()
+	h.showModule(panelModuleTransfers)
+	h.clickLabelRole(h.panels.transferLabels[panelTransferFinished], gfx.RoleTab)
+	h.clickLabelRole("重新下载", gfx.RoleButton)
+	command = h.requireLastCommand()
+	if command.Kind != domain.RetryTransfer || command.TransferID != "received" {
+		t.Fatalf("wrong completed-transfer action: %+v", command)
+	}
+}
+
+func TestRepeatDownloadsCountEachRecipientOnce(t *testing.T) {
+	state := redownloadUIState(t.TempDir(), "")
+	second := state.Transfers[0]
+	second.ID = "received-again"
+	state.Transfers = append(state.Transfers, second)
+	h := newShellTestHarness(t, state)
+	h.settle()
+	if !h.hasText("1 人已接收") || h.hasText("2 人已接收") {
+		t.Fatal("repeat download was counted as another person")
+	}
+}
+
+func BenchmarkChatFileRedownloadPaint(b *testing.B) {
+	shell := New(newShellTestBackend(redownloadUIState(b.TempDir(), "")))
+	defer shell.Close()
+	config := shell.Config()
+	config.Width, config.Height = 1440, 960
+	driver, err := app.NewDriver(config, nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer driver.Close()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		shell.invalidator.Invalidate()
+		if err := driver.Pump(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
