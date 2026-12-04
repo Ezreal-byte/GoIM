@@ -44,7 +44,15 @@ jobs:
             echo "::error::Viva pin $version does not match fork main ($fork_main). Update go.mod and go.sum before tagging the release."
             exit 1
           fi
-          echo "Viva fork main $fork_main verified against $version"
+          upstream_main=$(git ls-remote --exit-code https://github.com/vivaui/viva.git refs/heads/main | cut -f1)
+          viva_git=$(mktemp -d)
+          git -C "$viva_git" init --bare --quiet
+          git -C "$viva_git" fetch --quiet --no-tags --filter=blob:none https://github.com/Ezreal-byte/viva.git "$fork_main"
+          if ! git -C "$viva_git" merge-base --is-ancestor "$upstream_main" "$fork_main"; then
+            echo "::error::Viva upstream main ($upstream_main) is not included in the pinned fork ($fork_main). Sync the fork and refresh the pin before building."
+            exit 1
+          fi
+          echo "Viva fork main $fork_main includes latest upstream $upstream_main and matches $version"
   verify-helper:
     name: Verify pinned remote desktop component
     runs-on: ubuntu-24.04
