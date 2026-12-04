@@ -92,7 +92,7 @@ func (s *Service) handleInfo(message packet, from *net.UDPAddr) {
 	s.mu.Lock()
 	known := s.peers[peer.ID]
 	probing := len(s.probes[address]) != 0
-	online := known != nil && known.peer.Online && known.addr.AddrPort() == address
+	online := known != nil && known.peer.Online && known.addr.Port == from.Port && known.addr.IP.Equal(from.IP)
 	s.mu.Unlock()
 	if probing || !online && s.broadcast.Load() {
 		_, _ = s.udp.WriteToUDPAddrPort(s.presencePacket(profile, commandEntry), address)

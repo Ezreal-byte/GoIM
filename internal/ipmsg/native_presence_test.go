@@ -90,6 +90,11 @@ func TestNativeHandshakeWithdrawsOnlyNeiwangtongPresence(t *testing.T) {
 	if p := readPresencePacket(t, native); p.baseCommand() != commandExit {
 		t.Fatalf("native peer reconnected over IPMSG: %+v", p)
 	}
+	// A reply to an older broadcast may arrive after the native handshake.
+	s.handleDatagram([]byte("1@shiyeline:2:native:host:3:Nickname"), native.LocalAddr().(*net.UDPAddr))
+	if p := readPresencePacket(t, native); p.baseCommand() != commandExit {
+		t.Fatalf("late discovery reply recreated the native alias: %+v", p)
+	}
 	if err := s.SendText(peerID("host", "classic"), "coexist"); err != nil {
 		t.Fatal(err)
 	}

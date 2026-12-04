@@ -490,7 +490,8 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 	}
 	// Keep discovery requests flag-free for classic peers. Advertise file
 	// support in the reply, including when a peer first answers our discovery.
-	if base == commandEntry || base == commandAnswer && (!wasOnline || probing) && s.FilesAvailable() {
+	nativePresence := presence && peer.Neiwangtong && s.prefersNative(address.Addr())
+	if nativePresence || base == commandEntry || base == commandAnswer && (!wasOnline || probing) && s.FilesAvailable() {
 		s.answer(s.peer(id))
 	}
 	if presence {
