@@ -496,7 +496,7 @@ type Settings struct {
 	Sound                  bool
 	// DisableTaskbarFlash preserves the zero value as the desired default:
 	// taskbar flashing is enabled unless the user opts out.
-	DisableTaskbarFlash       bool   `json:",omitempty"`
+	DisableTaskbarFlash          bool   `json:",omitempty"`
 	VoiceMicrophone              string `json:",omitempty"` // empty selects the system default
 	VoiceSpeaker                 string `json:",omitempty"` // empty selects the system default
 	VoiceMicrophoneVolume        int
@@ -504,17 +504,17 @@ type Settings struct {
 	VoiceAudioDefaultsVersion    int  `json:",omitempty"`
 	DisableVoiceEchoCancellation bool `json:",omitempty"` // zero value enables acoustic echo cancellation
 	DisableVoiceNoiseSuppression bool `json:",omitempty"` // zero value enables noise suppression
-	DownloadDir               string
-	DuplicatePolicy           string
-	ShareDownloadStats        bool `json:",omitempty"`
-	AutoAccept                bool
-	Network                   string
-	PendingNetwork            string
-	HideTitleGitHub           bool `json:",omitempty"`
-	CloseToTray               bool
-	KeepWindowOnScreenshot    bool `json:",omitempty"`
-	SendKey                   string
-	Shortcuts                 []Shortcut
+	DownloadDir                  string
+	DuplicatePolicy              string
+	ShareDownloadStats           bool `json:",omitempty"`
+	AutoAccept                   bool
+	Network                      string
+	PendingNetwork               string
+	HideTitleGitHub              bool `json:",omitempty"`
+	CloseToTray                  bool
+	KeepWindowOnScreenshot       bool `json:",omitempty"`
+	SendKey                      string
+	Shortcuts                    []Shortcut
 }
 
 // VoiceCallStatus is the lifecycle state of the one direct voice call this

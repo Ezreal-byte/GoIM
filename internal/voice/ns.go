@@ -6,10 +6,10 @@ const (
 	nsWindowSize  = FrameSamples // 320 samples = 20 ms at 16 kHz (50% overlap with 160-sample hop)
 	nsMinWindow   = 80           // 80 hops = 0.8 s minimum-statistics tracking window
 	nsNoiseFloor  = 1e-10
-	nsAlphaDD     = 0.98   // Ephraim-Malah decision-directed a priori SNR smoothing
-	nsXiMin       = 0.003  // ~ -25 dB minimum a priori SNR
-	nsGainFloorNS = 0.10   // -20 dB noise suppression floor (natural, avoids dead-air pumping)
-	nsGainFloorEC = 0.025  // -32 dB floor when suppressing single-talk residual echo
+	nsAlphaDD     = 0.98  // Ephraim-Malah decision-directed a priori SNR smoothing
+	nsXiMin       = 0.003 // ~ -25 dB minimum a priori SNR
+	nsGainFloorNS = 0.10  // -20 dB noise suppression floor (natural, avoids dead-air pumping)
+	nsGainFloorEC = 0.025 // -32 dB floor when suppressing single-talk residual echo
 )
 
 // spectralEnhancer implements STFT-domain MMSE-LSA (Ephraim-Malah Log-Spectral

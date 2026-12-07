@@ -3,10 +3,10 @@ package voice
 import "math"
 
 const (
-	dspHopSamples = FrameSamples / 2          // 160 samples = 10 ms at 16 kHz
+	dspHopSamples = FrameSamples / 2           // 160 samples = 10 ms at 16 kHz
 	aecOverlap    = dspFFTSize - dspHopSamples // 352 samples overlap-save history
-	aecPartitions = 26                        // 26 * 10 ms = 260 ms echo tail & buffer coverage
-	aecConstrainN = 6                         // partitions time-constrained per 10 ms hop
+	aecPartitions = 26                         // 26 * 10 ms = 260 ms echo tail & buffer coverage
+	aecConstrainN = 6                          // partitions time-constrained per 10 ms hop
 )
 
 // aecFilter implements a two-path (main + shadow) Partitioned Block
