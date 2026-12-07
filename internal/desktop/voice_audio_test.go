@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"math"
+	"math/rand"
 	"sync"
 	"testing"
 	"time"
@@ -148,6 +150,7 @@ func TestVoiceAudioRuntimeCarriesCapturePlaybackAndMutes(t *testing.T) {
 	settings := domain.Settings{
 		VoiceMicrophone: "mic:studio", VoiceSpeaker: "speaker:room",
 		VoiceMicrophoneVolume: 50, VoiceSpeakerVolume: 25,
+		DisableVoiceEchoCancellation: true, DisableVoiceNoiseSuppression: true,
 	}
 	call := domain.VoiceCall{ID: "call-audio", PeerID: "peer", Status: domain.VoiceCallActive}
 	runtime.sync(call, settings)
@@ -489,5 +492,87 @@ func TestVoiceAudioIgnoresObsoleteOpeningFailure(t *testing.T) {
 	backend.mu.Unlock()
 	if count != 0 || runtime.takeNotice() != "" || session.stopped() {
 		t.Fatal("obsolete device opening failure ended the current session")
+	}
+}
+
+func TestVoiceAudioRuntimeCancelsEchoAndAppliesLiveToggle(t *testing.T) {
+	backend := newFakeVoiceAudioBackend()
+	capture := newFakeVoiceCapture()
+	playback := newFakeVoicePlayback()
+	runtime := newVoiceAudioRuntime(backend, backend.Submit, func() {})
+	t.Cleanup(runtime.close)
+	runtime.devices = voiceDevices{
+		openCapture:  func(string) (voiceaudio.Capture, error) { return capture, nil },
+		openPlayback: func(string) (voiceaudio.Playback, error) { return playback, nil },
+	}
+	settings := domain.DefaultSettings("")
+	call := domain.VoiceCall{ID: "call-dsp", PeerID: "peer", Status: domain.VoiceCallActive}
+	runtime.sync(call, settings)
+	session := waitVoiceSession(t, runtime)
+	if opts := session.processor.Options(); !opts.EchoCancellation || !opts.NoiseSuppression {
+		t.Fatalf("default call processing options = %+v, want both enabled", opts)
+	}
+
+	// Simulate 120 frames (2.4 s) of far-end playback returning to the microphone
+	// 2 frames (40 ms) later at 55% amplitude.
+	rng := rand.New(rand.NewSource(99))
+	const totalFrames = 120
+	const delayFrames = 2
+	history := make([][]byte, 0, totalFrames)
+	var micPower, sentPower float64
+
+	for f := range totalFrames {
+		farPCM := make([]byte, domain.VoiceFrameBytes)
+		for i := range domain.VoiceFrameSamples {
+			ts := float64(f*domain.VoiceFrameSamples+i) / float64(domain.VoiceSampleRate)
+			val := (0.28*math.Sin(2*math.Pi*220*ts) + 0.16*math.Sin(2*math.Pi*520*ts) + rng.NormFloat64()*0.12)
+			s := int16(max(-32768, min(32767, int(math.Round(val*32767)))))
+			farPCM[i*2], farPCM[i*2+1] = byte(uint16(s)), byte(uint16(s)>>8)
+		}
+		encodedFar := voiceaudio.EncodePCMU(farPCM)
+		backend.audio <- encodedFar
+		played := receiveVoiceBytes(t, playback.writes, "played far-end frame")
+		history = append(history, played)
+
+		micPCM := make([]byte, domain.VoiceFrameBytes)
+		if f >= delayFrames {
+			src := history[f-delayFrames]
+			for i := 0; i+1 < len(micPCM); i += 2 {
+				s := int16(uint16(src[i]) | uint16(src[i+1])<<8)
+				echoSample := int16(int32(s) * 55 / 100)
+				micPCM[i], micPCM[i+1] = byte(uint16(echoSample)), byte(uint16(echoSample)>>8)
+			}
+		}
+		capture.frames <- micPCM
+		sentEncoded := receiveVoiceBytes(t, backend.sent, "processed capture frame")
+		if f >= 70 {
+			sentDecoded := voiceaudio.DecodePCMU(sentEncoded)
+			for i := 0; i+1 < len(micPCM); i += 2 {
+				ms := float64(int16(uint16(micPCM[i])|uint16(micPCM[i+1])<<8)) / 32768.0
+				ss := float64(int16(uint16(sentDecoded[i])|uint16(sentDecoded[i+1])<<8)) / 32768.0
+				micPower += ms * ms
+				sentPower += ss * ss
+			}
+		}
+	}
+	erleDB := 10 * math.Log10(micPower/(sentPower+1e-12))
+	t.Logf("live voiceAudioRuntime AEC+NS echo attenuation = %.2f dB", erleDB)
+	if erleDB < 14.0 {
+		t.Fatalf("live runtime echo attenuation = %.2f dB, want >= 14.0 dB", erleDB)
+	}
+
+	// Disabling both options mid-call takes effect immediately and returns to pass-through.
+	settings.DisableVoiceEchoCancellation = true
+	settings.DisableVoiceNoiseSuppression = true
+	runtime.sync(call, settings)
+	raw := make([]byte, domain.VoiceFrameBytes)
+	for i := range domain.VoiceFrameSamples {
+		s := int16((i*3571)%24000 - 12000)
+		raw[i*2], raw[i*2+1] = byte(uint16(s)), byte(uint16(s)>>8)
+	}
+	capture.frames <- raw
+	sent := receiveVoiceBytes(t, backend.sent, "pass-through frame after disabling DSP")
+	if want := voiceaudio.EncodePCMU(raw); !bytes.Equal(sent, want) {
+		t.Fatal("disabling AEC/NS mid-call did not immediately restore raw pass-through")
 	}
 }

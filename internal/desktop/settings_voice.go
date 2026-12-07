@@ -80,6 +80,29 @@ func (p *Panels) drawSettingsVoice(f ui.C, theme ui.Theme, state domain.State, s
 			})
 		})
 	})
+	panelSectionGap(f)
+	panelSection(f, i18n.T("音频处理"), i18n.T("在语音和视频通话中自动处理麦克风采集的声音，修改会立即生效。"), func() {
+		echoLabel := i18n.T("回声消除")
+		p.settingsRow(f, theme, echoLabel, i18n.T("抑制扬声器外放回传到麦克风的对方声音，减少通话回音"), func() {
+			p.settingsControl(f, 80, func() {
+				enabled := ui.State[bool](f, "voice-echo-cancellation")
+				*enabled = !settings.DisableVoiceEchoCancellation
+				if ui.Switch(f, enabled, "").Hit(ui.ID(f.Part("voice-echo-cancellation")), echoLabel).Changed() {
+					p.submitBool(submit, state, "voice_echo_cancellation", *enabled)
+				}
+			})
+		})
+		noiseLabel := i18n.T("智能降噪")
+		p.settingsRow(f, theme, noiseLabel, i18n.T("滤除风扇、键盘和环境底噪，让人声更清晰"), func() {
+			p.settingsControl(f, 80, func() {
+				enabled := ui.State[bool](f, "voice-noise-suppression")
+				*enabled = !settings.DisableVoiceNoiseSuppression
+				if ui.Switch(f, enabled, "").Hit(ui.ID(f.Part("voice-noise-suppression")), noiseLabel).Changed() {
+					p.submitBool(submit, state, "voice_noise_suppression", *enabled)
+				}
+			})
+		})
+	})
 	if state.VoiceCall.Live() {
 		ui.Row(f).FillWidth().PadSides(10, 12, 10, 12).Gap(10).Items(ui.Center).
 			Background(panelTint(theme.Primary, 0.06, theme.Background)).

@@ -319,4 +319,21 @@ func TestVoiceCallReportsPeerBusyReasonAndSettingsPersist(t *testing.T) {
 	if settings.VoiceMicrophoneVolume != 35 || settings.VoiceSpeakerVolume != 72 {
 		t.Fatalf("voice volumes were not persisted: %+v", settings)
 	}
+	if settings.DisableVoiceEchoCancellation || settings.DisableVoiceNoiseSuppression {
+		t.Fatalf("voice processing should default to enabled: %+v", settings)
+	}
+	if err := reopened.execute(domain.Command{Kind: domain.SetSetting, Setting: "voice_echo_cancellation", Bool: false}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reopened.execute(domain.Command{Kind: domain.SetSetting, Setting: "voice_noise_suppression", Bool: false}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reopened.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopenedAgain := testNodeAt(t, "呼叫方", directory)
+	settings = reopenedAgain.Snapshot().Settings
+	if !settings.DisableVoiceEchoCancellation || !settings.DisableVoiceNoiseSuppression {
+		t.Fatalf("voice processing toggles were not persisted: %+v", settings)
+	}
 }

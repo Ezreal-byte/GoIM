@@ -497,11 +497,13 @@ type Settings struct {
 	// DisableTaskbarFlash preserves the zero value as the desired default:
 	// taskbar flashing is enabled unless the user opts out.
 	DisableTaskbarFlash       bool   `json:",omitempty"`
-	VoiceMicrophone           string `json:",omitempty"` // empty selects the system default
-	VoiceSpeaker              string `json:",omitempty"` // empty selects the system default
-	VoiceMicrophoneVolume     int
-	VoiceSpeakerVolume        int
-	VoiceAudioDefaultsVersion int `json:",omitempty"`
+	VoiceMicrophone              string `json:",omitempty"` // empty selects the system default
+	VoiceSpeaker                 string `json:",omitempty"` // empty selects the system default
+	VoiceMicrophoneVolume        int
+	VoiceSpeakerVolume           int
+	VoiceAudioDefaultsVersion    int  `json:",omitempty"`
+	DisableVoiceEchoCancellation bool `json:",omitempty"` // zero value enables acoustic echo cancellation
+	DisableVoiceNoiseSuppression bool `json:",omitempty"` // zero value enables noise suppression
 	DownloadDir               string
 	DuplicatePolicy           string
 	ShareDownloadStats        bool `json:",omitempty"`

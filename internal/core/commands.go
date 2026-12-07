@@ -692,6 +692,10 @@ func (n *Node) setting(c domain.Command) error {
 		} else {
 			settings.VoiceSpeakerVolume = volume
 		}
+	case "voice_echo_cancellation":
+		settings.DisableVoiceEchoCancellation = !c.Bool
+	case "voice_noise_suppression":
+		settings.DisableVoiceNoiseSuppression = !c.Bool
 	case "auto_accept":
 		settings.AutoAccept = c.Bool
 	case "show_title_github":

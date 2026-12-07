@@ -41,6 +41,8 @@ var searchableSettings = []settingSearchItem{
 	{panelSettingsVoice, "扬声器", "输出设备 speaker output"},
 	{panelSettingsVoice, "扬声器音量", "输出音量 output volume"},
 	{panelSettingsVoice, "设备列表", "刷新设备 refresh devices"},
+	{panelSettingsVoice, "回声消除", "通话 音频处理 回音 啸叫 AEC echo cancellation"},
+	{panelSettingsVoice, "智能降噪", "通话 音频处理 噪音 杂音 环境音 降噪 NS noise suppression"},
 	{panelSettingsNetwork, "使用的网络", "网卡 适配器 接口 adapter interface"},
 	{panelSettingsNetwork, "自动发现联系人", "局域网 LAN discovery"},
 	{panelSettingsNetwork, "手动连接", "地址 IP address"},

@@ -43,6 +43,7 @@ type voiceAudioRuntime struct {
 	speakerMuted            bool
 	microphoneVolume        int
 	speakerVolume           int
+	processing              voiceaudio.ProcessingOptions
 	pendingNotice           string
 	closed                  bool
 }
@@ -80,6 +81,10 @@ func (runtime *voiceAudioRuntime) sync(call domain.VoiceCall, settings domain.Se
 	runtime.muted, runtime.speakerMuted = call.Muted, call.SpeakerMuted
 	runtime.microphoneVolume = domain.ClampVoiceVolume(settings.VoiceMicrophoneVolume)
 	runtime.speakerVolume = domain.ClampVoiceVolume(settings.VoiceSpeakerVolume)
+	runtime.processing = voiceaudio.ProcessingOptions{
+		EchoCancellation: !settings.DisableVoiceEchoCancellation,
+		NoiseSuppression: !settings.DisableVoiceNoiseSuppression,
+	}
 	active := call.ID != "" && call.Status == domain.VoiceCallActive
 	if !active {
 		runtime.failedID = ""
@@ -100,7 +105,7 @@ func (runtime *voiceAudioRuntime) sync(call domain.VoiceCall, settings domain.Se
 	}
 	if runtime.failedID == call.ID {
 		if runtime.session != nil {
-			runtime.session.setControls(runtime.muted, runtime.speakerMuted, runtime.microphoneVolume, runtime.speakerVolume)
+			runtime.session.setControls(runtime.muted, runtime.speakerMuted, runtime.microphoneVolume, runtime.speakerVolume, runtime.processing)
 		}
 		runtime.mu.Unlock()
 		return
@@ -113,7 +118,7 @@ func (runtime *voiceAudioRuntime) sync(call domain.VoiceCall, settings domain.Se
 		stop, runtime.session = runtime.session, nil
 	}
 	if runtime.session != nil && runtime.desiredID == call.ID {
-		runtime.session.setControls(runtime.muted, runtime.speakerMuted, runtime.microphoneVolume, runtime.speakerVolume)
+		runtime.session.setControls(runtime.muted, runtime.speakerMuted, runtime.microphoneVolume, runtime.speakerVolume, runtime.processing)
 		runtime.syncDevicesLocked(runtime.session)
 		runtime.mu.Unlock()
 		if stop != nil {
@@ -174,6 +179,7 @@ func (runtime *voiceAudioRuntime) open(callID string, devices voiceDevices, gene
 	}
 	session := &voiceAudioSession{
 		callID: callID, audio: audio, done: make(chan struct{}),
+		processor: voiceaudio.NewProcessor(voiceaudio.ProcessingOptions{}),
 	}
 	session.capture.install(capture)
 	session.playback.install(playback)
@@ -185,7 +191,7 @@ func (runtime *voiceAudioRuntime) open(callID string, devices voiceDevices, gene
 	}
 	// Device drivers can block while the user changes call controls. Apply the
 	// latest values before either stream starts, especially microphone privacy.
-	session.setControls(runtime.muted, runtime.speakerMuted, runtime.microphoneVolume, runtime.speakerVolume)
+	session.setControls(runtime.muted, runtime.speakerMuted, runtime.microphoneVolume, runtime.speakerVolume, runtime.processing)
 	runtime.session = session
 	runtime.starting = false
 	runtime.syncDevicesLocked(session)
@@ -265,6 +271,7 @@ type voiceAudioSession struct {
 	capture          callDevice[voiceaudio.Capture]
 	playback         callDevice[voiceaudio.Playback]
 	audio            <-chan []byte
+	processor        *voiceaudio.Processor
 	done             chan struct{}
 	stopOnce         sync.Once
 	failOnce         sync.Once
@@ -279,11 +286,12 @@ func (session *voiceAudioSession) run(backend domain.VoiceAudioBackend, failed f
 	go session.playbackLoop(failed)
 }
 
-func (session *voiceAudioSession) setControls(muted, speakerMuted bool, microphoneVolume, speakerVolume int) {
+func (session *voiceAudioSession) setControls(muted, speakerMuted bool, microphoneVolume, speakerVolume int, processing voiceaudio.ProcessingOptions) {
 	session.muted.Store(muted)
 	session.speakerMuted.Store(speakerMuted)
 	session.microphoneVolume.Store(int32(microphoneVolume))
 	session.speakerVolume.Store(int32(speakerVolume))
+	session.processor.SetOptions(processing)
 }
 
 func (session *voiceAudioSession) captureLoop(backend domain.VoiceAudioBackend, failed func(error)) {
@@ -308,8 +316,10 @@ func (session *voiceAudioSession) captureLoop(backend domain.VoiceAudioBackend, 
 			return
 		}
 		if session.muted.Load() || session.microphoneVolume.Load() == 0 {
+			session.processor.DiscardPlaybackReference()
 			continue
 		}
+		session.processor.ProcessCapture(pcm)
 		voiceaudio.ScalePCM16LE(pcm, int(session.microphoneVolume.Load()))
 		frame := voiceaudio.EncodePCMUInto(encoded, pcm)
 		if err := backend.SendVoiceAudio(session.callID, frame); err != nil {
@@ -337,6 +347,7 @@ func (session *voiceAudioSession) playbackLoop(failed func(error)) {
 				continue
 			}
 			voiceaudio.ScalePCM16LE(decoded, int(session.speakerVolume.Load()))
+			session.processor.FeedPlayback(decoded)
 			device := session.playback.active.Load()
 			if _, err := device.stream.Write(decoded); err != nil {
 				if session.playback.waitForReplacement(device, session.done) {

@@ -204,3 +204,46 @@ func TestVoiceDeviceSummarySeparatesMicrophoneAndSpeakerAvailability(t *testing.
 		t.Fatalf("speaker summary = %q, want %q", speaker, want)
 	}
 }
+
+func TestVoiceSettingsToggleEchoCancellationAndNoiseSuppression(t *testing.T) {
+	state := panelTestDefaultState(t)
+	h := panelTestNewHarness(t, panelModuleSettings, state)
+	h.panels.settingsExtra.voiceDevices = panelVoiceDeviceState{known: true}
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsVoice)))
+
+	echoSwitch, ok := h.findHitLabelRole("回声消除", gfx.RoleSwitch)
+	if !ok {
+		t.Fatal("echo cancellation switch is not visible")
+	}
+	h.clickHit(echoSwitch)
+	command := h.requireLastCommand()
+	if command.Kind != domain.SetSetting || command.Setting != "voice_echo_cancellation" || command.Bool {
+		t.Fatalf("echo cancellation command = %+v", command)
+	}
+
+	h.clearCommands()
+	noiseSwitch, ok := h.findHitLabelRole("智能降噪", gfx.RoleSwitch)
+	if !ok {
+		t.Fatal("noise suppression switch is not visible")
+	}
+	h.clickHit(noiseSwitch)
+	command = h.requireLastCommand()
+	if command.Kind != domain.SetSetting || command.Setting != "voice_noise_suppression" || command.Bool {
+		t.Fatalf("noise suppression command = %+v", command)
+	}
+	h.requireLayout()
+
+	previous := i18n.Language()
+	i18n.SetLanguage(i18n.English)
+	t.Cleanup(func() { i18n.SetLanguage(previous) })
+	h.wake.Invalidate()
+	if err := h.driver.Pump(); err != nil {
+		t.Fatal(err)
+	}
+	for _, label := range []string{"Echo cancellation", "Noise suppression"} {
+		if _, ok := h.findHitLabelRole(label, gfx.RoleSwitch); !ok {
+			t.Fatalf("%s switch is not visible in English layout", label)
+		}
+	}
+	h.requireLayout()
+}

@@ -90,6 +90,7 @@ func switchCallDevice[T io.Closer](runtime *voiceAudioRuntime, session *voiceAud
 		}
 		if err == nil {
 			device.install(&openedCallDevice[T]{id: id, stream: next})
+			session.processor.ResetEcho()
 		}
 		device.switching.Store(nil)
 		close(pending.done)
