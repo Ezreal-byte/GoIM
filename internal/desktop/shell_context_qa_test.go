@@ -180,6 +180,9 @@ func TestShellContextScreenshotQA(t *testing.T) {
 	shellQAShot(t, selfSession, directory, "shell-self-only-minimum.png")
 	shellQAClick(t, session, shell.ids.navSettings)
 	shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsNetwork)))
+	if err := session.Scroll(gfx.ScrollEvent{X: 900, Y: 700, DeltaY: 720}); err != nil {
+		t.Fatal(err)
+	}
 	if err := session.Expect("text", "内网通互通"); err != nil {
 		t.Fatal(err)
 	}
