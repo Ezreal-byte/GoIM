@@ -89,7 +89,6 @@ func (a *aecFilter) processHop(
 	copy(a.refBuf[:aecOverlap], a.refBuf[dspHopSamples:])
 	copy(a.refBuf[aecOverlap:], refHop[:dspHopSamples])
 
-	prevSlot := a.head
 	a.head = (a.head + 1) % aecPartitions
 
 	// Subtract oldest slot power if we are overwriting it.
@@ -114,7 +113,6 @@ func (a *aecFilter) processHop(
 	if a.hopCount%64 == 0 {
 		a.recomputeXPow()
 	}
-	_ = prevSlot
 
 	// 2. Frequency-domain partitioned convolution for both main and shadow filters.
 	a.yMainSpec = [dspBins]complex128{}

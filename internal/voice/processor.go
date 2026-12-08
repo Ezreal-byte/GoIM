@@ -235,13 +235,23 @@ func (p *Processor) ProcessCapture(pcm []byte) {
 		p.refHPF.reset()
 		p.aec.reset()
 		p.enhancer.reset()
+		p.resEchoPSD = [dspBins]float64{}
 	} else {
+		if !echoOn && p.wasEcho {
+			p.DiscardPlaybackReference()
+			p.resEchoPSD = [dspBins]float64{}
+		}
 		if p.resetEchoReq.Swap(false) || (echoOn && !p.wasEcho) {
 			p.refHPF.reset()
 			p.aec.reset()
+			p.resEchoPSD = [dspBins]float64{}
 		}
-		if noiseOn && !p.wasNoise && !p.wasEcho {
-			p.enhancer.reset()
+		if noiseOn && !p.wasNoise {
+			if !p.wasEcho {
+				p.enhancer.reset()
+			} else {
+				p.enhancer.resetNoiseEstimate()
+			}
 		}
 	}
 	p.wasActive = true

@@ -33,8 +33,10 @@ type spectralEnhancer struct {
 	speechProb  [dspBins]float64
 	noisePSD    [dspBins]float64
 	hopCount    uint64
+	noiseHops   uint64
 	minCounter  int
 	initialized bool
+	noiseInit   bool
 }
 
 func newSpectralEnhancer(fft *realFFT512) spectralEnhancer {
@@ -65,8 +67,24 @@ func (e *spectralEnhancer) reset() {
 		e.smoothGain[k] = 1.0
 	}
 	e.hopCount = 0
+	e.noiseHops = 0
 	e.minCounter = 0
 	e.initialized = false
+	e.noiseInit = false
+}
+
+// resetNoiseEstimate re-initializes the MCRA noise floor tracker without
+// clearing STFT overlap buffers, so enabling NS mid-call avoids clicks while
+// warming up cleanly on the current room noise.
+func (e *spectralEnhancer) resetNoiseEstimate() {
+	e.smoothPow = [dspBins]float64{}
+	e.minPow = [dspBins]float64{}
+	e.tmpMinPow = [dspBins]float64{}
+	e.speechProb = [dspBins]float64{}
+	e.noisePSD = [dspBins]float64{}
+	e.noiseHops = 0
+	e.minCounter = 0
+	e.noiseInit = false
 }
 
 // processHop runs one 10 ms (160-sample) STFT analysis-modification-synthesis
@@ -127,18 +145,27 @@ func (e *spectralEnhancer) updateAndComputeGain(
 		for k := range dspBins {
 			c := e.spec[k]
 			p := real(c)*real(c) + imag(c)*imag(c) + nsNoiseFloor
-			e.smoothPow[k] = p
-			e.minPow[k] = p
-			e.tmpMinPow[k] = p
-			e.noisePSD[k] = p
 			e.prevClean[k] = p
 		}
 		e.initialized = true
 	}
 
-	// 1. Update MCRA noise PSD estimate (even when only RES is active, keep it
-	// warm only if NS is enabled).
+	// 1. Update MCRA noise PSD estimate when NS is enabled.
 	if enableNS {
+		if !e.noiseInit {
+			for k := range dspBins {
+				c := e.spec[k]
+				p := real(c)*real(c) + imag(c)*imag(c) + nsNoiseFloor
+				e.smoothPow[k] = p
+				e.minPow[k] = p
+				e.tmpMinPow[k] = p
+				e.noisePSD[k] = p
+			}
+			e.noiseInit = true
+			e.noiseHops = 0
+			e.minCounter = 0
+		}
+		e.noiseHops++
 		e.minCounter++
 		resetWindow := e.minCounter >= nsMinWindow
 		if resetWindow {
@@ -146,8 +173,8 @@ func (e *spectralEnhancer) updateAndComputeGain(
 		}
 
 		// Fast warm-up during the first 12 hops (120 ms) so initial room noise
-		// settles quickly when a call connects.
-		warmup := e.hopCount <= 12
+		// settles quickly when a call connects or NS is toggled on mid-call.
+		warmup := e.noiseHops <= 12
 
 		for k := range dspBins {
 			c := e.spec[k]

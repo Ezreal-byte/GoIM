@@ -357,6 +357,83 @@ func TestProcessorConcurrentFeedProcessAndToggle(t *testing.T) {
 	wg.Wait()
 }
 
+func TestProcessorEnableNoiseMidCallWhileAECActiveWarmsUpNoiseFloor(t *testing.T) {
+	p := NewProcessor(ProcessingOptions{EchoCancellation: true, NoiseSuppression: false})
+	rng := rand.New(rand.NewSource(99))
+
+	// Run 30 silent frames with only AEC enabled so enhancer.initialized is true
+	// and hopCount is well past the initial 12-hop warmup window.
+	silence := make([]byte, PCMFrameBytes)
+	for range 30 {
+		p.FeedPlayback(silence)
+		p.ProcessCapture(silence)
+	}
+
+	// Enable noise suppression mid-call and feed steady room noise.
+	p.SetOptions(ProcessingOptions{EchoCancellation: true, NoiseSuppression: true})
+	var prev float64
+	nextNoise := func() float64 {
+		w := rng.NormFloat64() * 0.045
+		prev = 0.35*prev + 0.65*w
+		return prev
+	}
+	var inPow, outPow float64
+	frame := make([]byte, PCMFrameBytes)
+	for f := range 60 {
+		var samples [FrameSamples]float64
+		for i := range FrameSamples {
+			samples[i] = nextNoise()
+		}
+		floatToPCM16(frame, samples[:])
+		p.FeedPlayback(silence)
+		p.ProcessCapture(frame)
+		if f >= 30 {
+			inPow += slicePower(samples[:])
+			outPow += pcmPower(frame)
+		}
+	}
+	reductionDB := 10 * math.Log10(inPow/(outPow+1e-12))
+	t.Logf("mid-call NS activation noise attenuation = %.2f dB", reductionDB)
+	if reductionDB < 13.0 {
+		t.Fatalf("mid-call NS attenuation = %.2f dB, want >= 13.0 dB", reductionDB)
+	}
+}
+
+func TestProcessorLeakFactorTracksResidualAndDisablingAECDiscardsReference(t *testing.T) {
+	p := NewProcessor(ProcessingOptions{EchoCancellation: true, NoiseSuppression: true})
+	rng := rand.New(rand.NewSource(314))
+
+	const delay = 640
+	rir := make([]float64, delay+64)
+	rir[delay] = 0.55
+	const totalFrames = 140
+	far := generateSpeechLikeSignal(rng, totalFrames*FrameSamples, 175.0)
+	echo := convolve(far, rir)
+	refPCM := make([]byte, PCMFrameBytes)
+	micPCM := make([]byte, PCMFrameBytes)
+	for f := range totalFrames {
+		s := f * FrameSamples
+		floatToPCM16(refPCM, far[s:s+FrameSamples])
+		floatToPCM16(micPCM, echo[s:s+FrameSamples])
+		p.FeedPlayback(refPCM)
+		p.ProcessCapture(micPCM)
+	}
+	if p.aec.leakFactor >= 0.40 {
+		t.Fatalf("leakFactor = %.3f after linear convergence, expected < 0.40 (residual error power tracking)", p.aec.leakFactor)
+	}
+
+	// Queue extra playback reference, then disable AEC while keeping NS enabled.
+	p.FeedPlayback(refPCM)
+	p.SetOptions(ProcessingOptions{EchoCancellation: false, NoiseSuppression: true})
+	p.ProcessCapture(micPCM)
+	p.renderMu.Lock()
+	queued := p.renderCount
+	p.renderMu.Unlock()
+	if queued != 0 {
+		t.Fatalf("stale playback reference remained queued after disabling AEC: %d samples", queued)
+	}
+}
+
 func BenchmarkProcessorFullAECAndNS20msFrame(b *testing.B) {
 	p := NewProcessor(ProcessingOptions{EchoCancellation: true, NoiseSuppression: true})
 	ref := make([]byte, PCMFrameBytes)

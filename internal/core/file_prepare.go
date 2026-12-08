@@ -435,7 +435,9 @@ func (n *Node) retryPrepareSendFile(previous domain.Transfer) error {
 			return nil
 		}
 		if st.Files[fi].Hash != "" {
-			return []pending{appendFileOffer(st, t.PeerID, t.ConversationID, st.Files[fi], "", false)}
+			offer := appendFileOffer(st, t.PeerID, t.ConversationID, st.Files[fi], "", false)
+			refreshPreparingMessageStatus(st, t.ConversationID, t.FileID)
+			return []pending{offer}
 		}
 		if denied = p.neiwangtongAttachmentSizeError(st.Conversation(t.ConversationID), info.Size()); denied != nil {
 			return nil
