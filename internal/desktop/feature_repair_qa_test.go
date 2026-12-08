@@ -31,6 +31,9 @@ func TestDesktopFeatureRepairScreenshotQA(t *testing.T) {
 
 	shellQAClick(t, session, shell.ids.navSettings)
 	shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsGeneral)))
+	if err := session.Scroll(gfx.ScrollEvent{X: 900, Y: 700, DeltaY: 720}); err != nil {
+		t.Fatal(err)
+	}
 	if err := session.Expect("text", "开机自启"); err != nil {
 		t.Fatal(err)
 	}
@@ -117,13 +120,13 @@ func TestDesktopFeatureRepairScreenshotQA(t *testing.T) {
 	minimumShell.panels.loadAutostart()
 	shellQAClick(t, minimumSession, minimumShell.ids.navSettings)
 	shellQAClick(t, minimumSession, minimumShell.panels.ids.settingsCategories.At(int(panelSettingsGeneral)))
+	if err := minimumSession.Scroll(gfx.ScrollEvent{X: 700, Y: 500, DeltaY: 1200}); err != nil {
+		t.Fatal(err)
+	}
 	if err := minimumSession.Expect("text", "开机自启"); err != nil {
 		t.Fatal(err)
 	}
 	if err := minimumSession.Expect("layout", "clean"); err != nil {
-		t.Fatal(err)
-	}
-	if err := minimumSession.Scroll(gfx.ScrollEvent{X: 800, Y: 600, DeltaY: 620}); err != nil {
 		t.Fatal(err)
 	}
 	shellQAShot(t, minimumSession, directory, "settings-general-autostart-minimum.png")
