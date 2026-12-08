@@ -346,8 +346,16 @@ func drawTransferStatus(f ui.C, theme ui.Theme, entry *panelTransferEntry, width
 			ui.Progress(f, entry.fraction).Grow(1).Basis(0).MinWidth(12).Height(6)
 			ui.Text(f, entry.percent).Muted().FontSize(textSize(f, 13)).Shrink(0)
 		})
-		if rate := transferRateLabel(entry.transfer); rate != "" {
-			ui.Text(f, rate).Muted().FontSize(textSize(f, 12)).Ellipsis()
+		detail := transferRateLabel(entry.transfer)
+		if entry.transfer.Status == "preparing" {
+			if detail != "" {
+				detail = i18n.T("正在校验文件") + " · " + detail
+			} else {
+				detail = i18n.T("正在校验文件")
+			}
+		}
+		if detail != "" {
+			ui.Text(f, detail).Muted().FontSize(textSize(f, 12)).Ellipsis()
 		}
 	})
 }

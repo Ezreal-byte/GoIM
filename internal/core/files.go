@@ -104,6 +104,9 @@ func (n *Node) sendFileWithLink(convID, path string, shared bool, target string,
 		}
 		return errors.New("首期仅支持文件，请先将文件夹打包")
 	}
+	if !validFileName(filepath.Base(path)) || info.Size() < 0 {
+		return errors.New("文件名不适合跨平台传输")
+	}
 	if !shared && info.Size() >= neiwangtongLargeFileSize {
 		// Use the last observed client version even when the contact is offline,
 		// before reading a multi-gigabyte file that the route cannot deliver.
@@ -113,6 +116,22 @@ func (n *Node) sendFileWithLink(convID, path string, shared bool, target string,
 		if sizeErr != nil {
 			return sizeErr
 		}
+	}
+	if !shared && info.Size() >= n.asyncHashThreshold() {
+		f := domain.File{
+			ID:             newID(),
+			Name:           filepath.Base(path),
+			Size:           info.Size(),
+			MIME:           mime.TypeByExtension(strings.ToLower(filepath.Ext(path))),
+			ConversationID: convID,
+			SourcePath:     path,
+			Shared:         false,
+			CreatedAt:      time.Now(),
+		}
+		if mediaType := inlineImageType(path, f.Size); mediaType != "" {
+			f.MIME, f.InlineImage = mediaType, true
+		}
+		return n.sendPreparedFile(convID, f, target, draft)
 	}
 	hash, err := fileHashContext(n.ctx, path)
 	if err != nil {

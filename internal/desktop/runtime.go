@@ -450,7 +450,7 @@ func (r *desktopRuntime) observe() {
 		if r.transferNeedsChime(&s, t) {
 			transferAttention = true
 		}
-		if t.Status == "transferring" || t.Status == "verifying" {
+		if t.Status == "preparing" || t.Status == "transferring" || t.Status == "verifying" {
 			done += t.Done
 			total += t.Size
 		}

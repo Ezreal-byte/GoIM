@@ -39,84 +39,88 @@ type Options struct {
 	PrintBackend         printing.Backend
 }
 type Node struct {
-	connectionFeedback    domain.ConnectionFeedback
-	dataResetPending      bool
-	dataLock              *os.File
-	mu                    sync.Mutex
-	groupMu               sync.Mutex
-	flushing              map[string]*peerDelivery
-	nativeAvatarFetches   map[string]*nativeAvatarDownload
-	data                  persisted
-	db                    *bolt.DB
-	key                   ed25519.PrivateKey
-	tls                   *tls.Config
-	dir                   string
-	ctx                   context.Context
-	cancel                context.CancelFunc
-	listener              net.Listener
-	localIP               string
-	connections           map[string]*peerConn
-	incoming              map[*tls.Conn]struct{}
-	dialing               map[string]bool
-	commands              chan domain.Command
-	updates               chan struct{}
-	wg                    sync.WaitGroup
-	workers               sync.WaitGroup
-	closing               bool
-	shareSessions         map[string]domain.ShareSession
-	shareWorker           bool
-	chatDraftsSending     map[string]bool // protected by mu
-	transfers             map[string]context.CancelFunc
-	discovery             bool
-	discoveryWake         chan struct{}
-	manualDiscovery       chan struct{}
-	contactRefresh        domain.ContactRefresh
-	dnsDirectory          *dnsDirectory
-	relayRoutes           map[string]map[string]bool
-	webServer             *http.Server
-	memberWebServers      map[string]*http.Server // additional local interfaces used by direct peers
-	webAddress            string
-	webKey                [32]byte
-	webSlots              chan struct{}
-	webCatalogVersion     uint64
-	webCatalogChange      chan struct{}
-	shareScanMu           sync.Mutex
-	webLinks              map[string]shareLink
-	webHomeLink           shareLink
-	webUploads            chan struct{}
-	webUploadMu           sync.Mutex
-	shareFeedback         domain.ShareFeedback
-	unlockAfter           time.Time
-	systemAuthMethod      func() systemauth.VerificationMethod
-	lockResult            domain.LockResult
-	legacy                *ipmsgproto.Service
-	legacyLive            *atomic.Bool
-	neiwangtong           *neiwangtong.Service
-	neiwangtongLive       *atomic.Bool
-	compatMu              sync.Mutex
-	compatPeers           map[compatibilityEndpoint]domain.Peer
-	ipmsgStatus           domain.CompatibilityStatus
-	neiwangtongStatus     domain.CompatibilityStatus
-	ipmsgOverride         bool
-	compatibilityDisabled bool
-	compatScheduled       bool
-	version               string
-	printBackend          printing.Backend
-	printPollDelay        time.Duration
-	printPollLimit        time.Duration
-	localPrinters         []domain.LocalPrinter
-	printersLoading       bool
-	printError            string
-	printCancelMu         sync.Mutex // Serialize spooler cancellation against terminal status updates.
-	printPolls            map[string]bool
-	printSubmitTokens     chan struct{}
-	printAuthWaiters      map[string]printerAuthWaiter
-	printAuthActive       map[string]bool
-	printAuthResults      map[string]domain.PrinterAuthResult
-	printAuthAfter        map[string]time.Time
-	voice                 *voiceSession
-	remoteEngine          remotedesktop.Engine
-	remoteDesktop         *remoteSession
+	connectionFeedback     domain.ConnectionFeedback
+	dataResetPending       bool
+	dataLock               *os.File
+	mu                     sync.Mutex
+	groupMu                sync.Mutex
+	flushing               map[string]*peerDelivery
+	nativeAvatarFetches    map[string]*nativeAvatarDownload
+	data                   persisted
+	db                     *bolt.DB
+	key                    ed25519.PrivateKey
+	tls                    *tls.Config
+	dir                    string
+	ctx                    context.Context
+	cancel                 context.CancelFunc
+	listener               net.Listener
+	localIP                string
+	connections            map[string]*peerConn
+	incoming               map[*tls.Conn]struct{}
+	dialing                map[string]bool
+	commands               chan domain.Command
+	updates                chan struct{}
+	wg                     sync.WaitGroup
+	workers                sync.WaitGroup
+	closing                bool
+	shareSessions          map[string]domain.ShareSession
+	shareWorker            bool
+	chatDraftsSending      map[string]bool // protected by mu
+	transfers              map[string]context.CancelFunc
+	prepareTokens          map[string]uint64
+	prepareSeq             uint64
+	asyncFileHashThreshold int64
+	prepareHashFile        func(ctx context.Context, path string, onProgress func(done int64, speed float64)) (string, int64, error)
+	discovery              bool
+	discoveryWake          chan struct{}
+	manualDiscovery        chan struct{}
+	contactRefresh         domain.ContactRefresh
+	dnsDirectory           *dnsDirectory
+	relayRoutes            map[string]map[string]bool
+	webServer              *http.Server
+	memberWebServers       map[string]*http.Server // additional local interfaces used by direct peers
+	webAddress             string
+	webKey                 [32]byte
+	webSlots               chan struct{}
+	webCatalogVersion      uint64
+	webCatalogChange       chan struct{}
+	shareScanMu            sync.Mutex
+	webLinks               map[string]shareLink
+	webHomeLink            shareLink
+	webUploads             chan struct{}
+	webUploadMu            sync.Mutex
+	shareFeedback          domain.ShareFeedback
+	unlockAfter            time.Time
+	systemAuthMethod       func() systemauth.VerificationMethod
+	lockResult             domain.LockResult
+	legacy                 *ipmsgproto.Service
+	legacyLive             *atomic.Bool
+	neiwangtong            *neiwangtong.Service
+	neiwangtongLive        *atomic.Bool
+	compatMu               sync.Mutex
+	compatPeers            map[compatibilityEndpoint]domain.Peer
+	ipmsgStatus            domain.CompatibilityStatus
+	neiwangtongStatus      domain.CompatibilityStatus
+	ipmsgOverride          bool
+	compatibilityDisabled  bool
+	compatScheduled        bool
+	version                string
+	printBackend           printing.Backend
+	printPollDelay         time.Duration
+	printPollLimit         time.Duration
+	localPrinters          []domain.LocalPrinter
+	printersLoading        bool
+	printError             string
+	printCancelMu          sync.Mutex // Serialize spooler cancellation against terminal status updates.
+	printPolls             map[string]bool
+	printSubmitTokens      chan struct{}
+	printAuthWaiters       map[string]printerAuthWaiter
+	printAuthActive        map[string]bool
+	printAuthResults       map[string]domain.PrinterAuthResult
+	printAuthAfter         map[string]time.Time
+	voice                  *voiceSession
+	remoteEngine           remotedesktop.Engine
+	remoteDesktop          *remoteSession
 
 	localSend                      atomic.Pointer[localsend.Service]
 	localSendMu                    sync.Mutex
@@ -271,6 +275,13 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 		}
 		if migratePartials {
 			n.data.queuePartialCleanup(*t)
+		}
+		if t.Status == "preparing" {
+			t.Status = "failed"
+			t.Done = 0
+			t.Speed = 0
+			t.Error = "应用退出，文件校验已中断"
+			refreshPreparingMessageStatus(&n.data.State, t.ConversationID, t.FileID)
 		}
 		if t.Status == "transferring" || t.Status == "verifying" {
 			t.Status = "waiting"

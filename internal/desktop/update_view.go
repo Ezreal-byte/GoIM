@@ -316,7 +316,7 @@ func (u *UI) updateBlocked() bool {
 
 func hasActiveTransfers(transfers []domain.Transfer) bool {
 	for _, transfer := range transfers {
-		if transfer.Status == "transferring" || transfer.Status == "verifying" {
+		if transfer.Status == "preparing" || transfer.Status == "transferring" || transfer.Status == "verifying" {
 			return true
 		}
 	}

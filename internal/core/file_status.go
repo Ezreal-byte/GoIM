@@ -146,6 +146,9 @@ func (n *Node) retryTransfer(t domain.Transfer) error {
 	if f.SourcePath == "" {
 		return errors.New("源文件不可用")
 	}
+	if !t.FromShare && !f.Folder && f.Hash == "" {
+		return n.retryPrepareSendFile(t)
+	}
 	if t.LegacyTransport == transportNWT && f.Folder && !t.Revoked && t.RemotePacket != "" &&
 		(t.Status == "failed" || t.Status == "waiting") {
 		return n.retryNeiwangtongDirectory(t)

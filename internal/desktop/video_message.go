@@ -43,21 +43,28 @@ func (u *UI) drawVideoMessage(f ui.C, conversation domain.Conversation, message 
 					u.openFileDetail(file.ID, "chat")
 				}
 			}
-			for _, transfer := range u.transfersFor[file.ID] {
-				if !transferNeedsAttention(transfer) {
-					continue
-				}
+			if shared, ok := sharedPreparingTransfer(u.transfersFor[file.ID]); ok {
 				ui.Column(f).Width(width).Gap(4).Children(func() {
-					if transfer.Status == "transferring" || transfer.Status == "verifying" {
-						ui.Progress(f, transferFraction(transfer)).Height(5)
-					}
-					ui.Text(f, u.transferProgressLabel(transfer)).FontSize(textSize(f, 11.5)).Muted().MaxLines(2)
-					if !own && !transfer.Revoked && transfer.Direction == "receive" && (transfer.Status == "offered" || transfer.Status == "waiting") {
-						if namedButton(f, u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Small().Clicked() {
-							u.submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: transfer.ID})
-						}
-					}
+					ui.Progress(f, transferFraction(shared)).Height(5)
+					ui.Text(f, preparingProgressLabel(shared)).FontSize(textSize(f, 11.5)).Muted().MaxLines(2)
 				})
+			} else {
+				for _, transfer := range u.transfersFor[file.ID] {
+					if !transferNeedsAttention(transfer) {
+						continue
+					}
+					ui.Column(f).Width(width).Gap(4).Children(func() {
+						if transfer.Status == "preparing" || transfer.Status == "transferring" || transfer.Status == "verifying" {
+							ui.Progress(f, transferFraction(transfer)).Height(5)
+						}
+						ui.Text(f, u.transferProgressLabel(transfer)).FontSize(textSize(f, 11.5)).Muted().MaxLines(2)
+						if !own && !transfer.Revoked && transfer.Direction == "receive" && (transfer.Status == "offered" || transfer.Status == "waiting") {
+							if namedButton(f, u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Small().Clicked() {
+								u.submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: transfer.ID})
+							}
+						}
+					})
+				}
 			}
 			u.messageTime(f, message, own)
 		})

@@ -510,6 +510,24 @@ func (u *UI) drawImageMessage(f ui.C, conversation domain.Conversation, message 
 					u.messageParagraph(f, message, 4, 13, 19)
 				})
 			}
+			if own {
+				if shared, ok := sharedPreparingTransfer(u.transfersFor[file.ID]); ok {
+					ui.Column(f).Width(width).Gap(4).Children(func() {
+						ui.Progress(f, transferFraction(shared)).Height(5)
+						ui.Text(f, preparingProgressLabel(shared)).FontSize(textSize(f, 11.5)).Muted().Ellipsis()
+					})
+				} else {
+					for _, transfer := range u.transfersFor[file.ID] {
+						if transfer.Revoked || transfer.Status != "preparing" {
+							continue
+						}
+						ui.Column(f).Width(width).Gap(4).Children(func() {
+							ui.Progress(f, transferFraction(transfer)).Height(5)
+							ui.Text(f, u.transferProgressLabel(transfer)).FontSize(textSize(f, 11.5)).Muted().Ellipsis()
+						})
+					}
+				}
+			}
 			ui.Row(f).Items(ui.Center).Gap(6).Children(func() {
 				u.messageTime(f, message, own)
 			})
@@ -588,24 +606,51 @@ func (u *UI) drawFileMessage(f ui.C, conversation domain.Conversation, message d
 						ui.Text(f, u.transferSummary(file)).FontSize(textSize(f, 11.5)).Muted().Ellipsis()
 					}
 					activeShown := false
-					for _, transfer := range u.transfersFor[file.ID] {
-						if !transferNeedsAttention(transfer) {
-							continue
-						}
+					if shared, ok := sharedPreparingTransfer(u.transfersFor[file.ID]); ok {
 						activeShown = true
-						if transfer.Status == "transferring" || transfer.Status == "verifying" {
-							ui.Progress(f, transferFraction(transfer)).Height(5)
-						}
+						ui.Progress(f, transferFraction(shared)).Height(5)
 						ui.Row(f).Items(ui.Center).Children(func() {
-							ui.Text(f, u.transferProgressLabel(transfer)).FontSize(textSize(f, 12)).Muted().Ellipsis()
+							ui.Text(f, preparingProgressLabel(shared)).FontSize(textSize(f, 12)).Muted().Ellipsis()
 							ui.Spacer(f)
 							ui.Text(f, i18n.T(action)).FontSize(textSize(f, 11)).Weight(gfx.WeightMedium).
 								Color(u.palette.selectedText)
 						})
+					} else {
+						for _, transfer := range u.transfersFor[file.ID] {
+							if !transferNeedsAttention(transfer) {
+								continue
+							}
+							activeShown = true
+							if transfer.Status == "preparing" || transfer.Status == "transferring" || transfer.Status == "verifying" {
+								ui.Progress(f, transferFraction(transfer)).Height(5)
+							}
+							ui.Row(f).Items(ui.Center).Children(func() {
+								ui.Text(f, u.transferProgressLabel(transfer)).FontSize(textSize(f, 12)).Muted().Ellipsis()
+								ui.Spacer(f)
+								ui.Text(f, i18n.T(action)).FontSize(textSize(f, 11)).Weight(gfx.WeightMedium).
+									Color(u.palette.selectedText)
+							})
+						}
 					}
 					if !activeShown {
+						statusText := fileAvailability(u, file)
+						failedSend := false
+						if own && message.Status == "failed" {
+							for _, transfer := range u.transfersFor[file.ID] {
+								if transfer.Direction == "send" && transfer.Status == "failed" {
+									statusText = transferStatusText(transfer)
+									failedSend = true
+									break
+								}
+							}
+						}
 						ui.Row(f).Items(ui.Center).Children(func() {
-							ui.Text(f, fileAvailability(u, file)).FontSize(textSize(f, 12)).Muted().Ellipsis()
+							label := ui.Text(f, statusText).FontSize(textSize(f, 12)).Ellipsis()
+							if failedSend {
+								label.Color(u.palette.danger)
+							} else {
+								label.Muted()
+							}
 							ui.Spacer(f)
 							ui.Text(f, i18n.T(action)).FontSize(textSize(f, 11)).Weight(gfx.WeightMedium).
 								Color(u.palette.selectedText)
@@ -1398,17 +1443,43 @@ func transferNeedsAttention(transfer domain.Transfer) bool {
 		return true
 	}
 	switch transfer.Status {
-	case "transferring", "verifying", "offered", "waiting", "retry_requested":
+	case "preparing", "transferring", "verifying", "offered", "waiting", "retry_requested":
 		return true
 	}
 	return false
 }
 
+func sharedPreparingTransfer(transfers []domain.Transfer) (domain.Transfer, bool) {
+	var first domain.Transfer
+	count := 0
+	for _, transfer := range transfers {
+		if !transferNeedsAttention(transfer) {
+			continue
+		}
+		if transfer.Status != "preparing" {
+			return domain.Transfer{}, false
+		}
+		if count == 0 {
+			first = transfer
+		}
+		count++
+	}
+	return first, count > 1
+}
+
 func transferRateLabel(t domain.Transfer) string {
-	if t.Status == "transferring" && t.Speed > 0 {
+	if (t.Status == "transferring" || t.Status == "preparing") && t.Speed > 0 {
 		return panelFormatBytes(int64(t.Speed)) + "/s"
 	}
 	return ""
+}
+
+func preparingProgressLabel(transfer domain.Transfer) string {
+	label := intString(int(transferFraction(transfer)*100)) + "%"
+	if rate := transferRateLabel(transfer); rate != "" {
+		label += " · " + rate
+	}
+	return i18n.T("正在校验文件 · ") + label
 }
 
 func (u *UI) transferProgressLabel(transfer domain.Transfer) string {
@@ -1421,6 +1492,9 @@ func (u *UI) transferProgressLabel(transfer domain.Transfer) string {
 		label += " · " + rate
 	}
 	prefix := transferPeerLabel(u, transfer) + " · "
+	if transfer.Status == "preparing" {
+		return prefix + i18n.T("正在校验文件 · ") + label
+	}
 	if transfer.Status == "verifying" {
 		return prefix + i18n.T("校验中 · ") + label
 	}
@@ -1447,7 +1521,7 @@ func summarizeFileTransfers(transfers []domain.Transfer) string {
 	if len(transfers) == 0 {
 		return i18n.T("文件邀请 · 等待状态同步")
 	}
-	received, transferring, waiting, failed := 0, 0, 0, 0
+	preparing, received, transferring, waiting, failed := 0, 0, 0, 0, 0
 	latest := make(map[string]domain.Transfer, len(transfers))
 	for _, transfer := range transfers {
 		if old, ok := latest[transfer.PeerID]; !ok || !old.UpdatedAt.After(transfer.UpdatedAt) {
@@ -1456,6 +1530,8 @@ func summarizeFileTransfers(transfers []domain.Transfer) string {
 	}
 	for _, transfer := range latest {
 		switch transfer.Status {
+		case "preparing":
+			preparing++
 		case "completed":
 			received++
 		case "transferring", "verifying":
@@ -1466,7 +1542,13 @@ func summarizeFileTransfers(transfers []domain.Transfer) string {
 			failed++
 		}
 	}
-	parts := make([]string, 0, 4)
+	if preparing > 0 && received == 0 && transferring == 0 && waiting == 0 && failed == 0 {
+		return i18n.T("正在校验文件")
+	}
+	parts := make([]string, 0, 5)
+	if preparing > 0 {
+		parts = append(parts, intString(preparing)+i18n.T(" 人校验中"))
+	}
 	if received > 0 {
 		parts = append(parts, intString(received)+i18n.T(" 人已接收"))
 	}

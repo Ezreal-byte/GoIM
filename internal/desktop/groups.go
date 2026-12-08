@@ -950,7 +950,7 @@ func (u *UI) drawTransferRow(f ui.C, transfer domain.Transfer) {
 				ui.Wrap(f, transferStatusText(transfer)).FontSize(textSize(f, 13)).Muted()
 			})
 		})
-		if transfer.Status == "transferring" || transfer.Status == "verifying" {
+		if transfer.Status == "preparing" || transfer.Status == "transferring" || transfer.Status == "verifying" {
 			ui.Progress(f, transferFraction(transfer)).FillWidth().Height(5)
 			ui.Text(f, u.transferProgressLabel(transfer)).FontSize(textSize(f, 11)).Muted().Ellipsis()
 		}
@@ -1161,6 +1161,8 @@ func transferStatusText(transfer domain.Transfer) string {
 		return i18n.T("正在请求重新下载")
 	}
 	switch transfer.Status {
+	case "preparing":
+		return i18n.T("正在校验文件 · ") + intString(int(transferFraction(transfer)*100)) + "%"
 	case "offered":
 		return i18n.T("等待接收")
 	case "waiting":

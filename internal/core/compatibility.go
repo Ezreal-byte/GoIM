@@ -191,7 +191,7 @@ func (n *Node) setCompatibility(transport string, cfg domain.CompatibilityConfig
 func (n *Node) ipmsgTransfersActiveLocked() bool {
 	for _, t := range n.data.State.Transfers {
 		if t.LegacyTransport == domain.TransportIPMSG &&
-			(t.Status == "transferring" || t.Status == "verifying" || n.transfers[t.ID] != nil) {
+			(t.Status == "preparing" || t.Status == "transferring" || t.Status == "verifying" || n.transfers[t.ID] != nil) {
 			return true
 		}
 	}
@@ -201,7 +201,7 @@ func (n *Node) ipmsgTransfersActiveLocked() bool {
 func (n *Node) neiwangtongTransfersActiveLocked() bool {
 	for _, t := range n.data.State.Transfers {
 		if t.LegacyTransport == domain.TransportNeiwangtong &&
-			(t.Status == "transferring" || t.Status == "verifying" || n.transfers[t.ID] != nil) {
+			(t.Status == "preparing" || t.Status == "transferring" || t.Status == "verifying" || n.transfers[t.ID] != nil) {
 			return true
 		}
 	}

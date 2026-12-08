@@ -23,7 +23,7 @@ func (n *Node) durable(mutator func(*persisted) []pending) error {
 	if next := n.data.State.Settings.PendingNetwork; next != "" {
 		active := false
 		for _, t := range n.data.State.Transfers {
-			if t.Status == "transferring" || t.Status == "verifying" {
+			if t.Status == "preparing" || t.Status == "transferring" || t.Status == "verifying" {
 				active = true
 				break
 			}

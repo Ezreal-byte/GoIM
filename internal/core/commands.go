@@ -190,7 +190,11 @@ func (n *Node) execute(c domain.Command) error {
 			if terminalTransfer(v.Status) || receiveAlreadyPublished(p, v.ID) {
 				return nil
 			}
+			wasPreparing := v.Status == "preparing"
 			v.Status = status
+			if wasPreparing {
+				v.Done = 0
+			}
 			if v.PrintJobID != "" {
 				if j := printJobIndex(&p.State, v.PrintJobID); j >= 0 && !p.State.PrintJobs[j].Terminal() {
 					job := &p.State.PrintJobs[j]
@@ -205,6 +209,10 @@ func (n *Node) execute(c domain.Command) error {
 			}
 			if stop := n.transfers[v.ID]; stop != nil {
 				stop()
+			}
+			if wasPreparing {
+				refreshPreparingMessageStatus(&p.State, v.ConversationID, v.FileID)
+				return nil
 			}
 			if t.ShareRequest {
 				for id, d := range p.Outbox {
@@ -741,7 +749,7 @@ func (n *Node) setting(c domain.Command) error {
 		}
 		settings.PendingNetwork = ""
 		for _, t := range s.Transfers {
-			if t.Status == "transferring" || t.Status == "verifying" {
+			if t.Status == "preparing" || t.Status == "transferring" || t.Status == "verifying" {
 				settings.PendingNetwork = c.Value
 				break
 			}

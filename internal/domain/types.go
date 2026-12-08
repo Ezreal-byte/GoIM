@@ -293,7 +293,7 @@ type Transfer struct {
 	ConversationID    string
 	PeerID            string
 	Direction         string // send or receive
-	Status            string // offered, transferring, verifying, completed, rejected, waiting, cancelled, failed
+	Status            string // preparing, offered, transferring, verifying, completed, rejected, waiting, cancelled, failed
 	Name              string
 	Size              int64
 	Done              int64

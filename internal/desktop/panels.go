@@ -962,7 +962,7 @@ func panelBuildTransfer(state domain.State, transfer domain.Transfer, file domai
 	if panelTransferIsFinished(transfer.Status) && !transfer.UpdatedAt.IsZero() {
 		entry.meta += " · " + transfer.UpdatedAt.Local().Format("2006-01-02 15:04")
 	}
-	if transfer.Size > 0 && (transfer.Status == "transferring" || transfer.Status == "verifying" || transfer.Status == "waiting" && transfer.Done > 0) {
+	if transfer.Size > 0 && (transfer.Status == "preparing" || transfer.Status == "transferring" || transfer.Status == "verifying" || transfer.Status == "waiting" && transfer.Done > 0) {
 		entry.meta = direction
 		entry.percent = fmt.Sprintf("%d%%", int(entry.fraction*100))
 		done := transfer.Done
@@ -970,7 +970,7 @@ func panelBuildTransfer(state domain.State, transfer domain.Transfer, file domai
 			done = transfer.Size
 		}
 		entry.progress = panelFormatBytes(done) + " / " + size
-		if transfer.Status == "transferring" && transfer.Speed > 0 {
+		if (transfer.Status == "transferring" || transfer.Status == "preparing") && transfer.Speed > 0 {
 			entry.progress += " · " + panelFormatBytes(int64(transfer.Speed)) + "/s"
 			if remaining := transfer.Size - done; remaining > 0 {
 				entry.progress += " · " + panelETA(remaining, transfer.Speed)
@@ -995,7 +995,7 @@ func panelBuildTransfer(state domain.State, transfer domain.Transfer, file domai
 		} else {
 			entry.cancel = true
 		}
-	case "transferring", "verifying", "waiting", "retry_requested", "requesting", "queued":
+	case "preparing", "transferring", "verifying", "waiting", "retry_requested", "requesting", "queued":
 		entry.cancel = true
 	case "failed", "cancelled", "rejected":
 		entry.retry = transfer.WebSender == ""
@@ -1025,6 +1025,8 @@ func panelTransferIsFinished(status string) bool {
 
 func panelTransferStatus(status, direction string) string {
 	switch status {
+	case "preparing":
+		return i18n.T("正在校验文件")
 	case "queued":
 		return i18n.T("等待下载")
 	case "requesting":
@@ -1063,7 +1065,7 @@ func panelTransferFraction(transfer domain.Transfer) float32 {
 	switch transfer.Status {
 	case "completed", "verifying":
 		return 1
-	case "transferring", "waiting":
+	case "preparing", "transferring", "waiting":
 		if transfer.Size <= 0 {
 			return 0
 		}
@@ -1252,7 +1254,7 @@ func (p *Panels) networkName(value string) string {
 func panelActiveTransferCount(state domain.State) int {
 	count := 0
 	for _, transfer := range state.Transfers {
-		if transfer.Status == "transferring" || transfer.Status == "verifying" {
+		if transfer.Status == "preparing" || transfer.Status == "transferring" || transfer.Status == "verifying" {
 			count++
 		}
 	}
@@ -1608,7 +1610,7 @@ func panelStatusColor(theme ui.Theme, status string) ui.Color {
 		return theme.Success
 	case "failed", "rejected", "失败", "已拒绝", "源文件当前不可用", "本地文件已不可用":
 		return theme.Danger
-	case "transferring", "verifying", "传输中", "校验中":
+	case "preparing", "transferring", "verifying", "正在校验文件", "传输中", "校验中":
 		return panelAccentText(theme)
 	default:
 		return theme.MutedForeground
