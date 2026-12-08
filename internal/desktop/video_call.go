@@ -173,6 +173,8 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 
 	var muteButton, cameraButton, speakerButton, hangupButton ui.Box
 	cameraProblem := u.videoMedia.cameraProblem()
+	audioHealth := u.currentVoiceAudioHealth(call.ID)
+	audioBanner := voiceAudioHealthBanner(audioHealth)
 
 	u.dialogPage.Draw(canvas, viewport, func(f ui.C) {
 		f.Canvas().Block(viewport)
@@ -187,6 +189,11 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 						ui.Text(f, "· "+i18n.T("等待对方接听…")).FontSize(textSize(f, 12.5)).Color(mutedText)
 					}
 				})
+				if call.Status == domain.VoiceCallActive && audioBanner != "" {
+					ui.Row(f).PadSides(5, 12, 5, 12).Radius(14).Background(pillBg).Children(func() {
+						ui.Text(f, audioBanner).FontSize(textSize(f, 11.5)).Color(ui.RGB(255, 210, 130))
+					})
+				}
 				if showMainVideo && cameraProblem != "" && !call.CameraOff {
 					ui.Row(f).PadSides(5, 12, 5, 12).Radius(14).Background(pillBg).Children(func() {
 						ui.Text(f, cameraProblem).FontSize(textSize(f, 11.5)).Color(ui.RGB(255, 210, 130))
@@ -217,11 +224,15 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 				ui.Row(f).PadSides(12, 20, 10, 20).Radius(24).Background(pillBg).Items(ui.Center).Gap(16).Children(func() {
 					muteLabel, muteIcon := i18n.T("麦克风已开"), u.iconMic
 					muteBg, muteFg := ctrlBg, lightText
-					if call.Muted {
+					muteSelected := call.Muted
+					if audioHealth.MicrophoneMissing {
+						muteLabel, muteIcon, muteSelected = i18n.T("无麦克风"), u.iconMicOff, true
+						muteBg, muteFg = ctrlActiveBg, ctrlActiveFg
+					} else if call.Muted {
 						muteLabel, muteIcon = i18n.T("麦克风已关闭"), u.iconMicOff
 						muteBg, muteFg = ctrlActiveBg, ctrlActiveFg
 					}
-					muteButton = u.videoControl(f, u.ids.voiceMute, muteIcon, muteLabel, muteBg, muteFg, lightText, call.Muted, false)
+					muteButton = u.videoControl(f, u.ids.voiceMute, muteIcon, muteLabel, muteBg, muteFg, lightText, muteSelected, false)
 
 					camLabel, camIcon := i18n.T("摄像头已开"), videoCallIcon
 					camBg, camFg := ctrlBg, lightText
@@ -240,11 +251,15 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 
 					speakerLabel, speakerIcon := i18n.T("扬声器已开"), u.iconVolume
 					speakerBg, speakerFg := ctrlBg, lightText
-					if call.SpeakerMuted {
+					speakerSelected := call.SpeakerMuted
+					if audioHealth.SpeakerMissing {
+						speakerLabel, speakerIcon, speakerSelected = i18n.T("无扬声器"), u.iconVolumeX, true
+						speakerBg, speakerFg = ctrlActiveBg, ctrlActiveFg
+					} else if call.SpeakerMuted {
 						speakerLabel, speakerIcon = i18n.T("扬声器已关闭"), u.iconVolumeX
 						speakerBg, speakerFg = ctrlActiveBg, ctrlActiveFg
 					}
-					speakerButton = u.videoControl(f, u.ids.voiceSpeaker, speakerIcon, speakerLabel, speakerBg, speakerFg, lightText, call.SpeakerMuted, false)
+					speakerButton = u.videoControl(f, u.ids.voiceSpeaker, speakerIcon, speakerLabel, speakerBg, speakerFg, lightText, speakerSelected, false)
 				})
 			})
 		})
@@ -279,11 +294,19 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 	case voiceClicked(hangupButton):
 		u.submit(domain.Command{Kind: domain.EndVoiceCall, CallID: call.ID})
 	case voiceClicked(muteButton):
-		u.submit(domain.Command{Kind: domain.SetVoiceMuted, CallID: call.ID, Bool: !call.Muted})
+		if audioHealth.MicrophoneMissing {
+			u.openCallDevicePicker("麦克风")
+		} else {
+			u.submit(domain.Command{Kind: domain.SetVoiceMuted, CallID: call.ID, Bool: !call.Muted})
+		}
 	case voiceClicked(cameraButton):
 		u.submit(domain.Command{Kind: domain.SetVideoCameraOff, CallID: call.ID, Bool: !call.CameraOff})
 	case voiceClicked(speakerButton):
-		u.submit(domain.Command{Kind: domain.SetVoiceSpeakerMuted, CallID: call.ID, Bool: !call.SpeakerMuted})
+		if audioHealth.SpeakerMissing {
+			u.openCallDevicePicker("扬声器")
+		} else {
+			u.submit(domain.Command{Kind: domain.SetVoiceSpeakerMuted, CallID: call.ID, Bool: !call.SpeakerMuted})
+		}
 	}
 }
 

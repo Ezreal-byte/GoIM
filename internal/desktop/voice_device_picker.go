@@ -123,6 +123,15 @@ func (u *UI) drawCallDevicePicker(canvas *gfx.Canvas, viewport ui.Rect) {
 			} else if p.devices.Problem != "" {
 				ui.Text(f, i18n.T(p.devices.Problem)).Muted()
 			}
+			health := u.currentVoiceAudioHealth(call.ID)
+			missing := p.kind == "麦克风" && health.MicrophoneMissing || p.kind == "扬声器" && health.SpeakerMissing
+			if missing {
+				ui.Text(f, i18n.T("当前未连接可用设备，接入后可在此选择或重试。")).Color(u.theme.Warning)
+				if ui.Button(f.Part("call-device-retry"), i18n.T("重新连接设备")).Outline().FillWidth().Clicked() {
+					u.retryVoiceAudioDevice(call.ID, p.kind)
+					u.openCallDevicePicker(p.kind)
+				}
+			}
 			title := i18n.T(p.kind + "音量")
 			ui.Text(f, title)
 			ui.Row(f).FillWidth().Gap(8).Items(ui.Center).Children(func() {

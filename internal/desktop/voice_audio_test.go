@@ -7,8 +7,11 @@ import (
 	"math"
 	"math/rand"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/vivaui/viva/components"
 
 	"goim/internal/domain"
 	"goim/internal/i18n"
@@ -575,4 +578,241 @@ func TestVoiceAudioRuntimeCancelsEchoAndAppliesLiveToggle(t *testing.T) {
 	if want := voiceaudio.EncodePCMU(raw); !bytes.Equal(sent, want) {
 		t.Fatal("disabling AEC/NS mid-call did not immediately restore raw pass-through")
 	}
+}
+
+func TestVoiceAudioFallsBackToDefaultWhenSelectedDeviceUnavailable(t *testing.T) {
+	backend := newFakeVoiceAudioBackend()
+	mic := newFakeVoiceCapture()
+	speaker := newFakeVoicePlayback()
+	runtime := newVoiceAudioRuntime(backend, backend.Submit, func() {})
+	t.Cleanup(runtime.close)
+
+	var micAttempts, speakerAttempts []string
+	var mu sync.Mutex
+	runtime.devices = voiceDevices{
+		openCapture: func(id string) (voiceaudio.Capture, error) {
+			mu.Lock()
+			micAttempts = append(micAttempts, id)
+			mu.Unlock()
+			if id != "" {
+				return nil, errors.New("device ID out of range")
+			}
+			return mic, nil
+		},
+		openPlayback: func(id string) (voiceaudio.Playback, error) {
+			mu.Lock()
+			speakerAttempts = append(speakerAttempts, id)
+			mu.Unlock()
+			if id != "" {
+				return nil, errors.New("device ID out of range")
+			}
+			return speaker, nil
+		},
+	}
+
+	settings := domain.Settings{
+		VoiceMicrophone: "mic:removed", VoiceSpeaker: "speaker:removed",
+		VoiceMicrophoneVolume: 100, VoiceSpeakerVolume: 100,
+		DisableVoiceEchoCancellation: true, DisableVoiceNoiseSuppression: true,
+	}
+	call := domain.VoiceCall{ID: "call-fallback", PeerID: "peer", Status: domain.VoiceCallActive}
+	runtime.sync(call, settings)
+	session := waitVoiceSession(t, runtime)
+	if session.stopped() {
+		t.Fatal("call ended instead of falling back to system default devices")
+	}
+	notice, tone := runtime.takeNoticeMessage()
+	if tone != components.ToastWarning || notice == "" {
+		t.Fatalf("fallback notice = (%q, %v), want non-empty warning", notice, tone)
+	}
+	if h := runtime.health(call.ID); h.MicrophoneMissing || h.SpeakerMissing {
+		t.Fatalf("expected healthy fallback devices, got %+v", h)
+	}
+
+	// Subsequent sync with the same saved settings must not repeatedly reopen the missing IDs.
+	runtime.sync(call, settings)
+	time.Sleep(30 * time.Millisecond)
+	mu.Lock()
+	gotMic, gotSpeaker := append([]string(nil), micAttempts...), append([]string(nil), speakerAttempts...)
+	mu.Unlock()
+	if len(gotMic) != 2 || gotMic[0] != "mic:removed" || gotMic[1] != "" {
+		t.Fatalf("microphone open attempts = %v, want [mic:removed \"\"]", gotMic)
+	}
+	if len(gotSpeaker) != 2 || gotSpeaker[0] != "speaker:removed" || gotSpeaker[1] != "" {
+		t.Fatalf("speaker open attempts = %v, want [speaker:removed \"\"]", gotSpeaker)
+	}
+
+	mic.frames <- make([]byte, domain.VoiceFrameBytes)
+	receiveVoiceBytes(t, backend.sent, "fallback microphone frame")
+	backend.audio <- []byte{0x42}
+	receiveVoiceBytes(t, speaker.writes, "fallback speaker frame")
+	backend.mu.Lock()
+	cmdCount := len(backend.commands)
+	backend.mu.Unlock()
+	if cmdCount != 0 {
+		t.Fatalf("fallback call sent unexpected commands: %d", cmdCount)
+	}
+}
+
+func TestVoiceAudioListenOnlyWithoutMicrophoneAndRecoversOnSwitch(t *testing.T) {
+	backend := newFakeVoiceAudioBackend()
+	speaker := newFakeVoicePlayback()
+	usbMic := newFakeVoiceCapture()
+	runtime := newVoiceAudioRuntime(backend, backend.Submit, func() {})
+	t.Cleanup(runtime.close)
+
+	runtime.devices = voiceDevices{
+		openCapture: func(id string) (voiceaudio.Capture, error) {
+			if id == "mic:usb" {
+				return usbMic, nil
+			}
+			return nil, errors.New("no microphone installed")
+		},
+		openPlayback: func(string) (voiceaudio.Playback, error) { return speaker, nil },
+	}
+
+	settings := domain.DefaultSettings("")
+	call := domain.VoiceCall{ID: "call-listen-only", PeerID: "peer", Status: domain.VoiceCallActive}
+	runtime.sync(call, settings)
+	session := waitVoiceSession(t, runtime)
+	if session.stopped() {
+		t.Fatal("missing microphone unexpectedly ended the call")
+	}
+	h := runtime.health(call.ID)
+	if !h.MicrophoneMissing || h.SpeakerMissing {
+		t.Fatalf("unexpected health without microphone: %+v", h)
+	}
+	notice, tone := runtime.takeNoticeMessage()
+	if tone != components.ToastWarning || !bytes.Contains([]byte(notice), []byte(i18n.T("仅收听"))) {
+		t.Fatalf("unexpected listen-only notice: (%q, %v)", notice, tone)
+	}
+
+	// Remote audio still plays cleanly without a microphone.
+	backend.audio <- []byte{0x55}
+	receiveVoiceBytes(t, speaker.writes, "remote audio in listen-only mode")
+
+	// Plugging in and switching to a microphone resumes capture live.
+	call.Audio = domain.CallAudioOptions{HasMicrophone: true, Microphone: "mic:usb"}
+	runtime.sync(call, settings)
+	deadline := time.Now().Add(2 * time.Second)
+	for runtime.health(call.ID).MicrophoneMissing && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if runtime.health(call.ID).MicrophoneMissing {
+		t.Fatal("microphone missing flag did not clear after switching to USB mic")
+	}
+	usbMic.frames <- make([]byte, domain.VoiceFrameBytes)
+	receiveVoiceBytes(t, backend.sent, "recovered microphone frame")
+	backend.mu.Lock()
+	cmdCount := len(backend.commands)
+	backend.mu.Unlock()
+	if cmdCount != 0 {
+		t.Fatalf("listen-only call sent unexpected commands: %d", cmdCount)
+	}
+}
+
+func TestVoiceAudioSpeakOnlyWithoutSpeakerAndRecoversOnSwitch(t *testing.T) {
+	backend := newFakeVoiceAudioBackend()
+	mic := newFakeVoiceCapture()
+	headset := newFakeVoicePlayback()
+	runtime := newVoiceAudioRuntime(backend, backend.Submit, func() {})
+	t.Cleanup(runtime.close)
+
+	runtime.devices = voiceDevices{
+		openCapture: func(string) (voiceaudio.Capture, error) { return mic, nil },
+		openPlayback: func(id string) (voiceaudio.Playback, error) {
+			if id == "speaker:headset" {
+				return headset, nil
+			}
+			return nil, errors.New("no speaker installed")
+		},
+	}
+
+	settings := domain.DefaultSettings("")
+	call := domain.VoiceCall{ID: "call-speak-only", PeerID: "peer", Status: domain.VoiceCallActive}
+	runtime.sync(call, settings)
+	session := waitVoiceSession(t, runtime)
+	if session.stopped() {
+		t.Fatal("missing speaker unexpectedly ended the call")
+	}
+	if h := runtime.health(call.ID); h.MicrophoneMissing || !h.SpeakerMissing {
+		t.Fatalf("unexpected health without speaker: %+v", h)
+	}
+
+	// Local capture works and incoming frames are drained without blocking.
+	mic.frames <- make([]byte, domain.VoiceFrameBytes)
+	receiveVoiceBytes(t, backend.sent, "local mic in speak-only mode")
+	for range 16 {
+		select {
+		case backend.audio <- []byte{0x22}:
+		case <-time.After(time.Second):
+			t.Fatal("remote audio channel blocked when speaker was missing")
+		}
+	}
+
+	call.Audio = domain.CallAudioOptions{HasSpeaker: true, Speaker: "speaker:headset"}
+	runtime.sync(call, settings)
+	deadline := time.Now().Add(2 * time.Second)
+	for runtime.health(call.ID).SpeakerMissing && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if runtime.health(call.ID).SpeakerMissing {
+		t.Fatal("speaker missing flag did not clear after switching to headset")
+	}
+	backend.audio <- []byte{0x33}
+	receiveVoiceBytes(t, headset.writes, "recovered speaker playback")
+}
+
+func TestVoiceAudioAllowsCallWithNoDevicesAndRecoversOnRetry(t *testing.T) {
+	backend := newFakeVoiceAudioBackend()
+	runtime := newVoiceAudioRuntime(backend, backend.Submit, func() {})
+	t.Cleanup(runtime.close)
+
+	var attached atomic.Bool
+	mic := newFakeVoiceCapture()
+	speaker := newFakeVoicePlayback()
+	runtime.devices = voiceDevices{
+		openCapture: func(string) (voiceaudio.Capture, error) {
+			if !attached.Load() {
+				return nil, errors.New("no mic")
+			}
+			return mic, nil
+		},
+		openPlayback: func(string) (voiceaudio.Playback, error) {
+			if !attached.Load() {
+				return nil, errors.New("no speaker")
+			}
+			return speaker, nil
+		},
+	}
+
+	settings := domain.DefaultSettings("")
+	call := domain.VoiceCall{ID: "call-no-audio", PeerID: "peer", Status: domain.VoiceCallActive, Video: true}
+	runtime.sync(call, settings)
+	session := waitVoiceSession(t, runtime)
+	if session.stopped() {
+		t.Fatal("missing both audio devices unexpectedly ended the call")
+	}
+	if h := runtime.health(call.ID); !h.MicrophoneMissing || !h.SpeakerMissing {
+		t.Fatalf("expected both devices missing, got %+v", h)
+	}
+
+	attached.Store(true)
+	runtime.retryDevice(call.ID, "麦克风")
+	runtime.retryDevice(call.ID, "扬声器")
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		h := runtime.health(call.ID)
+		if !h.MicrophoneMissing && !h.SpeakerMissing {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if h := runtime.health(call.ID); h.MicrophoneMissing || h.SpeakerMissing {
+		t.Fatalf("retryDevice did not recover audio devices: %+v", h)
+	}
+	mic.frames <- make([]byte, domain.VoiceFrameBytes)
+	receiveVoiceBytes(t, backend.sent, "retried mic frame")
+	backend.audio <- []byte{0x77}
+	receiveVoiceBytes(t, speaker.writes, "retried speaker frame")
 }

@@ -430,3 +430,40 @@ func TestVoiceCallScreenshotQA(t *testing.T) {
 		})
 	}
 }
+
+func TestVoiceCallShowsDegradedAudioBannerAndOpensPickerOnClick(t *testing.T) {
+	state := voiceUIState(t, domain.VoiceCall{
+		ID:          "call-degraded-ui",
+		PeerID:      "peer-a",
+		Direction:   domain.VoiceCallOutgoing,
+		Status:      domain.VoiceCallActive,
+		ConnectedAt: time.Now().Add(-10 * time.Second),
+	})
+	h := newVoiceWindowHarness(t, state)
+	h.ui.voiceHealth = func(callID string) voiceAudioHealth {
+		return voiceAudioHealth{
+			CallID:            callID,
+			MicrophoneMissing: true,
+			MicrophoneError:   "no microphone",
+		}
+	}
+	h.ui.voicePicker.enumerate = func() voiceaudio.Devices {
+		return voiceaudio.Devices{}
+	}
+	h.ui.invalidator.Invalidate()
+	if err := h.driver.Advance(time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+
+	if !h.hasText("未检测到麦克风 · 当前仅可收听") || !h.hasText("无麦克风") {
+		t.Fatal("voice call window did not display listen-only degradation status")
+	}
+	h.clickID(h.ui.ids.voiceMute)
+	h.waitFor(func() bool { return h.ui.voicePicker.loading == nil })
+	if h.ui.voicePicker.kind != "麦克风" || !h.hasText("重新连接设备") {
+		t.Fatalf("clicking missing-mic control did not open microphone picker with reconnect action: kind=%q", h.ui.voicePicker.kind)
+	}
+	if hasCommandKind(h.backend.commandLog(), domain.SetVoiceMuted) {
+		t.Fatal("clicking missing-mic control unexpectedly toggled mute instead of opening device picker")
+	}
+}

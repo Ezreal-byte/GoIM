@@ -67,6 +67,8 @@ func (u *UI) drawVoiceCall(canvas *gfx.Canvas, viewport ui.Rect) {
 		subtle = u.palette.hover
 	}
 	status := u.voiceCallStatus(call)
+	audioHealth := u.currentVoiceAudioHealth(call.ID)
+	audioBanner := voiceAudioHealthBanner(audioHealth)
 	avatarSize := min(128, max(64, height-220-u.theme.Metrics.ScaledText(100)))
 	var muteButton, speakerButton, hangupButton ui.Box
 
@@ -91,16 +93,27 @@ func (u *UI) drawVoiceCall(canvas *gfx.Canvas, viewport ui.Rect) {
 						ui.Slot(f).Height(5)
 						ui.Text(f, voiceCallElapsed(call.ConnectedAt)).FillWidth().FontSize(textSize(f, 12)).
 							Muted().TextCenter()
+						if audioBanner != "" {
+							ui.Slot(f).Height(8)
+							ui.Row(f).FillWidth().Justify(ui.Center).Children(func() {
+								ui.Row(f).PadSides(5, 12, 5, 12).Radius(14).Background(subtle).Children(func() {
+									ui.Text(f, audioBanner).FontSize(textSize(f, 11.5)).Color(u.theme.Warning).TextCenter()
+								})
+							})
+						}
 					}
 					ui.Spacer(f)
 					ui.Row(f).FillWidth().Justify(ui.Center).Gap(20).Children(func() {
 						muteLabel := i18n.T("麦克风已开")
 						muteIcon := u.iconMic
-						if call.Muted {
+						muteSelected := call.Muted
+						if audioHealth.MicrophoneMissing {
+							muteLabel, muteIcon, muteSelected = i18n.T("无麦克风"), u.iconMicOff, true
+						} else if call.Muted {
 							muteLabel, muteIcon = i18n.T("麦克风已关闭"), u.iconMicOff
 						}
 						muteButton = u.voiceControl(f, u.ids.voiceMute, muteIcon, muteLabel,
-							subtle, surfaceContrast(surface), call.Muted, false)
+							subtle, surfaceContrast(surface), muteSelected, false)
 						hangupLabel := i18n.T("挂断")
 						if call.Status == domain.VoiceCallRinging {
 							hangupLabel = i18n.T("取消")
@@ -109,11 +122,14 @@ func (u *UI) drawVoiceCall(canvas *gfx.Canvas, viewport ui.Rect) {
 							ui.RGB(230, 63, 72), ui.RGB(255, 255, 255), false, true)
 						speakerLabel := i18n.T("扬声器已开")
 						speakerIcon := u.iconVolume
-						if call.SpeakerMuted {
+						speakerSelected := call.SpeakerMuted
+						if audioHealth.SpeakerMissing {
+							speakerLabel, speakerIcon, speakerSelected = i18n.T("无扬声器"), u.iconVolumeX, true
+						} else if call.SpeakerMuted {
 							speakerLabel, speakerIcon = i18n.T("扬声器已关闭"), u.iconVolumeX
 						}
 						speakerButton = u.voiceControl(f, u.ids.voiceSpeaker, speakerIcon, speakerLabel,
-							subtle, surfaceContrast(surface), call.SpeakerMuted, false)
+							subtle, surfaceContrast(surface), speakerSelected, false)
 					})
 				})
 		})
@@ -149,9 +165,51 @@ func (u *UI) drawVoiceCall(canvas *gfx.Canvas, viewport ui.Rect) {
 	case voiceClicked(hangupButton):
 		u.submit(domain.Command{Kind: domain.EndVoiceCall, CallID: call.ID})
 	case voiceClicked(muteButton):
-		u.submit(domain.Command{Kind: domain.SetVoiceMuted, CallID: call.ID, Bool: !call.Muted})
+		if audioHealth.MicrophoneMissing {
+			u.openCallDevicePicker("麦克风")
+		} else {
+			u.submit(domain.Command{Kind: domain.SetVoiceMuted, CallID: call.ID, Bool: !call.Muted})
+		}
 	case voiceClicked(speakerButton):
-		u.submit(domain.Command{Kind: domain.SetVoiceSpeakerMuted, CallID: call.ID, Bool: !call.SpeakerMuted})
+		if audioHealth.SpeakerMissing {
+			u.openCallDevicePicker("扬声器")
+		} else {
+			u.submit(domain.Command{Kind: domain.SetVoiceSpeakerMuted, CallID: call.ID, Bool: !call.SpeakerMuted})
+		}
+	}
+}
+
+func (u *UI) currentVoiceAudioHealth(callID string) voiceAudioHealth {
+	if callID == "" {
+		return voiceAudioHealth{}
+	}
+	if u.voiceHealth != nil {
+		return u.voiceHealth(callID)
+	}
+	return u.voiceAudio.health(callID)
+}
+
+func (u *UI) retryVoiceAudioDevice(callID, kind string) {
+	if callID == "" {
+		return
+	}
+	if u.voiceRetryDevice != nil {
+		u.voiceRetryDevice(callID, kind)
+		return
+	}
+	u.voiceAudio.retryDevice(callID, kind)
+}
+
+func voiceAudioHealthBanner(health voiceAudioHealth) string {
+	switch {
+	case health.MicrophoneMissing && health.SpeakerMissing:
+		return i18n.T("未检测到麦克风和扬声器")
+	case health.MicrophoneMissing:
+		return i18n.T("未检测到麦克风 · 当前仅可收听")
+	case health.SpeakerMissing:
+		return i18n.T("未检测到扬声器 · 当前仅可发言")
+	default:
+		return ""
 	}
 }
 

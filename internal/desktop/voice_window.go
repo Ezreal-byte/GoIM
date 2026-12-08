@@ -68,7 +68,12 @@ func (r *desktopRuntime) syncVoiceWindow(state domain.State, locked bool) {
 	}
 	view := newUIShell(nil, false)
 	view.backend = r.backend
+	view.voiceHealth = r.ui.voiceAudio.health
+	view.voiceRetryDevice = r.ui.voiceAudio.retryDevice
 	view.voiceBoundID, view.voiceBoundVideo, view.voiceInvitation, view.voiceConcealed = call.ID, call.Video, invitation, locked
+	if !invitation {
+		r.ui.voiceAudio.setOnStateChange(view.invalidator.Invalidate)
+	}
 	if call.Video && !invitation {
 		view.videoMedia = newVideoCallMedia(r.backend, view.invalidator.Invalidate)
 	}
@@ -98,6 +103,7 @@ func (r *desktopRuntime) syncVoiceWindow(state domain.State, locked bool) {
 	}
 	config.OnClosed = func() {
 		if r.voiceView == view {
+			r.ui.voiceAudio.setOnStateChange(nil)
 			r.voiceWindow, r.voiceView = nil, nil
 		}
 		view.Close()

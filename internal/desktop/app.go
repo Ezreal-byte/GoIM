@@ -392,6 +392,8 @@ type UI struct {
 	backend                       domain.Backend
 	state                         domain.State
 	voiceAudio                    *voiceAudioRuntime
+	voiceHealth                   func(string) voiceAudioHealth
+	voiceRetryDevice              func(string, string)
 	videoMedia                    *videoCallMedia
 	voiceFocusedFor               string
 	voiceWindow                   bool
@@ -960,8 +962,8 @@ func (u *UI) onWake() {
 	if !u.detachedWindow && !u.voiceWindow {
 		u.voiceAudio.sync(u.state.VoiceCall, u.state.Settings)
 	}
-	if notice := u.voiceAudio.takeNotice(); notice != "" {
-		u.showToast(i18n.T("语音通话"), notice, components.ToastError)
+	if notice, tone := u.voiceAudio.takeNoticeMessage(); notice != "" {
+		u.showToast(i18n.T("语音通话"), notice, tone)
 	}
 	u.collectSystemUnlock()
 	u.updater.setAutomatic(!u.state.Settings.DisableAutoUpdateCheck)
