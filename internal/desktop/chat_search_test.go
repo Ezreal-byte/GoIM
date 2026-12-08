@@ -165,8 +165,8 @@ func TestChatSearchFiltersMessageTextAndFileNamesAndRestoresScroll(t *testing.T)
 	if harness.ui.chatFind.open {
 		t.Fatal("Escape did not close the in-chat find bar")
 	}
-	if !harness.hasText("较早的普通消息 01") || !harness.hasText("设计素材.zip") {
-		t.Fatal("closing search did not restore all conversation messages")
+	if got, want := len(harness.ui.visibleChatMessages()), len(state.ChatMessages("conv-group")); got != want {
+		t.Fatalf("closing search restored %d messages, want %d", got, want)
 	}
 	restoredScroll := harness.ui.timeline.offset
 	if difference := restoredScroll - savedScroll; difference < -1 || difference > 1 {
@@ -181,6 +181,22 @@ func TestChatSearchFiltersMessageTextAndFileNamesAndRestoresScroll(t *testing.T)
 	restoredScroll = harness.ui.timeline.offset
 	if difference := restoredScroll - savedScroll; difference < -1 || difference > 1 {
 		t.Fatalf("new messages moved the restored scroll to %v, want %v", restoredScroll, savedScroll)
+	}
+	if err := harness.driver.Scroll(gfx.ScrollEvent{
+		X: chat.X + chat.Width/2, Y: chat.Y + 300, DeltaY: -4000, Precise: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !harness.hasText("较早的普通消息 01") {
+		t.Fatal("closing search did not restore earlier conversation messages when scrolled to top")
+	}
+	if err := harness.driver.Scroll(gfx.ScrollEvent{
+		X: chat.X + chat.Width/2, Y: chat.Y + 300, DeltaY: 4000, Precise: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !harness.hasText("设计素材.zip") {
+		t.Fatal("closing search did not restore latest conversation messages when scrolled to bottom")
 	}
 	requireShellLayout(t, harness.snapshot())
 }
