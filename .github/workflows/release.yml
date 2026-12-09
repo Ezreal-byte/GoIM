@@ -500,6 +500,7 @@ jobs:
                       for license in ('Apache-2.0.txt', 'THIRD_PARTY_NOTICES.md', 'SDL.txt', 'ImGui.txt', 'nlohmann-json.txt', 'Zig-LICENSE.txt', 'LLVM-libcxx-LICENSE.txt', 'LLVM-libcxxabi-LICENSE.txt', 'LLVM-libunwind-LICENSE.txt'):
                           assert prefix+'licenses/shotlet/'+license in names, license
                       assert any(n.endswith('/share/applications/dev.goim.desktop.desktop') for n in names)
+                      assert any(n.endswith('/share/applications/dev.goim.desktop.software.desktop') for n in names)
                       assert any(n.endswith('/share/polkit-1/actions/dev.goim.desktop.policy') for n in names)
                       assert any(n.endswith('/share/icons/hicolor/256x256/apps/goim.png') for n in names)
               assert info['commit']==os.environ['SOURCE_COMMIT'] and info['version']==version and (info['os'],info['arch'])==target

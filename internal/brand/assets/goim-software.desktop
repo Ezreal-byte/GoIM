@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=GoIM (Compatibility Mode)
+Name[zh_CN]=GoIM（兼容模式）
+Comment=Start GoIM with software rendering
+Comment[zh_CN]=使用软件渲染启动 GoIM，规避显卡驱动卡死或花屏
+Exec=GoIM --software-rendering
+Icon=goim
+Terminal=false
+Categories=Network;InstantMessaging;

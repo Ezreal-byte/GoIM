@@ -99,6 +99,7 @@ EOF
         diff -r "$payload/lib/goim/file-dialog" "$work/check/usr/lib/goim/file-dialog"
         test -x "$work/check/usr/lib/goim/file-dialog/bin/zenity"
         test -f "$work/check/usr/share/applications/dev.goim.desktop.desktop"
+        test -f "$work/check/usr/share/applications/dev.goim.desktop.software.desktop"
         test -f "$work/check/usr/share/polkit-1/actions/dev.goim.desktop.policy"
         ;;
     darwin)

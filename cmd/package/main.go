@@ -256,6 +256,9 @@ func build() error {
 		if err := copyFile(filepath.Join(logoAssets, "goim.desktop"), filepath.Join(staging, "share", "applications", "dev.goim.desktop.desktop")); err != nil {
 			return err
 		}
+		if err := copyFile(filepath.Join(logoAssets, "goim-software.desktop"), filepath.Join(staging, "share", "applications", "dev.goim.desktop.software.desktop")); err != nil {
+			return err
+		}
 		if err := copyFile(filepath.Join(logoAssets, "dev.goim.desktop.policy"), filepath.Join(staging, "share", "polkit-1", "actions", "dev.goim.desktop.policy")); err != nil {
 			return err
 		}

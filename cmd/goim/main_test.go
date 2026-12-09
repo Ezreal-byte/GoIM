@@ -99,4 +99,23 @@ func TestDesktopEntryExposesSoftwareRenderingAction(t *testing.T) {
 			t.Fatalf("goim.desktop missing %q:\n%s", want, text)
 		}
 	}
+
+	compat, err := os.ReadFile(filepath.Join("..", "..", "internal", "brand", "assets", "goim-software.desktop"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compatText := string(compat)
+	for _, want := range []string{
+		"Name=GoIM (Compatibility Mode)",
+		"Name[zh_CN]=GoIM（兼容模式）",
+		"Exec=GoIM --software-rendering",
+		"Icon=goim",
+	} {
+		if !strings.Contains(compatText, want) {
+			t.Fatalf("goim-software.desktop missing %q:\n%s", want, compatText)
+		}
+	}
+	if strings.Contains(compatText, "StartupWMClass=") {
+		t.Fatalf("goim-software.desktop must not claim primary StartupWMClass:\n%s", compatText)
+	}
 }
