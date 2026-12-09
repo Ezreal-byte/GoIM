@@ -8,3 +8,9 @@ Icon=goim
 Terminal=false
 StartupWMClass=GoIM.Desktop
 Categories=Network;InstantMessaging;
+Actions=software-rendering;
+
+[Desktop Action software-rendering]
+Name=Start with Software Rendering (Compatibility Mode)
+Name[zh_CN]=使用软件渲染启动（兼容模式）
+Exec=GoIM --software-rendering

@@ -22,4 +22,4 @@ require (
 )
 
 // Pin the reviewed commit from the GoIM Viva fork's main branch.
-replace github.com/vivaui/viva => github.com/Ezreal-byte/viva v0.1.1-0.20261208054130-061efd7035af
+replace github.com/vivaui/viva => github.com/Ezreal-byte/viva v0.1.1-0.20261209010206-f97d629fb76b

@@ -2,7 +2,9 @@ package main
 
 import (
 	"flag"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -42,5 +44,59 @@ func TestRestartRetainsOptionsAndResolvesDirectories(t *testing.T) {
 	}
 	if got != want {
 		t.Fatalf("relaunch options = %+v, want %+v", got, want)
+	}
+}
+
+func TestApplySoftwareRenderingPrecedence(t *testing.T) {
+	t.Run("flag forces software rendering over env", func(t *testing.T) {
+		t.Setenv("VIVA_SOFTWARE_RENDERING", "0")
+		applySoftwareRendering(true, false)
+		if got := os.Getenv("VIVA_SOFTWARE_RENDERING"); got != "1" {
+			t.Fatalf("VIVA_SOFTWARE_RENDERING = %q, want 1", got)
+		}
+	})
+
+	t.Run("disabled setting enables software rendering when env unset", func(t *testing.T) {
+		t.Setenv("VIVA_SOFTWARE_RENDERING", "")
+		_ = os.Unsetenv("VIVA_SOFTWARE_RENDERING")
+		applySoftwareRendering(false, true)
+		if got := os.Getenv("VIVA_SOFTWARE_RENDERING"); got != "1" {
+			t.Fatalf("VIVA_SOFTWARE_RENDERING = %q, want 1", got)
+		}
+	})
+
+	t.Run("explicit env zero overrides persisted setting", func(t *testing.T) {
+		t.Setenv("VIVA_SOFTWARE_RENDERING", "0")
+		applySoftwareRendering(false, true)
+		if got := os.Getenv("VIVA_SOFTWARE_RENDERING"); got != "0" {
+			t.Fatalf("VIVA_SOFTWARE_RENDERING = %q, want 0", got)
+		}
+	})
+
+	t.Run("default keeps env unset", func(t *testing.T) {
+		t.Setenv("VIVA_SOFTWARE_RENDERING", "")
+		_ = os.Unsetenv("VIVA_SOFTWARE_RENDERING")
+		applySoftwareRendering(false, false)
+		if _, set := os.LookupEnv("VIVA_SOFTWARE_RENDERING"); set {
+			t.Fatal("VIVA_SOFTWARE_RENDERING unexpectedly set")
+		}
+	})
+}
+
+func TestDesktopEntryExposesSoftwareRenderingAction(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "internal", "brand", "assets", "goim.desktop"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{
+		"Actions=software-rendering;",
+		"[Desktop Action software-rendering]",
+		"Exec=GoIM --software-rendering",
+		"Name[zh_CN]=使用软件渲染启动（兼容模式）",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("goim.desktop missing %q:\n%s", want, text)
+		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -29,6 +30,7 @@ func run() error {
 	noCompatibility := flag.Bool("no-compatibility", false, "本次运行不自动启动内网通和飞鸽／飞秋兼容服务")
 	showVersion := flag.Bool("version", false, "显示版本")
 	downloadDir := flag.String("download-dir", "", "显式覆盖文件保存目录，适用于独立测试实例")
+	softwareRendering := flag.Bool("software-rendering", false, "本次使用软件渲染（兼容模式），用于规避显卡驱动卡死或花屏")
 	flag.Parse()
 	build := buildinfo.Current()
 	revision := build.Revision
@@ -77,7 +79,21 @@ func run() error {
 			n.Connect(address)
 		}
 	}
+	applySoftwareRendering(*softwareRendering, n.Snapshot().Settings.DisableHardwareAcceleration)
 	return desktop.Run(n, restart, reopen)
+}
+
+func applySoftwareRendering(flagEnabled, disabledInSettings bool) {
+	if flagEnabled {
+		_ = os.Setenv("VIVA_SOFTWARE_RENDERING", "1")
+		return
+	}
+	if _, envSet := os.LookupEnv("VIVA_SOFTWARE_RENDERING"); envSet {
+		return
+	}
+	if disabledInSettings {
+		_ = os.Setenv("VIVA_SOFTWARE_RENDERING", "1")
+	}
 }
 
 // A replacement process can start in a different working directory. Preserve

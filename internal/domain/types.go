@@ -512,6 +512,7 @@ type Settings struct {
 	PendingNetwork               string
 	HideTitleGitHub              bool `json:",omitempty"`
 	CloseToTray                  bool
+	DisableHardwareAcceleration  bool `json:",omitempty"` // zero value keeps GPU hardware acceleration enabled
 	KeepWindowOnScreenshot       bool `json:",omitempty"`
 	SendKey                      string
 	Shortcuts                    []Shortcut

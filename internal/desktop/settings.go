@@ -366,7 +366,31 @@ func (p *Panels) drawSettingsGeneral(f ui.C, theme ui.Theme, state domain.State,
 				}
 			})
 		})
+		hwLabel := i18n.T("硬件加速")
+		p.settingsRow(f, theme, hwLabel, hardwareAccelerationDescription(settings.DisableHardwareAcceleration), func() {
+			p.settingsControl(f, 80, func() {
+				enabled := ui.State[bool](f, "hardware-acceleration")
+				*enabled = !settings.DisableHardwareAcceleration
+				if ui.Switch(f, enabled, "").Hit(ui.ID(f.Part("hardware-acceleration")), hwLabel).Changed() {
+					p.submitBool(submit, state, "hardware_acceleration", *enabled)
+				}
+			})
+		})
 	})
+}
+
+func hardwareAccelerationDescription(disabled bool) string {
+	softwareActive := os.Getenv("VIVA_SOFTWARE_RENDERING") == "1"
+	switch {
+	case !disabled && softwareActive:
+		return i18n.T("当前本次以软件渲染运行；关闭后下次直接启动也将保持软件渲染")
+	case disabled && !softwareActive:
+		return i18n.T("已关闭，重启 GoIM 后切换为软件渲染（兼容模式）")
+	case disabled && softwareActive:
+		return i18n.T("当前以软件渲染（兼容模式）运行；开启并重启后恢复硬件加速")
+	default:
+		return i18n.T("使用显卡加速界面绘制；如遇启动卡死或花屏，关闭并重启后改用软件渲染")
+	}
 }
 
 func (p *Panels) drawSettingsNotifications(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {

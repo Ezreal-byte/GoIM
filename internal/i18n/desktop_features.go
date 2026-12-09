@@ -60,6 +60,11 @@ func init() {
 		"搜索设置":          "Search settings",
 		"搜索结果":          "Search results",
 		"没有匹配的设置":       "No matching settings",
+		"硬件加速":          "Hardware acceleration",
+		"使用显卡加速界面绘制；如遇启动卡死或花屏，关闭并重启后改用软件渲染": "Use GPU acceleration for interface rendering. Turn off and restart to use software rendering if you encounter freezes or artifacts.",
+		"当前本次以软件渲染运行；关闭后下次直接启动也将保持软件渲染":     "Running in software rendering mode for this session. Turn off to keep software rendering on normal launches.",
+		"已关闭，重启 GoIM 后切换为软件渲染（兼容模式）":        "Disabled. Restart GoIM to switch to software rendering (compatibility mode).",
+		"当前以软件渲染（兼容模式）运行；开启并重启后恢复硬件加速":      "Running in software rendering (compatibility mode). Turn on and restart to restore hardware acceleration.",
 
 		"打印能力":        "Capabilities",
 		"点击升序排列":      "Sort ascending",

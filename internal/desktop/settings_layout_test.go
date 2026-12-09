@@ -338,3 +338,49 @@ func TestSettingsHeaderDoesNotShowTransientSavingStatus(t *testing.T) {
 		t.Fatal("sidebar duplicates the automatic-save explanation")
 	}
 }
+
+func TestGeneralSettingsToggleHardwareAcceleration(t *testing.T) {
+	t.Setenv("VIVA_SOFTWARE_RENDERING", "1")
+	state := panelTestDefaultState(t)
+	h := panelTestNewHarness(t, panelModuleSettings, state)
+	h.panels.settingsTab = panelSettingsGeneral
+	h.wake.Invalidate()
+	if err := h.driver.Pump(); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.driver.Scroll(gfx.ScrollEvent{X: 700, Y: 500, DeltaY: 1400}); err != nil {
+		t.Fatal(err)
+	}
+	if !h.hasText("当前本次以软件渲染运行；关闭后下次直接启动也将保持软件渲染") {
+		t.Fatal("expected compatibility session hint while VIVA_SOFTWARE_RENDERING=1")
+	}
+
+	sw, ok := h.findHitLabelRole("硬件加速", gfx.RoleSwitch)
+	if !ok {
+		t.Fatal("hardware acceleration switch is not visible")
+	}
+	h.clickHit(sw)
+	cmd := h.requireLastCommand()
+	if cmd.Kind != domain.SetSetting || cmd.Setting != "hardware_acceleration" || cmd.Bool {
+		t.Fatalf("hardware acceleration command = %+v", cmd)
+	}
+
+	state.Settings.DisableHardwareAcceleration = true
+	h.publish(state)
+	if !h.hasText("当前以软件渲染（兼容模式）运行；开启并重启后恢复硬件加速") {
+		t.Fatal("expected active software rendering description after disabling hardware acceleration")
+	}
+	h.requireLayout()
+
+	previous := i18n.Language()
+	t.Cleanup(func() { i18n.SetLanguage(previous) })
+	i18n.SetLanguage(i18n.English)
+	h.wake.Invalidate()
+	if err := h.driver.Pump(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := h.findHitLabelRole("Hardware acceleration", gfx.RoleSwitch); !ok {
+		t.Fatal("English hardware acceleration switch is not visible")
+	}
+	h.requireLayout()
+}

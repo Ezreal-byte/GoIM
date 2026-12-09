@@ -33,6 +33,7 @@ var searchableSettings = []settingSearchItem{
 	{panelSettingsGeneral, "点击截图按钮时保留当前窗口", "截图 隐藏 窗口 screenshot hide capture"},
 	{panelSettingsGeneral, "开机自启", "启动 autostart launch"},
 	{panelSettingsGeneral, "关闭主窗口", "托盘 tray"},
+	{panelSettingsGeneral, "硬件加速", "软件渲染 兼容模式 显卡 卡死 花屏 Vulkan GPU hardware acceleration software rendering"},
 	{panelSettingsNotifications, "桌面通知", "消息提醒 notification"},
 	{panelSettingsNotifications, "提示音", "铃声 声音 静音 mute sound"},
 	{panelSettingsNotifications, "打开消息预览", "隐藏 隐私 通知 托盘 preview privacy"},

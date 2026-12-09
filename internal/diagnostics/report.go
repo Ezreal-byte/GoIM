@@ -82,6 +82,8 @@ func Build(input Input) string {
 	fact("interface font supported", strconv.FormatBool(input.InterfaceFontSupported))
 	fact("launch at login", valueWhen(input.Autostart != "", input.Autostart, "unknown"))
 	fact("close to tray", strconv.FormatBool(settings.CloseToTray))
+	fact("hardware acceleration", valueWhen(settings.DisableHardwareAcceleration, "disabled", "enabled"))
+	fact("software rendering active", strconv.FormatBool(os.Getenv("VIVA_SOFTWARE_RENDERING") == "1"))
 	fact("desktop notifications", strconv.FormatBool(settings.DesktopNotifications))
 	fact("taskbar flash", valueWhen(settings.DisableTaskbarFlash, "disabled", "enabled"))
 	fact("notification preview", valueWhen(settings.HideNotificationText, "hidden", "shown"))
