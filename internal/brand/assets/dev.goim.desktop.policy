@@ -4,7 +4,7 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <vendor>GoIM</vendor>
-  <vendor_url>https://ezreal-byte.github.io/GoIM/</vendor_url>
+  <vendor_url>https://ytltt.cn/goim/</vendor_url>
   <action id="dev.goim.desktop.install-update">
     <description>Install a GoIM update</description>
     <description xml:lang="zh_CN">安装 GoIM 更新</description>

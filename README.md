@@ -4,7 +4,7 @@
   <h1>GoIM</h1>
   <p><strong>局域网里的即时通讯与文件共享</strong></p>
   <p>
-    <a href="https://ezreal-byte.github.io/GoIM/">官网</a> ·
+    <a href="https://ytltt.cn/goim/">官网</a> ·
     <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">下载</a> ·
     <a href="#快速开始">快速开始</a> ·
     <a href="#旧版客户端兼容">兼容进度</a>

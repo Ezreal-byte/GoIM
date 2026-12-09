@@ -4,7 +4,7 @@
   <h1>GoIM</h1>
   <p><strong>Local network messaging and file sharing</strong></p>
   <p>
-    <a href="https://ezreal-byte.github.io/GoIM/en/">Website</a> ·
+    <a href="https://ytltt.cn/goim/en/">Website</a> ·
     <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">Download</a> ·
     <a href="#quick-start">Quick start</a> ·
     <a href="#legacy-compatibility">Compatibility</a>

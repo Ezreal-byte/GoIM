@@ -13,7 +13,7 @@
     </InstallExecuteSequence>
     <Icon Id="GoIM.ico" SourceFile="$(Payload)\GoIM.ico" />
     <Property Id="ARPPRODUCTICON" Value="GoIM.ico" />
-    <Property Id="ARPURLINFOABOUT" Value="https://ezreal-byte.github.io/GoIM/" />
+    <Property Id="ARPURLINFOABOUT" Value="https://ytltt.cn/goim/" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="GoIM">

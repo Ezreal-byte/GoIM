@@ -29,7 +29,7 @@ type panelBuildInfo struct {
 }
 
 const (
-	aboutSite   = "https://ezreal-byte.github.io/GoIM/"
+	aboutSite   = "https://ytltt.cn/goim/"
 	aboutQQ     = "1084364974"
 	aboutQQURL  = "https://qm.qq.com/cgi-bin/qm/qr?k=&group_code=" + aboutQQ
 	aboutWeChat = "https://www.kdocs.cn/l/cdcdb0XI3TTt"
