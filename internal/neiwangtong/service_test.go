@@ -167,6 +167,9 @@ func TestProfileBootstrapPromotesToMainControlConnection(t *testing.T) {
 	}
 	defer secondService.Close()
 
+	if firstService.selfDisc.Trailer != uint16(first.ControlPort) {
+		t.Fatalf("advertised trailer port = %d, want fixed control port %d", firstService.selfDisc.Trailer, first.ControlPort)
+	}
 	profileTarget := netip.AddrPortFrom(loopback, uint16(firstService.selfDisc.Trailer))
 	discovery := firstService.selfDisc
 	discovery.Kind = Reply
@@ -194,20 +197,20 @@ func TestProfileBootstrapPromotesToMainControlConnection(t *testing.T) {
 				seen[firstService.selfID], seen[secondService.selfID], strings.Join(traceLines, "\n"))
 		}
 	}
-	if !secondService.profileENet.connected(profileTarget) {
-		t.Fatal("profile bootstrap did not use the advertised temporary ENet endpoint")
+	if !secondService.enet.connected(profileTarget) {
+		t.Fatal("profile bootstrap did not use the advertised ENet control endpoint")
 	}
 	waitEvent(t, profiles)
 	retry, err := secondService.profileControlPacket(netip.Addr{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := secondService.profileENet.SendAppCommand(profileTarget, uint32(ControlProfile), retry); err != nil {
+	if err := secondService.enet.SendAppCommand(profileTarget, uint32(ControlProfile), retry); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case <-profiles:
-		t.Fatal("temporary profile retry replayed the initial profile on the established main connection")
+		t.Fatal("profile retry replayed the initial profile on the established main connection")
 	case <-time.After(300 * time.Millisecond):
 	}
 	otherBootstrap, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, 0)))
@@ -220,6 +223,87 @@ func TestProfileBootstrapPromotesToMainControlConnection(t *testing.T) {
 	var packet [512]byte
 	if _, _, err := otherBootstrap.ReadFromUDPAddrPort(packet[:]); err == nil || !errors.Is(err, os.ErrDeadlineExceeded) {
 		t.Fatalf("an online contact should not be bootstrapped again on its temporary port: %v", err)
+	}
+}
+
+func TestServiceUsesFixedDiscoveryAndControlPortsForManualProbe(t *testing.T) {
+	loopback := netip.MustParseAddr("127.0.0.1")
+	discSocket, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer discSocket.Close()
+	tempProfileSocket, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tempProfileSocket.Close()
+
+	cfg := Config{
+		Name: "Caller", BindIP: loopback, DisableBroadcast: true, ID: [16]byte{31},
+		DiscoveryPort: freePort(t, "udp"), ControlPort: freePort(t, "udp"), TransferPort: freePort(t, "tcp"),
+	}
+	svc, err := Start(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	remoteDiscAddr := discSocket.LocalAddr().(*net.UDPAddr).AddrPort()
+	remoteTempPort := uint16(tempProfileSocket.LocalAddr().(*net.UDPAddr).Port)
+	discSourceCh := make(chan uint16, 1)
+	profileSourceCh := make(chan uint16, 1)
+
+	go func() {
+		var buf [512]byte
+		_ = discSocket.SetReadDeadline(time.Now().Add(3 * time.Second))
+		n, from, err := discSocket.ReadFromUDPAddrPort(buf[:])
+		if err != nil {
+			return
+		}
+		d, err := ParseDiscovery(buf[:n])
+		if err != nil || d.Kind != Announce {
+			return
+		}
+		discSourceCh <- from.Port()
+		reply := Discovery{
+			Kind: Reply, ID: [16]byte{32}, Broadcast: loopback, Trailer: remoteTempPort,
+		}
+		if payload, err := reply.MarshalBinary(); err == nil {
+			_, _ = discSocket.WriteToUDPAddrPort(payload, from)
+		}
+	}()
+
+	go func() {
+		var buf [512]byte
+		_ = tempProfileSocket.SetReadDeadline(time.Now().Add(3 * time.Second))
+		_, from, err := tempProfileSocket.ReadFromUDPAddrPort(buf[:])
+		if err != nil {
+			return
+		}
+		profileSourceCh <- from.Port()
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	_, _ = svc.ProbePeer(ctx, remoteDiscAddr, freePort(t, "udp"), 0)
+
+	select {
+	case port := <-discSourceCh:
+		if int(port) != cfg.DiscoveryPort {
+			t.Fatalf("ProbePeer discovery source port = %d, want fixed DiscoveryPort %d", port, cfg.DiscoveryPort)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("did not observe ProbePeer discovery packet")
+	}
+
+	select {
+	case port := <-profileSourceCh:
+		if int(port) != cfg.ControlPort {
+			t.Fatalf("kickHandshake ENet source port = %d, want fixed ControlPort %d", port, cfg.ControlPort)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("did not observe kickHandshake ENet packet on remote trailer port")
 	}
 }
 

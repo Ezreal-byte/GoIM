@@ -80,6 +80,16 @@ func manualConnectionProblem(err error) string {
 	var networkError net.Error
 	switch {
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &networkError) && networkError.Timeout():
+		msg := err.Error()
+		for _, stage := range []string{"内网通发现 ", "内网通控制握手 ", "内网通资料握手 "} {
+			if idx := strings.Index(msg, stage); idx >= 0 {
+				detail := msg[idx:]
+				if sep := strings.Index(detail, ": "); sep > 0 {
+					detail = detail[:sep]
+				}
+				return detail + "超时，请检查双方网络、防火墙和目标地址后重试。"
+			}
+		}
 		return "连接超时，请检查双方网络、防火墙和目标地址后重试。"
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return "目标端口拒绝连接，请确认对方 GoIM 已启动且端口正确。"
