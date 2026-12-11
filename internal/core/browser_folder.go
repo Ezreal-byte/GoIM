@@ -21,12 +21,13 @@ import (
 
 // URLs contain stable entry IDs. ID zero refers to the shared root.
 type shareFolderEntry struct {
-	ID       int `json:",omitempty"`
-	Path     string
-	Parent   int
-	Folder   bool
-	Size     int64
-	Modified time.Time
+	ID        int `json:",omitempty"`
+	Path      string
+	Parent    int
+	Folder    bool
+	Size      int64
+	Modified  time.Time
+	Downloads uint64 `json:",omitempty"`
 }
 
 // Entry IDs are stable across rescans. Older manifests used their slice
@@ -63,69 +64,22 @@ func prepareFolder(ctx context.Context, source string, record browserShare) (dom
 		return file, record, err
 	}
 	defer root.Close()
-	record, err = scanFolder(ctx, root, record)
-	file = domain.File{ID: newID(), Name: filepath.Base(absolute), SourcePath: absolute, Shared: true, ShareFolder: true, CreatedAt: time.Now()}
-	return file, record, err
-}
-
-func scanFolder(ctx context.Context, root *os.Root, old browserShare) (browserShare, error) {
-	next := old
-	next.Entries = nil
-	next.LastID = max(old.LastID, len(old.Entries))
-	prior := make(map[string]shareFolderEntry, len(old.Entries))
-	for i, e := range old.Entries {
-		e.ID = old.entryID(i)
-		prior[e.Path] = e
+	if err := ctx.Err(); err != nil {
+		return file, record, err
 	}
-	dirs := map[string]int{".": 0}
-	err := fs.WalkDir(root.FS(), ".", func(name string, de fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if err = ctx.Err(); err != nil {
-			return err
-		}
-		if name != "." && strings.HasPrefix(de.Name(), ".") {
-			if de.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if !de.IsDir() && !de.Type().IsRegular() {
-			return nil
-		}
-		info, err := de.Info()
-		if err != nil {
-			return err
-		}
-		if name == "." {
-			next.Modified = info.ModTime()
-			return nil
-		}
-		if len(next.Entries) >= 4000 || strings.Count(name, "/") >= 32 {
-			return errors.New("文件夹内容过多，请缩小分享范围后重试")
-		}
-		e := shareFolderEntry{Path: name, Parent: dirs[path.Dir(name)], Folder: info.IsDir(), Modified: info.ModTime()}
-		if !e.Folder {
-			if !info.Mode().IsRegular() {
-				return nil
-			}
-			e.Size = info.Size()
-		}
-		p, exists := prior[name]
-		if exists && p.Folder == e.Folder && (e.Folder || p.Size == e.Size && p.Modified.Equal(e.Modified)) {
-			e.ID = p.ID
-		} else {
-			next.LastID++
-			e.ID = next.LastID
-		}
-		if e.Folder {
-			dirs[name] = e.ID
-		}
-		next.Entries = append(next.Entries, e)
-		return nil
-	})
-	return next, err
+	dirMod, rootChildren, err := readSingleSharedDir(root, ".", 0)
+	if err != nil {
+		return file, record, err
+	}
+	topCount, topSize, hasSubdirs := summarizeRootEntries(rootChildren)
+	record.Modified = dirMod
+	record.TopLevelEntries = topCount
+	record.TopLevelSize = topSize
+	record.HasSubdirs = hasSubdirs
+	record.Entries = nil
+	record.EntryDownloads = nil
+	file = domain.File{ID: newID(), Name: filepath.Base(absolute), SourcePath: absolute, Shared: true, ShareFolder: true, CreatedAt: time.Now()}
+	return file, record, nil
 }
 
 func (n *Node) shareFolder(source string, record browserShare) error {
@@ -134,6 +88,22 @@ func (n *Node) shareFolder(source string, record browserShare) error {
 		return err
 	}
 	absolute := f.SourcePath
+	root, err := openSharedRoot(absolute)
+	if err != nil {
+		return err
+	}
+	_, rootChildren, dirMod, _, lastID, err := n.syncShareDirectory(f.ID, root, 0)
+	_ = root.Close()
+	if err != nil {
+		n.deleteShareIndex(f.ID)
+		return err
+	}
+	topCount, topSize, hasSubdirs := summarizeRootEntries(rootChildren)
+	record.Modified = dirMod
+	record.LastID = lastID
+	record.TopLevelEntries = topCount
+	record.TopLevelSize = topSize
+	record.HasSubdirs = hasSubdirs
 	duplicate := false
 	err = n.durable(func(p *persisted) []pending {
 		s := &p.State
@@ -152,6 +122,9 @@ func (n *Node) shareFolder(source string, record browserShare) error {
 		s.Files = append(s.Files, f)
 		return nil
 	})
+	if err != nil || duplicate {
+		n.deleteShareIndex(f.ID)
+	}
 	if err == nil && duplicate {
 		err = errors.New("这个文件夹已在共享中，请从项目菜单管理链接或密码")
 	}
@@ -169,40 +142,46 @@ func (n *Node) renderFolderShare(w http.ResponseWriter, r *http.Request, file do
 	id := 0
 	page.Current = "文件列表"
 	page.Crumbs = []shareCrumb{{Name: file.Name, URL: page.Path}}
-	dir := "."
 	if value := r.URL.Query().Get("dir"); value != "" {
-		id, _ = strconv.Atoi(value)
-		entry, ok := record.entry(id)
-		if !ok || !entry.Folder {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 0 {
 			page.Error = "这个文件夹不在分享范围内。"
 			renderShare(w, r, http.StatusNotFound, page)
 			return
 		}
-		dir, page.Current = entry.Path, path.Base(entry.Path)
-		page.ParentURL = folderPageURL(page.Path, entry.Parent)
-		var ancestors []shareCrumb
-		for parent := id; parent > 0; {
-			a, ok := record.entry(parent)
-			if !ok {
-				http.NotFound(w, r)
+		id = parsed
+		if id > 0 {
+			entry, ok := n.lookupShareIndexEntry(file.ID, id)
+			if !ok || !entry.Folder {
+				page.Error = "这个文件夹不在分享范围内。"
+				renderShare(w, r, http.StatusNotFound, page)
 				return
 			}
-			parent = a.Parent
-			ancestors = append(ancestors, shareCrumb{path.Base(a.Path), folderPageURL(page.Path, parent)})
+			page.Current = path.Base(entry.Path)
+			page.ParentURL = folderPageURL(page.Path, entry.Parent)
+			var ancestors []shareCrumb
+			for parent := id; parent > 0; {
+				a, ok := n.lookupShareIndexEntry(file.ID, parent)
+				if !ok {
+					http.NotFound(w, r)
+					return
+				}
+				ancestors = append(ancestors, shareCrumb{path.Base(a.Path), folderPageURL(page.Path, a.ID)})
+				parent = a.Parent
+			}
+			slices.Reverse(ancestors)
+			page.Crumbs = append(page.Crumbs, ancestors...)
 		}
-		slices.Reverse(ancestors)
-		page.Crumbs = append(page.Crumbs, ancestors...)
 	}
 	page.Crumbs[len(page.Crumbs)-1].URL = ""
 	root, err := openSharedRoot(file.SourcePath)
-	if err == nil {
-		defer root.Close()
-		var stat fs.FileInfo
-		stat, err = root.Lstat(filepath.FromSlash(dir))
-		if err == nil && !stat.IsDir() {
-			err = fs.ErrNotExist
-		}
+	if err != nil {
+		page.Error = "分享的文件夹已移走，或暂时无法访问。"
+		renderShare(w, r, http.StatusGone, page)
+		return
 	}
+	defer root.Close()
+	_, children, _, _, _, err := n.syncShareDirectory(file.ID, root, id)
 	if err != nil {
 		page.Error = "分享的文件夹已移走，或暂时无法访问。"
 		renderShare(w, r, http.StatusGone, page)
@@ -210,30 +189,18 @@ func (n *Node) renderFolderShare(w http.ResponseWriter, r *http.Request, file do
 	}
 	var folders, files int
 	page.DirectoryID = id
-	for index, entry := range record.Entries {
-		if entry.Parent != id {
-			continue
-		}
+	for _, entry := range children {
 		name := path.Base(entry.Path)
 		if entry.Folder {
 			folders++
-			page.Items = append(page.Items, sharePageItem{Name: name, Folder: true, Style: "folder", URL: folderPageURL(page.Path, record.entryID(index))})
+			page.Items = append(page.Items, sharePageItem{Name: name, Folder: true, Style: "folder", URL: folderPageURL(page.Path, entry.ID)})
 		} else {
 			files++
-			url := page.Path + "/download?file=" + strconv.Itoa(record.entryID(index))
+			url := page.Path + "/download?file=" + strconv.Itoa(entry.ID)
 			page.Items = append(page.Items, webFileItem(name, "", entry.Size, entry.Modified, url))
 		}
-		page.Items[len(page.Items)-1].SelectID = strconv.Itoa(record.entryID(index))
+		page.Items[len(page.Items)-1].SelectID = strconv.Itoa(entry.ID)
 	}
-	slices.SortStableFunc(page.Items, func(a, b sharePageItem) int {
-		if a.Folder != b.Folder {
-			if a.Folder {
-				return -1
-			}
-			return 1
-		}
-		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
-	})
 	switch {
 	case folders == 0:
 		page.Count = fmt.Sprintf("%d 个文件", files)
@@ -247,8 +214,12 @@ func (n *Node) renderFolderShare(w http.ResponseWriter, r *http.Request, file do
 }
 
 func (n *Node) downloadFolderFile(w http.ResponseWriter, r *http.Request, file domain.File, record browserShare, base string) {
-	id, _ := strconv.Atoi(r.URL.Query().Get("file"))
-	entry, ok := record.entry(id)
+	id, err := strconv.Atoi(r.URL.Query().Get("file"))
+	if err != nil || id <= 0 {
+		renderShare(w, r, http.StatusNotFound, sharePageData{Path: base, Error: "这个文件不在分享范围内。"})
+		return
+	}
+	entry, ok := n.lookupShareIndexEntry(file.ID, id)
 	if !ok || entry.Folder {
 		renderShare(w, r, http.StatusNotFound, sharePageData{Path: base, Error: "这个文件不在分享范围内。"})
 		return
@@ -273,6 +244,44 @@ func (n *Node) downloadFolderFile(w http.ResponseWriter, r *http.Request, file d
 		}
 	}
 	renderShare(w, r, http.StatusGone, sharePageData{Path: base, Error: "文件已移动或修改，请返回共享目录查看最新内容。"})
+}
+
+// ListOwnedShareDir lazily syncs and returns one directory level of a locally
+// shared folder for the desktop "My Shares" folder browser.
+func (n *Node) ListOwnedShareDir(fileID string, dirID int) ([]domain.ShareFolderEntry, error) {
+	n.mu.Lock()
+	f := n.data.State.File(fileID)
+	rec := n.data.BrowserShares[fileID]
+	stats := n.data.State.Settings.ShareDownloadStats
+	own := f.Shared && f.ShareFolder && f.SenderID == n.data.State.Self.ID && !rec.Unavailable
+	n.mu.Unlock()
+	if !own {
+		return nil, errors.New("分享已失效或不可用")
+	}
+	root, err := openSharedRoot(f.SourcePath)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	_, entries, _, _, _, err := n.syncShareDirectory(fileID, root, dirID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.ShareFolderEntry, 0, len(entries))
+	for _, e := range entries {
+		row := domain.ShareFolderEntry{
+			ID:     e.ID,
+			Parent: e.Parent,
+			Path:   e.Path,
+			Folder: e.Folder,
+			Size:   e.Size,
+		}
+		if stats && !row.Folder {
+			row.Downloads = e.Downloads
+		}
+		out = append(out, row)
+	}
+	return out, nil
 }
 
 func openSharedFolderEntry(root *os.Root, entry shareFolderEntry) (*os.File, error) {

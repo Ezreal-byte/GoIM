@@ -279,6 +279,8 @@ type panelPendingSetting struct {
 // called with the application's tree before Draw.
 type Panels struct {
 	refreshSystemUnlock   func()
+	listOwnedShareDir     func(fileID string, dirID int) ([]domain.ShareFolderEntry, error)
+	post                  func(func())
 	localSend             localSendPanel
 	listLocalSendRevision uint64
 	firewall              firewallPanel
@@ -398,7 +400,10 @@ func (p *Panels) Init(tree *gfx.Tree, wake *app.Invalidator) {
 	p.shareSort = panelTableSort{column: "分享时间", descending: true}
 	p.textMenu = localizedTextMenuLabels()
 	p.page = ui.NewPage(ui.PageConfig{Root: "panels", Tree: tree, Theme: &p.theme, Invalidator: wake, EditMenu: &p.textMenu})
-	p.invalidate = wake.Invalidate
+	if wake != nil {
+		p.invalidate = wake.Invalidate
+		p.post = func(fn func()) { wake.Post(fn) }
+	}
 	p.shortcutEdit = -1
 	p.localActions = make(map[uint64]panelLocalAction)
 	p.shareQRCache = make(map[shareQRKey]shareQRResult)
@@ -1132,7 +1137,11 @@ func (p *Panels) rebuildShares(state domain.State) {
 		if file.ShareFolder {
 			entry.kind = i18n.T("文件夹")
 			entry.label = i18n.T("共享文件夹 ") + entry.title
-			entry.meta = fmt.Sprintf(i18n.T("%d 个项目"), file.ShareEntryCount) + " · " + entry.meta
+			if file.Size > 0 {
+				entry.meta = fmt.Sprintf(i18n.T("%d 个项目"), file.ShareEntryCount) + " · " + entry.meta
+			} else {
+				entry.meta = fmt.Sprintf(i18n.T("%d 个项目"), file.ShareEntryCount)
+			}
 		}
 		if !own {
 			if file.ShareProtected {

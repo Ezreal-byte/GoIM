@@ -16,15 +16,21 @@ import (
 )
 
 type ownedShareFolder struct {
-	projectID string
-	title     string
-	location  string
-	directory domain.ShareFolderEntry
-	contents  *domain.ShareFolderContents
-	stats     bool
-	rows      []ownedShareRow
-	sort      panelTableSort
-	list      ui.ListState
+	projectID   string
+	title       string
+	location    string
+	directory   domain.ShareFolderEntry
+	ancestors   []domain.ShareFolderEntry
+	contents    *domain.ShareFolderContents
+	lazyEntries []domain.ShareFolderEntry
+	lazyLoaded  bool
+	loading     bool
+	loadErr     string
+	loadGen     uint64
+	stats       bool
+	rows        []ownedShareRow
+	sort        panelTableSort
+	list        ui.ListState
 }
 
 type ownedShareRow struct {
@@ -41,24 +47,69 @@ func (p *Panels) openOwnedShare(entry panelShareEntry, stats bool) {
 	p.ownedShare = v
 	p.shareSelected = entry.file.ID
 	p.shareMenu = shareMenuState{}
+	p.loadOwnedShareDir(v, 0)
 	if p.invalidate != nil {
 		p.invalidate()
 	}
 }
 
+func (p *Panels) loadOwnedShareDir(v *ownedShareFolder, dirID int) {
+	if p.listOwnedShareDir == nil || v == nil {
+		return
+	}
+	v.loadGen++
+	gen := v.loadGen
+	projectID := v.projectID
+	v.loading = true
+	v.loadErr = ""
+	loader := p.listOwnedShareDir
+	deliver := func(entries []domain.ShareFolderEntry, err error) {
+		if p.ownedShare != v || v.loadGen != gen {
+			return
+		}
+		v.loading = false
+		if err != nil {
+			v.loadErr = err.Error()
+		} else {
+			v.loadErr = ""
+			v.lazyEntries = entries
+			v.lazyLoaded = true
+			v.rebuildRows()
+		}
+		if p.invalidate != nil {
+			p.invalidate()
+		}
+	}
+	go func() {
+		entries, err := loader(projectID, dirID)
+		if p.post != nil {
+			p.post(func() { deliver(entries, err) })
+		}
+	}()
+}
+
 func (p *Panels) backOwnedShare() {
 	v := p.ownedShare
+	if v == nil {
+		return
+	}
 	if v.directory.ID == 0 {
 		p.ownedShare = nil
 	} else {
 		var parent domain.ShareFolderEntry
-		for item := range v.contents.All() {
-			if item.ID == v.directory.Parent {
-				parent = item
-				break
+		if n := len(v.ancestors); n > 0 {
+			parent = v.ancestors[n-1]
+			v.ancestors = v.ancestors[:n-1]
+		} else if v.contents != nil {
+			for item := range v.contents.All() {
+				if item.ID == v.directory.Parent {
+					parent = item
+					break
+				}
 			}
 		}
 		v.navigate(parent)
+		p.loadOwnedShareDir(v, parent.ID)
 	}
 	if p.invalidate != nil {
 		p.invalidate()
@@ -73,7 +124,7 @@ func (v *ownedShareFolder) update(project panelShareEntry, stats bool) {
 	if !stats && v.sort.column == "下载次数" {
 		v.sort = panelTableSort{}
 	}
-	if v.directory.ID != 0 {
+	if v.directory.ID != 0 && !v.lazyLoaded && v.contents != nil {
 		// If the open folder disappeared, keep the closest surviving parent.
 		var parent domain.ShareFolderEntry
 		for entry := range v.contents.All() {
@@ -99,6 +150,9 @@ func (v *ownedShareFolder) update(project panelShareEntry, stats bool) {
 
 func (v *ownedShareFolder) navigate(directory domain.ShareFolderEntry) {
 	v.directory = directory
+	v.lazyLoaded = false
+	v.lazyEntries = nil
+	v.loadErr = ""
 	v.list.Select(-1)
 	v.list.ScrollTo(0, ui.ListStart)
 	v.rebuildRows()
@@ -111,10 +165,7 @@ func (v *ownedShareFolder) rebuildRows() {
 	}
 	clear(v.rows)
 	v.rows = v.rows[:0]
-	for entry := range v.contents.All() {
-		if entry.Parent != v.directory.ID {
-			continue
-		}
+	addRow := func(entry domain.ShareFolderEntry) {
 		name := path.Base(entry.Path)
 		row := ownedShareRow{entry: entry, name: name, icon: fileTypeIcon(domain.File{Name: name, Folder: entry.Folder})}
 		if entry.Folder {
@@ -126,6 +177,18 @@ func (v *ownedShareFolder) rebuildRows() {
 			}
 		}
 		v.rows = append(v.rows, row)
+	}
+	if v.lazyLoaded {
+		for _, entry := range v.lazyEntries {
+			addRow(entry)
+		}
+	} else if v.contents != nil {
+		for entry := range v.contents.All() {
+			if entry.Parent != v.directory.ID {
+				continue
+			}
+			addRow(entry)
+		}
 	}
 	v.sortRows()
 }
@@ -180,6 +243,7 @@ func (p *Panels) drawOwnedShare(f ui.C, theme ui.Theme, project panelShareEntry,
 			drawShareFolderHeading(f, p.ids.shareLocation, v.location, false, p.backOwnedShare)
 			if ui.Button(f.Part("reload-directory"), i18n.T("刷新")).Small().Outline().Clicked() {
 				submit(domain.Command{Kind: domain.RefreshShares})
+				p.loadOwnedShareDir(v, v.directory.ID)
 			}
 		})
 		if project.file.ShareUnavailable {
@@ -194,6 +258,14 @@ func (p *Panels) drawOwnedShare(f ui.C, theme ui.Theme, project panelShareEntry,
 			}
 			ui.Row(f).Width(actionWidth)
 		})
+		if v.loading && len(v.rows) == 0 {
+			ui.Text(f, i18n.T("正在读取共享目录…")).Muted().PadX(15)
+			return
+		}
+		if v.loadErr != "" && len(v.rows) == 0 {
+			ui.Text(f, i18n.T("无法读取共享目录")).Muted().PadX(15)
+			return
+		}
 		if len(v.rows) == 0 {
 			ui.Text(f, i18n.T("这个文件夹是空的")).Muted().PadX(15)
 			return
@@ -204,7 +276,9 @@ func (p *Panels) drawOwnedShare(f ui.C, theme ui.Theme, project panelShareEntry,
 					return
 				}
 				if entry.Folder {
+					v.ancestors = append(v.ancestors, v.directory)
 					v.navigate(entry)
+					p.loadOwnedShareDir(v, entry.ID)
 					canvas.RequestFrame()
 				} else {
 					p.requestLocalAction(filepath.Join(project.file.SourcePath, filepath.FromSlash(entry.Path)), false, false)

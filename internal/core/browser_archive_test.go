@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -119,10 +118,9 @@ func TestBrowserBatchDownload(t *testing.T) {
 	form.Set("password-"+second.ID, "file-pass")
 	post(device+"/archive", form, 200, map[string]string{"同名.txt": "first", "同名 (2).txt": "second", "资料/": "", "资料/说明.txt": "notes", "资料/图片/": "", "资料/图片/图.png": "image", "资料/空目录/": ""})
 
-	_, record, _ := n.lookupShare(folder.ShareURL[strings.LastIndex(folder.ShareURL, "/")+1:])
 	ids := map[string]string{}
-	for i, e := range record.Entries {
-		ids[e.Path] = strconv.Itoa(record.entryID(i))
+	for _, e := range n.listShareIndexBounded(folder.ID, 64) {
+		ids[e.Path] = strconv.Itoa(e.ID)
 	}
 	selection := url.Values{"dir": {"0"}, "item": {ids["说明.txt"], ids["图片"]}}
 	post(folder.ShareURL+"/archive", selection, 403, nil)

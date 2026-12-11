@@ -93,7 +93,7 @@ func (c *Client) Plan(ctx context.Context, root Page, name string, index int, fo
 	seen := make(map[string]bool)
 	var walk func(Entry, string, int) error
 	walk = func(e Entry, path string, depth int) error {
-		if depth > 32 || len(plan.Parts) >= 4001 || seen[e.URL] || !safeName(e.Name) {
+		if depth > 64 || len(plan.Parts) >= 250000 || seen[e.URL] || !safeName(e.Name) {
 			return errors.New("无效的共享目录结构")
 		}
 		seen[e.URL] = true

@@ -121,6 +121,9 @@ func openStore(dir string) (*bolt.DB, persisted, error) {
 	if data.Seen == nil {
 		data.Seen = make(map[string]bool)
 	}
+	if migrateLegacyShareIndexes(db, &data) {
+		_ = saveStore(db, &data)
+	}
 	return db, data, nil
 }
 

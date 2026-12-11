@@ -982,3 +982,9 @@ type VideoCallBackend interface {
 	VideoFrames(callID string) <-chan []byte
 	SendVideoFrame(callID string, encoded []byte) error
 }
+
+// OwnedShareBrowserBackend is implemented by backends that load subdirectories
+// of locally shared folders lazily on demand.
+type OwnedShareBrowserBackend interface {
+	ListOwnedShareDir(fileID string, dirID int) ([]ShareFolderEntry, error)
+}

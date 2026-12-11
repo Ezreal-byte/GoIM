@@ -505,6 +505,7 @@ type UI struct {
 	drafts          map[string]string
 	draftSaved      map[string]string
 	moreOpen        bool
+	chatMoreBounds  ui.Rect
 	dragging        bool
 	chatScrollToEnd bool
 	focusChat       bool
@@ -852,6 +853,9 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 	u.panels.printAvatar = u.paintPrintAvatar
 	u.panels.settingsExtra.chooseBackground = u.requestBackgroundPicker
 	u.panels.shareQRWorker.setNotify(u.invalidator.Invalidate)
+	if browser, ok := backend.(domain.OwnedShareBrowserBackend); ok {
+		u.panels.listOwnedShareDir = browser.ListOwnedShareDir
+	}
 	if backend != nil {
 		u.refresh()
 		u.section = restoreMainSection(u.state.Settings.LastSection)

@@ -1255,6 +1255,10 @@ func (u *UI) drawChatMenu(canvas *gfx.Canvas) {
 	viewport := ui.Rect{Width: u.lastBody.Width, Height: u.lastBody.Y + u.lastBody.Height}
 	x := min(u.lastChat.X+u.lastChat.Width-width-24, viewport.Width-width-12)
 	y := u.lastChat.Y + 78
+	if u.chatMoreBounds.Width > 0 && u.chatMoreBounds.Height > 0 {
+		x = max(12, min(u.chatMoreBounds.Right()-width, viewport.Width-width-12))
+		y = u.chatMoreBounds.Bottom() + 6
+	}
 	menu := components.BeginContextMenu(canvas, u.theme,
 		ui.Rect{X: x, Y: y, Width: width, Height: height},
 		components.ContextMenuOptions{

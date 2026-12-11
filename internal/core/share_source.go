@@ -73,23 +73,26 @@ func (n *Node) refreshShareIDsLocked(ids []string, view int) bool {
 		if !own {
 			continue
 		}
-		next, dirty := n.inspectShareSource(f, old, view)
+		next, visible, dirty := n.inspectShareSource(f, old, view)
 		if !dirty || n.ctx.Err() != nil {
 			continue
 		}
-		visible := shareListingChanged(old, next)
 		err := n.durable(func(p *persisted) []pending {
 			current := p.BrowserShares[id]
 			if !p.State.File(id).Shared {
 				return nil
 			}
 			// Password changes may have committed while reading the filesystem.
-			current.Modified, current.Entries, current.LastID, current.Unavailable = next.Modified, next.Entries, next.LastID, next.Unavailable
+			current.Modified = next.Modified
+			current.LastID = max(current.LastID, next.LastID)
+			current.TopLevelEntries = next.TopLevelEntries
+			current.TopLevelSize = next.TopLevelSize
+			current.HasSubdirs = next.HasSubdirs
+			current.Entries = nil
+			current.EntryDownloads = nil
+			current.Unavailable = next.Unavailable
 			if visible {
 				current.Version++
-				// Keep per-file counts bounded by the live manifest. The
-				// share total remains cumulative for this project.
-				current.pruneEntryDownloads()
 			}
 			if p.BrowserShares == nil {
 				p.BrowserShares = make(map[string]browserShare)
@@ -107,29 +110,19 @@ func (n *Node) refreshShareIDsLocked(ids []string, view int) bool {
 	return changed
 }
 
-// A directory timestamp may change solely because a dotfile was touched.
-// Save that stamp, but only notify viewers when a visible entry changed.
-func shareListingChanged(old, next browserShare) bool {
-	if old.Unavailable != next.Unavailable || len(old.Entries) != len(next.Entries) {
-		return true
-	}
-	for i := range next.Entries {
-		if old.entryID(i) != next.entryID(i) {
-			return true
-		}
-	}
-	return false
-}
-
-func (n *Node) inspectShareSource(f domain.File, old browserShare, view int) (browserShare, bool) {
+func (n *Node) inspectShareSource(f domain.File, old browserShare, view int) (browserShare, bool, bool) {
 	next := old
 	info, err := os.Lstat(f.SourcePath)
 	if err != nil || f.ShareFolder != info.IsDir() || !f.ShareFolder && !info.Mode().IsRegular() {
 		next.Unavailable = true
 		next.Modified = time.Time{}
-		next.LastID = max(next.LastID, len(next.Entries))
+		next.TopLevelEntries = 0
+		next.TopLevelSize = 0
+		next.HasSubdirs = false
 		next.Entries = nil
-		return next, !old.Unavailable || !old.Modified.IsZero() || len(old.Entries) != 0
+		next.EntryDownloads = nil
+		dirty := !old.Unavailable || !old.Modified.IsZero() || old.TopLevelEntries != 0
+		return next, !old.Unavailable, dirty
 	}
 	if !f.ShareFolder {
 		if info.Size() != f.Size {
@@ -144,85 +137,54 @@ func (n *Node) inspectShareSource(f domain.File, old browserShare, view int) (br
 				next.Modified = info.ModTime()
 			}
 		}
-		return next, next.Unavailable != old.Unavailable || !next.Modified.Equal(old.Modified)
+		visible := next.Unavailable != old.Unavailable
+		dirty := visible || !next.Modified.Equal(old.Modified)
+		return next, visible, dirty
 	}
 	if view == checkShareRoot && !old.Unavailable {
-		return old, false
+		return old, false, false
 	}
 	root, err := openSharedRoot(f.SourcePath)
-	if err == nil {
-		defer root.Close()
-		if !old.Unavailable && info.ModTime().Equal(old.Modified) && !folderNeedsScan(root, old, view) {
-			return old, false
+	if err != nil {
+		next.Unavailable = true
+		return next, !old.Unavailable, !old.Unavailable
+	}
+	defer root.Close()
+
+	var listingChanged bool
+	var rootChildren []shareFolderEntry
+	var rootMod time.Time
+	var lastID int
+	if view == checkShareTree || view <= 0 {
+		listingChanged, rootChildren, rootMod, lastID, err = n.sweepIndexedShareEntries(f.ID, root)
+	} else {
+		_, _, _, listingChanged, lastID, err = n.syncShareDirectory(f.ID, root, view)
+		if err == nil {
+			rootChildren = n.listShareIndexDir(f.ID, 0)
+			rootMod = info.ModTime()
+		} else {
+			// The viewed directory disappeared; resync root to keep summary current.
+			_, rootChildren, rootMod, _, lastID, err = n.syncShareDirectory(f.ID, root, 0)
+			listingChanged = true
 		}
-		next, err = scanFolder(n.ctx, root, old)
 	}
 	if err != nil {
 		next = old
 		next.Unavailable = true
-		return next, !old.Unavailable
+		return next, !old.Unavailable, !old.Unavailable
 	}
+	topCount, topSize, hasSubdirs := summarizeRootEntries(rootChildren)
 	next.Unavailable = false
-	return next, true
-}
-
-func folderNeedsScan(root *os.Root, r browserShare, view int) bool {
-	if view == checkShareTree {
-		// In-place saves can leave all parent timestamps untouched. Check the
-		// bounded manifest's metadata; a content hash is not needed for polling.
-		for _, e := range r.Entries {
-			fi, err := root.Lstat(filepath.FromSlash(e.Path))
-			if err != nil || e.Folder != fi.IsDir() || !e.Modified.Equal(fi.ModTime()) ||
-				!e.Folder && (!fi.Mode().IsRegular() || e.Size != fi.Size()) {
-				return true
-			}
-		}
-		return false
-	}
-	path := "."
-	if view != 0 {
-		e, ok := r.entry(view)
-		if !ok || !e.Folder {
-			return false
-		}
-		path = filepath.FromSlash(e.Path)
-	}
-	// Read the requested directory even on volumes with coarse directory
-	// timestamps. Only rebuild the full manifest if its visible contents differ.
-	stat, err := root.Lstat(path)
-	if err != nil || !stat.IsDir() {
-		return true
-	}
-	list, err := root.Open(path)
-	if err != nil {
-		return true
-	}
-	children, err := list.ReadDir(-1)
-	list.Close()
-	if err != nil {
-		return true
-	}
-	expected := make(map[string]shareFolderEntry)
-	for _, e := range r.Entries {
-		if e.Parent == view {
-			expected[filepath.Base(e.Path)] = e
-		}
-	}
-	for _, d := range children {
-		if strings.HasPrefix(d.Name(), ".") || !d.IsDir() && !d.Type().IsRegular() {
-			continue
-		}
-		e, ok := expected[d.Name()]
-		if !ok || e.Folder != d.IsDir() {
-			return true
-		}
-		fi, err := root.Lstat(filepath.Join(path, d.Name()))
-		if err != nil || !e.Modified.Equal(fi.ModTime()) || !e.Folder && e.Size != fi.Size() {
-			return true
-		}
-		delete(expected, d.Name())
-	}
-	return len(expected) != 0
+	next.Modified = rootMod
+	next.LastID = max(old.LastID, lastID)
+	next.TopLevelEntries = topCount
+	next.TopLevelSize = topSize
+	next.HasSubdirs = hasSubdirs
+	next.Entries = nil
+	next.EntryDownloads = nil
+	visible := old.Unavailable || listingChanged || old.TopLevelEntries != topCount || old.TopLevelSize != topSize || old.HasSubdirs != hasSubdirs
+	dirty := visible || !next.Modified.Equal(old.Modified) || next.LastID != old.LastID
+	return next, visible, dirty
 }
 
 // Replacing a source retains the browser link and password. Give it a fresh
@@ -284,10 +246,31 @@ func (n *Node) replaceShareSource(id, source string) error {
 		n.shareScanMu.Unlock()
 		return errors.New("共享内容已变化，请重新选择")
 	}
-	checked, _ := n.inspectShareSource(old, current, checkShareTree)
+	checked, _, _ := n.inspectShareSource(old, current, checkShareTree)
 	if !checked.Unavailable {
 		n.shareScanMu.Unlock()
 		return errors.New("共享源仍然可用")
+	}
+	if f.ShareFolder {
+		n.initShareIndexLastID(f.ID, current.LastID)
+		if root, rootErr := openSharedRoot(absolute); rootErr == nil {
+			_, rootChildren, dirMod, _, lastID, syncErr := n.syncShareDirectory(f.ID, root, 0)
+			_ = root.Close()
+			if syncErr != nil {
+				n.deleteShareIndex(f.ID)
+				n.shareScanMu.Unlock()
+				return syncErr
+			}
+			topCount, topSize, hasSubdirs := summarizeRootEntries(rootChildren)
+			next.Modified = dirMod
+			next.LastID = max(current.LastID, lastID)
+			next.TopLevelEntries = topCount
+			next.TopLevelSize = topSize
+			next.HasSubdirs = hasSubdirs
+		} else {
+			n.shareScanMu.Unlock()
+			return rootErr
+		}
 	}
 	var problem error
 	err = n.durable(func(p *persisted) []pending {
@@ -318,6 +301,11 @@ func (n *Node) replaceShareSource(id, source string) error {
 		p.State.Files = append(p.State.Files, f)
 		return n.revokeShareGrants(p, id, "共享源已更换")
 	})
+	if err == nil && problem == nil {
+		n.deleteShareIndex(id)
+	} else if f.ShareFolder {
+		n.deleteShareIndex(f.ID)
+	}
 	n.shareScanMu.Unlock()
 	if err != nil || problem != nil {
 		return errors.Join(err, problem)

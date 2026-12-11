@@ -5,10 +5,12 @@ import (
 	"bytes"
 	_ "embed"
 	"io"
+	"io/fs"
 	"mime"
 	"net/http"
 	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -20,8 +22,9 @@ import (
 var shareSelectScript string
 
 type archiveProject struct {
-	file   domain.File
-	record browserShare
+	file     domain.File
+	record   browserShare
+	selected []shareFolderEntry
 }
 
 func (n *Node) downloadShareArchive(w http.ResponseWriter, r *http.Request, token string, device bool) {
@@ -84,7 +87,11 @@ func (n *Node) downloadShareArchive(w http.ResponseWriter, r *http.Request, toke
 				return
 			}
 		}
-		n.refreshShareSources([]string{f.ID}, checkShareTree)
+		view := checkShareRoot
+		if !device {
+			view = dir
+		}
+		n.refreshShareSources([]string{f.ID}, view)
 		previous := record
 		sourceID := f.ID
 		f, record, ok = n.lookupArchiveProject(r, token, device, projectID)
@@ -92,19 +99,24 @@ func (n *Node) downloadShareArchive(w http.ResponseWriter, r *http.Request, toke
 			fail(http.StatusGone, "分享已变更，请刷新后重新选择。")
 			return
 		}
+		var chosen []shareFolderEntry
 		if !device {
-			found := 0
-			for i, e := range record.Entries {
-				if e.Parent == dir && selected[strconv.Itoa(record.entryID(i))] {
-					found++
+			for rawID := range selected {
+				entryID, parseErr := strconv.Atoi(rawID)
+				if parseErr != nil || entryID <= 0 {
+					fail(http.StatusGone, "所选项目已变更，请刷新后重新选择。")
+					return
 				}
+				entry, ok := n.lookupShareIndexEntry(f.ID, entryID)
+				if !ok || entry.Parent != dir {
+					fail(http.StatusGone, "所选项目已变更，请刷新后重新选择。")
+					return
+				}
+				chosen = append(chosen, entry)
 			}
-			if found != len(selected) {
-				fail(http.StatusGone, "所选项目已变更，请刷新后重新选择。")
-				return
-			}
+			sortShareFolderEntries(chosen)
 		}
-		projects = append(projects, archiveProject{f, record})
+		projects = append(projects, archiveProject{file: f, record: record, selected: chosen})
 	}
 
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": "GoIM-所选文件.zip"}))
@@ -119,7 +131,7 @@ func (n *Node) downloadShareArchive(w http.ResponseWriter, r *http.Request, toke
 	var err error
 	for _, p := range projects {
 		active := func() bool { return r.Context().Err() == nil && n.archiveAccess(r, token, device, p.file.ID, p.record) }
-		if err = p.writeArchive(r, z, names, selected, dir, device, active, completed); err != nil {
+		if err = p.writeArchive(n, r, z, names, device, active, completed); err != nil {
 			break
 		}
 	}
@@ -203,7 +215,7 @@ func (names archiveNames) next(parent, base string) string {
 	}
 }
 
-func (p archiveProject) writeArchive(r *http.Request, z *zip.Writer, names archiveNames, selected map[string]bool, dir int, whole bool, active func() bool, completed map[string][]int) error {
+func (p archiveProject) writeArchive(n *Node, r *http.Request, z *zip.Writer, names archiveNames, whole bool, active func() bool, completed map[string][]int) error {
 	if !active() {
 		return os.ErrPermission
 	}
@@ -228,28 +240,88 @@ func (p archiveProject) writeArchive(r *http.Request, z *zip.Writer, names archi
 		return err
 	}
 	defer root.Close()
-	// The manifest is in WalkDir order, so a selected directory's archive
-	// path is available before its children, including empty directories.
-	parents := make(map[int]string)
+
+	streamSubtree := func(startRel, zipParent string) error {
+		parents := map[string]string{startRel: zipParent}
+		return fs.WalkDir(root.FS(), startRel, func(rel string, de fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+			if !active() {
+				return os.ErrPermission
+			}
+			if rel == startRel {
+				return nil
+			}
+			base := de.Name()
+			if strings.HasPrefix(base, ".") {
+				if de.IsDir() {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			if strings.Count(rel, "/") >= maxShareFolderDepth {
+				if de.IsDir() {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			if !de.IsDir() && !de.Type().IsRegular() {
+				return nil
+			}
+			fi, err := root.Lstat(filepath.FromSlash(rel))
+			if err != nil {
+				return err
+			}
+			parentZip := parents[path.Dir(rel)]
+			name := names.next(parentZip, base)
+			if fi.IsDir() {
+				parents[rel] = name
+				_, err = z.Create(name + "/")
+				return err
+			}
+			if !fi.Mode().IsRegular() {
+				return nil
+			}
+			entry := shareFolderEntry{Path: rel, Size: fi.Size(), Modified: fi.ModTime()}
+			file, err := openSharedFolderEntry(root, entry)
+			if err != nil {
+				return err
+			}
+			err = writeArchiveFile(z, name, fi.ModTime(), file, fi.Size(), active)
+			_ = file.Close()
+			if err != nil {
+				return err
+			}
+			if completed != nil {
+				if id, idErr := n.ensureShareIndexPath(p.file.ID, rel, false, fi.Size(), fi.ModTime()); idErr == nil && id > 0 {
+					completed[p.file.ID] = append(completed[p.file.ID], id)
+				}
+			}
+			return nil
+		})
+	}
+
 	if whole {
-		parents[0] = names.next("", p.file.Name)
-		if _, err = z.Create(parents[0] + "/"); err != nil {
+		rootZip := names.next("", p.file.Name)
+		if _, err = z.Create(rootZip + "/"); err != nil {
 			return err
 		}
+		return streamSubtree(".", rootZip)
 	}
-	for i, e := range p.record.Entries {
-		id := p.record.entryID(i)
-		parent, included := parents[e.Parent]
-		if !included && (whole || e.Parent != dir || !selected[strconv.Itoa(id)]) {
-			continue
-		}
+	for _, e := range p.selected {
 		if !active() {
 			return os.ErrPermission
 		}
-		name := names.next(parent, path.Base(e.Path))
+		name := names.next("", path.Base(e.Path))
 		if e.Folder {
-			parents[id] = name
+			if err := validateSharedDirAncestors(root, e.Path); err != nil {
+				return err
+			}
 			if _, err = z.Create(name + "/"); err != nil {
+				return err
+			}
+			if err = streamSubtree(e.Path, name); err != nil {
 				return err
 			}
 			continue
@@ -259,12 +331,12 @@ func (p archiveProject) writeArchive(r *http.Request, z *zip.Writer, names archi
 			return err
 		}
 		err = writeArchiveFile(z, name, e.Modified, file, e.Size, active)
-		file.Close()
+		_ = file.Close()
 		if err != nil {
 			return err
 		}
 		if completed != nil {
-			completed[p.file.ID] = append(completed[p.file.ID], id)
+			completed[p.file.ID] = append(completed[p.file.ID], e.ID)
 		}
 	}
 	return nil

@@ -29,16 +29,19 @@ import (
 )
 
 type browserShare struct {
-	Token          string
-	Password       credential
-	Modified       time.Time
-	LastID         int
-	Version        uint64
-	MemberKey      string
-	Unavailable    bool
-	Entries        []shareFolderEntry
-	Downloads      uint64         `json:",omitempty"`
-	EntryDownloads map[int]uint64 `json:",omitempty"`
+	Token           string
+	Password        credential
+	Modified        time.Time
+	LastID          int
+	Version         uint64
+	MemberKey       string
+	Unavailable     bool
+	TopLevelEntries int                `json:",omitempty"`
+	TopLevelSize    int64              `json:",omitempty"`
+	HasSubdirs      bool               `json:",omitempty"`
+	Entries         []shareFolderEntry `json:",omitempty"` // legacy pre-lazy DB only; migrated to share_index
+	Downloads       uint64             `json:",omitempty"`
+	EntryDownloads  map[int]uint64     `json:",omitempty"` // legacy pre-lazy DB only; migrated to share_index
 }
 
 type shareLink struct {
@@ -188,9 +191,9 @@ func (n *Node) attachShareLinks(s *domain.State, urls bool) {
 		}
 		link := n.webLinks[f.ID]
 		if f.ShareFolder {
-			link.updateContents(record, stats)
+			link.updateContents(n, f.ID, record, stats)
 			f.ShareContents = link.contents
-			f.ShareEntryCount, f.Size = len(record.Entries), link.size
+			f.ShareEntryCount, f.Size = record.TopLevelEntries, record.TopLevelSize
 		}
 		if n.webAddress != "" && record.Token != "" {
 			url := "http://" + n.webAddress + "/s/" + record.Token
@@ -204,25 +207,24 @@ func (n *Node) attachShareLinks(s *domain.State, urls bool) {
 	}
 }
 
-func (link *shareLink) updateContents(record browserShare, statistics bool) {
+func (link *shareLink) updateContents(n *Node, fileID string, record browserShare, statistics bool) {
 	if link.contents != nil && link.version == record.Version &&
 		link.statistics == statistics && (!statistics || link.downloads == record.Downloads) {
 		return
 	}
-	rows := make([]domain.ShareFolderEntry, 0, len(record.Entries))
-	var size int64
-	for i, entry := range record.Entries {
+	entries := n.listShareIndexBounded(fileID, maxSweepIndexedEntries)
+	rows := make([]domain.ShareFolderEntry, 0, len(entries))
+	for _, entry := range entries {
 		row := domain.ShareFolderEntry{
-			ID: record.entryID(i), Parent: entry.Parent, Path: entry.Path, Folder: entry.Folder, Size: entry.Size,
+			ID: entry.ID, Parent: entry.Parent, Path: entry.Path, Folder: entry.Folder, Size: entry.Size,
 		}
 		if statistics && !row.Folder {
-			row.Downloads = record.EntryDownloads[row.ID]
+			row.Downloads = entry.Downloads
 		}
 		rows = append(rows, row)
-		size += row.Size
 	}
 	link.contents = domain.NewShareFolderContents(rows)
-	link.version, link.statistics, link.downloads, link.size = record.Version, statistics, record.Downloads, size
+	link.version, link.statistics, link.downloads, link.size = record.Version, statistics, record.Downloads, record.TopLevelSize
 }
 
 // revokeShareGrants runs inside the same durable mutation as access changes.

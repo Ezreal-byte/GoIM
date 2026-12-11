@@ -343,13 +343,20 @@ func TestFolderSweepDetectsAnEditedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := n.Snapshot().Files[0]
+	// Lazily visit the subdirectory so both the folder and its file are indexed.
+	dirs, err := n.ListOwnedShareDir(f.ID, 0)
+	if err != nil || len(dirs) != 1 || !dirs[0].Folder {
+		t.Fatalf("missing shared folder: %+v, %v", dirs, err)
+	}
+	subEntries, err := n.ListOwnedShareDir(f.ID, dirs[0].ID)
+	if err != nil || len(subEntries) != 1 {
+		t.Fatalf("missing nested shared file: %+v, %v", subEntries, err)
+	}
+	dir, _ := n.lookupShareIndexEntry(f.ID, dirs[0].ID)
+	report, _ := n.lookupShareIndexEntry(f.ID, subEntries[0].ID)
 	n.mu.Lock()
 	old := n.data.BrowserShares[f.ID]
 	n.mu.Unlock()
-	if len(old.Entries) != 2 {
-		t.Fatal("missing shared folder or file")
-	}
-	dir, report := old.Entries[0], old.Entries[1]
 	if err := os.WriteFile(path, []byte("later"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +375,7 @@ func TestFolderSweepDetectsAnEditedFile(t *testing.T) {
 	n.mu.Lock()
 	current := n.data.BrowserShares[f.ID]
 	n.mu.Unlock()
-	if _, ok := current.entry(report.ID); ok || current.Version <= old.Version {
+	if _, ok := n.lookupShareIndexEntry(f.ID, report.ID); ok || current.Version <= old.Version {
 		t.Fatal("open viewers still have the previous file revision")
 	}
 }

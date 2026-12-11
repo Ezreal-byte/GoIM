@@ -21,6 +21,7 @@ import (
 func (u *UI) drawChat(canvas *gfx.Canvas, bounds ui.Rect) {
 	conversation := u.state.Conversation(u.selected)
 	u.surface.filesPane = ui.Rect{}
+	u.chatMoreBounds = ui.Rect{}
 	if u.drawer != "" && conversation.ID == "" {
 		u.closeDrawer()
 	}
@@ -81,11 +82,11 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 	if readOnlyReason != "" {
 		composerMinimum = chatReadOnlyMinHeight
 	}
-	var timeline ui.Box
+	var timeline, moreButton ui.Box
 	u.locateMessageBox = ui.Box{}
 	u.chatPage.Draw(canvas, bounds, func(f ui.C) {
 		ui.Column(f).Fill().Children(func() {
-			u.drawChatHeader(f, conversation)
+			moreButton = u.drawChatHeader(f, conversation)
 			searchVisible := u.chatFind.open
 			if searchVisible {
 				u.drawChatSearchBar(f)
@@ -107,6 +108,9 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 			})
 		})
 	})
+	if moreButton.Valid() {
+		u.chatMoreBounds = moreButton.Rect()
+	}
 	u.timeline = chatTimeline{conversation: conversation.ID, atEnd: true}
 	if timeline.Valid() {
 		scroll := timeline.ScrollState()
@@ -164,7 +168,7 @@ func (u *UI) drawChatEmpty(f ui.C) {
 	})
 }
 
-func (u *UI) drawChatHeader(f ui.C, conversation domain.Conversation) {
+func (u *UI) drawChatHeader(f ui.C, conversation domain.Conversation) ui.Box {
 	title := u.conversationTitle(conversation)
 	avatarName := title
 	avatar := ""
@@ -248,7 +252,7 @@ func (u *UI) drawChatHeader(f ui.C, conversation domain.Conversation) {
 		u.closeChatPickers()
 		if u.drawer == "members" {
 			u.requestCloseDrawer()
-			return
+			return moreButton
 		}
 		u.drawer = "members"
 		u.memberSearch.SetText("")
@@ -259,6 +263,7 @@ func (u *UI) drawChatHeader(f ui.C, conversation domain.Conversation) {
 	if moreButton.Clicked() {
 		u.moreOpen = !u.moreOpen
 	}
+	return moreButton
 }
 
 func (u *UI) drawChatNotice(f ui.C) {

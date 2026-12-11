@@ -346,6 +346,7 @@ func (n *Node) execute(c domain.Command) error {
 			return nil
 		}
 		if removed {
+			n.deleteShareIndex(c.FileID)
 			n.emitShareFeedback("已取消分享", "", false)
 		}
 		n.broadcastCatalog()

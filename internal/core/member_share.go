@@ -63,10 +63,8 @@ func (n *Node) shareCatalog() envelope {
 		}
 		project := memberProject{Key: record.memberKey(), Name: f.Name, Version: record.Version, Protected: record.Password.set(), Folder: f.ShareFolder}
 		if !project.Protected {
-			project.Entries = len(record.Entries)
-			for _, entry := range record.Entries {
-				project.Size += entry.Size
-			}
+			project.Entries = record.TopLevelEntries
+			project.Size = record.TopLevelSize
 		}
 		if e.MemberCatalog == nil {
 			e.MemberCatalog = &memberCatalog{Port: uint16(number)}

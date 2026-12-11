@@ -16,11 +16,48 @@ func (n *Node) recordShareDownloads(completed map[string][]int) {
 	if len(completed) == 0 || !n.shareDownloadStatsEnabled() {
 		return
 	}
+	folderAdds := make(map[string]uint64)
+	for fileID, entries := range completed {
+		n.mu.Lock()
+		f := n.data.State.File(fileID)
+		rec := n.data.BrowserShares[fileID]
+		own := f.Shared && f.SenderID == n.data.State.Self.ID && !rec.Unavailable
+		isFolder := f.ShareFolder
+		n.mu.Unlock()
+		if !own {
+			continue
+		}
+		if isFolder {
+			if added := n.recordShareIndexDownloads(fileID, entries); added > 0 {
+				folderAdds[fileID] = added
+			}
+		} else {
+			folderAdds[fileID] = 1
+		}
+	}
+	if len(folderAdds) == 0 {
+		return
+	}
 	// The bytes have already been sent. A store error is reported by durable
 	// and cannot change the result of the download.
 	_ = n.durable(func(p *persisted) []pending {
-		for fileID, entries := range completed {
-			p.countShareDownloads(fileID, entries)
+		if !p.State.Settings.ShareDownloadStats {
+			return nil
+		}
+		for fileID, added := range folderAdds {
+			file := p.State.File(fileID)
+			if !file.Shared || file.SenderID != p.State.Self.ID {
+				continue
+			}
+			record := p.BrowserShares[fileID]
+			if record.Unavailable {
+				continue
+			}
+			record.Downloads += added
+			if p.BrowserShares == nil {
+				p.BrowserShares = make(map[string]browserShare)
+			}
+			p.BrowserShares[fileID] = record
 		}
 		return nil
 	})
@@ -31,36 +68,14 @@ func (p *persisted) countShareDownloads(fileID string, entries []int) {
 		return
 	}
 	file := p.State.File(fileID)
-	if !file.Shared || file.SenderID != p.State.Self.ID {
+	if !file.Shared || file.SenderID != p.State.Self.ID || file.ShareFolder {
 		return
 	}
 	record := p.BrowserShares[fileID]
 	if record.Unavailable {
 		return
 	}
-	if file.ShareFolder {
-		downloaded := make(map[int]struct{}, len(entries))
-		for _, id := range entries {
-			downloaded[id] = struct{}{}
-		}
-		for i, entry := range record.Entries {
-			id := record.entryID(i)
-			if _, ok := downloaded[id]; !ok || entry.Folder {
-				continue
-			}
-			if record.EntryDownloads == nil {
-				record.EntryDownloads = make(map[int]uint64)
-			}
-			record.EntryDownloads[id]++
-			record.Downloads++
-			delete(downloaded, id)
-			if len(downloaded) == 0 {
-				break
-			}
-		}
-	} else {
-		record.Downloads++
-	}
+	record.Downloads++
 	if p.BrowserShares == nil {
 		p.BrowserShares = make(map[string]browserShare)
 	}
@@ -68,17 +83,7 @@ func (p *persisted) countShareDownloads(fileID string, entries []int) {
 }
 
 func (r *browserShare) pruneEntryDownloads() {
-	if len(r.EntryDownloads) == 0 {
-		return
-	}
-	counts := make(map[int]uint64)
-	for i, entry := range r.Entries {
-		id := r.entryID(i)
-		if count := r.EntryDownloads[id]; !entry.Folder && count != 0 {
-			counts[id] = count
-		}
-	}
-	r.EntryDownloads = counts
+	r.EntryDownloads = nil
 }
 
 func (n *Node) serveShareDownload(w http.ResponseWriter, r *http.Request, fileID string, entryID int, name string, modified time.Time, size int64, source io.ReadSeeker) {
