@@ -322,6 +322,9 @@ func (n *Node) answerInvite(id string, accept bool) error {
 	if inv.ID == "" || inv.Status != "pending" || inv.FromID == s.Self.ID {
 		return errors.New("邀请已失效")
 	}
+	if handled, err := n.answerNativeGroupInvite(inv, accept); handled {
+		return err
+	}
 	if inv.Kind == "ownership" && accept {
 		g := s.Group(inv.GroupID)
 		if g.Left || g.Dissolved || g.OwnerID != inv.FromID || !contains(g.Members, s.Self.ID) || time.Since(inv.CreatedAt) > 5*time.Minute {

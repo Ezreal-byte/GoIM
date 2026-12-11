@@ -83,6 +83,8 @@ func (n *Node) execute(c domain.Command) error {
 		})
 	case domain.RecallMessage:
 		return n.recallMessage(c.ConversationID, c.MessageID)
+	case domain.SendNudge:
+		return n.sendNudge(c.ConversationID, c.PeerID)
 	case domain.DeleteMessage:
 		return n.deleteMessage(c.ConversationID, c.MessageID)
 	case domain.RememberEmoji:
@@ -273,7 +275,7 @@ func (n *Node) execute(c domain.Command) error {
 	case domain.SetContactHidden, domain.DeleteContact:
 		return n.setContactVisibility(c)
 	case domain.TogglePin, domain.ToggleMute, domain.MarkRead, domain.SaveDraft:
-		return n.change(func(s *domain.State) {
+		err := n.change(func(s *domain.State) {
 			if i := convIndex(s, c.ConversationID); i >= 0 {
 				v := &s.Conversations[i]
 				switch c.Kind {
@@ -289,6 +291,10 @@ func (n *Node) execute(c domain.Command) error {
 				}
 			}
 		})
+		if err == nil && c.Kind == domain.MarkRead {
+			n.flushNativeReadReceipts(c.ConversationID)
+		}
+		return err
 	case domain.ShareFiles:
 		n.async(func() {
 			var first error

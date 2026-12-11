@@ -165,6 +165,31 @@ func (n *Node) newNeiwangtong(port int, live *atomic.Bool) (*neiwangtong.Service
 				}
 				return neiwangtong.ErrNotConnected
 			},
+			FlashScreen: func(peerID string, _ uint32) {
+				if live.Load() {
+					n.receiveNeiwangtongNudge(peerID)
+				}
+			},
+			GroupInvite: func(peerID string, info neiwangtong.GroupInviteInfo) {
+				if live.Load() {
+					n.receiveNeiwangtongGroupInvite(peerID, info)
+				}
+			},
+			GroupInviteReply: func(peerID string, reply neiwangtong.GroupInviteReply) {
+				if live.Load() {
+					n.receiveNeiwangtongGroupInviteReply(peerID, reply)
+				}
+			},
+			GroupQuery: func(peerID string, kind uint32, groupID string) {
+				if live.Load() {
+					n.receiveNeiwangtongGroupQuery(service, peerID, kind, groupID)
+				}
+			},
+			GroupQueryReply: func(peerID string, reply neiwangtong.GroupQueryReply) {
+				if live.Load() {
+					n.receiveNeiwangtongGroupQueryReply(peerID, reply)
+				}
+			},
 			GroupRoster: func(peerID string, roster neiwangtong.GroupRoster) {
 				if live.Load() {
 					n.receiveNeiwangtongGroupRoster(peerID, roster)
@@ -251,8 +276,9 @@ func (n *Node) receiveNeiwangtongPeer(peer neiwangtong.Peer) {
 	n.observeCompatibilityPeer(domain.Peer{
 		ID: peer.ID, Name: name, Address: peer.Address, Online: peer.Online,
 		Signature: peer.Sign, Presence: presence, Version: peer.Version,
-		Details:   domain.ProfileDetails{Gender: peer.Gender, Company: peer.Company, Department: peer.Department, Phone: peer.Phone, Mobile: peer.Mobile, Email: peer.Email},
-		Transport: transportNWT, ClientType: domain.ClientNeiwangtong,
+		NudgeSupported: peer.NudgeSupported,
+		Details:        domain.ProfileDetails{Gender: peer.Gender, Company: peer.Company, Department: peer.Department, Phone: peer.Phone, Mobile: peer.Mobile, Email: peer.Email},
+		Transport:      transportNWT, ClientType: domain.ClientNeiwangtong,
 	})
 	n.syncLegacyNativePeers()
 }
@@ -519,6 +545,15 @@ func (n *Node) neiwangtongPending(peer string, value pending) error {
 		return service.SendGroupDismiss(peer, e.Target)
 	case nativeGroupKickDelivery:
 		return service.SendGroupKick(peer, e.Target)
+	case nativeGroupInviteReplyDelivery:
+		action := neiwangtong.GroupInviteDecline
+		if e.Status == "accepted" {
+			action = neiwangtong.GroupInviteAccept
+		}
+		name := n.snapshot(false).Self.Name
+		return service.SendGroupInviteReply(peer, e.Target, name, action)
+	case nativeGroupQueryUserDelivery:
+		return service.SendGroupQuery(peer, neiwangtong.CmdGroupReqUser, e.Target)
 	case "message_recall":
 		if groupID, ok := strings.CutPrefix(e.Message.ConversationID, "group:"); ok {
 			room, err := n.activeNativeGroup(groupID, value.PeerID)

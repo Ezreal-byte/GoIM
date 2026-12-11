@@ -148,7 +148,13 @@ func verifyCoreChat(ctx context.Context, opt options) report {
 			return "the original acknowledged and recorded the mixed native text and emoticon",
 				lab.drive(ctx, "chat-emoticon-check", runID)
 		})
-		r.Passed = in && out
+		ext := r.run("extended_emoticon_2012_to_original", func() (string, error) {
+			if _, err := send(control + " 👋[欢迎] 扩展表情"); err != nil {
+				return "", err
+			}
+			return "the original acknowledged the extended built-in 2012.gif emoticon token", nil
+		})
+		r.Passed = in && out && ext
 		return r
 	}
 	control := "原文保留 " + runID

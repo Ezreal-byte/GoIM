@@ -6,6 +6,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -82,6 +83,15 @@ type desktopRuntime struct {
 	remoteDesktopView        *remoteDesktopView
 	remoteDesktopDismissedID string
 	remoteDesktopNotifiedID  string
+	lastNudgeSeq             uint64
+	nudgeCancel              context.CancelFunc
+	nudgeStepInterval        time.Duration
+	nudgeActive              bool
+	nudgeTarget              nudgeWindowTarget
+	nudgeBaseX               int
+	nudgeBaseY               int
+	nudgeGeneration          uint64
+	nudgeMu                  sync.Mutex
 }
 
 type detachedConversationWindow struct {
@@ -108,6 +118,7 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 		conversationWindows: make(map[string]*detachedConversationWindow),
 		printWindows:        make(map[string]*printWindowEntry),
 		screenshotContext:   screenshotContext,
+		lastNudgeSeq:        shell.state.NudgeEvent.Sequence,
 	}
 	shell.panels.setAutostartProvider(
 		func() (bool, error) { return app.AutostartEnabled(selfupdate.AppID) },
@@ -190,6 +201,7 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 		config.OnMinimize = func(minimized bool) { shell.SetWindowVisible(!minimized && (r.window == nil || !r.window.Hidden())) }
 		closed := config.OnClosed
 		config.OnClosed = func() {
+			r.stopWindowShake()
 			stopCaptures()
 			r.cancelSystemInvitation()
 			if r.messageSound != nil {
@@ -362,6 +374,7 @@ func (r *desktopRuntime) observe() {
 	r.applyGlobal(s)
 	r.syncVoiceWindow(s, locked)
 	r.syncRemoteDesktop(s, locked)
+	r.handleNudgeEvent(s, locked)
 	attention := false
 	var attentionConversations map[string]bool
 	unread := 0

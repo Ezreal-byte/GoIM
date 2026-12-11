@@ -93,6 +93,23 @@ func testGoIMCreatedNeiwangtongGroup(t *testing.T, node *Node, remote *neiwangto
 	}
 }
 
+func acceptPendingNativeGroupInvite(t *testing.T, n *Node, groupID string) {
+	t.Helper()
+	var inviteID string
+	eventually(t, "pending native group invitation", func() bool {
+		for _, inv := range n.Snapshot().Invitations {
+			if inv.GroupID == groupID && inv.Kind == "join" && inv.Status == "pending" {
+				inviteID = inv.ID
+				return true
+			}
+		}
+		return false
+	})
+	if err := n.execute(domain.Command{Kind: domain.AcceptInvite, InvitationID: inviteID}); err != nil {
+		t.Fatalf("accept native group invite %s: %v", groupID, err)
+	}
+}
+
 func testReceivedNativeGroupPhoto(t *testing.T, n *Node, remote *neiwangtong.Service, self, owner, digest string, data []byte) {
 	t.Helper()
 	roster := neiwangtong.GroupRoster{ID: newID(), OwnerID: owner, Name: "群头像", PhotoMD5: digest,
@@ -101,6 +118,7 @@ func testReceivedNativeGroupPhoto(t *testing.T, n *Node, remote *neiwangtong.Ser
 		t.Fatal(err)
 	}
 	id := nativeGroupID(roster.ID)
+	acceptPendingNativeGroupInvite(t, n, id)
 	eventually(t, "original owner photo cached", func() bool {
 		g := n.Snapshot().Group(id)
 		return g.AvatarMD5 == digest && g.Avatar != "" && len(groupAvatarBytes(g)) > 0
@@ -142,6 +160,7 @@ func interruptNeiwangtongGroupFolder(t *testing.T, n *Node, remote *neiwangtong.
 	if err := remote.SendGroupRoster(self, room); err != nil {
 		t.Fatal(err)
 	}
+	acceptPendingNativeGroupInvite(t, n, nativeGroupID(room.ID))
 	eventually(t, "native group folder room", func() bool {
 		return n.Snapshot().Group(nativeGroupID(room.ID)).ID != ""
 	})
@@ -245,6 +264,7 @@ func TestNativeGroupSelfExitDoesNotRestoreAccessFromStaleRoster(t *testing.T) {
 		Members: []neiwangtong.GroupMember{{ID: owner}, {ID: member}, {ID: keyIDFromNative(nativeIDForGoIM(self))}}}
 	id := nativeGroupID(room)
 	n.receiveNeiwangtongGroupRoster(owner, roster)
+	acceptPendingNativeGroupInvite(t, n, id)
 	n.receiveNeiwangtongGroupDeparture(outsider, room, neiwangtong.CmdGroupExit)
 	if group := n.Snapshot().Group(id); group.Left || !contains(group.Members, member) {
 		t.Fatalf("an outsider changed the membership: %+v", group)
@@ -280,6 +300,10 @@ func TestNativeGroupRosterAndMessageAuthorization(t *testing.T) {
 		t.Fatal("a non-owner roster created a group")
 	}
 	n.receiveNeiwangtongGroupRoster(owner, roster)
+	if n.Snapshot().Group(id).ID != "" {
+		t.Fatal("new native group roster bypassed user confirmation")
+	}
+	acceptPendingNativeGroupInvite(t, n, id)
 	group := n.Snapshot().Group(id)
 	if group.OwnerID != owner || group.Name != roster.Name || !contains(group.Members, self) {
 		t.Fatalf("native group was not attached to the owner and local user: %+v", group)
@@ -326,6 +350,7 @@ func TestNativeGroupRosterAndMessageAuthorization(t *testing.T) {
 	roster.MembersVersion++
 	roster.Members = append(roster.Members, neiwangtong.GroupMember{ID: keyIDFromNative(nativeIDForGoIM(self))})
 	n.receiveNeiwangtongGroupRoster(owner, roster)
+	acceptPendingNativeGroupInvite(t, n, id)
 	n.receiveNeiwangtongGroupDeparture(owner, room, neiwangtong.CmdGroupKick)
 	roster.InfoVersion++
 	n.receiveNeiwangtongGroupRoster(owner, roster)
@@ -334,6 +359,7 @@ func TestNativeGroupRosterAndMessageAuthorization(t *testing.T) {
 	}
 	roster.MembersVersion++
 	n.receiveNeiwangtongGroupRoster(owner, roster)
+	acceptPendingNativeGroupInvite(t, n, id)
 	n.receiveNeiwangtongGroupDeparture(owner, room, neiwangtong.CmdGroupDismiss)
 	roster.InfoVersion++
 	n.receiveNeiwangtongGroupRoster(owner, roster)
@@ -352,6 +378,7 @@ func testNeiwangtongGroupImages(t *testing.T, node *Node, remote *neiwangtong.Se
 		ID: room, Name: "图片测试群", OwnerID: peerID, InfoVersion: 1, MembersVersion: 1,
 		Members: []neiwangtong.GroupMember{{ID: peerID, Name: "原版"}, {ID: selfID, Name: "GoIM"}},
 	})
+	acceptPendingNativeGroupInvite(t, node, nativeGroupID(room))
 
 	input := nativeTestAvatar(t, 142)
 	source := filepath.Join(t.TempDir(), "群图片.png")
@@ -395,5 +422,202 @@ func testNeiwangtongGroupImages(t *testing.T, node *Node, remote *neiwangtong.Se
 		}
 	case <-ctx.Done():
 		t.Fatal("test peer did not receive the group image")
+	}
+}
+
+func TestNativeGroupExplicit3000InviteAcceptAndDecline(t *testing.T) {
+	n := testNode(t, "GoIM 3000 invite")
+	const owner = "10000000000000000000000000000001"
+	const acceptRoom = "50000000000000000000000000000005"
+	const declineRoom = "60000000000000000000000000000006"
+	n.receiveNeiwangtongPeer(neiwangtong.Peer{ID: owner, Name: "群主", Online: true})
+
+	// Explicit 3000 invite -> accept queues 3001(accepted) + 3006(query user).
+	n.receiveNeiwangtongGroupInvite(owner, neiwangtong.GroupInviteInfo{
+		ID: acceptRoom, Name: "显式邀请群", OwnerID: owner, InfoVersion: 1, MembersVersion: 1,
+	})
+	// Duplicate 3000 invite for same room should not duplicate pending invitations.
+	n.receiveNeiwangtongGroupInvite(owner, neiwangtong.GroupInviteInfo{
+		ID: acceptRoom, Name: "显式邀请群-改名", OwnerID: owner, InfoVersion: 2, MembersVersion: 1,
+	})
+	var acceptInv domain.Invitation
+	count := 0
+	for _, inv := range n.Snapshot().Invitations {
+		if inv.GroupID == nativeGroupID(acceptRoom) && inv.Status == "pending" {
+			acceptInv = inv
+			count++
+		}
+	}
+	if count != 1 || acceptInv.GroupName != "显式邀请群-改名" {
+		t.Fatalf("expected 1 deduplicated pending invite, got count=%d inv=%+v", count, acceptInv)
+	}
+	if err := n.execute(domain.Command{Kind: domain.AcceptInvite, InvitationID: acceptInv.ID}); err != nil {
+		t.Fatal(err)
+	}
+	var sawReplyAccept, sawQueryUser bool
+	n.mu.Lock()
+	for _, item := range n.data.Outbox {
+		if item.Envelope.Type == nativeGroupInviteReplyDelivery && item.Envelope.Target == acceptRoom && item.Envelope.Status == "accepted" {
+			sawReplyAccept = true
+		}
+		if item.Envelope.Type == nativeGroupQueryUserDelivery && item.Envelope.Target == acceptRoom {
+			sawQueryUser = true
+		}
+	}
+	n.mu.Unlock()
+	if !sawReplyAccept || !sawQueryUser {
+		t.Fatalf("accepting 3000 invite should queue 3001(accept) and 3006: reply=%v query=%v", sawReplyAccept, sawQueryUser)
+	}
+
+	// Explicit 3000 invite -> reject queues 3001(rejected) and does not create group.
+	n.receiveNeiwangtongGroupInvite(owner, neiwangtong.GroupInviteInfo{
+		ID: declineRoom, Name: "拒绝群", OwnerID: owner, InfoVersion: 1, MembersVersion: 1,
+	})
+	var declineInv domain.Invitation
+	for _, inv := range n.Snapshot().Invitations {
+		if inv.GroupID == nativeGroupID(declineRoom) && inv.Status == "pending" {
+			declineInv = inv
+		}
+	}
+	if declineInv.ID == "" {
+		t.Fatal("missing pending invite for declineRoom")
+	}
+	if err := n.execute(domain.Command{Kind: domain.RejectInvite, InvitationID: declineInv.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if n.Snapshot().Group(nativeGroupID(declineRoom)).ID != "" {
+		t.Fatal("declined 3000 invite created an active group")
+	}
+	var sawReplyReject bool
+	n.mu.Lock()
+	for _, item := range n.data.Outbox {
+		if item.Envelope.Type == nativeGroupInviteReplyDelivery && item.Envelope.Target == declineRoom && item.Envelope.Status == "rejected" {
+			sawReplyReject = true
+		}
+	}
+	n.mu.Unlock()
+	if !sawReplyReject {
+		t.Fatal("declining 3000 invite did not queue 3001(reject)")
+	}
+}
+
+func TestNativeGroup3003DeclineSendsExitAndBlocksDuplicate(t *testing.T) {
+	n := testNode(t, "GoIM 3003 decline")
+	self := keyIDFromNative(nativeIDForGoIM(n.Snapshot().Self.ID))
+	const owner = "10000000000000000000000000000001"
+	const room = "70000000000000000000000000000007"
+	n.receiveNeiwangtongPeer(neiwangtong.Peer{ID: owner, Name: "群主", Online: true})
+
+	roster := neiwangtong.GroupRoster{
+		ID: room, Name: "首次推送群", OwnerID: owner, InfoVersion: 1, MembersVersion: 1,
+		Members: []neiwangtong.GroupMember{{ID: owner, Name: "群主"}, {ID: self, Name: "GoIM"}},
+	}
+	n.receiveNeiwangtongGroupRoster(owner, roster)
+	if n.Snapshot().Group(nativeGroupID(room)).ID != "" {
+		t.Fatal("first-time 3003 roster should wait for user confirmation")
+	}
+	var invID string
+	for _, inv := range n.Snapshot().Invitations {
+		if inv.GroupID == nativeGroupID(room) && inv.Status == "pending" {
+			invID = inv.ID
+		}
+	}
+	if invID == "" {
+		t.Fatal("expected pending invitation on first-time 3003 roster")
+	}
+	if err := n.execute(domain.Command{Kind: domain.RejectInvite, InvitationID: invID}); err != nil {
+		t.Fatal(err)
+	}
+	var sawExit bool
+	n.mu.Lock()
+	for _, item := range n.data.Outbox {
+		if item.Envelope.Type == nativeGroupExitDelivery && item.Envelope.Target == room {
+			sawExit = true
+		}
+	}
+	n.mu.Unlock()
+	if !sawExit {
+		t.Fatal("declining 3003 invite did not queue 3009 X_QGROUP_EXIT")
+	}
+	// Retransmitted 3003 with same MembersVersion must not re-pop invitation.
+	roster.InfoVersion++
+	n.receiveNeiwangtongGroupRoster(owner, roster)
+	for _, inv := range n.Snapshot().Invitations {
+		if inv.GroupID == nativeGroupID(room) && inv.Status == "pending" {
+			t.Fatal("same-version 3003 re-opened invitation after decline")
+		}
+	}
+}
+
+func TestNativeGroupQueryReplyAndReconnectSync(t *testing.T) {
+	n := testNode(t, "GoIM 3006 sync")
+	self := keyIDFromNative(nativeIDForGoIM(n.Snapshot().Self.ID))
+	const owner = "10000000000000000000000000000001"
+	const member = "20000000000000000000000000000002"
+	const roomA = "80000000000000000000000000000008"
+	const roomB = "90000000000000000000000000000009"
+	n.receiveNeiwangtongPeer(neiwangtong.Peer{ID: owner, Name: "群主", Online: true})
+	n.receiveNeiwangtongPeer(neiwangtong.Peer{ID: member, Name: "成员", Online: true})
+
+	for _, room := range []string{roomA, roomB} {
+		n.receiveNeiwangtongGroupRoster(owner, neiwangtong.GroupRoster{
+			ID: room, Name: "同步测试群", OwnerID: owner, InfoVersion: 1, MembersVersion: 1,
+			Members: []neiwangtong.GroupMember{{ID: owner, Name: "群主"}, {ID: self, Name: "GoIM"}},
+		})
+		acceptPendingNativeGroupInvite(t, n, nativeGroupID(room))
+	}
+
+	// 3007 RET=20 updates roster with newly added member.
+	updated := neiwangtong.GroupRoster{
+		ID: roomA, Name: "同步测试群-新名", OwnerID: owner, InfoVersion: 2, MembersVersion: 2,
+		Members: []neiwangtong.GroupMember{{ID: owner, Name: "群主"}, {ID: member, Name: "成员"}, {ID: self, Name: "GoIM"}},
+	}
+	n.receiveNeiwangtongGroupQueryReply(owner, neiwangtong.GroupQueryReply{
+		Kind: neiwangtong.CmdGroupReqUserRsp, Ret: neiwangtong.GroupQueryOK, GroupID: roomA, Roster: &updated,
+	})
+	gA := n.Snapshot().Group(nativeGroupID(roomA))
+	if gA.Name != "同步测试群-新名" || !contains(gA.Members, member) {
+		t.Fatalf("3007 RET=20 did not update group: %+v", gA)
+	}
+
+	// 3007 RET=12 marks kicked/left.
+	n.receiveNeiwangtongGroupQueryReply(owner, neiwangtong.GroupQueryReply{
+		Kind: neiwangtong.CmdGroupReqUserRsp, Ret: neiwangtong.GroupQueryNotMember, GroupID: roomA,
+	})
+	if g := n.Snapshot().Group(nativeGroupID(roomA)); !g.Left {
+		t.Fatalf("3007 RET=12 did not mark group left: %+v", g)
+	}
+
+	// 3007 RET=10 marks dissolved.
+	n.receiveNeiwangtongGroupQueryReply(owner, neiwangtong.GroupQueryReply{
+		Kind: neiwangtong.CmdGroupReqUserRsp, Ret: neiwangtong.GroupQueryNotFound, GroupID: roomB,
+	})
+	if g := n.Snapshot().Group(nativeGroupID(roomB)); !g.Dissolved {
+		t.Fatalf("3007 RET=10 did not mark group dissolved: %+v", g)
+	}
+
+	// Uninvited peer sending forged 3001 ACTION=1 must never self-add to a GoIM-owned group.
+	const intruder = "30000000000000000000000000000003"
+	n.receiveNeiwangtongPeer(neiwangtong.Peer{ID: intruder, Name: "外部节点", Online: true})
+	if err := n.execute(domain.Command{Kind: domain.CreateGroup, Name: "自建原生群", IDs: []string{member}}); err != nil {
+		t.Fatal(err)
+	}
+	var ownedWireID, ownedGroupID string
+	n.mu.Lock()
+	for gid, ng := range n.data.NativeGroups {
+		if n.data.State.Group(gid).OwnerID == n.data.State.Self.ID {
+			ownedWireID, ownedGroupID = ng.WireID, gid
+			break
+		}
+	}
+	n.mu.Unlock()
+	if ownedWireID == "" {
+		t.Fatal("missing GoIM-owned native group")
+	}
+	n.receiveNeiwangtongGroupInviteReply(intruder, neiwangtong.GroupInviteReply{
+		GroupID: ownedWireID, UserName: "外部节点", Action: neiwangtong.GroupInviteAccept,
+	})
+	if contains(n.Snapshot().Group(ownedGroupID).Members, intruder) {
+		t.Fatal("uninvited peer self-added via forged 3001 ACTION=1")
 	}
 }

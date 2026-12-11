@@ -27,8 +27,32 @@ func nativeMessagePacket(value pending) uint64 {
 	return uint64(max(uint32(value.Sequence), 1))
 }
 
+type nativePendingReceipt struct {
+	WirePeerID string
+	PacketID   uint64
+	Modern     bool
+	Summary    string
+}
+
+const maxPendingNativeReceipts = 256
+
+func nativeReceiptSummary(message neiwangtong.DirectMessage) string {
+	text := strings.TrimSpace(message.Text())
+	if text == "" {
+		return "对方已阅读了您发送的消息"
+	}
+	runes := []rune(text)
+	if len(runes) > 48 {
+		text = string(runes[:48]) + "…"
+	}
+	return "已阅读消息：" + text
+}
+
 func (n *Node) receiveNeiwangtongMessage(peerID string, message neiwangtong.DirectMessage) error {
-	if !validNativeChatParts(message) {
+	if message.IsReadReceipt {
+		return nil
+	}
+	if !message.HideRecord && !validNativeChatParts(message) {
 		return errors.New("invalid native chat message")
 	}
 	now := time.Now()
@@ -38,6 +62,7 @@ func (n *Node) receiveNeiwangtongMessage(peerID string, message neiwangtong.Dire
 	}
 	var downloads, cancelled []string
 	var recognized bool
+	var conversationID string
 	err := n.durable(func(p *persisted) []pending {
 		s := &p.State
 		peer := n.compatibilitySenderLocked(transportNWT, peerID)
@@ -45,8 +70,24 @@ func (n *Node) receiveNeiwangtongMessage(peerID string, message neiwangtong.Dire
 			return nil
 		}
 		recognized = true
+		conversationID = ensureDirect(s, peer)
+		if message.HideRecord {
+			noticeID := legacyStableID("nwt-private", peerID, strconv.FormatUint(message.PacketID, 10), message.ID)
+			if !hasNativeMessage(s, noticeID) {
+				addMessageState(s, domain.Message{
+					ID:             noticeID,
+					ConversationID: conversationID,
+					SenderID:       peer.ID,
+					Kind:           "system",
+					Text:           "对方发起了密聊（暂不支持密聊）",
+					CreatedAt:      stamp,
+					Status:         "delivered",
+				})
+			}
+			return nil
+		}
 		target := nativeChatTarget{
-			conversation: ensureDirect(s, peer), sender: peer.ID, wirePeer: peerID,
+			conversation: conversationID, sender: peer.ID, wirePeer: peerID,
 		}
 		downloads, cancelled = applyNativeChat(p, target, message, now, stamp)
 		return nil
@@ -57,11 +98,78 @@ func (n *Node) receiveNeiwangtongMessage(peerID string, message neiwangtong.Dire
 	if !recognized {
 		return neiwangtong.ErrNotConnected
 	}
+	if message.HideRecord {
+		n.replyNativePrivateChatUnsupported(peerID)
+		return nil
+	}
+	if message.ReceiptRequested && conversationID != "" && message.PacketID != 0 {
+		n.enqueueNativeReadReceipt(conversationID, nativePendingReceipt{
+			WirePeerID: peerID,
+			PacketID:   message.PacketID,
+			Modern:     message.ReceiptModern,
+			Summary:    nativeReceiptSummary(message),
+		})
+	}
 	n.cancelRecalledTransfers(cancelled)
 	for _, id := range downloads {
 		n.startReceive(id, "")
 	}
 	return nil
+}
+
+func (n *Node) enqueueNativeReadReceipt(conversationID string, item nativePendingReceipt) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.nativePendingReceipts == nil {
+		n.nativePendingReceipts = make(map[string][]nativePendingReceipt)
+	}
+	list := n.nativePendingReceipts[conversationID]
+	for _, existing := range list {
+		if existing.WirePeerID == item.WirePeerID && existing.PacketID == item.PacketID {
+			return
+		}
+	}
+	if len(list) >= maxPendingNativeReceipts {
+		list = list[len(list)-maxPendingNativeReceipts+1:]
+	}
+	n.nativePendingReceipts[conversationID] = append(list, item)
+}
+
+func (n *Node) flushNativeReadReceipts(conversationID string) {
+	n.mu.Lock()
+	items := n.nativePendingReceipts[conversationID]
+	delete(n.nativePendingReceipts, conversationID)
+	service := n.neiwangtong
+	n.mu.Unlock()
+	if service == nil || len(items) == 0 {
+		return
+	}
+	n.async(func() {
+		for _, item := range items {
+			_ = service.SendReadReceipt(item.WirePeerID, item.PacketID, item.Modern, item.Summary)
+		}
+	})
+}
+
+func (n *Node) replyNativePrivateChatUnsupported(wirePeerID string) {
+	now := time.Now()
+	n.mu.Lock()
+	if n.nativePrivateReplyAt == nil {
+		n.nativePrivateReplyAt = make(map[string]time.Time)
+	}
+	if last := n.nativePrivateReplyAt[wirePeerID]; !last.IsZero() && now.Sub(last) < 30*time.Second {
+		n.mu.Unlock()
+		return
+	}
+	n.nativePrivateReplyAt[wirePeerID] = now
+	service := n.neiwangtong
+	n.mu.Unlock()
+	if service == nil {
+		return
+	}
+	n.async(func() {
+		_ = service.SendText(wirePeerID, "GoIM 暂不支持内网通密聊，请改发普通消息。")
+	})
 }
 
 type nativeChatTarget struct {

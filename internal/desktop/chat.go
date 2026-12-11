@@ -856,6 +856,16 @@ func (u *UI) drawComposerToolbar(f ui.C) {
 		if images.Clicked() {
 			u.chooseChatFiles(f.Canvas(), true)
 		}
+		if conversation.Kind == "direct" {
+			peer := u.state.Peer(conversation.PeerID)
+			if peer.ID != "" && peer.NudgeSupported {
+				nudge := u.composerActionButton(f, u.ids.chatHeaderNudge, nudgeIcon, i18n.T("窗口抖动"), "").
+					Disabled(!peer.Online)
+				if nudge.Clicked() {
+					u.sendNudge(conversation.ID, peer.ID)
+				}
+			}
+		}
 		ui.Spacer(f)
 		if conversation.Kind == "direct" {
 			peer := u.state.Peer(conversation.PeerID)

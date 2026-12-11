@@ -27,6 +27,9 @@ param(
     [switch]$GroupFolder,
     [switch]$GroupFolderRetry,
     [switch]$Emoticons,
+    [switch]$ReverseImage,
+    [switch]$NudgeReceipt,
+    [switch]$GroupSync,
     [switch]$AvatarUpdate,
     [switch]$TextRecall,
     [switch]$ResumeReceive,
@@ -36,7 +39,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $env:GOWORK = 'off'
-$special = @($LargeFile, $StockLargeFile, $OfflineReplay, $OfflineSend, $MultiGroup, $GroupManagement, $GroupPhoto, $GroupFile, $GroupFileResume, $GroupFolder, $GroupFolderRetry, $Emoticons, $AvatarUpdate, $Profile, $TextRecall,
+$special = @($LargeFile, $StockLargeFile, $OfflineReplay, $OfflineSend, $MultiGroup, $GroupManagement, $GroupPhoto, $GroupFile, $GroupFileResume, $GroupFolder, $GroupFolderRetry, $Emoticons, $ReverseImage, $NudgeReceipt, $GroupSync, $AvatarUpdate, $Profile, $TextRecall,
     $ResumeReceive, $DirectoryRetry, $DirectoryResend | Where-Object { $_ })
 if ($special.Count -gt 1 -or ($special.Count -gt 0 -and $Mode -ne 'Sandbox')) {
     throw 'Each special check requires a separate Sandbox run.'
@@ -122,6 +125,9 @@ function Invoke-ReferenceSandbox {
                 @{ Name = 'group-folder-retry'; Option = '--group-folder-retry' },
                 @{ Name = 'group-folder-retry-on-original'; Option = '--stock-folder-retry' },
                 @{ Name = 'emoticons'; Option = '--emoticons' },
+                @{ Name = 'reverse-image'; Option = '--reverse-image' },
+                @{ Name = 'nudge-receipt'; Option = '--nudge-receipt' },
+                @{ Name = 'group-sync'; Option = '--group-sync' },
                 @{ Name = 'folder-resend-from-original'; Option = '--directory-resend-from-reference' },
                 @{ Name = 'folder-resend-to-original'; Option = '--directory-resend-to-reference' }
             )
@@ -172,6 +178,9 @@ function Invoke-ReferenceSandbox {
                       elseif ($GroupFile) { '--group-file' }
                       elseif ($GroupFolder) { '--group-folder' }
                       elseif ($Emoticons) { '--emoticons' }
+                      elseif ($ReverseImage) { '--reverse-image' }
+                      elseif ($NudgeReceipt) { '--nudge-receipt' }
+                      elseif ($GroupSync) { '--group-sync' }
                       elseif ($AvatarUpdate) { '--avatar-update' }
                       elseif ($ResumeReceive) { '--resume-receive' }
                       else { '' }

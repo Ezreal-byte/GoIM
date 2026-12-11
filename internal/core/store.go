@@ -43,6 +43,7 @@ type persisted struct {
 	ReceivePublications     map[string]receivePublication `json:",omitempty"`
 	PeerBridges             map[string]peerBridge
 	NativeGroups            map[string]nativeGroup
+	NativeGroupInvites      map[string]nativeGroupInvite `json:",omitempty"`
 	Version                 int
 	State                   domain.State
 	Outbox                  map[string]pending
@@ -101,6 +102,9 @@ func openStore(dir string) (*bolt.DB, persisted, error) {
 	}
 	if data.PeerBridges == nil {
 		data.PeerBridges = make(map[string]peerBridge)
+	}
+	if data.NativeGroupInvites == nil {
+		data.NativeGroupInvites = make(map[string]nativeGroupInvite)
 	}
 	for i := range data.State.Groups {
 		g := &data.State.Groups[i]

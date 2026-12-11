@@ -20,6 +20,8 @@ const (
 	CmdChangeInfo       uint32 = 1003
 	CmdSendMsg          uint32 = 1004
 	CmdSendMsgAck       uint32 = 1005
+	CmdSendReceipt      uint32 = 1006
+	CmdSendFlashScreen  uint32 = 1007
 	CmdSendFile         uint32 = 1009
 	CmdOperateSendFile  uint32 = 1010
 	CmdOperateRecvFile  uint32 = 1011
@@ -94,11 +96,15 @@ type MessagePart struct {
 }
 
 type DirectMessage struct {
-	PacketID  uint64
-	ID        string
-	RecallID  string
-	Parts     []MessagePart
-	OfflineAt time.Time
+	PacketID         uint64
+	ID               string
+	RecallID         string
+	Parts            []MessagePart
+	OfflineAt        time.Time
+	ReceiptRequested bool
+	ReceiptModern    bool
+	IsReadReceipt    bool
+	HideRecord       bool
 }
 
 func FormatSendMsg(msgID uint64, text string) ([]byte, error) {
@@ -202,10 +208,19 @@ func ParseDirectMessage(data []byte) (DirectMessage, error) {
 		return DirectMessage{}, err
 	}
 	m, err := parseChatPayload(x.MsgID, x.Msg)
+	if err != nil {
+		return DirectMessage{}, err
+	}
 	if x.Offline == 1 && x.MsgTime > 0 && x.MsgTime <= 253402300799 {
 		m.OfflineAt = time.Unix(int64(x.MsgTime), 0)
 	}
-	return m, err
+	if x.Receipt == 1 && !m.IsReadReceipt {
+		m.ReceiptRequested = true
+	}
+	if x.HideRecord == 1 {
+		m.HideRecord = true
+	}
+	return m, nil
 }
 
 func parseChatPayload(packet uint64, content string) (DirectMessage, error) {
@@ -229,6 +244,14 @@ func parseChatParts(packet uint64, content string, group bool) (DirectMessage, e
 		return m, nil
 	}
 	m.ID = mj.ID
+	if !group && mj.Type == "8" {
+		m.IsReadReceipt = true
+		return m, nil
+	}
+	if !group && mj.Type == "1" {
+		m.ReceiptRequested = true
+		m.ReceiptModern = true
+	}
 	if mj.Type == "4" {
 		for _, dt := range mj.Dt {
 			if dt.Retrieve == nil {
@@ -295,6 +318,64 @@ func ParseSendMsgAck(data []byte) (uint64, error) {
 		return 0, err
 	}
 	return ack.MsgID, nil
+}
+
+func FormatSendReceipt(msgID uint64) []byte {
+	return []byte(fmt.Sprintf(`<X_SEND_RECEIPT docver="1"><MSG_ID>%d</MSG_ID></X_SEND_RECEIPT>`, msgID))
+}
+
+func ParseSendReceipt(data []byte) (uint64, error) {
+	var receipt struct {
+		MsgID uint64 `xml:"MSG_ID"`
+	}
+	if err := decodeNativeXML(data, "X_SEND_RECEIPT", &receipt); err != nil {
+		return 0, err
+	}
+	if receipt.MsgID == 0 {
+		return 0, fmt.Errorf("invalid native receipt message ID")
+	}
+	return receipt.MsgID, nil
+}
+
+func FormatModernReadReceipt(packetID uint64, summary string) ([]byte, error) {
+	if packetID == 0 {
+		return nil, fmt.Errorf("invalid native read receipt packet ID")
+	}
+	text := strings.TrimSpace(summary)
+	if text == "" {
+		text = "对方已阅读了您发送的消息"
+	}
+	var randomID [16]byte
+	_, _ = rand.Read(randomID[:])
+	body, err := encodeChatPayload(MsgJSON{
+		App:  "shiyeline",
+		Dt:   []MsgDataTxt{{Txt: &MsgTxt{T: "normal", V: text}}},
+		Font: messageFont{Size: "10"},
+		ID:   hex.EncodeToString(randomID[:]),
+		Type: "8",
+		Ver:  "6.0",
+	})
+	if err != nil {
+		return nil, err
+	}
+	return formatDirectBody(packetID, body, time.Time{}), nil
+}
+
+func FormatFlashScreen(flashType uint32) []byte {
+	return []byte(fmt.Sprintf(`<X_SEND_FLASH_SCREEN docver="1"><TYPE>%d</TYPE></X_SEND_FLASH_SCREEN>`, flashType))
+}
+
+func ParseFlashScreen(data []byte) (uint32, error) {
+	var flash struct {
+		Type uint32 `xml:"TYPE"`
+	}
+	if err := decodeNativeXML(data, "X_SEND_FLASH_SCREEN", &flash); err != nil {
+		return 0, err
+	}
+	if flash.Type > 2 {
+		return 0, fmt.Errorf("unsupported native flash screen type %d", flash.Type)
+	}
+	return flash.Type, nil
 }
 
 func decodeNativeXML(data []byte, root string, out any) error {

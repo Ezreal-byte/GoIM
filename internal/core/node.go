@@ -46,6 +46,13 @@ type Node struct {
 	groupMu                sync.Mutex
 	flushing               map[string]*peerDelivery
 	nativeAvatarFetches    map[string]*nativeAvatarDownload
+	nativeGroupSyncAt      map[string]time.Time
+	nativePendingReceipts  map[string][]nativePendingReceipt
+	nativePrivateReplyAt   map[string]time.Time
+	nudgeSentAt            map[string]time.Time
+	nudgeRecvAt            map[string]time.Time
+	nudgeEventSeq          uint64
+	nudgeEvent             domain.NudgeEvent
 	data                   persisted
 	db                     *bolt.DB
 	key                    ed25519.PrivateKey
@@ -358,6 +365,7 @@ func (n *Node) snapshot(urls bool) domain.State {
 	s.DiscoveryDisabled = !n.discovery
 	s.LockResult = n.lockResult
 	s.ConnectionFeedback = n.connectionFeedback
+	s.NudgeEvent = n.nudgeEvent
 	if n.dnsActiveLocked() {
 		s.DNSDiscoveryStatus = n.dnsDirectory.status
 	}

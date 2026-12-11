@@ -16,6 +16,7 @@ type Peer struct {
 	PrintSupported       bool   `json:"PrintSupported,omitempty"`
 	VoiceSupported       bool   `json:",omitempty"`
 	VideoSupported       bool   `json:",omitempty"`
+	NudgeSupported       bool   `json:",omitempty"`
 	RelaySupported       bool   `json:",omitempty"`
 	ID                   string
 	Name                 string
@@ -717,6 +718,13 @@ type State struct {
 
 	RemoteDesktopAvailable bool                 `json:"-"`
 	RemoteDesktop          RemoteDesktopSession `json:"-"`
+	NudgeEvent             NudgeEvent           `json:"-"`
+}
+
+type NudgeEvent struct {
+	Sequence       uint64
+	ConversationID string
+	FromID         string
 }
 
 type LockResult struct {
@@ -907,6 +915,7 @@ const (
 	RecallMessage CommandKind = "recall_message"
 	DeleteMessage CommandKind = "delete_message"
 	RememberEmoji CommandKind = "remember_emoji"
+	SendNudge     CommandKind = "send_nudge"
 )
 
 type Command struct {

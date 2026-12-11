@@ -57,24 +57,25 @@ func validFileSize(size int64, chunked bool) bool {
 }
 
 type TransferServer struct {
-	listener      net.Listener
-	port          int
-	bindIP        netip.Addr
-	reverse       net.Listener
-	reversePort   int
-	closing       atomic.Bool
-	avatarMu      sync.RWMutex
-	avatarPNG     []byte
-	avatarModTime time.Time
-	filesMu       sync.RWMutex
-	files         map[uint64]outgoingFile
-	onProgress    func(taskID uint64, done, total int64, failure error)
-	reverseMu     sync.Mutex
-	reverseWait   map[reverseKey]*incomingReverse
-	avatarAllowed func(netip.Addr) bool
-	groupAvatar   func(netip.Addr, string) []byte
-	active        sync.Map
-	slots         chan struct{}
+	listener         net.Listener
+	port             int
+	bindIP           netip.Addr
+	reverse          net.Listener
+	reversePort      int
+	closing          atomic.Bool
+	avatarMu         sync.RWMutex
+	avatarPNG        []byte
+	avatarModTime    time.Time
+	filesMu          sync.RWMutex
+	files            map[uint64]outgoingFile
+	onProgress       func(taskID uint64, done, total int64, failure error)
+	reverseMu        sync.Mutex
+	reverseWait      map[reverseKey]*incomingReverse
+	reverseMediaWait map[netip.Addr]*incomingReverseMedia
+	avatarAllowed    func(netip.Addr) bool
+	groupAvatar      func(netip.Addr, string) []byte
+	active           sync.Map
+	slots            chan struct{}
 }
 
 type reverseKey struct {
@@ -85,6 +86,10 @@ type reverseKey struct {
 type incomingReverse struct {
 	ready chan struct{}
 	conn  net.Conn
+}
+
+type incomingReverseMedia struct {
+	conns chan net.Conn
 }
 
 func StartTransferServer(bind netip.Addr, port int, onProgress func(taskID uint64, done, total int64)) (*TransferServer, error) {
@@ -114,17 +119,18 @@ func startTransferServer(bind netip.Addr, port int, onProgress func(taskID uint6
 		return nil, err
 	}
 	s := &TransferServer{
-		listener:      l,
-		port:          l.Addr().(*net.TCPAddr).Port,
-		bindIP:        bind,
-		reverse:       reverse,
-		reversePort:   reverse.Addr().(*net.TCPAddr).Port,
-		files:         make(map[uint64]outgoingFile),
-		onProgress:    onProgress,
-		reverseWait:   make(map[reverseKey]*incomingReverse),
-		avatarAllowed: avatarAllowed,
-		groupAvatar:   groupAvatar,
-		slots:         make(chan struct{}, 16),
+		listener:         l,
+		port:             l.Addr().(*net.TCPAddr).Port,
+		bindIP:           bind,
+		reverse:          reverse,
+		reversePort:      reverse.Addr().(*net.TCPAddr).Port,
+		files:            make(map[uint64]outgoingFile),
+		onProgress:       onProgress,
+		reverseWait:      make(map[reverseKey]*incomingReverse),
+		reverseMediaWait: make(map[netip.Addr]*incomingReverseMedia),
+		avatarAllowed:    avatarAllowed,
+		groupAvatar:      groupAvatar,
+		slots:            make(chan struct{}, 16),
 	}
 	go s.acceptLoop()
 	go s.acceptReverseLoop()
@@ -216,6 +222,34 @@ func (s *TransferServer) expectReverse(key reverseKey) (<-chan struct{}, error) 
 	return ready, nil
 }
 
+func (s *TransferServer) expectReverseMedia(remote netip.Addr) (<-chan net.Conn, func(), error) {
+	remote = remote.Unmap()
+	s.reverseMu.Lock()
+	if s.reverseMediaWait[remote] != nil {
+		s.reverseMu.Unlock()
+		return nil, nil, errors.New("native reverse media transfer is already pending")
+	}
+	waiter := &incomingReverseMedia{conns: make(chan net.Conn, 4)}
+	s.reverseMediaWait[remote] = waiter
+	s.reverseMu.Unlock()
+	cleanup := func() {
+		s.reverseMu.Lock()
+		if s.reverseMediaWait[remote] == waiter {
+			delete(s.reverseMediaWait, remote)
+		}
+		s.reverseMu.Unlock()
+		for {
+			select {
+			case conn := <-waiter.conns:
+				_ = conn.Close()
+			default:
+				return
+			}
+		}
+	}
+	return waiter.conns, cleanup, nil
+}
+
 func (s *TransferServer) acceptLoop() {
 	for {
 		conn, err := s.listener.Accept()
@@ -256,10 +290,14 @@ func (s *TransferServer) acceptReverseLoop() {
 			s.active.Store(conn, struct{}{})
 			go func() {
 				defer func() { s.active.Delete(conn); <-s.slots }()
-				defer conn.Close()
 				if s.closing.Load() {
+					_ = conn.Close()
 					return
 				}
+				if s.handOffReverseMedia(conn) {
+					return
+				}
+				defer conn.Close()
 				s.handleReverseConnection(conn)
 			}()
 		default:
@@ -318,9 +356,77 @@ func (s *TransferServer) handleConnection(conn net.Conn) {
 	}
 }
 
+func (s *TransferServer) handOffReverseMedia(conn net.Conn) bool {
+	remoteAddr, ok := conn.RemoteAddr().(*net.TCPAddr)
+	if !ok {
+		return false
+	}
+	remote := remoteAddr.AddrPort().Addr().Unmap()
+	s.reverseMu.Lock()
+	media := s.reverseMediaWait[remote]
+	if media == nil {
+		s.reverseMu.Unlock()
+		return false
+	}
+	hasFileWait := false
+	for k := range s.reverseWait {
+		if k.remote == remote {
+			hasFileWait = true
+			break
+		}
+	}
+	if !hasFileWait {
+		select {
+		case media.conns <- conn:
+			s.reverseMu.Unlock()
+			return true
+		default:
+			s.reverseMu.Unlock()
+			return false
+		}
+	}
+	s.reverseMu.Unlock()
+	// Both a normal file reverse bootstrap and a reverse media callback are
+	// pending for the same IP. Normal file reverse sends type=100 immediately,
+	// whereas stock image/avatar reverse waits for our type=1 size query first.
+	_ = conn.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
+	var peek [1]byte
+	n, err := conn.Read(peek[:])
+	_ = conn.SetReadDeadline(time.Time{})
+	if n > 0 {
+		// Peer already started sending type=100 unsolicited: replay the peeked byte to normal file handler.
+		s.handleReverseConnectionWithPrefix(conn, peek[:n])
+		_ = conn.Close()
+		return true
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		s.reverseMu.Lock()
+		media = s.reverseMediaWait[remote]
+		if media != nil {
+			select {
+			case media.conns <- conn:
+				s.reverseMu.Unlock()
+				return true
+			default:
+			}
+		}
+		s.reverseMu.Unlock()
+	}
+	return false
+}
+
 func (s *TransferServer) handleReverseConnection(conn net.Conn) {
+	s.handleReverseConnectionWithPrefix(conn, nil)
+}
+
+func (s *TransferServer) handleReverseConnectionWithPrefix(conn net.Conn, prefix []byte) {
 	_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
-	frame, err := readNativeTCPFrame(conn, 4096)
+	var r io.Reader = conn
+	if len(prefix) > 0 {
+		r = io.MultiReader(bytes.NewReader(prefix), conn)
+	}
+	frame, err := readNativeTCPFrameFrom(r, 4096)
 	if err != nil || binary.BigEndian.Uint32(frame[8:12]) != nativeReverseFileCommand {
 		return
 	}
@@ -362,8 +468,12 @@ func (s *TransferServer) finishReverse(key reverseKey) {
 
 func readNativeTCPFrame(conn net.Conn, maxLength uint32) ([]byte, error) {
 	_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
+	return readNativeTCPFrameFrom(conn, maxLength)
+}
+
+func readNativeTCPFrameFrom(r io.Reader, maxLength uint32) ([]byte, error) {
 	var head [12]byte
-	if _, err := io.ReadFull(conn, head[:]); err != nil {
+	if _, err := io.ReadFull(r, head[:]); err != nil {
 		return nil, err
 	}
 	length := binary.BigEndian.Uint32(head[0:4])
@@ -373,7 +483,7 @@ func readNativeTCPFrame(conn net.Conn, maxLength uint32) ([]byte, error) {
 	}
 	frame := make([]byte, length)
 	copy(frame[:12], head[:])
-	if _, err := io.ReadFull(conn, frame[12:]); err != nil {
+	if _, err := io.ReadFull(r, frame[12:]); err != nil {
 		return nil, err
 	}
 	return frame, nil

@@ -68,7 +68,7 @@ esac
 [ "$#" -gt 0 ] && [ "$#" -le 2 ] || fail 'Specify the Linux path to the original client directory and at most one check mode.'
 mode=${2:-}
 case "$mode" in
-    ''|--offline-replay|--offline-send|--resume-receive|--large-from-reference|--large-to-reference|--large-stock-control|--large-stock-boundary|--directory-from-reference|--directory-to-reference|--directory-resend-from-reference|--directory-resend-to-reference|--multi-group|--avatar-update|--profile|--text-recall|--group-recall|--group-dismiss|--group-kick|--group-photo|--group-file|--group-file-resume|--group-file-retry|--group-folder|--group-folder-retry|--stock-folder-retry|--emoticons) ;;
+    ''|--offline-replay|--offline-send|--resume-receive|--large-from-reference|--large-to-reference|--large-stock-control|--large-stock-boundary|--directory-from-reference|--directory-to-reference|--directory-resend-from-reference|--directory-resend-to-reference|--multi-group|--avatar-update|--profile|--text-recall|--group-recall|--group-dismiss|--group-kick|--group-photo|--group-file|--group-file-resume|--group-file-retry|--group-folder|--group-folder-retry|--stock-folder-retry|--emoticons|--reverse-image|--nudge-receipt|--group-sync) ;;
     *) fail 'Unknown sandbox option.' ;;
 esac
 [ "$(id -u)" -eq 0 ] || fail 'Use root in the dedicated lab distro to create its isolated links.'
@@ -177,6 +177,10 @@ if [ "$mode" = --multi-group ]; then
 else
     ip -n "$reference" addr add 10.77.0.2/30 brd + dev "$ref_link"
     ip -n "$client" addr add 10.77.0.1/30 brd + dev "$go_link"
+    if [ "$mode" = --reverse-image ]; then
+        # Simulate a strict peer firewall blocking direct TCP 9013 so GoIM must fall back to 1019 reverse callback.
+        ip netns exec "$reference" iptables -A INPUT -p tcp --dport 9013 -j REJECT --reject-with tcp-reset
+    fi
 fi
 
 as_lab "$reference" xvfb-run -a -s '-screen 0 1280x800x24 -dpi 96 -nolisten tcp' \
@@ -184,7 +188,8 @@ as_lab "$reference" xvfb-run -a -s '-screen 0 1280x800x24 -dpi 96 -nolisten tcp'
 launcher=$!
 
 tries=0
-until ip netns exec "$reference" ss -lunH 'sport = :9011' | grep -q ':9011'; do
+until ip netns exec "$reference" ss -lunH 'sport = :9011' | grep -q ':9011' &&
+      ip netns exec "$reference" ss -lunH 'sport = :9012' | grep -q ':9012'; do
     tries=$((tries+1))
     if [ "$tries" -ge 160 ] || ! kill -0 "$launcher" 2>/dev/null; then
         tail -n 10 "$work/startup.log" >&2
@@ -237,7 +242,7 @@ case "$mode" in
 --avatar-update)
     set -- "$@" -timeout 20s -lab-avatar-update
     ;;
---text-recall|--group-recall|--group-dismiss|--group-kick|--group-photo|--group-file|--group-file-resume|--group-file-retry|--group-folder|--group-folder-retry|--stock-folder-retry|--emoticons)
+--text-recall|--group-recall|--group-dismiss|--group-kick|--group-photo|--group-file|--group-file-resume|--group-file-retry|--group-folder|--group-folder-retry|--stock-folder-retry|--emoticons|--reverse-image|--nudge-receipt|--group-sync)
     set -- "$@" -timeout 60s "-lab-${mode#--}"
     ;;
 *)

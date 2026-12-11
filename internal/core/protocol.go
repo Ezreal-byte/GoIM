@@ -31,6 +31,7 @@ type envelope struct {
 	RelaySupported               bool         `json:",omitempty"`
 	Relay                        *relayPacket `json:",omitempty"`
 	RecallSupported              bool         `json:",omitempty"`
+	NudgeSupported               bool         `json:",omitempty"`
 	PrintCancelSupported         bool         `json:",omitempty"`
 	PrintSupported               bool         `json:",omitempty"`
 	Version                      int
@@ -145,6 +146,7 @@ func (n *Node) hello() envelope {
 	e.Type = "hello"
 	e.DNSDirectory = true
 	e.RecallSupported = true
+	e.NudgeSupported = true
 	e.PrintSupported = true
 	e.PrintCancelSupported = true
 	e.RelaySupported = true
@@ -225,6 +227,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 	hello.Peer.Transport, hello.Peer.ClientType = domain.TransportGoIM, domain.ClientGoIM
 	hello.Peer.Avatar = ""
 	hello.Peer.RecallSupported = hello.RecallSupported
+	hello.Peer.NudgeSupported = hello.NudgeSupported
 	hello.Peer.PrintSupported = hello.PrintSupported
 	hello.Peer.PrintCancelSupported = hello.PrintCancelSupported
 	hello.Peer.RelaySupported = hello.RelaySupported
@@ -572,7 +575,8 @@ func (n *Node) pendingRouteLocked(p pending) (transport, wireID string, online b
 		if id, ok := strings.CutPrefix(p.Envelope.Message.ConversationID, "group:"); ok && n.data.NativeGroups[id].WireID != "" {
 			transport = transportNWT
 		}
-		if p.Envelope.Type == nativeGroupRosterDelivery || p.Envelope.Type == nativeGroupPhotoDelivery {
+		if p.Envelope.Type == nativeGroupRosterDelivery || p.Envelope.Type == nativeGroupPhotoDelivery ||
+			p.Envelope.Type == nativeGroupInviteReplyDelivery || p.Envelope.Type == nativeGroupQueryUserDelivery {
 			transport = transportNWT
 		}
 	}
@@ -664,6 +668,8 @@ func (n *Node) receiveFrom(peer string, e envelope, source *peerConn) error {
 		err = n.receiveMessage(peer, e)
 	case "message_recall":
 		err = n.receiveMessageRecall(peer, e)
+	case "nudge":
+		err = n.receiveGoIMNudge(peer)
 	case "profile":
 		err = n.receiveProfile(peer, e)
 	case "group_invite", "group_state", "invite_reply", "group_leave", "ownership_offer", "ownership_accept", "ownership_result", "group_nickname":

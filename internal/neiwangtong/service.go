@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/md5" // native avatar version tag, not an authentication check
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -23,16 +24,22 @@ type Peer struct {
 	ID, Name, Group, Sign, Address, Version           string
 	Gender, Company, Department, Phone, Mobile, Email string
 	Status                                            uint32
-	Online, GoIM                                      bool
+	Online, GoIM, NudgeSupported                      bool
 }
 
 type Callbacks struct {
 	Peer func(Peer)
 	Text func(peerID string, packetID uint64, text string)
 	// Message commits received chat content before the application receipt.
-	Message     func(peerID string, message DirectMessage) error
-	GroupRoster func(peerID string, roster GroupRoster)
-	GroupPhoto  func(peerID, groupID, photoMD5 string, version uint64)
+	Message          func(peerID string, message DirectMessage) error
+	MessageReceipt   func(peerID string, packetID uint64)
+	FlashScreen      func(peerID string, flashType uint32)
+	GroupInvite      func(peerID string, info GroupInviteInfo)
+	GroupInviteReply func(peerID string, reply GroupInviteReply)
+	GroupQuery       func(peerID string, kind uint32, groupID string)
+	GroupQueryReply  func(peerID string, reply GroupQueryReply)
+	GroupRoster      func(peerID string, roster GroupRoster)
+	GroupPhoto       func(peerID, groupID, photoMD5 string, version uint64)
 	// GroupAvatar returns the current PNG only for a member of a group that
 	// the local owner is announcing with this exact digest.
 	GroupAvatar    func(peerID, photoMD5 string) []byte
@@ -92,6 +99,7 @@ type nativePeer struct {
 	avatarCached   uint64
 	avatarFetching bool
 	lastDiscovery  time.Time
+	instanceTag    [16]byte
 }
 
 type Service struct {
@@ -110,10 +118,12 @@ type Service struct {
 	selfID             string
 	messageSeq         atomic.Uint32
 
-	discMu     sync.Mutex
-	discConn   *net.UDPConn
-	discProbes map[netip.AddrPort][]chan Discovery
-	closeOnce  sync.Once
+	discMu            sync.Mutex
+	discConn          *net.UDPConn
+	discProbes        map[netip.AddrPort][]chan Discovery
+	closeOnce         sync.Once
+	reverseMediaMu    sync.Mutex
+	reverseMediaLocks map[netip.Addr]*sync.Mutex
 
 	mu          sync.Mutex
 	broadcast   bool
@@ -124,6 +134,7 @@ type Service struct {
 	verified    map[netip.AddrPort]string
 	handshakes  map[netip.AddrPort]bool
 	profileSent map[netip.AddrPort]*enetSession
+	sessionTags map[*enetSession][16]byte
 	files       map[uint64]fileOffer
 }
 
@@ -165,12 +176,14 @@ func Start(cfg Config) (*Service, error) {
 		peers: make(map[string]*nativePeer), byControl: make(map[netip.AddrPort]string),
 		verified:   make(map[netip.AddrPort]string),
 		handshakes: make(map[netip.AddrPort]bool), profileSent: make(map[netip.AddrPort]*enetSession),
-		files:      make(map[uint64]fileOffer),
-		groupFiles: make(map[groupFileKey]groupFileOffer), groupFileReplies: make(map[receiptKey]chan groupFileResponse),
+		sessionTags: make(map[*enetSession][16]byte),
+		files:       make(map[uint64]fileOffer),
+		groupFiles:  make(map[groupFileKey]groupFileOffer), groupFileReplies: make(map[receiptKey]chan groupFileResponse),
 		groupFolderReplies: make(map[receiptKey]chan groupFolderResponse),
 		groupFolders:       make(map[groupFileKey]groupFolderOffer),
 		groupFileWorkers:   make(chan struct{}, 16),
 		discProbes:         make(map[netip.AddrPort][]chan Discovery),
+		reverseMediaLocks:  make(map[netip.Addr]*sync.Mutex),
 		broadcast:          !cfg.DisableBroadcast}
 	s.selfDisc = Discovery{Kind: Announce, ID: cfg.ID, Broadcast: netip.AddrFrom4([4]byte{255, 255, 255, 255}), Trailer: uint16(cfg.ControlPort)}
 	interfaceName := ""
@@ -636,8 +649,9 @@ func (s *Service) onENetCommand(remote netip.AddrPort, kind uint32, plain []byte
 				return
 			}
 		}
-		_, ok := s.recordDiscovery(d, netip.AddrPort{}, control, AvatarPort)
+		id, ok := s.recordDiscovery(d, netip.AddrPort{}, control, AvatarPort)
 		if ok {
+			s.recordSessionProfileTag(id, remote, d.ProfileTag)
 			go func() { _ = s.sendInitialProfile(control, true) }()
 		}
 		return
@@ -690,23 +704,64 @@ func (s *Service) onENetCommand(remote netip.AddrPort, kind uint32, plain []byte
 	case CmdQuit:
 		var quit struct{}
 		if decodeNativeXML(plain, "X_QUIT", &quit) == nil {
+			if s.isStaleQuit(id, remote) {
+				if s.cfg.Trace != nil {
+					s.cfg.Trace(fmt.Sprintf("ignored stale X_QUIT for %s from %s", id, remote))
+				}
+				return
+			}
 			s.onLost(remote)
 		}
 	case CmdSendMsg:
 		message, err := ParseDirectMessage(plain)
-		if err == nil && message.PacketID != 0 && (len(message.Parts) != 0 || message.RecallID != "") {
-			if notify := s.cfg.Callbacks.Message; notify != nil {
-				if err := notify(id, message); err != nil {
-					return
+		if err == nil && message.PacketID != 0 {
+			if message.IsReadReceipt {
+				if notify := s.cfg.Callbacks.MessageReceipt; notify != nil {
+					notify(id, message.PacketID)
 				}
+				go s.ackChatMessage(remote, message.PacketID)
+				return
 			}
-			if text := message.Text(); text != "" && s.cfg.Callbacks.Text != nil {
-				s.cfg.Callbacks.Text(id, message.PacketID, text)
+			if len(message.Parts) != 0 || message.RecallID != "" || message.HideRecord {
+				if notify := s.cfg.Callbacks.Message; notify != nil {
+					if err := notify(id, message); err != nil {
+						return
+					}
+				}
+				if !message.HideRecord {
+					if text := message.Text(); text != "" && s.cfg.Callbacks.Text != nil {
+						s.cfg.Callbacks.Text(id, message.PacketID, text)
+					}
+				}
+				// Do not wait for ENet reliability inside the receive callback:
+				// the peer cannot acknowledge a new frame until this callback has
+				// returned and the incoming packet itself has been acknowledged.
+				go s.ackChatMessage(remote, message.PacketID)
 			}
-			// Do not wait for ENet reliability inside the receive callback:
-			// the peer cannot acknowledge a new frame until this callback has
-			// returned and the incoming packet itself has been acknowledged.
-			go s.ackChatMessage(remote, message.PacketID)
+		}
+	case CmdSendReceipt:
+		if packetID, err := ParseSendReceipt(plain); err == nil && s.cfg.Callbacks.MessageReceipt != nil {
+			s.cfg.Callbacks.MessageReceipt(id, packetID)
+		}
+	case CmdSendFlashScreen:
+		if flashType, err := ParseFlashScreen(plain); err == nil && s.cfg.Callbacks.FlashScreen != nil {
+			s.cfg.Callbacks.FlashScreen(id, flashType)
+		}
+	case CmdGroupInvite:
+		if info, err := ParseGroupInvite(plain); err == nil && s.cfg.Callbacks.GroupInvite != nil {
+			s.cfg.Callbacks.GroupInvite(id, info)
+		}
+	case CmdGroupInviteRsp:
+		if reply, err := ParseGroupInviteReply(plain); err == nil && s.cfg.Callbacks.GroupInviteReply != nil {
+			s.cfg.Callbacks.GroupInviteReply(id, reply)
+		}
+	case CmdGroupReqInfo, CmdGroupReqUser:
+		if groupID, err := ParseGroupQuery(kind, plain); err == nil && s.cfg.Callbacks.GroupQuery != nil {
+			s.cfg.Callbacks.GroupQuery(id, kind, groupID)
+		}
+	case CmdGroupReqInfoRsp, CmdGroupReqUserRsp:
+		if reply, err := ParseGroupQueryReply(kind, plain); err == nil && s.cfg.Callbacks.GroupQueryReply != nil {
+			s.cfg.Callbacks.GroupQueryReply(id, reply)
 		}
 	case CmdGroupRoster:
 		if roster, err := ParseGroupRoster(plain); err == nil && s.cfg.Callbacks.GroupRoster != nil {
@@ -839,6 +894,8 @@ func (s *Service) receiveProfile(id string, remote netip.AddrPort, info wireProf
 		if hs.Features.Major != 0 {
 			p.peer.Version = fmt.Sprintf("%d.%d.%d", hs.Features.Major, hs.Features.Minor, hs.Features.Build)
 		}
+		msgFeature := strings.TrimSpace(hs.Features.Message)
+		p.peer.NudgeSupported = hs.Features.Major == 3 && msgFeature != "" && msgFeature != "0"
 	}
 	p.peer.Name, p.peer.Group, p.peer.Sign = info.Name, info.Group, info.Sign
 	p.peer.Company, p.peer.Department, p.peer.Phone, p.peer.Mobile, p.peer.Email = info.Company, info.Department, info.Phone, info.Mobile, info.Email
@@ -891,11 +948,61 @@ func (s *Service) emitPeer(p Peer) {
 	}
 }
 
+func (s *Service) recordSessionProfileTag(id string, remote netip.AddrPort, tag [16]byte) {
+	if tag == ([16]byte{}) || s.enet == nil {
+		return
+	}
+	sess := s.enet.activeSession(remote)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p := s.peers[id]; p != nil {
+		p.instanceTag = tag
+	}
+	if sess != nil {
+		if s.sessionTags == nil {
+			s.sessionTags = make(map[*enetSession][16]byte)
+		}
+		s.sessionTags[sess] = tag
+	}
+}
+
+func (s *Service) isStaleQuit(id string, remote netip.AddrPort) bool {
+	var sess *enetSession
+	if s.enet != nil {
+		sess = s.enet.activeSession(remote)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := s.peers[id]
+	if p == nil {
+		return false
+	}
+	if p.peer.Online && p.control.IsValid() && p.control != remote {
+		return true
+	}
+	if sess != nil && p.instanceTag != ([16]byte{}) {
+		if tag, ok := s.sessionTags[sess]; ok && tag != ([16]byte{}) && tag != p.instanceTag {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) onLost(remote netip.AddrPort) {
+	var sess *enetSession
+	if s.enet != nil {
+		sess = s.enet.activeSession(remote)
+	}
 	s.mu.Lock()
 	id := s.byControl[remote]
 	delete(s.byControl, remote)
 	delete(s.verified, remote)
+	if sent := s.profileSent[remote]; sent != nil {
+		delete(s.sessionTags, sent)
+	}
+	if sess != nil {
+		delete(s.sessionTags, sess)
+	}
 	delete(s.profileSent, remote)
 	p := s.peers[id]
 	if p == nil || !p.peer.Online || p.control != remote {
@@ -1063,6 +1170,33 @@ func (s *Service) SendQuit(peerID string) error {
 		return err
 	}
 	return s.enet.SendAppCommand(control, CmdQuit, []byte("<X_QUIT docver=\"1\"/>"))
+}
+
+func (s *Service) SendReadReceipt(peerID string, packetID uint64, modern bool, summary string) error {
+	control, _, err := s.control(peerID)
+	if err != nil {
+		return err
+	}
+	if modern {
+		seq := uint64(max(1, s.messageSeq.Add(1)))
+		payload, err := FormatModernReadReceipt(seq, summary)
+		if err != nil {
+			return err
+		}
+		return s.enet.SendAppCommand(control, CmdSendMsg, payload)
+	}
+	if packetID == 0 {
+		return errors.New("invalid native receipt packet ID")
+	}
+	return s.enet.SendAppCommand(control, CmdSendReceipt, FormatSendReceipt(packetID))
+}
+
+func (s *Service) SendFlashScreen(peerID string) error {
+	control, _, err := s.control(peerID)
+	if err != nil {
+		return err
+	}
+	return s.enet.SendAppCommand(control, CmdSendFlashScreen, FormatFlashScreen(1))
 }
 
 func (s *Service) SendTextWithID(peerID string, packetID uint64, text string) error {
@@ -1615,15 +1749,123 @@ func (s *Service) FetchAvatar(peerID string) error {
 
 const MaxChatImageBytes = 24 << 20
 
+func (s *Service) reverseMediaLock(ip netip.Addr) *sync.Mutex {
+	ip = ip.Unmap()
+	s.reverseMediaMu.Lock()
+	defer s.reverseMediaMu.Unlock()
+	lock := s.reverseMediaLocks[ip]
+	if lock == nil {
+		lock = &sync.Mutex{}
+		s.reverseMediaLocks[ip] = lock
+	}
+	return lock
+}
+
+func randomReverseToken() uint64 {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	token := binary.BigEndian.Uint64(b[:]) & ((1 << 63) - 1)
+	if token == 0 {
+		token = 1
+	}
+	return token
+}
+
+func (s *Service) fetchMediaWithFallback(ctx context.Context, peerID string, control, tcp netip.AddrPort, selector, limit uint32, timeout time.Duration) ([]byte, error) {
+	data, err := fetchMedia(ctx, s.cfg.BindIP, tcp, selector, limit, timeout)
+	if err == nil || ctx.Err() != nil {
+		return data, err
+	}
+	var connectErr mediaConnectError
+	if !errors.As(err, &connectErr) || s.transfer == nil || s.transfer.ReversePort() <= 0 {
+		return nil, err
+	}
+	if !validUnicast(control) || !validUnicast(tcp) {
+		return nil, err
+	}
+	return s.fetchMediaReverse(ctx, control, tcp.Addr(), selector, limit, timeout, err)
+}
+
+func (s *Service) fetchMediaReverse(ctx context.Context, control netip.AddrPort, remote netip.Addr, selector, limit uint32, timeout time.Duration, directErr error) ([]byte, error) {
+	lock := s.reverseMediaLock(remote)
+	lock.Lock()
+	defer lock.Unlock()
+
+	var lastErr error = directErr
+	for attempt := 0; attempt < 2; attempt++ {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if s.ctx.Err() != nil {
+			return nil, s.ctx.Err()
+		}
+		token := randomReverseToken()
+		conns, cleanup, err := s.transfer.expectReverseMedia(remote)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.enet.SendAppCommand(control, CmdFileReverseReq, FormatReverseFileReq(token)); err != nil {
+			cleanup()
+			return nil, err
+		}
+		attemptCtx, cancel := context.WithTimeout(ctx, timeout)
+		data, err := s.pullReverseMediaAttempt(attemptCtx, conns, selector, limit, token)
+		cancel()
+		cleanup()
+		if err == nil {
+			return data, nil
+		}
+		lastErr = err
+		if attempt == 0 && errors.Is(err, errReverseBeforeBind) && ctx.Err() == nil && s.ctx.Err() == nil {
+			continue
+		}
+		return nil, lastErr
+	}
+	return nil, lastErr
+}
+
+func (s *Service) pullReverseMediaAttempt(ctx context.Context, conns <-chan net.Conn, selector, limit uint32, token uint64) ([]byte, error) {
+	waitDeadline := time.NewTimer(min(5*time.Second, time.Until(deadlineOr(ctx, 5*time.Second))))
+	defer waitDeadline.Stop()
+	open := transferOpenRequest(selector)
+	for {
+		select {
+		case conn := <-conns:
+			data, err := fetchMediaOverConn(ctx, conn, selector, limit, open, &token)
+			_ = conn.Close()
+			if err == nil {
+				return data, nil
+			}
+			if errors.Is(err, errReverseTokenMismatch) && ctx.Err() == nil {
+				continue
+			}
+			return nil, err
+		case <-waitDeadline.C:
+			return nil, errors.New("timed out waiting for native reverse media connection")
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-s.ctx.Done():
+			return nil, s.ctx.Err()
+		}
+	}
+}
+
+func deadlineOr(ctx context.Context, fallback time.Duration) time.Time {
+	if d, ok := ctx.Deadline(); ok {
+		return d
+	}
+	return time.Now().Add(fallback)
+}
+
 func (s *Service) FetchChatImage(ctx context.Context, peerID string, ref ChatImageRef) ([]byte, error) {
-	_, tcp, err := s.control(peerID)
+	control, tcp, err := s.control(peerID)
 	if err != nil {
 		return nil, err
 	}
 	if ref.Selector == 0 || ref.Selector == avatarSelector {
 		return nil, errors.New("invalid native chat image selector")
 	}
-	data, err := fetchMedia(ctx, s.cfg.BindIP, tcp, ref.Selector, MaxChatImageBytes, 15*time.Second)
+	data, err := s.fetchMediaWithFallback(ctx, peerID, control, tcp, ref.Selector, MaxChatImageBytes, 15*time.Second)
 	if err == nil && md5.Sum(data) != ref.Digest {
 		return nil, errors.New("native chat image did not match its digest")
 	}
@@ -1643,7 +1885,7 @@ func (s *Service) fetchAvatar(peerID string, force bool) {
 	go func() {
 		for {
 			s.mu.Lock()
-			rev, tcp, avatar, online := p.avatarRevision, p.tcp, p.avatar, p.peer.Online
+			rev, control, tcp, avatar, online := p.avatarRevision, p.control, p.tcp, p.avatar, p.peer.Online
 			s.mu.Unlock()
 			var png []byte
 			if online && (avatar.ID != 0 || avatar.Hash != "") {
@@ -1652,8 +1894,10 @@ func (s *Service) fetchAvatar(peerID string, force bool) {
 					selector = avatarSelector
 				}
 				if selector <= maxFileSelector {
-					var err error
-					png, err = fetchOfferedAvatar(s.ctx, s.cfg.BindIP, tcp, uint32(selector))
+					data, err := s.fetchMediaWithFallback(s.ctx, peerID, control, tcp, uint32(selector), avatarMaxBytes, 5*time.Second)
+					if err == nil {
+						png, err = validateAvatar(data)
+					}
 					if s.cfg.Trace != nil && err != nil {
 						s.cfg.Trace("avatar transfer: " + err.Error())
 					}

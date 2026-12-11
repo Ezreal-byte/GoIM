@@ -24,6 +24,18 @@ const (
 
 var ErrNoAvatarOffer = errors.New("native peer did not send an avatar after confirming the request")
 
+type mediaConnectError struct {
+	err error
+}
+
+func (e mediaConnectError) Error() string { return e.err.Error() }
+func (e mediaConnectError) Unwrap() error { return e.err }
+
+var (
+	errReverseTokenMismatch = errors.New("native reverse media token mismatch")
+	errReverseBeforeBind    = errors.New("native reverse media disconnected before binding")
+)
+
 func avatarRequest() []byte {
 	return transferOpenRequest(avatarSelector)
 }
@@ -162,17 +174,45 @@ func fetchMediaRequest(ctx context.Context, bind netip.Addr, target netip.AddrPo
 	}
 	conn, err := d.DialContext(ctx, "tcp4", target.String())
 	if err != nil {
-		return nil, err
+		return nil, mediaConnectError{err: err}
 	}
 	defer conn.Close()
-	deadline, _ := ctx.Deadline()
+	return fetchMediaOverConn(ctx, conn, selector, limit, open, nil)
+}
+
+func fetchMediaOverConn(ctx context.Context, conn net.Conn, selector, limit uint32, open []byte, reverseToken *uint64) ([]byte, error) {
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		deadline = time.Now().Add(15 * time.Second)
+	}
 	_ = conn.SetDeadline(deadline)
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })
 	defer stop()
 	if _, err := io.Copy(conn, bytes.NewReader(open)); err != nil {
+		if reverseToken != nil && ctx.Err() == nil {
+			return nil, fmt.Errorf("%w: %w", errReverseBeforeBind, err)
+		}
 		return nil, err
 	}
 	reader := bufio.NewReader(conn)
+	if reverseToken != nil {
+		bindDeadline := minTime(deadline, time.Now().Add(2*time.Second))
+		_ = conn.SetReadDeadline(bindDeadline)
+		binding, err := readNativeTCPFrameFrom(reader, 4096)
+		_ = conn.SetReadDeadline(deadline)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, fmt.Errorf("%w: %w", errReverseBeforeBind, err)
+		}
+		if len(binding) != nativeReverseFileFrame || binary.BigEndian.Uint32(binding[8:12]) != nativeReverseFileCommand {
+			return nil, errReverseTokenMismatch
+		}
+		if binary.BigEndian.Uint64(binding[52:60]) != *reverseToken {
+			return nil, errReverseTokenMismatch
+		}
+	}
 	data, err := readMedia(reader, selector, limit, func() error {
 		// The change event can push the PNG immediately; first discovery
 		// may instead wait for the file request after the confirmation.

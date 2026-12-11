@@ -52,6 +52,9 @@ type options struct {
 	labGroupFolderRetry bool
 	labStockFolderRetry bool
 	labEmoticons        bool
+	labReverseImage     bool
+	labNudgeReceipt     bool
+	labGroupSync        bool
 	labResume           bool
 	labDirectory        bool
 	labFolderResend     bool
@@ -119,6 +122,9 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	flags.BoolVar(&opt.labGroupFolderRetry, "lab-group-folder-retry", false, "Interrupt a group folder and download the same invitation again")
 	flags.BoolVar(&opt.labStockFolderRetry, "lab-stock-folder-retry", false, "Check whether the original reopens an interrupted group folder")
 	flags.BoolVar(&opt.labEmoticons, "lab-emoticons", false, "Verify the stock emoticon identifier and a mixed native emoji message")
+	flags.BoolVar(&opt.labReverseImage, "lab-reverse-image", false, "Verify 1019 reverse callback image fetch when the reference TCP 9013 port is blocked")
+	flags.BoolVar(&opt.labNudgeReceipt, "lab-nudge-receipt", false, "Verify 1007 window nudge capability/command and 1006/type=8 read receipts against the reference client")
+	flags.BoolVar(&opt.labGroupSync, "lab-group-sync", false, "Verify 3004/3005 and 3006/3007 group roster sync and dissolved RET=10 against the reference client")
 	flags.BoolVar(&opt.labResume, "lab-resume-receive", false, "Interrupt a real file transfer to the original and verify its resumption offset")
 	flags.BoolVar(&opt.labDirectory, "lab-directory-retry", false, "Measure whether the original can resume a directory after interruption")
 	flags.BoolVar(&opt.labFolderResend, "lab-directory-resend", false, "Verify a fresh directory offer after an interrupted transfer")
@@ -143,7 +149,7 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	}
 	special := 0
 	for _, enabled := range []bool{opt.labLargeFile, opt.labOffline, opt.labOfflineSend, opt.labMultiGroup, opt.labAvatarUpdate,
-		opt.labTextRecall, opt.labGroupRecall, opt.labGroupDismiss, opt.labGroupKick, opt.labGroupFile, opt.labGroupFileResume, opt.labGroupFolder, opt.labEmoticons, opt.labProfile,
+		opt.labTextRecall, opt.labGroupRecall, opt.labGroupDismiss, opt.labGroupKick, opt.labGroupFile, opt.labGroupFileResume, opt.labGroupFolder, opt.labEmoticons, opt.labReverseImage, opt.labNudgeReceipt, opt.labGroupSync, opt.labProfile,
 		opt.labGroupFileRetry, opt.labGroupFolderRetry, opt.labStockFolderRetry, opt.labResume, opt.labDirectory, opt.labFolderResend, opt.labGroupPhoto} {
 		if enabled {
 			special++

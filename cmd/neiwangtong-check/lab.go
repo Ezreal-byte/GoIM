@@ -102,29 +102,30 @@ type labDirectoryGate struct {
 }
 
 type labChecks struct {
-	opt         options
-	qaName      string
-	runID       string
-	messages    chan labMessage
-	offers      chan labOffer
-	progress    chan labProgress
-	ops         chan labOperation
-	cancelled   chan labCancellation
-	imageRefs   chan labImage
-	avatars     chan labAvatar
-	folders     chan labDirectory
-	folderDone  chan labDirectoryResult
-	rosters     chan labRoster
-	groupPhotos chan labGroupPhoto
-	servedPhoto atomic.Pointer[labGroupPhoto]
-	groupTexts  chan labRoomMessage
-	departures  chan labDeparture
-	peerEvents  chan neiwangtong.Peer
-	gate        atomic.Pointer[labSendGate]
-	folderGate  atomic.Pointer[labDirectoryGate]
-	textSeen    atomic.Uint32
-	profileSeen atomic.Uint32
-	largeRecv   atomic.Int64
+	opt               options
+	qaName            string
+	runID             string
+	messages          chan labMessage
+	offers            chan labOffer
+	progress          chan labProgress
+	ops               chan labOperation
+	cancelled         chan labCancellation
+	imageRefs         chan labImage
+	avatars           chan labAvatar
+	folders           chan labDirectory
+	folderDone        chan labDirectoryResult
+	rosters           chan labRoster
+	groupQueryReplies chan labGroupQueryReply
+	groupPhotos       chan labGroupPhoto
+	servedPhoto       atomic.Pointer[labGroupPhoto]
+	groupTexts        chan labRoomMessage
+	departures        chan labDeparture
+	peerEvents        chan neiwangtong.Peer
+	gate              atomic.Pointer[labSendGate]
+	folderGate        atomic.Pointer[labDirectoryGate]
+	textSeen          atomic.Uint32
+	profileSeen       atomic.Uint32
+	largeRecv         atomic.Int64
 }
 
 func newLabChecks(opt options, qaName, runID string) *labChecks {
@@ -133,7 +134,8 @@ func newLabChecks(opt options, qaName, runID string) *labChecks {
 		progress: make(chan labProgress, 16), ops: make(chan labOperation, 32),
 		cancelled: make(chan labCancellation, 8), imageRefs: make(chan labImage, 8), avatars: make(chan labAvatar, 8),
 		folders: make(chan labDirectory, 8), folderDone: make(chan labDirectoryResult, 4),
-		rosters: make(chan labRoster, 4), groupTexts: make(chan labRoomMessage, 8), departures: make(chan labDeparture, 4),
+		rosters: make(chan labRoster, 4), groupQueryReplies: make(chan labGroupQueryReply, 8),
+		groupTexts: make(chan labRoomMessage, 8), departures: make(chan labDeparture, 4),
 		peerEvents: make(chan neiwangtong.Peer, 16)}
 }
 
@@ -189,6 +191,9 @@ func (l *labChecks) attach(cfg *neiwangtong.Config) {
 	cfg.Callbacks.GroupRoster = func(peer string, roster neiwangtong.GroupRoster) {
 		publish(l.rosters, labRoster{peer, roster})
 	}
+	cfg.Callbacks.GroupQueryReply = func(peer string, reply neiwangtong.GroupQueryReply) {
+		publish(l.groupQueryReplies, labGroupQueryReply{peer, reply})
+	}
 	if l.opt.labGroupPhoto {
 		l.groupPhotos = make(chan labGroupPhoto, 8)
 		cfg.Callbacks.GroupPhoto = func(peer, room, digest string, version uint64) {
@@ -205,7 +210,7 @@ func (l *labChecks) attach(cfg *neiwangtong.Config) {
 		publish(l.groupTexts, labRoomMessage{peer, message})
 		return nil
 	}
-	if l.opt.labGroupDismiss || l.opt.labGroupKick {
+	if l.opt.labGroupDismiss || l.opt.labGroupKick || l.opt.labGroupSync {
 		cfg.Callbacks.GroupDeparture = func(peer, room string, kind uint32) {
 			publish(l.departures, labDeparture{peer, room, kind})
 		}
@@ -280,6 +285,15 @@ func (l *labChecks) run(ctx context.Context, r *report, service *neiwangtong.Ser
 		}
 		return "matching peer and UTF-8 contents", nil
 	})
+	if l.opt.labReverseImage {
+		return text && l.checkReverseImage(ctx, r, service, reference.ID)
+	}
+	if l.opt.labNudgeReceipt {
+		return text && l.checkNudgeAndReceipts(ctx, r, service, reference)
+	}
+	if l.opt.labGroupSync {
+		return text && l.checkGroupSync(ctx, r, service, reference.ID)
+	}
 	if l.opt.labGroupPhoto {
 		return text && l.checkGroup(ctx, r, service, reference.ID)
 	}
