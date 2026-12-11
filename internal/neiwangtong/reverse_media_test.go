@@ -95,7 +95,7 @@ func closedTCPPort(t *testing.T) uint16 {
 	return port
 }
 
-func startPeerPairWithBlockedSenderTCP(t *testing.T, onReverseReq func(remote netip.AddrPort, token uint64)) (*Service, *ENetTransport, string, netip.AddrPort) {
+func startPeerPairWithBlockedSenderTCP(t *testing.T, callbacks Callbacks, onReverseReq func(remote, reverseTarget netip.AddrPort, token uint64)) (*Service, *ENetTransport, string) {
 	t.Helper()
 	receiver, err := Start(Config{
 		ID:               [16]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 1},
@@ -105,19 +105,21 @@ func startPeerPairWithBlockedSenderTCP(t *testing.T, onReverseReq func(remote ne
 		ControlPort:      freePort(t, "udp"),
 		TransferPort:     freePort(t, "tcp"),
 		DisableBroadcast: true,
+		Callbacks:        callbacks,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = receiver.Close() })
 
+	reverseTarget := netip.AddrPortFrom(loopback, uint16(receiver.transfer.ReversePort()))
 	senderPort := freePort(t, "udp")
 	var senderENet *ENetTransport
 	senderENet, err = newENetTransport(loopback, senderPort, func(remote netip.AddrPort, kind uint32, plain []byte) {
 		if kind == CmdFileReverseReq {
 			token, err := ParseReverseFileReq(plain)
 			if err == nil && onReverseReq != nil {
-				go onReverseReq(remote, token)
+				go onReverseReq(remote, reverseTarget, token)
 			}
 		}
 	}, nil)
@@ -137,6 +139,13 @@ func startPeerPairWithBlockedSenderTCP(t *testing.T, onReverseReq func(remote ne
 	if err := senderENet.Connect(ctx, netip.AddrPortFrom(loopback, uint16(receiver.cfg.ControlPort))); err != nil {
 		t.Fatal(err)
 	}
+	deadline := time.Now().Add(2 * time.Second)
+	for !receiver.enet.connected(senderControl) {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for receiver ENet session activation")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	receiver.mu.Lock()
 	receiver.peers[peerID] = &nativePeer{
 		peer:           Peer{ID: peerID, Name: "StockSender", Online: true},
@@ -148,8 +157,7 @@ func startPeerPairWithBlockedSenderTCP(t *testing.T, onReverseReq func(remote ne
 	receiver.byControl[senderControl] = peerID
 	receiver.mu.Unlock()
 
-	reverseTarget := netip.AddrPortFrom(loopback, uint16(receiver.transfer.ReversePort()))
-	return receiver, senderENet, peerID, reverseTarget
+	return receiver, senderENet, peerID
 }
 
 func TestFetchChatImageFallsBackToReverse1019WithWrongTokenAndRetry(t *testing.T) {
@@ -158,8 +166,7 @@ func TestFetchChatImageFallsBackToReverse1019WithWrongTokenAndRetry(t *testing.T
 	const selector uint32 = 24001
 
 	var reqCount atomic.Int32
-	var reverseTarget netip.AddrPort
-	receiver, _, peerID, target := startPeerPairWithBlockedSenderTCP(t, func(_ netip.AddrPort, token uint64) {
+	receiver, _, peerID := startPeerPairWithBlockedSenderTCP(t, Callbacks{}, func(_, reverseTarget netip.AddrPort, token uint64) {
 		attempt := reqCount.Add(1)
 		if attempt == 1 {
 			// First attempt: simulate premature disconnect before binding (stock still preparing image).
@@ -180,7 +187,6 @@ func TestFetchChatImageFallsBackToReverse1019WithWrongTokenAndRetry(t *testing.T
 			_ = serveStockReverseMedia(t, reverseTarget, token, selector, payload, false)
 		}()
 	})
-	reverseTarget = target
 
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
@@ -201,11 +207,9 @@ func TestFetchChatImageReverseRejectsDigestMismatch(t *testing.T) {
 	badDigest := md5.Sum([]byte("different-bytes"))
 	const selector uint32 = 24002
 
-	var reverseTarget netip.AddrPort
-	receiver, _, peerID, target := startPeerPairWithBlockedSenderTCP(t, func(_ netip.AddrPort, token uint64) {
+	receiver, _, peerID := startPeerPairWithBlockedSenderTCP(t, Callbacks{}, func(_, reverseTarget netip.AddrPort, token uint64) {
 		_ = serveStockReverseMedia(t, reverseTarget, token, selector, payload, false)
 	})
-	reverseTarget = target
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -218,14 +222,13 @@ func TestFetchAvatarFallsBackToReverse1019(t *testing.T) {
 	avatarBytes := makeTestPNG(t)
 	gotAvatar := make(chan []byte, 1)
 
-	var reverseTarget netip.AddrPort
-	receiver, _, peerID, target := startPeerPairWithBlockedSenderTCP(t, func(_ netip.AddrPort, token uint64) {
+	receiver, _, peerID := startPeerPairWithBlockedSenderTCP(t, Callbacks{
+		AvatarUpdated: func(_ string, _ uint64, png []byte) {
+			gotAvatar <- png
+		},
+	}, func(_, reverseTarget netip.AddrPort, token uint64) {
 		_ = serveStockReverseMedia(t, reverseTarget, token, avatarSelector, avatarBytes, true)
 	})
-	reverseTarget = target
-	receiver.cfg.Callbacks.AvatarUpdated = func(_ string, _ uint64, png []byte) {
-		gotAvatar <- png
-	}
 
 	if err := receiver.FetchAvatar(peerID); err != nil {
 		t.Fatalf("FetchAvatar: %v", err)
