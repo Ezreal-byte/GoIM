@@ -55,3 +55,32 @@ func TestENetPeerCanReconnectOnTheSamePort(t *testing.T) {
 	}
 	connect(int(addr.Port()), "replacement session")
 }
+
+func TestENetAcceptConnectRejectsDisallowedRemote(t *testing.T) {
+	server, err := newENetTransport(loopback, 0, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	server.allow = func(netip.AddrPort) bool { return false }
+	go server.readLoop()
+
+	client, err := newENetTransport(loopback, 0, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	go client.readLoop()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
+	defer cancel()
+	if err := client.Connect(ctx, server.localAddr.AddrPort()); err == nil {
+		t.Fatal("disallowed remote unexpectedly completed ENet connect")
+	}
+	server.mu.Lock()
+	sessions := len(server.sessions)
+	server.mu.Unlock()
+	if sessions != 0 {
+		t.Fatalf("server allocated %d session(s) for disallowed remote, want 0", sessions)
+	}
+}

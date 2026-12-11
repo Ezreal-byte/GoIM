@@ -29,7 +29,7 @@ const (
 	enetNoPeer      = 0x0fff
 
 	maxAppFrame   = 512 << 10
-	maxSessions   = 64
+	maxSessions   = 1024
 	maxENetWindow = 512
 	enetTimeout   = 80 * time.Second
 )
@@ -102,6 +102,7 @@ type ENetTransport struct {
 	stopOnce  sync.Once
 	onCommand func(netip.AddrPort, uint32, []byte)
 	onLost    func(netip.AddrPort)
+	allow     func(netip.AddrPort) bool
 	trace     func(string)
 }
 
@@ -177,6 +178,12 @@ func (t *ENetTransport) drop(s *enetSession) {
 	t.mu.Unlock()
 	if wasActive && t.onLost != nil {
 		t.onLost(s.target)
+	}
+}
+
+func (t *ENetTransport) dropTarget(target netip.AddrPort) {
+	if s := t.session(target, false); s != nil {
+		t.drop(s)
 	}
 }
 
@@ -447,12 +454,21 @@ func (s *enetSession) acceptFragment(channel byte, seq uint16, c, data []byte, o
 }
 
 func (t *ENetTransport) acceptConnect(remote netip.AddrPort, c []byte) {
+	if t.allow != nil && !t.allow(remote) {
+		if t.trace != nil {
+			t.trace(fmt.Sprintf("ENet rejected connect from disallowed remote %s", remote))
+		}
+		return
+	}
 	slot, channels := binary.BigEndian.Uint16(c[4:]), binary.BigEndian.Uint32(c[16:])
 	if slot >= enetNoPeer || channels < 1 || channels > 255 {
 		return
 	}
 	s := t.session(remote, true)
 	if s == nil {
+		if t.trace != nil {
+			t.trace(fmt.Sprintf("ENet dropped connect from %s: session table full (%d)", remote, maxSessions))
+		}
 		return
 	}
 	s.mu.Lock()
@@ -528,7 +544,7 @@ func (t *ENetTransport) dispatchAppData(remote netip.AddrPort, frame []byte) {
 }
 
 func (t *ENetTransport) Connect(ctx context.Context, target netip.AddrPort) error {
-	if !validUnicast(target) {
+	if !validUnicast(target) || (t.allow != nil && !t.allow(target)) {
 		return ErrNotConnected
 	}
 	s := t.session(target, true)

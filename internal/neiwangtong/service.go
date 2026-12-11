@@ -91,6 +91,7 @@ type nativePeer struct {
 	avatarRevision uint64
 	avatarCached   uint64
 	avatarFetching bool
+	lastDiscovery  time.Time
 }
 
 type Service struct {
@@ -204,6 +205,7 @@ func Start(cfg Config) (*Service, error) {
 		s.Close()
 		return nil, fmt.Errorf("内网通 UDP 控制端口: %w", err)
 	}
+	s.enet.allow = s.allows
 	s.enet.trace = cfg.Trace
 	// Advertise the fixed control port rather than an ephemeral UDP port so
 	// strict local-port firewall whitelists (9011/9012/9013) allow discovery
@@ -345,21 +347,31 @@ func (s *Service) recordDiscovery(d Discovery, discovery, control netip.AddrPort
 	defer s.mu.Unlock()
 	p := s.peers[id]
 	if p == nil {
-		if len(s.peers) >= maxSessions {
+		if len(s.peers) >= maxSessions && !s.evictOfflinePeerLocked() {
+			if s.cfg.Trace != nil {
+				s.cfg.Trace(fmt.Sprintf("discovery peer table full (%d/%d): dropped %s (%s)", len(s.peers), maxSessions, id, control))
+			}
 			return "", false
 		}
 		p = &nativePeer{peer: Peer{ID: id}, ready: make(chan struct{})}
 		s.peers[id] = p
 	}
 	if p.peer.Online && p.control.Addr() != control.Addr() {
+		if s.cfg.Trace != nil {
+			s.cfg.Trace(fmt.Sprintf("discovery rejected address conflict for %s: online=%s got=%s", id, p.control, control))
+		}
 		return "", false
 	}
 	if other := s.byControl[control]; other != "" && other != id {
 		if prior := s.peers[other]; prior != nil && prior.peer.Online {
+			if s.cfg.Trace != nil {
+				s.cfg.Trace(fmt.Sprintf("discovery rejected control conflict for %s: %s belongs to online %s", id, control, other))
+			}
 			return "", false
 		}
 	}
 	s.byControl[control] = id
+	p.lastDiscovery = time.Now()
 	if discovery.IsValid() {
 		p.discovery = discovery
 	}
@@ -368,6 +380,37 @@ func (s *Service) recordDiscovery(d Discovery, discovery, control netip.AddrPort
 		p.tcp = netip.AddrPortFrom(control.Addr(), tcpPort)
 	}
 	return id, true
+}
+
+func (s *Service) evictOfflinePeerLocked() bool {
+	var victimID string
+	var victim *nativePeer
+	for id, candidate := range s.peers {
+		if candidate == nil || candidate.peer.Online || s.verified[candidate.control] == id || s.handshakes[candidate.control] {
+			continue
+		}
+		if s.enet != nil && s.enet.connected(candidate.control) {
+			continue
+		}
+		if victim == nil || candidate.lastDiscovery.Before(victim.lastDiscovery) {
+			victimID, victim = id, candidate
+		}
+	}
+	if victim == nil {
+		return false
+	}
+	if s.byControl[victim.control] == victimID {
+		delete(s.byControl, victim.control)
+	}
+	if s.verified[victim.control] == victimID {
+		delete(s.verified, victim.control)
+	}
+	delete(s.profileSent, victim.control)
+	delete(s.peers, victimID)
+	if s.cfg.Trace != nil {
+		s.cfg.Trace(fmt.Sprintf("evicted offline peer %s (%s) to free discovery slot", victimID, victim.control))
+	}
+	return true
 }
 
 func (s *Service) broadcastAnnounce() {
@@ -469,9 +512,20 @@ func (s *Service) kickHandshake(id string, target netip.AddrPort) {
 		return
 	}
 	s.handshakes[target] = true
+	temporary := target != p.control && target.Port() != uint16(s.cfg.RemoteControlPort)
 	s.mu.Unlock()
 	go func() {
-		defer func() { s.mu.Lock(); delete(s.handshakes, target); s.mu.Unlock() }()
+		defer func() {
+			if temporary {
+				s.enet.dropTarget(target)
+				if s.cfg.Trace != nil {
+					s.cfg.Trace(fmt.Sprintf("profile bootstrap released temporary session %s", target))
+				}
+			}
+			s.mu.Lock()
+			delete(s.handshakes, target)
+			s.mu.Unlock()
+		}()
 		ctx, cancel := context.WithTimeout(s.ctx, 3*time.Second)
 		defer cancel()
 		if err := s.enet.Connect(ctx, target); err != nil {
@@ -594,6 +648,9 @@ func (s *Service) onENetCommand(remote netip.AddrPort, kind uint32, plain []byte
 	ready := p != nil && p.peer.Online && s.verified[remote] == id
 	s.mu.Unlock()
 	if id == "" {
+		if s.cfg.Trace != nil {
+			s.cfg.Trace(fmt.Sprintf("dropped native event %d from unknown control %s", kind, remote))
+		}
 		return
 	} // no IP-only attribution or arbitrary peer fallback
 	if kind == CmdHandshark {
@@ -799,6 +856,9 @@ func (s *Service) receiveProfile(id string, remote netip.AddrPort, info wireProf
 	}
 	revision, avatar, value := p.avatarRevision, p.avatar, p.peer
 	s.mu.Unlock()
+	if first && s.cfg.Trace != nil {
+		s.cfg.Trace(fmt.Sprintf("peer online id=%s remote=%s version=%s", id, remote, value.Version))
+	}
 	s.emitPeer(value)
 	if first {
 		s.mu.Lock()
@@ -847,6 +907,9 @@ func (s *Service) onLost(remote netip.AddrPort) {
 	p.ready = make(chan struct{})
 	value := p.peer
 	s.mu.Unlock()
+	if s.cfg.Trace != nil {
+		s.cfg.Trace(fmt.Sprintf("peer offline id=%s remote=%s", id, remote))
+	}
 	s.emitPeer(value)
 }
 

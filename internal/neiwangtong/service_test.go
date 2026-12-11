@@ -423,3 +423,154 @@ func TestServiceLocalLoopback(t *testing.T) {
 		}
 	}
 }
+
+func TestKickHandshakeReleasesTemporaryBootstrapSession(t *testing.T) {
+	gotProfile := make(chan struct{}, 1)
+	tempENet, err := newENetTransport(loopback, 0, func(_ netip.AddrPort, kind uint32, _ []byte) {
+		if kind == uint32(ControlProfile) {
+			select {
+			case gotProfile <- struct{}{}:
+			default:
+			}
+		}
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tempENet.Close()
+	go tempENet.readLoop()
+
+	svc, err := Start(Config{
+		Name: "Local", BindIP: loopback, DisableBroadcast: true, ID: [16]byte{41},
+		DiscoveryPort: freePort(t, "udp"), ControlPort: freePort(t, "udp"),
+		RemoteControlPort: freePort(t, "udp"), TransferPort: freePort(t, "tcp"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	tempTarget := tempENet.localAddr.AddrPort()
+	controlTarget := netip.AddrPortFrom(loopback, uint16(svc.cfg.RemoteControlPort))
+	id, ok := svc.recordDiscovery(Discovery{Kind: Reply, ID: [16]byte{42}, Broadcast: loopback, Trailer: tempTarget.Port()},
+		netip.AddrPort{}, controlTarget, AvatarPort)
+	if !ok {
+		t.Fatal("failed to record discovery")
+	}
+
+	svc.kickHandshake(id, tempTarget)
+	waitEvent(t, gotProfile)
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if svc.enet.session(tempTarget, false) == nil {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("temporary bootstrap session %s was not released after ControlProfile ACK", tempTarget)
+}
+
+func TestLargeLANExceedsOld64SessionLimit(t *testing.T) {
+	peers := make(chan Peer, 4)
+	aCfg := Config{
+		Name: "Kylin", BindIP: loopback, DisableBroadcast: true, ID: [16]byte{51},
+		DiscoveryPort: freePort(t, "udp"), ControlPort: freePort(t, "udp"), TransferPort: freePort(t, "tcp"),
+		Callbacks: Callbacks{Peer: func(p Peer) { peers <- p }},
+	}
+	bCfg := Config{
+		Name: "WinPeer97", BindIP: loopback, DisableBroadcast: true, ID: [16]byte{52},
+		DiscoveryPort: freePort(t, "udp"), ControlPort: freePort(t, "udp"), TransferPort: freePort(t, "tcp"),
+	}
+	aCfg.RemoteControlPort = bCfg.ControlPort
+	bCfg.RemoteControlPort = aCfg.ControlPort
+
+	a, err := Start(aCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	b, err := Start(bCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+
+	// Seed 96 discovered peers (exceeding the legacy 64-entry cap).
+	for i := 1; i <= 96; i++ {
+		var id [16]byte
+		id[0], id[1] = 0xAA, byte(i)
+		control := netip.AddrPortFrom(netip.AddrFrom4([4]byte{10, 0, 1, byte(i)}), uint16(bCfg.ControlPort))
+		if _, ok := a.recordDiscovery(Discovery{Kind: Reply, ID: id, Broadcast: loopback}, netip.AddrPort{}, control, AvatarPort); !ok {
+			t.Fatalf("recordDiscovery rejected peer %d (< maxSessions=%d)", i, maxSessions)
+		}
+	}
+
+	// Verify peer #97 can still be discovered and complete full ENet + profile handshake.
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	got, err := a.ProbePeer(ctx, netip.AddrPortFrom(loopback, uint16(bCfg.DiscoveryPort)), bCfg.ControlPort, bCfg.TransferPort)
+	if err != nil {
+		t.Fatalf("97th peer ProbePeer failed after 96 LAN peers: %v", err)
+	}
+	if got.ID != b.selfID || !got.Online || got.Name != "WinPeer97" {
+		t.Fatalf("unexpected 97th peer: %+v", got)
+	}
+}
+
+func TestRecordDiscoveryEvictsOldestOfflinePeerAtCapacity(t *testing.T) {
+	svc, err := Start(Config{
+		Name: "CapacityTest", BindIP: loopback, DisableBroadcast: true, ID: [16]byte{61},
+		DiscoveryPort: freePort(t, "udp"), ControlPort: freePort(t, "udp"), TransferPort: freePort(t, "tcp"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	base := time.Now().Add(-time.Hour)
+	var oldestID string
+	var onlineID string
+	for i := range maxSessions {
+		var raw [16]byte
+		raw[0] = 0xBB
+		raw[1] = byte(i >> 8)
+		raw[2] = byte(i)
+		control := netip.AddrPortFrom(netip.AddrFrom4([4]byte{10, 1, byte(i >> 8), byte(i)}), ControlPort)
+		id, ok := svc.recordDiscovery(Discovery{Kind: Reply, ID: raw, Broadcast: loopback}, netip.AddrPort{}, control, AvatarPort)
+		if !ok {
+			t.Fatalf("failed to seed peer %d", i)
+		}
+		svc.mu.Lock()
+		svc.peers[id].lastDiscovery = base.Add(time.Duration(i) * time.Second)
+		if i == 0 {
+			// Keep slot 0 online so eviction must skip it and evict slot 1 instead.
+			svc.peers[id].peer.Online = true
+			onlineID = id
+		}
+		if i == 1 {
+			oldestID = id
+		}
+		svc.mu.Unlock()
+	}
+
+	var extra [16]byte
+	extra[0] = 0xCC
+	extraControl := netip.AddrPortFrom(netip.AddrFrom4([4]byte{10, 2, 0, 1}), ControlPort)
+	extraID, ok := svc.recordDiscovery(Discovery{Kind: Reply, ID: extra, Broadcast: loopback}, netip.AddrPort{}, extraControl, AvatarPort)
+	if !ok {
+		t.Fatal("recordDiscovery failed at capacity even though offline peers were evictable")
+	}
+
+	svc.mu.Lock()
+	defer svc.mu.Unlock()
+	if svc.peers[extraID] == nil {
+		t.Fatal("new peer was not recorded after eviction")
+	}
+	if svc.peers[onlineID] == nil {
+		t.Fatal("online peer was unexpectedly evicted")
+	}
+	if svc.peers[oldestID] != nil {
+		t.Fatalf("oldest offline peer %s was not evicted", oldestID)
+	}
+}

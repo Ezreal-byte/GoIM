@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"mime"
 	"net"
 	"net/netip"
@@ -106,6 +107,13 @@ func (n *Node) newNeiwangtong(port int, live *atomic.Bool) (*neiwangtong.Service
 		}
 	}
 
+	var trace func(string)
+	if strings.TrimSpace(os.Getenv("GOIM_NWT_TRACE")) == "1" {
+		trace = func(line string) {
+			log.Printf("neiwangtong: %s", line)
+		}
+	}
+
 	var service *neiwangtong.Service
 	service, err := neiwangtong.Start(neiwangtong.Config{
 		ID:               nativeIDForGoIM(s.Self.ID),
@@ -118,6 +126,7 @@ func (n *Node) newNeiwangtong(port int, live *atomic.Bool) (*neiwangtong.Service
 		BindIP:           bind,
 		AvatarPNG:        avatarBytes,
 		DisableBroadcast: true,
+		Trace:            trace,
 		AllowRemote: func(remote netip.AddrPort) bool {
 			return n.allowedRemote(net.UDPAddrFromAddrPort(remote))
 		},
