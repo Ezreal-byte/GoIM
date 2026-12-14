@@ -536,17 +536,24 @@ func (s *Service) broadcastFor(peer netip.Addr) netip.Addr {
 	return netip.AddrFrom4([4]byte{255, 255, 255, 255})
 }
 
+const (
+	heartbeatInterval    = 6 * time.Second
+	broadcastInterval    = 45 * time.Second
+	coldBroadcastBackoff = 5 * time.Second
+)
+
 func (s *Service) maintain() {
-	tick := time.NewTicker(15 * time.Second)
-	defer tick.Stop()
+	heartbeatTick := time.NewTicker(heartbeatInterval)
+	defer heartbeatTick.Stop()
 	s.broadcastAnnounce()
+	coldRetries := 2
+	nextBroadcast := time.Now().Add(coldBroadcastBackoff)
 	for {
 		select {
 		case <-s.ctx.Done():
 			return
-		case now := <-tick.C:
+		case now := <-heartbeatTick.C:
 			s.enet.expire(now)
-			s.broadcastAnnounce()
 			s.mu.Lock()
 			var targets []netip.AddrPort
 			for _, p := range s.peers {
@@ -555,6 +562,16 @@ func (s *Service) maintain() {
 				}
 			}
 			s.mu.Unlock()
+			if !now.Before(nextBroadcast) {
+				s.broadcastAnnounce()
+				if coldRetries > 0 && len(targets) == 0 {
+					coldRetries--
+					nextBroadcast = now.Add(coldBroadcastBackoff)
+				} else {
+					coldRetries = 0
+					nextBroadcast = now.Add(broadcastInterval)
+				}
+			}
 			for _, target := range targets {
 				go func(dst netip.AddrPort) {
 					_ = s.enet.SendAppCommand(dst, CmdHeartbeat, []byte(`<X_HEARTBEAT docver="1" />`))

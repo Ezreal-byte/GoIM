@@ -266,3 +266,96 @@ func TestENetSessionIDAsymmetricVerifyHandshake(t *testing.T) {
 		}
 	})
 }
+
+func TestENetReliableRetrySurvivesTransientPacketLoss(t *testing.T) {
+	rawServer, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rawServer.Close()
+	serverAddr := rawServer.LocalAddr().(*net.UDPAddr).AddrPort()
+
+	client, err := newENetTransport(loopback, 0, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	go client.readLoop()
+
+	done := make(chan error, 1)
+	go func() {
+		var buf [2048]byte
+		_ = rawServer.SetReadDeadline(time.Now().Add(5 * time.Second))
+		n, from, err := rawServer.ReadFromUDPAddrPort(buf[:])
+		if err != nil {
+			done <- err
+			return
+		}
+		clientSlot := binary.BigEndian.Uint16(buf[8:10])
+		cookie := buf[44:48]
+
+		verify := make([]byte, 48)
+		timedHeader(verify, clientSlot)
+		copy(verify[4:], buf[4:48])
+		verify[4] = enetAckFlag | enetVerify
+		binary.BigEndian.PutUint16(verify[6:], 1)
+		binary.BigEndian.PutUint16(verify[8:], 5) // server slot
+		verify[10], verify[11] = 0, 0
+		binary.BigEndian.PutUint32(verify[12:], 1400)
+		binary.BigEndian.PutUint32(verify[20:], 1)
+		copy(verify[44:], cookie)
+		if _, err := rawServer.WriteToUDPAddrPort(verify, from); err != nil {
+			done <- err
+			return
+		}
+		// Read client's ACK for VERIFY, then drop the first 3 reliable frames
+		// (exceeding the legacy 1.55s timeout) and ACK only the 4th attempt.
+		reliableSeen := 0
+		for reliableSeen < 4 {
+			n, _, err = rawServer.ReadFromUDPAddrPort(buf[:])
+			if err != nil {
+				done <- err
+				return
+			}
+			if n < 6 {
+				continue
+			}
+			hdr := binary.BigEndian.Uint16(buf[:2])
+			off := 2
+			if hdr&enetTimed != 0 {
+				off = 4
+			}
+			if off+4 > n || buf[off]&15 != enetReliable {
+				continue
+			}
+			reliableSeen++
+			if reliableSeen < 4 {
+				continue
+			}
+			var ack [10]byte
+			binary.BigEndian.PutUint16(ack[:2], clientSlot)
+			ack[2], ack[3] = enetAck, buf[off+1]
+			copy(ack[4:6], buf[off+2:off+4])
+			copy(ack[6:8], buf[off+2:off+4])
+			copy(ack[8:10], buf[2:4])
+			_, err = rawServer.WriteToUDPAddrPort(ack[:], from)
+			done <- err
+			return
+		}
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := client.Connect(ctx, serverAddr); err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	if err := client.SendAppCommand(serverAddr, CmdHeartbeat, []byte(`<X_HEARTBEAT docver="1" />`)); err != nil {
+		t.Fatalf("SendAppCommand failed across 3 dropped attempts: %v", err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("server loop failed: %v", err)
+	}
+	if !client.connected(serverAddr) {
+		t.Fatal("session was unexpectedly dropped after transient packet loss")
+	}
+}

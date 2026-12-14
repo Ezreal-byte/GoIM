@@ -34,6 +34,17 @@ const (
 	enetTimeout   = 80 * time.Second
 )
 
+// enetReliableRetries bounds how long a reliable control frame waits for an ACK
+// before declaring the session lost (~4.55s across 5 attempts), tolerating brief
+// Wi-Fi or corporate LAN stalls without stalling dead-peer detection.
+var enetReliableRetries = []time.Duration{
+	250 * time.Millisecond,
+	500 * time.Millisecond,
+	800 * time.Millisecond,
+	1200 * time.Millisecond,
+	1800 * time.Millisecond,
+}
+
 var (
 	ErrNotConnected      = errors.New("内网通控制会话未连接")
 	ErrDeliveryUncertain = errors.New("内网通未确认收到，发送结果不明")
@@ -743,7 +754,7 @@ func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping b
 	}()
 
 	sent := false
-	for _, pause := range []time.Duration{250 * time.Millisecond, 500 * time.Millisecond, 800 * time.Millisecond} {
+	for _, pause := range enetReliableRetries {
 		for i, packet := range packets {
 			s.mu.Lock()
 			_, waiting := s.pending[keys[i]]
