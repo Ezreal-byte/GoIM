@@ -378,10 +378,31 @@ func ParseFlashScreen(data []byte) (uint32, error) {
 	return flash.Type, nil
 }
 
+// sanitizeNativeXML replaces C0 control characters that XML 1.0 forbids.
+// Long-running stock 3.4.3055 clients embed raw bytes such as U+0003 in
+// their profile records; encoding/xml rejects the whole record otherwise.
+// UTF-8 continuation bytes are never below 0x80, so multibyte text is kept.
+func sanitizeNativeXML(data []byte) []byte {
+	var out []byte
+	for i, b := range data {
+		if b >= 0x20 || b == '\t' || b == '\n' || b == '\r' {
+			continue
+		}
+		if out == nil {
+			out = append([]byte(nil), data...)
+		}
+		out[i] = ' '
+	}
+	if out == nil {
+		return data
+	}
+	return out
+}
+
 func decodeNativeXML(data []byte, root string, out any) error {
 	// The original 3.4 client uses &nbsp; for JSON indentation in XML.
 	// Decode that as a space; reject other unknown entities and malformed XML.
-	data = bytes.Trim(data, "\x00\r\n\t ")
+	data = sanitizeNativeXML(bytes.Trim(data, "\x00\r\n\t "))
 	d := xml.NewDecoder(bytes.NewReader(data))
 	d.Entity = map[string]string{"nbsp": " "}
 	for {
