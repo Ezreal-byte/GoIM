@@ -100,6 +100,9 @@ type nativePeer struct {
 	avatarFetching bool
 	lastDiscovery  time.Time
 	instanceTag    [16]byte
+	// enetSource is the ENet source port the stock client advertises in the
+	// discovery trailer. It opens its own outbound session from that port.
+	enetSource netip.AddrPort
 }
 
 type Service struct {
@@ -136,6 +139,9 @@ type Service struct {
 	handshakes  map[netip.AddrPort]bool
 	profileSent map[netip.AddrPort]*enetSession
 	sessionTags map[*enetSession][16]byte
+	// cardSources maps a non-control ENet session to the identity named by
+	// the type-4 card it carried.
+	cardSources map[netip.AddrPort]string
 	files       map[uint64]fileOffer
 }
 
@@ -177,9 +183,9 @@ func Start(cfg Config) (*Service, error) {
 		peers: make(map[string]*nativePeer), byControl: make(map[netip.AddrPort]string),
 		verified:   make(map[netip.AddrPort]string),
 		handshakes: make(map[netip.AddrPort]bool), profileSent: make(map[netip.AddrPort]*enetSession),
-		sessionTags: make(map[*enetSession][16]byte),
-		files:       make(map[uint64]fileOffer),
-		groupFiles:  make(map[groupFileKey]groupFileOffer), groupFileReplies: make(map[receiptKey]chan groupFileResponse),
+		sessionTags: make(map[*enetSession][16]byte), cardSources: make(map[netip.AddrPort]string),
+		files:      make(map[uint64]fileOffer),
+		groupFiles: make(map[groupFileKey]groupFileOffer), groupFileReplies: make(map[receiptKey]chan groupFileResponse),
 		groupFolderReplies: make(map[receiptKey]chan groupFolderResponse),
 		groupFolders:       make(map[groupFileKey]groupFolderOffer),
 		groupFileWorkers:   make(chan struct{}, 16),
@@ -400,6 +406,9 @@ func (s *Service) recordDiscovery(d Discovery, discovery, control netip.AddrPort
 	p.lastDiscovery = time.Now()
 	if discovery.IsValid() {
 		p.discovery = discovery
+		if d.Trailer >= 1024 && d.Trailer != control.Port() {
+			p.enetSource = netip.AddrPortFrom(discovery.Addr(), d.Trailer)
+		}
 	}
 	if !p.peer.Online {
 		p.control = control
@@ -425,8 +434,10 @@ func (s *Service) evictOfflinePeerLocked() bool {
 	if victim == nil {
 		return false
 	}
-	if s.byControl[victim.control] == victimID {
-		delete(s.byControl, victim.control)
+	for addr, owner := range s.byControl {
+		if owner == victimID {
+			delete(s.byControl, addr)
+		}
 	}
 	if s.verified[victim.control] == victimID {
 		delete(s.verified, victim.control)
@@ -716,11 +727,22 @@ func (s *Service) onENetCommand(remote netip.AddrPort, kind uint32, plain []byte
 		}
 		control := remote
 		if remote.Port() != uint16(s.cfg.RemoteControlPort) {
+			// The card names the identity of the session it arrived on. Stock
+			// 3.4.3055 may send its profile on this session before its 9011
+			// discovery reaches us.
+			s.mu.Lock()
+			s.cardSources[remote] = keyForDiscovery(d.ID)
+			s.mu.Unlock()
 			control = netip.AddrPortFrom(remote.Addr(), uint16(s.cfg.RemoteControlPort))
 			if s.cfg.Trace != nil {
 				s.cfg.Trace(fmt.Sprintf("normalizing profile control %s to %s", remote, control))
 			}
 			if !s.enet.connected(control) {
+				// Record the identity now: the profile on this session can
+				// arrive before the main-control connect below completes.
+				if _, ok := s.recordDiscovery(d, netip.AddrPort{}, control, AvatarPort); !ok {
+					return
+				}
 				go func() {
 					// Native 3.4 replies to a profile bootstrap from its fixed
 					// control port and sends the full profile on that same main
@@ -749,6 +771,26 @@ func (s *Service) onENetCommand(remote netip.AddrPort, kind uint32, plain []byte
 	}
 	s.mu.Lock()
 	id := s.byControl[remote]
+	if id == "" {
+		// Stock 3.4.3055 also dials us from the ENet port it advertised in
+		// its discovery trailer, and may send its profile only there.
+		id = s.cardSources[remote]
+		if s.peers[id] == nil {
+			id = ""
+			for candidate, peer := range s.peers {
+				if peer.enetSource == remote {
+					id = candidate
+					break
+				}
+			}
+		}
+		// An online contact keeps its address; another host cannot claim it.
+		if p := s.peers[id]; p != nil && (!p.peer.Online || p.control.Addr() == remote.Addr()) {
+			s.byControl[remote] = id
+		} else {
+			id = ""
+		}
+	}
 	p := s.peers[id]
 	ready := p != nil && p.peer.Online && s.verified[remote] == id
 	s.mu.Unlock()
@@ -802,7 +844,7 @@ func (s *Service) onENetCommand(remote netip.AddrPort, kind uint32, plain []byte
 				}
 				return
 			}
-			s.onLost(remote)
+			s.lose(remote, false)
 		}
 	case CmdSendMsg:
 		message, err := ParseDirectMessage(plain)
@@ -1068,7 +1110,9 @@ func (s *Service) isStaleQuit(id string, remote netip.AddrPort) bool {
 	if p == nil {
 		return false
 	}
-	if p.peer.Online && p.control.IsValid() && p.control != remote {
+	// A second verified session of the same instance (stock 3.4.3055 keeps
+	// its own outbound session beside our 9012 one) may carry the X_QUIT.
+	if p.peer.Online && p.control.IsValid() && p.control != remote && s.verified[remote] != id {
 		return true
 	}
 	if sess != nil && p.instanceTag != ([16]byte{}) {
@@ -1079,7 +1123,13 @@ func (s *Service) isStaleQuit(id string, remote netip.AddrPort) bool {
 	return false
 }
 
-func (s *Service) onLost(remote netip.AddrPort) {
+// onLost handles a closed ENet session.
+func (s *Service) onLost(remote netip.AddrPort) { s.lose(remote, true) }
+
+// lose detaches remote. With failover, a contact whose current session closed
+// stays online on another verified session (stock 3.4.3055 keeps both its
+// own outbound session and our 9012 session); an X_QUIT never fails over.
+func (s *Service) lose(remote netip.AddrPort, failover bool) {
 	var sess *enetSession
 	if s.enet != nil {
 		sess = s.enet.activeSession(remote)
@@ -1088,6 +1138,7 @@ func (s *Service) onLost(remote netip.AddrPort) {
 	id := s.byControl[remote]
 	delete(s.byControl, remote)
 	delete(s.verified, remote)
+	delete(s.cardSources, remote)
 	if sent := s.profileSent[remote]; sent != nil {
 		delete(s.sessionTags, sent)
 	}
@@ -1096,9 +1147,24 @@ func (s *Service) onLost(remote netip.AddrPort) {
 	}
 	delete(s.profileSent, remote)
 	p := s.peers[id]
-	if p == nil || !p.peer.Online || p.control != remote {
+	// A closed side session leaves the contact on its current one; a
+	// verified X_QUIT ends the contact whichever session carried it.
+	if p == nil || !p.peer.Online || (failover && p.control != remote) {
 		s.mu.Unlock()
 		return
+	}
+	if failover && s.enet != nil {
+		for other, owner := range s.verified {
+			if owner == id && other.Addr() == remote.Addr() && s.byControl[other] == id && s.enet.connected(other) {
+				p.control = other
+				p.peer.Address = other.String()
+				s.mu.Unlock()
+				if s.cfg.Trace != nil {
+					s.cfg.Trace(fmt.Sprintf("peer %s moved from closed session %s to %s", id, remote, other))
+				}
+				return
+			}
+		}
 	}
 	p.peer.Online = false
 	stopReverseChannels(p)
