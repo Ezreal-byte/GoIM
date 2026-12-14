@@ -2,6 +2,8 @@ package neiwangtong
 
 import (
 	"context"
+	"encoding/binary"
+	"net"
 	"net/netip"
 	"testing"
 	"time"
@@ -83,4 +85,184 @@ func TestENetAcceptConnectRejectsDisallowedRemote(t *testing.T) {
 	if sessions != 0 {
 		t.Fatalf("server allocated %d session(s) for disallowed remote, want 0", sessions)
 	}
+}
+
+// TestENetSessionIDAsymmetricVerifyHandshake verifies ENet 1.3 verifyConnect
+// session ID polarity in both directions when incomingSessionID != outgoingSessionID.
+func TestENetSessionIDAsymmetricVerifyHandshake(t *testing.T) {
+	t.Run("outbound client matches asymmetric server VERIFY", func(t *testing.T) {
+		rawServer, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, 0)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rawServer.Close()
+		serverAddr := rawServer.LocalAddr().(*net.UDPAddr).AddrPort()
+
+		gotApp := make(chan string, 1)
+		client, err := newENetTransport(loopback, 0, func(_ netip.AddrPort, _ uint32, payload []byte) {
+			gotApp <- string(payload)
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer client.Close()
+		go client.readLoop()
+
+		const (
+			serverIncoming byte   = 2 // client must stamp 2 in outgoing headers
+			serverOutgoing byte   = 1 // server stamps 1 in its outgoing headers
+			serverSlot     uint16 = 0x02ac
+		)
+		serverErr := make(chan error, 1)
+		go func() {
+			var buf [2048]byte
+			_ = rawServer.SetReadDeadline(time.Now().Add(3 * time.Second))
+			n, from, err := rawServer.ReadFromUDPAddrPort(buf[:])
+			if err != nil {
+				serverErr <- err
+				return
+			}
+			if n < 52 || buf[4] != enetAckFlag|enetConnect {
+				serverErr <- errDiscovery
+				return
+			}
+			clientSlot := binary.BigEndian.Uint16(buf[8:10])
+			cookie := buf[44:48]
+
+			// Send ENet 1.3 VERIFY with incomingSessionID=2 (c[6]) and outgoingSessionID=1 (c[7]).
+			verify := make([]byte, 48)
+			timedHeader(verify, clientSlot|uint16(serverOutgoing)<<12)
+			copy(verify[4:], buf[4:48])
+			verify[4] = enetAckFlag | enetVerify
+			binary.BigEndian.PutUint16(verify[6:], 1)
+			binary.BigEndian.PutUint16(verify[8:], serverSlot)
+			verify[10], verify[11] = serverIncoming, serverOutgoing
+			binary.BigEndian.PutUint32(verify[12:], 1400)
+			binary.BigEndian.PutUint32(verify[20:], 1)
+			copy(verify[44:], cookie)
+			if _, err := rawServer.WriteToUDPAddrPort(verify, from); err != nil {
+				serverErr <- err
+				return
+			}
+
+			// Expect client ACK header to carry peer=serverSlot | (serverIncoming<<12).
+			n, _, err = rawServer.ReadFromUDPAddrPort(buf[:])
+			if err != nil {
+				serverErr <- err
+				return
+			}
+			ackHdr := binary.BigEndian.Uint16(buf[:2])
+			wantHdr := serverSlot | uint16(serverIncoming)<<12
+			if n < 10 || buf[2] != enetAck || ackHdr != wantHdr {
+				serverErr <- ErrNotConnected
+				return
+			}
+
+			// Send a reliable app frame stamped with serverOutgoing=1 and verify client accepts it.
+			cipher, err := Encrypt(nil, []byte("asymmetric-ok"), Key)
+			if err != nil {
+				serverErr <- err
+				return
+			}
+			frame := make([]byte, 8+len(cipher))
+			binary.BigEndian.PutUint32(frame[0:4], uint32(len(frame)))
+			binary.BigEndian.PutUint32(frame[4:8], CmdSendMsg)
+			copy(frame[8:], cipher)
+			pkt := make([]byte, 10+len(frame))
+			timedHeader(pkt, clientSlot|uint16(serverOutgoing)<<12)
+			pkt[4] = enetAckFlag | enetReliable
+			pkt[5] = 0
+			binary.BigEndian.PutUint16(pkt[6:], 1)
+			binary.BigEndian.PutUint16(pkt[8:], uint16(len(frame)))
+			copy(pkt[10:], frame)
+			_, err = rawServer.WriteToUDPAddrPort(pkt, from)
+			serverErr <- err
+		}()
+
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if err := client.Connect(ctx, serverAddr); err != nil {
+			t.Fatalf("client Connect failed: %v", err)
+		}
+		if err := <-serverErr; err != nil {
+			t.Fatalf("asymmetric server check failed: %v", err)
+		}
+		if got := waitEvent(t, gotApp); got != "asymmetric-ok" {
+			t.Fatalf("got payload %q, want %q", got, "asymmetric-ok")
+		}
+	})
+
+	t.Run("inbound server sends ENet 1.3 VERIFY polarity and accepts ACK", func(t *testing.T) {
+		connected := make(chan netip.AddrPort, 2)
+		server, err := newENetTransport(loopback, 0, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer server.Close()
+		server.onConnected = func(remote netip.AddrPort, _ *enetSession) {
+			connected <- remote
+		}
+		go server.readLoop()
+		serverAddr := server.localAddr.AddrPort()
+
+		rawClient, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, 0)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rawClient.Close()
+		clientAddr := rawClient.LocalAddr().(*net.UDPAddr).AddrPort()
+
+		// Send CONNECT with c[6]=1, c[7]=0 -> server computes outgoing=(1+1)&3=2, incoming=(0+1)&3=1.
+		var connPkt [52]byte
+		timedHeader(connPkt[:], enetNoPeer)
+		connPkt[4], connPkt[5] = enetAckFlag|enetConnect, 255
+		binary.BigEndian.PutUint16(connPkt[6:], 1)
+		binary.BigEndian.PutUint16(connPkt[8:], 7) // client localSlot
+		connPkt[10], connPkt[11] = 1, 0            // distinct hints
+		binary.BigEndian.PutUint32(connPkt[12:], 1400)
+		binary.BigEndian.PutUint32(connPkt[16:], 65536)
+		binary.BigEndian.PutUint32(connPkt[20:], 1)
+		binary.BigEndian.PutUint32(connPkt[32:], 5000)
+		binary.BigEndian.PutUint32(connPkt[36:], 2)
+		binary.BigEndian.PutUint32(connPkt[40:], 2)
+		copy(connPkt[44:], []byte{0xde, 0xad, 0xbe, 0xef})
+		if _, err := rawClient.WriteToUDPAddrPort(connPkt[:], serverAddr); err != nil {
+			t.Fatal(err)
+		}
+
+		var buf [512]byte
+		_ = rawClient.SetReadDeadline(time.Now().Add(2 * time.Second))
+		n, _, err := rawClient.ReadFromUDPAddrPort(buf[:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n < 48 || buf[4]&15 != enetVerify {
+			t.Fatalf("expected VERIFY, got n=%d cmd=%d", n, buf[4]&15)
+		}
+		verifyHdr := binary.BigEndian.Uint16(buf[:2])
+		serverSlot := binary.BigEndian.Uint16(buf[8:10])
+		verifyIncoming := buf[10] // ENet 1.3: server's incomingSessionID (client's outgoing)
+		verifyOutgoing := buf[11] // ENet 1.3: server's outgoingSessionID (client's incoming)
+		if verifyIncoming != 1 || verifyOutgoing != 2 {
+			t.Fatalf("VERIFY session IDs = (in=%d, out=%d), want (in=1, out=2)", verifyIncoming, verifyOutgoing)
+		}
+		if gotHdrSess := byte(verifyHdr>>12) & 3; gotHdrSess != verifyOutgoing {
+			t.Fatalf("VERIFY header session = %d, want server outgoing %d", gotHdrSess, verifyOutgoing)
+		}
+
+		// Standard ENet 1.3 client stamps verifyIncoming (1) in ACK header.
+		var ack [10]byte
+		binary.BigEndian.PutUint16(ack[:2], serverSlot|uint16(verifyIncoming)<<12)
+		ack[2], ack[3] = enetAck, 255
+		binary.BigEndian.PutUint16(ack[4:6], 1)
+		binary.BigEndian.PutUint16(ack[6:8], 1)
+		copy(ack[8:10], buf[2:4])
+		if _, err := rawClient.WriteToUDPAddrPort(ack[:], serverAddr); err != nil {
+			t.Fatal(err)
+		}
+
+		if got := waitEvent(t, connected); got != clientAddr {
+			t.Fatalf("onConnected = %v, want %v", got, clientAddr)
+		}
+	})
 }

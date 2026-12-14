@@ -109,6 +109,7 @@ type Service struct {
 	groupFolderReplies map[receiptKey]chan groupFolderResponse
 	groupFolders       map[groupFileKey]groupFolderOffer
 	groupFileWorkers   chan struct{}
+	handshakeSem       chan struct{}
 	cfg                Config
 	ctx                context.Context
 	cancel             context.CancelFunc
@@ -182,6 +183,7 @@ func Start(cfg Config) (*Service, error) {
 		groupFolderReplies: make(map[receiptKey]chan groupFolderResponse),
 		groupFolders:       make(map[groupFileKey]groupFolderOffer),
 		groupFileWorkers:   make(chan struct{}, 16),
+		handshakeSem:       make(chan struct{}, 32),
 		discProbes:         make(map[netip.AddrPort][]chan Discovery),
 		reverseMediaLocks:  make(map[netip.Addr]*sync.Mutex),
 		broadcast:          !cfg.DisableBroadcast}
@@ -219,10 +221,13 @@ func Start(cfg Config) (*Service, error) {
 		return nil, fmt.Errorf("内网通 UDP 控制端口: %w", err)
 	}
 	s.enet.allow = s.allows
+	s.enet.onConnected = s.onENetConnected
 	s.enet.trace = cfg.Trace
-	// Advertise the fixed control port rather than an ephemeral UDP port so
-	// strict local-port firewall whitelists (9011/9012/9013) allow discovery
-	// and profile handshakes without extra random ports.
+	// Advertise the fixed discovery/control ports rather than an ephemeral UDP
+	// port so strict local-port firewall whitelists (9011/9012/9013) allow
+	// discovery and direct control handshakes without extra random ports.
+	s.selfDisc.DiscoveryPort = uint16(cfg.DiscoveryPort)
+	s.selfDisc.ControlPort = uint16(s.enet.localAddr.Port)
 	s.selfDisc.Trailer = uint16(s.enet.localAddr.Port)
 	s.discConn, err = s.PrepareDiscovery(cfg.DiscoveryPort)
 	if err != nil {
@@ -273,6 +278,7 @@ func (s *Service) PrepareDiscovery(port int) (*net.UDPConn, error) {
 	if err != nil {
 		return nil, fmt.Errorf("内网通 UDP 发现端口 %d: %w", port, err)
 	}
+	_ = conn.SetReadBuffer(512 << 10)
 	return conn, nil
 }
 
@@ -330,6 +336,7 @@ func (s *Service) readDiscovery(conn *net.UDPConn) {
 		}
 		if d.Kind == Announce {
 			announce.Kind = Reply
+			announce.Broadcast = s.broadcastFor(remote.Addr())
 			// The record carries the sender's own interface broadcast address.
 			// Native 3.4 does not echo the requester's address.
 			if packet, err := announce.MarshalBinary(); err == nil {
@@ -338,20 +345,26 @@ func (s *Service) readDiscovery(conn *net.UDPConn) {
 		} else if d.Kind == Reply {
 			s.notifyDiscoveryProbes(remote, d)
 		}
-		target := netip.AddrPortFrom(remote.Addr(), uint16(s.cfg.RemoteControlPort))
+		if s.cfg.Trace != nil {
+			s.cfg.Trace(fmt.Sprintf("discovery rx %s kind=%d ports=%d/%d trailer=%d",
+				remote, d.Kind, d.DiscoveryPort, d.ControlPort, d.Trailer))
+		}
+		target := netip.AddrPortFrom(remote.Addr(), s.resolveControlPort(d))
 		id, ok := s.recordDiscovery(d, remote, target, AvatarPort)
 		if ok {
-			profileTarget := netip.AddrPortFrom(remote.Addr(), profileTrailerPort(d.Trailer, s.cfg.RemoteControlPort))
-			s.kickHandshake(id, profileTarget)
+			s.kickHandshake(id, target)
 		}
 	}
 }
 
-func profileTrailerPort(trailer uint16, fallback int) uint16 {
-	if trailer != 0 {
-		return trailer
+func (s *Service) resolveControlPort(d Discovery) uint16 {
+	if s.cfg.RemoteControlPort != int(ControlPort) {
+		return uint16(s.cfg.RemoteControlPort)
 	}
-	return uint16(fallback)
+	if d.ControlPort >= 1024 {
+		return d.ControlPort
+	}
+	return uint16(s.cfg.RemoteControlPort)
 }
 
 func (s *Service) recordDiscovery(d Discovery, discovery, control netip.AddrPort, tcpPort uint16) (string, bool) {
@@ -488,6 +501,41 @@ func broadcastTargets(bind netip.Addr, name string) []netip.Addr {
 	return targets
 }
 
+func (s *Service) broadcastFor(peer netip.Addr) netip.Addr {
+	if peer.Is4() {
+		name := s.interfaceName()
+		interfaces, _ := net.Interfaces()
+		for _, iface := range interfaces {
+			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 ||
+				iface.Flags&net.FlagBroadcast == 0 || name != "" && iface.Name != name {
+				continue
+			}
+			addresses, _ := iface.Addrs()
+			for _, raw := range addresses {
+				prefix, err := netip.ParsePrefix(raw.String())
+				if err != nil || !prefix.Addr().Is4() || prefix.Bits() >= 31 ||
+					s.cfg.BindIP.IsValid() && s.cfg.BindIP != prefix.Addr() {
+					continue
+				}
+				if prefix.Contains(peer) {
+					bytes := prefix.Addr().As4()
+					for i := prefix.Bits(); i < 32; i++ {
+						bytes[i/8] |= 1 << uint(7-i%8)
+					}
+					return netip.AddrFrom4(bytes)
+				}
+			}
+		}
+	}
+	s.mu.Lock()
+	fallback := s.selfDisc.Broadcast
+	s.mu.Unlock()
+	if fallback.Is4() {
+		return fallback
+	}
+	return netip.AddrFrom4([4]byte{255, 255, 255, 255})
+}
+
 func (s *Service) maintain() {
 	tick := time.NewTicker(15 * time.Second)
 	defer tick.Stop()
@@ -508,17 +556,28 @@ func (s *Service) maintain() {
 			}
 			s.mu.Unlock()
 			for _, target := range targets {
-				go func() { _ = s.enet.Ping(target) }()
+				go func(dst netip.AddrPort) {
+					_ = s.enet.SendAppCommand(dst, CmdHeartbeat, []byte(`<X_HEARTBEAT docver="1" />`))
+				}(target)
 			}
 		}
+	}
+}
+
+func (s *Service) onENetConnected(remote netip.AddrPort, _ *enetSession) {
+	if s.ctx.Err() != nil || !s.allows(remote) {
+		return
+	}
+	if err := s.sendInitialProfile(remote, true); err != nil && s.cfg.Trace != nil {
+		s.cfg.Trace(fmt.Sprintf("initial profile push %s: %v", remote, err))
 	}
 }
 
 func (s *Service) kickHandshake(id string, target netip.AddrPort) {
 	s.mu.Lock()
 	p := s.peers[id]
-	// The advertised profile port is temporary. Once the main control
-	// session is online, another discovery reply must not open a second one.
+	// Once the main control session is online, another discovery reply must not
+	// initiate another connection or replay the initial handshake.
 	if s.ctx.Err() != nil || s.local.Status == StatusInvisible || s.handshakes[target] ||
 		p == nil || p.peer.Online {
 		s.mu.Unlock()
@@ -539,20 +598,32 @@ func (s *Service) kickHandshake(id string, target netip.AddrPort) {
 			delete(s.handshakes, target)
 			s.mu.Unlock()
 		}()
+		select {
+		case s.handshakeSem <- struct{}{}:
+			defer func() { <-s.handshakeSem }()
+		case <-s.ctx.Done():
+			return
+		}
 		ctx, cancel := context.WithTimeout(s.ctx, 3*time.Second)
 		defer cancel()
 		if err := s.enet.Connect(ctx, target); err != nil {
 			if s.cfg.Trace != nil {
-				s.cfg.Trace(fmt.Sprintf("profile bootstrap connect %s: %v", target, err))
+				s.cfg.Trace(fmt.Sprintf("control handshake connect %s: %v", target, err))
 			}
 			return
 		}
-		packet, err := s.profileControlPacket(netip.Addr{})
-		if err == nil {
-			err = s.enet.SendAppCommand(target, uint32(ControlProfile), packet)
+		if temporary {
+			packet, err := s.profileControlPacket(s.broadcastFor(target.Addr()))
+			if err == nil {
+				err = s.enet.SendAppCommand(target, uint32(ControlProfile), packet)
+			}
+			if s.cfg.Trace != nil && err != nil {
+				s.cfg.Trace(fmt.Sprintf("profile bootstrap response %s: %v", target, err))
+			}
+			return
 		}
-		if s.cfg.Trace != nil && err != nil {
-			s.cfg.Trace(fmt.Sprintf("profile bootstrap response %s: %v", target, err))
+		if err := s.sendInitialProfile(target, true); err != nil && s.cfg.Trace != nil {
+			s.cfg.Trace(fmt.Sprintf("control handshake profile %s: %v", target, err))
 		}
 	}()
 }
@@ -592,7 +663,7 @@ func (s *Service) sendInitialProfile(target netip.AddrPort, includeDiscovery boo
 	s.profileSent[target] = session
 	s.mu.Unlock()
 	if includeDiscovery {
-		packet, err := s.profileControlPacket(netip.Addr{})
+		packet, err := s.profileControlPacket(s.broadcastFor(target.Addr()))
 		if err != nil {
 			return err
 		}
@@ -605,7 +676,10 @@ func (s *Service) sendInitialProfile(target netip.AddrPort, includeDiscovery boo
 		folderPort = s.directories.port()
 	}
 	payload := formatProfileWithFolder(profile, uint16(s.transfer.Port()), uint16(s.transfer.ReversePort()), 0, folderPort, s.cfg.GoIM)
-	return s.enet.SendAppCommand(target, CmdHandshark, payload)
+	if err := s.enet.SendAppCommand(target, CmdHandshark, payload); err != nil {
+		return err
+	}
+	return s.enet.SendAppCommand(target, CmdReady, formatReady(s.selfID))
 }
 
 func (s *Service) onENetCommand(remote netip.AddrPort, kind uint32, plain []byte) {
@@ -671,7 +745,8 @@ func (s *Service) onENetCommand(remote netip.AddrPort, kind uint32, plain []byte
 		hs, err := ParseHandshark(plain)
 		if err != nil || !validWireProfile(hs.Info) {
 			if s.cfg.Trace != nil {
-				s.cfg.Trace(fmt.Sprintf("received profile rejected: parse=%v, has name=%t", err, hs.Info.Name != ""))
+				s.cfg.Trace(fmt.Sprintf("received profile rejected from %s: parse=%v nameLen=%d status=%d",
+					remote, err, len(hs.Info.Name), hs.Info.Status))
 			}
 			return
 		}
@@ -919,6 +994,7 @@ func (s *Service) receiveProfile(id string, remote netip.AddrPort, info wireProf
 	s.emitPeer(value)
 	if first {
 		s.mu.Lock()
+		sent := s.profileSent[remote] != nil
 		if p.peer.Online {
 			select {
 			case <-p.ready:
@@ -927,7 +1003,9 @@ func (s *Service) receiveProfile(id string, remote netip.AddrPort, info wireProf
 			}
 		}
 		s.mu.Unlock()
-		go s.sendReadySequence(remote)
+		if !sent {
+			go func() { _ = s.sendInitialProfile(remote, true) }()
+		}
 	}
 	if avatar.ID == 0 && avatar.Hash == "" {
 		if s.cfg.Callbacks.AvatarUpdated != nil {
@@ -936,10 +1014,6 @@ func (s *Service) receiveProfile(id string, remote netip.AddrPort, info wireProf
 	} else {
 		s.fetchAvatar(id, false)
 	}
-}
-
-func (s *Service) sendReadySequence(remote netip.AddrPort) {
-	_ = s.enet.SendAppCommand(remote, CmdReady, formatReady(s.selfID))
 }
 
 func (s *Service) emitPeer(p Peer) {
@@ -1108,6 +1182,7 @@ func (s *Service) ProbePeer(ctx context.Context, target netip.AddrPort, controlP
 	if hidden {
 		return Peer{}, errors.New("隐身状态下不可探测内网通")
 	}
+	announce.Broadcast = s.broadcastFor(target.Addr())
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	reply, err := s.probeDiscovery(ctx, target, announce)
@@ -1115,7 +1190,7 @@ func (s *Service) ProbePeer(ctx context.Context, target netip.AddrPort, controlP
 		return Peer{}, fmt.Errorf("内网通发现 %s: %w", target, err)
 	}
 	if controlPort == 0 {
-		controlPort = int(ControlPort)
+		controlPort = int(s.resolveControlPort(reply))
 	}
 	if transferPort == 0 {
 		transferPort = int(AvatarPort)
@@ -1129,8 +1204,7 @@ func (s *Service) ProbePeer(ctx context.Context, target netip.AddrPort, controlP
 	p := s.peers[id]
 	wait := p.ready
 	s.mu.Unlock()
-	profileTarget := netip.AddrPortFrom(target.Addr(), profileTrailerPort(reply.Trailer, s.cfg.RemoteControlPort))
-	s.kickHandshake(id, profileTarget)
+	s.kickHandshake(id, control)
 	select {
 	case <-wait:
 		s.mu.Lock()

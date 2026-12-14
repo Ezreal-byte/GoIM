@@ -29,7 +29,7 @@ const (
 	enetNoPeer      = 0x0fff
 
 	maxAppFrame   = 512 << 10
-	maxSessions   = 1024
+	maxSessions   = 2048
 	maxENetWindow = 512
 	enetTimeout   = 80 * time.Second
 )
@@ -93,17 +93,18 @@ type enetSession struct {
 }
 
 type ENetTransport struct {
-	conn      *net.UDPConn
-	localAddr *net.UDPAddr
-	mu        sync.Mutex
-	sessions  map[netip.AddrPort]*enetSession
-	nextSlot  uint16
-	stopped   chan struct{}
-	stopOnce  sync.Once
-	onCommand func(netip.AddrPort, uint32, []byte)
-	onLost    func(netip.AddrPort)
-	allow     func(netip.AddrPort) bool
-	trace     func(string)
+	conn        *net.UDPConn
+	localAddr   *net.UDPAddr
+	mu          sync.Mutex
+	sessions    map[netip.AddrPort]*enetSession
+	nextSlot    uint16
+	stopped     chan struct{}
+	stopOnce    sync.Once
+	onConnected func(netip.AddrPort, *enetSession)
+	onCommand   func(netip.AddrPort, uint32, []byte)
+	onLost      func(netip.AddrPort)
+	allow       func(netip.AddrPort) bool
+	trace       func(string)
 }
 
 func newENetTransport(bind netip.Addr, port int, onCommand func(netip.AddrPort, uint32, []byte), onLost func(netip.AddrPort)) (*ENetTransport, error) {
@@ -114,6 +115,7 @@ func newENetTransport(bind netip.Addr, port int, onCommand func(netip.AddrPort, 
 	if err != nil {
 		return nil, err
 	}
+	_ = conn.SetReadBuffer(512 << 10)
 	return &ENetTransport{
 		conn: conn, localAddr: conn.LocalAddr().(*net.UDPAddr),
 		sessions: make(map[netip.AddrPort]*enetSession), stopped: make(chan struct{}),
@@ -282,20 +284,23 @@ func (t *ENetTransport) handlePacket(remote netip.AddrPort, packet []byte) {
 		}
 		ack := false
 		lost := false
+		activated := false
 		switch {
 		case kind == enetVerify && s.connecting && channel == 255 && c[6] < 4 && c[7] < 4 &&
 			bytes.Equal(c[40:44], s.cookie[:]) && binary.BigEndian.Uint16(c[4:]) < enetNoPeer &&
 			binary.BigEndian.Uint32(c[16:]) >= 1 && binary.BigEndian.Uint32(c[16:]) <= 255:
 			s.remoteSlot = binary.BigEndian.Uint16(c[4:])
-			s.incoming, s.outgoing = c[6], c[7]
+			// ENet 1.3 verifyConnect: c[6] is the sender's incomingSessionID
+			// (our outgoing) and c[7] is the sender's outgoingSessionID (our incoming).
+			s.outgoing, s.incoming = c[6], c[7]
 			s.mtu = int(min(max(binary.BigEndian.Uint32(c[8:]), 576), 1400))
 			s.connecting = false
-			s.activateLocked()
+			activated = s.activateLocked()
 			ack = true
 		case kind == enetAck && channel == 255 && !s.active && len(s.verify) != 0 &&
 			binary.BigEndian.Uint16(c[4:]) == 1:
 			s.verify = nil
-			s.activateLocked()
+			activated = s.activateLocked()
 		case s.active:
 			s.lastSeen = time.Now()
 			switch kind {
@@ -325,9 +330,19 @@ func (t *ENetTransport) handlePacket(remote netip.AddrPort, packet []byte) {
 			}
 		}
 		peer := s.remoteSlot | uint16(s.outgoing)<<12
+		localSlot, remoteSlot, inSess, outSess := s.localSlot, s.remoteSlot, s.incoming, s.outgoing
 		s.mu.Unlock()
 		if ack && c[0]&enetAckFlag != 0 && header&enetTimed != 0 {
 			t.ack(remote, peer, channel, seq, binary.BigEndian.Uint16(packet[2:]))
+		}
+		if activated {
+			if t.trace != nil {
+				t.trace(fmt.Sprintf("ENet active %s local=%d remote=%d in=%d out=%d",
+					remote, localSlot, remoteSlot, inSess, outSess))
+			}
+			if t.onConnected != nil {
+				go t.onConnected(remote, s)
+			}
 		}
 		if lost {
 			t.drop(s)
@@ -348,12 +363,14 @@ func lengthField(kind byte) int {
 	return 6
 }
 
-func (s *enetSession) activateLocked() {
+func (s *enetSession) activateLocked() bool {
 	if !s.active && !s.closed {
 		s.active = true
 		s.lastSeen = time.Now()
 		close(s.ready)
+		return true
 	}
+	return false
 }
 
 func (s *enetSession) acceptReliable(channel byte, seq, count uint16, data []byte, out [][]byte) (bool, [][]byte) {
@@ -493,7 +510,9 @@ func (t *ENetTransport) acceptConnect(remote netip.AddrPort, c []byte) {
 	packet[4] = enetAckFlag | enetVerify
 	binary.BigEndian.PutUint16(packet[6:], 1)
 	binary.BigEndian.PutUint16(packet[8:], s.localSlot)
-	packet[10], packet[11] = s.outgoing, s.incoming
+	// ENet 1.3 verifyConnect: byte 6 carries our incomingSessionID (peer's
+	// outgoing) and byte 7 carries our outgoingSessionID (peer's incoming).
+	packet[10], packet[11] = s.incoming, s.outgoing
 	binary.BigEndian.PutUint32(packet[12:], uint32(s.mtu))
 	binary.BigEndian.PutUint32(packet[20:], 1)
 	s.verify = packet

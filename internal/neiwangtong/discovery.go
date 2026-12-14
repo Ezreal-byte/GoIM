@@ -18,7 +18,6 @@ const (
 	AvatarPort     uint16 = 9013
 	discoverySize         = 304
 	discoveryMagic        = 0x5fc1d8ec
-	discoveryTag          = "#3#4#4"
 )
 
 type DiscoveryKind uint32
@@ -32,26 +31,35 @@ const (
 // Discovery is the public discovery record. ProfileTag changes when the test
 // client changes its profile, but its individual fields are not a revision clock.
 type Discovery struct {
-	Kind       DiscoveryKind
-	ID         [16]byte
-	ProfileTag [16]byte
-	Broadcast  netip.Addr
-	Trailer    uint16
+	Kind          DiscoveryKind
+	ID            [16]byte
+	ProfileTag    [16]byte
+	Broadcast     netip.Addr
+	DiscoveryPort uint16
+	ControlPort   uint16
+	Trailer       uint16
 }
 
 var errDiscovery = errors.New("invalid native discovery record")
 
 func ParseDiscovery(p []byte) (Discovery, error) {
 	if len(p) != discoverySize || binary.BigEndian.Uint32(p) != discoverySize ||
-		binary.BigEndian.Uint32(p[8:]) != 1 || binary.BigEndian.Uint32(p[12:]) != discoveryMagic ||
-		string(p[24:30]) != discoveryTag {
+		binary.BigEndian.Uint32(p[8:]) != 1 || binary.BigEndian.Uint32(p[12:]) != discoveryMagic {
+		return Discovery{}, errDiscovery
+	}
+	discPort := binary.BigEndian.Uint16(p[24:26])
+	ctrlPort := binary.BigEndian.Uint16(p[26:28])
+	altCtrlPort := binary.BigEndian.Uint16(p[28:30])
+	if discPort == 0 || ctrlPort == 0 || altCtrlPort == 0 {
 		return Discovery{}, errDiscovery
 	}
 	d := Discovery{
-		Kind:       DiscoveryKind(binary.BigEndian.Uint32(p[4:])),
-		Broadcast:  netip.AddrFrom4([4]byte(p[20:24])),
-		ProfileTag: [16]byte(p[95:111]),
-		Trailer:    binary.BigEndian.Uint16(p[165:167]),
+		Kind:          DiscoveryKind(binary.BigEndian.Uint32(p[4:])),
+		Broadcast:     netip.AddrFrom4([4]byte(p[20:24])),
+		DiscoveryPort: discPort,
+		ControlPort:   ctrlPort,
+		ProfileTag:    [16]byte(p[95:111]),
+		Trailer:       binary.BigEndian.Uint16(p[165:167]),
 	}
 	if !d.validKind() {
 		return Discovery{}, errDiscovery
@@ -70,13 +78,23 @@ func (d Discovery) MarshalBinary() ([]byte, error) {
 	if !d.validKind() || !d.Broadcast.Is4() || d.ID == [16]byte{} {
 		return nil, errDiscovery
 	}
+	discPort := d.DiscoveryPort
+	if discPort == 0 {
+		discPort = DiscoveryPort
+	}
+	ctrlPort := d.ControlPort
+	if ctrlPort == 0 {
+		ctrlPort = ControlPort
+	}
 	p := make([]byte, discoverySize)
 	binary.BigEndian.PutUint32(p, discoverySize)
 	binary.BigEndian.PutUint32(p[4:], uint32(d.Kind))
 	binary.BigEndian.PutUint32(p[8:], 1)
 	binary.BigEndian.PutUint32(p[12:], discoveryMagic)
 	copy(p[20:24], d.Broadcast.AsSlice())
-	copy(p[24:30], discoveryTag)
+	binary.BigEndian.PutUint16(p[24:26], discPort)
+	binary.BigEndian.PutUint16(p[26:28], ctrlPort)
+	binary.BigEndian.PutUint16(p[28:30], ctrlPort)
 	hex.Encode(p[30:62], d.ID[:])
 	copy(p[95:111], d.ProfileTag[:])
 	binary.BigEndian.PutUint16(p[162:164], 500)

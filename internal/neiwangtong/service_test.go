@@ -233,11 +233,11 @@ func TestServiceUsesFixedDiscoveryAndControlPortsForManualProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer discSocket.Close()
-	tempProfileSocket, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, 0)))
+	remoteControlSocket, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, 0)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tempProfileSocket.Close()
+	defer remoteControlSocket.Close()
 
 	cfg := Config{
 		Name: "Caller", BindIP: loopback, DisableBroadcast: true, ID: [16]byte{31},
@@ -250,9 +250,9 @@ func TestServiceUsesFixedDiscoveryAndControlPortsForManualProbe(t *testing.T) {
 	defer svc.Close()
 
 	remoteDiscAddr := discSocket.LocalAddr().(*net.UDPAddr).AddrPort()
-	remoteTempPort := uint16(tempProfileSocket.LocalAddr().(*net.UDPAddr).Port)
+	remoteControlPort := uint16(remoteControlSocket.LocalAddr().(*net.UDPAddr).Port)
 	discSourceCh := make(chan uint16, 1)
-	profileSourceCh := make(chan uint16, 1)
+	controlSourceCh := make(chan uint16, 1)
 
 	go func() {
 		var buf [512]byte
@@ -267,7 +267,9 @@ func TestServiceUsesFixedDiscoveryAndControlPortsForManualProbe(t *testing.T) {
 		}
 		discSourceCh <- from.Port()
 		reply := Discovery{
-			Kind: Reply, ID: [16]byte{32}, Broadcast: loopback, Trailer: remoteTempPort,
+			Kind: Reply, ID: [16]byte{32}, Broadcast: loopback,
+			DiscoveryPort: remoteDiscAddr.Port(), ControlPort: remoteControlPort,
+			Trailer: 59541, // ignored: direct control connect must target remoteControlPort
 		}
 		if payload, err := reply.MarshalBinary(); err == nil {
 			_, _ = discSocket.WriteToUDPAddrPort(payload, from)
@@ -276,17 +278,17 @@ func TestServiceUsesFixedDiscoveryAndControlPortsForManualProbe(t *testing.T) {
 
 	go func() {
 		var buf [512]byte
-		_ = tempProfileSocket.SetReadDeadline(time.Now().Add(3 * time.Second))
-		_, from, err := tempProfileSocket.ReadFromUDPAddrPort(buf[:])
+		_ = remoteControlSocket.SetReadDeadline(time.Now().Add(3 * time.Second))
+		_, from, err := remoteControlSocket.ReadFromUDPAddrPort(buf[:])
 		if err != nil {
 			return
 		}
-		profileSourceCh <- from.Port()
+		controlSourceCh <- from.Port()
 	}()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
-	_, _ = svc.ProbePeer(ctx, remoteDiscAddr, freePort(t, "udp"), 0)
+	_, _ = svc.ProbePeer(ctx, remoteDiscAddr, int(remoteControlPort), 0)
 
 	select {
 	case port := <-discSourceCh:
@@ -298,12 +300,12 @@ func TestServiceUsesFixedDiscoveryAndControlPortsForManualProbe(t *testing.T) {
 	}
 
 	select {
-	case port := <-profileSourceCh:
+	case port := <-controlSourceCh:
 		if int(port) != cfg.ControlPort {
 			t.Fatalf("kickHandshake ENet source port = %d, want fixed ControlPort %d", port, cfg.ControlPort)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("did not observe kickHandshake ENet packet on remote trailer port")
+		t.Fatal("did not observe direct ENet CONNECT on remote control port")
 	}
 }
 
@@ -573,4 +575,96 @@ func TestRecordDiscoveryEvictsOldestOfflinePeerAtCapacity(t *testing.T) {
 	if svc.peers[oldestID] != nil {
 		t.Fatalf("oldest offline peer %s was not evicted", oldestID)
 	}
+}
+
+// TestDirectControlHandshakeWithoutRemoteType4Card simulates an already-running
+// native 3.4.3055 peer that answers discovery on 9011, accepts ENet directly on
+// its main control port, expects GoIM to proactively send ControlProfile(4) +
+// X_HANDSHARK(1000) + X_READY(1018), and replies with X_HANDSHARK(1000) alone
+// without echoing a type-4 card.
+func TestDirectControlHandshakeWithoutRemoteType4Card(t *testing.T) {
+	discSocket, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(loopback, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer discSocket.Close()
+	remoteDiscAddr := discSocket.LocalAddr().(*net.UDPAddr).AddrPort()
+
+	seenControl := make(chan struct{}, 1)
+	seenHandshark := make(chan struct{}, 1)
+	seenReady := make(chan struct{}, 1)
+	var remoteENet *ENetTransport
+	remoteID := [16]byte{71}
+	remoteENet, err = newENetTransport(loopback, 0, func(remote netip.AddrPort, kind uint32, _ []byte) {
+		switch kind {
+		case uint32(ControlProfile):
+			select {
+			case seenControl <- struct{}{}:
+			default:
+			}
+		case CmdHandshark:
+			select {
+			case seenHandshark <- struct{}{}:
+			default:
+			}
+			// Reply with ONLY CmdHandshark (omitting ControlProfile type-4).
+			go func() {
+				payload := formatProfile(wireProfile{Name: "ClassicExisting", Group: "Default"}, AvatarPort, 0, false)
+				_ = remoteENet.SendAppCommand(remote, CmdHandshark, payload)
+			}()
+		case CmdReady:
+			select {
+			case seenReady <- struct{}{}:
+			default:
+			}
+		}
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remoteENet.Close()
+	go remoteENet.readLoop()
+	remoteControlPort := remoteENet.localAddr.Port
+
+	go func() {
+		var buf [512]byte
+		_ = discSocket.SetReadDeadline(time.Now().Add(4 * time.Second))
+		n, from, err := discSocket.ReadFromUDPAddrPort(buf[:])
+		if err != nil {
+			return
+		}
+		if d, err := ParseDiscovery(buf[:n]); err == nil && d.Kind == Announce {
+			reply := Discovery{
+				Kind: Reply, ID: remoteID, Broadcast: loopback,
+				DiscoveryPort: remoteDiscAddr.Port(), ControlPort: uint16(remoteControlPort),
+				Trailer: 59541,
+			}
+			if pkt, err := reply.MarshalBinary(); err == nil {
+				_, _ = discSocket.WriteToUDPAddrPort(pkt, from)
+			}
+		}
+	}()
+
+	svc, err := Start(Config{
+		Name: "KylinGoIM", BindIP: loopback, DisableBroadcast: true, ID: [16]byte{72},
+		DiscoveryPort: freePort(t, "udp"), ControlPort: freePort(t, "udp"),
+		RemoteControlPort: remoteControlPort, TransferPort: freePort(t, "tcp"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	peer, err := svc.ProbePeer(ctx, remoteDiscAddr, remoteControlPort, 0)
+	if err != nil {
+		t.Fatalf("direct control handshake without remote type-4 failed: %v", err)
+	}
+	if !peer.Online || peer.Name != "ClassicExisting" || peer.ID != keyForDiscovery(remoteID) {
+		t.Fatalf("unexpected peer: %+v", peer)
+	}
+	waitEvent(t, seenControl)
+	waitEvent(t, seenHandshark)
+	waitEvent(t, seenReady)
 }
