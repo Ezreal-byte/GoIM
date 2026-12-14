@@ -32,15 +32,16 @@ type panelVoiceLevelState struct {
 
 func (choice panelVoiceChoice) title() string { return choice.label }
 
-func (p *Panels) drawSettingsVoice(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawSettingsVoice(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	settings := state.Settings
 	devices := &p.settingsExtra.voiceDevices
-	panelSection(f, i18n.T("通话设备"), i18n.T("设备在通话接通后打开；设备修改从下一次通话生效，音量会立即生效。"), func() {
-		p.settingsRow(f, theme, i18n.T("麦克风"), p.voiceDeviceSummary(devices.devices.Microphones, "麦克风"), func() {
-			p.settingsControl(f, 340, func() {
+	panelSection(i18n.T("通话设备"), i18n.T("设备在通话接通后打开；设备修改从下一次通话生效，音量会立即生效。"), func() {
+		p.settingsRow(theme, i18n.T("麦克风"), p.voiceDeviceSummary(devices.devices.Microphones, "麦克风"), func() {
+			p.settingsControl(340, func() {
 				choices, selected := p.voiceDeviceChoices(settings.VoiceMicrophone, devices.devices.Microphones, "麦克风")
 				choice := choices[selected]
-				if ui.Select(f.Part("voice-microphone"), &choice, choices, panelVoiceChoice.title).
+				ui.Part("voice-microphone")
+				if ui.Select(&choice, choices, panelVoiceChoice.title).
 					FillWidth().Label(i18n.T("麦克风")).
 					Hint(i18n.T("系统默认会跟随操作系统的默认输入设备。")).
 					Changed() {
@@ -48,14 +49,15 @@ func (p *Panels) drawSettingsVoice(f ui.C, theme ui.Theme, state domain.State, s
 				}
 			})
 		})
-		p.drawVoiceVolume(f, theme, state, submit,
+		p.drawVoiceVolume(theme, state, submit,
 			i18n.T("麦克风音量"), i18n.T("调整送入通话的本机声音大小"),
 			"voice_microphone_volume", settings.VoiceMicrophoneVolume, &p.settingsExtra.voiceMicrophoneLevel)
-		p.settingsRow(f, theme, i18n.T("扬声器"), p.voiceDeviceSummary(devices.devices.Speakers, "扬声器"), func() {
-			p.settingsControl(f, 340, func() {
+		p.settingsRow(theme, i18n.T("扬声器"), p.voiceDeviceSummary(devices.devices.Speakers, "扬声器"), func() {
+			p.settingsControl(340, func() {
 				choices, selected := p.voiceDeviceChoices(settings.VoiceSpeaker, devices.devices.Speakers, "扬声器")
 				choice := choices[selected]
-				if ui.Select(f.Part("voice-speaker"), &choice, choices, panelVoiceChoice.title).
+				ui.Part("voice-speaker")
+				if ui.Select(&choice, choices, panelVoiceChoice.title).
 					FillWidth().Label(i18n.T("扬声器")).
 					Hint(i18n.T("系统默认会跟随操作系统的默认输出设备。")).
 					Changed() {
@@ -63,59 +65,62 @@ func (p *Panels) drawSettingsVoice(f ui.C, theme ui.Theme, state domain.State, s
 				}
 			})
 		})
-		p.drawVoiceVolume(f, theme, state, submit,
+		p.drawVoiceVolume(theme, state, submit,
 			i18n.T("扬声器音量"), i18n.T("调整对方声音在本机的播放大小"),
 			"voice_speaker_volume", settings.VoiceSpeakerVolume, &p.settingsExtra.voiceSpeakerLevel)
-		p.settingsRow(f, theme, i18n.T("设备列表"), p.voiceDevicesStatus(), func() {
-			p.settingsControl(f, 160, func() {
+		p.settingsRow(theme, i18n.T("设备列表"), p.voiceDevicesStatus(), func() {
+			p.settingsControl(160, func() {
 				label := i18n.T("刷新设备")
 				if devices.refreshing {
 					label = i18n.T("正在刷新…")
 				}
-				if namedButton(f, p.ids.settingsRefreshVoice, label).Small().Outline().
+				if namedButton(p.ids.settingsRefreshVoice, label).Small().Outline().
 					Disabled(devices.refreshing).Clicked() {
 					devices.refreshing = true
-					f.After(p.refreshVoiceDevices)
+					ui.
+						After(p.refreshVoiceDevices)
 				}
 			})
 		})
 	})
-	panelSectionGap(f)
-	panelSection(f, i18n.T("音频处理"), i18n.T("在语音和视频通话中自动处理麦克风采集的声音，修改会立即生效。"), func() {
+	panelSectionGap()
+	panelSection(i18n.T("音频处理"), i18n.T("在语音和视频通话中自动处理麦克风采集的声音，修改会立即生效。"), func() {
 		echoLabel := i18n.T("回声消除")
-		p.settingsRow(f, theme, echoLabel, i18n.T("抑制扬声器外放回传到麦克风的对方声音，减少通话回音"), func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "voice-echo-cancellation")
+		p.settingsRow(theme, echoLabel, i18n.T("抑制扬声器外放回传到麦克风的对方声音，减少通话回音"), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("voice-echo-cancellation")
 				*enabled = !settings.DisableVoiceEchoCancellation
-				if ui.Switch(f, enabled, "").Hit(ui.ID(f.Part("voice-echo-cancellation")), echoLabel).Changed() {
+				ui.Part("voice-echo-cancellation")
+				if ui.Switch(enabled, "").Hit(ui.ID(), echoLabel).Changed() {
 					p.submitBool(submit, state, "voice_echo_cancellation", *enabled)
 				}
 			})
 		})
 		noiseLabel := i18n.T("智能降噪")
-		p.settingsRow(f, theme, noiseLabel, i18n.T("滤除风扇、键盘和环境底噪，让人声更清晰"), func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "voice-noise-suppression")
+		p.settingsRow(theme, noiseLabel, i18n.T("滤除风扇、键盘和环境底噪，让人声更清晰"), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("voice-noise-suppression")
 				*enabled = !settings.DisableVoiceNoiseSuppression
-				if ui.Switch(f, enabled, "").Hit(ui.ID(f.Part("voice-noise-suppression")), noiseLabel).Changed() {
+				ui.Part("voice-noise-suppression")
+				if ui.Switch(enabled, "").Hit(ui.ID(), noiseLabel).Changed() {
 					p.submitBool(submit, state, "voice_noise_suppression", *enabled)
 				}
 			})
 		})
 	})
 	if state.VoiceCall.Live() {
-		ui.Row(f).FillWidth().PadSides(10, 12, 10, 12).Gap(10).Items(ui.Center).
+		ui.Row().FillWidth().PadSides(10, 12, 10, 12).Gap(10).Items(ui.Center).
 			Background(panelTint(theme.Primary, 0.06, theme.Background)).
 			Border(1, panelTint(theme.Primary, 0.20, theme.Background)).Radius(8).Children(func() {
-			ui.Paragraph(f, i18n.T("在通话窗口右键点击麦克风或扬声器，可以临时调整本次通话。"), 2).
+			ui.Paragraph(i18n.T("在通话窗口右键点击麦克风或扬声器，可以临时调整本次通话。"), 2).
 				FontSize(theme.Metrics.FontSizeS + 1).Grow(1)
 		})
 	}
 }
 
-func (p *Panels) drawVoiceVolume(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command), title, description, setting string, current int, level *panelVoiceLevelState) {
-	p.settingsRow(f, theme, title, description, func() {
-		p.settingsControl(f, 340, func() {
+func (p *Panels) drawVoiceVolume(theme ui.Theme, state domain.State, submit func(domain.Command), title, description, setting string, current int, level *panelVoiceLevelState) {
+	p.settingsRow(theme, title, description, func() {
+		p.settingsControl(340, func() {
 			current = domain.ClampVoiceVolume(current)
 			if !level.slider.Dragging() && !level.dirty {
 				if level.pendingSet {
@@ -126,8 +131,8 @@ func (p *Panels) drawVoiceVolume(f ui.C, theme ui.Theme, state domain.State, sub
 					level.slider.Value = float32(current)
 				}
 			}
-			ui.Row(f).FillWidth().Gap(8).Items(ui.Center).Children(func() {
-				slider := ui.Slider(f, &level.slider).Range(0, domain.VoiceVolumeMaximum).Step(1).Grow(1).
+			ui.Row().FillWidth().Gap(8).Items(ui.Center).Children(func() {
+				slider := ui.Slider(&level.slider).Range(0, domain.VoiceVolumeMaximum).Step(1).Grow(1).
 					Label(title)
 				if slider.Changed() {
 					level.dirty = true
@@ -137,7 +142,7 @@ func (p *Panels) drawVoiceVolume(f ui.C, theme ui.Theme, state domain.State, sub
 					level.pending, level.pendingSet, level.dirty = value, true, false
 					p.submitString(submit, state, setting, fmt.Sprintf("%d", value))
 				}
-				ui.Text(f, fmt.Sprintf("%d%%", int(level.slider.Value))).FontSize(textSize(f, 12)).Muted().Width(40)
+				ui.Text(fmt.Sprintf("%d%%", int(level.slider.Value))).FontSize(textSize(12)).Muted().Width(40)
 			})
 		})
 	})

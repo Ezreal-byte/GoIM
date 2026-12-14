@@ -684,7 +684,7 @@ func (editor *editor) paintTools(canvas *gfx.Canvas, theme gfx.Theme, layout edi
 		if active {
 			button.Default(label)
 		} else {
-			button.Outline(label)
+			button.Outline().Default(label)
 		}
 	}
 
@@ -694,12 +694,12 @@ func (editor *editor) paintTools(canvas *gfx.Canvas, theme gfx.Theme, layout edi
 	if !editor.document.CanUndo() {
 		undo = undo.Disabled()
 	}
-	undo.Outline(i18n.T("撤销"))
+	undo.Outline().Default(i18n.T("撤销"))
 	redo := components.BeginButton(canvas, theme, redoID, layout.redo).Height(layout.redo.Height).FontSize(13)
 	if !editor.document.CanRedo() {
 		redo = redo.Disabled()
 	}
-	redo.Outline(i18n.T("重做"))
+	redo.Outline().Default(i18n.T("重做"))
 }
 
 func (editor *editor) paintCanvas(canvas *gfx.Canvas, theme gfx.Theme, layout editorLayout) {
@@ -851,7 +851,7 @@ func drawShape(canvas *gfx.Canvas, shape capture.Shape, crop image.Rectangle, im
 
 func (editor *editor) paintExport(canvas *gfx.Canvas, theme gfx.Theme, layout editorLayout) {
 	canvas.RoundedBorder(layout.right, 14, 1, theme.Border, theme.Card)
-	components.BeginButton(canvas, theme, saveID, layout.save).Height(layout.save.Height).Outline(i18n.T("另存为"))
+	components.BeginButton(canvas, theme, saveID, layout.save).Height(layout.save.Height).Outline().Default(i18n.T("另存为"))
 	if canvas.Clicked(saveID) {
 		editor.scheduleSaveAs(canvas)
 	}
@@ -895,7 +895,7 @@ func (editor *editor) paintExport(canvas *gfx.Canvas, theme gfx.Theme, layout ed
 	components.BeginButton(canvas, theme, exportID, layout.export).
 		Height(layout.export.Height).FontSize(14).Default(i18n.T("复制截图"))
 	components.BeginButton(canvas, theme, cancelID, layout.cancel).
-		Height(layout.cancel.Height).FontSize(13).Outline(i18n.T("取消"))
+		Height(layout.cancel.Height).FontSize(13).Outline().Default(i18n.T("取消"))
 }
 
 func snipTheme(dark bool) gfx.Theme {

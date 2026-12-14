@@ -36,12 +36,12 @@ func localSendBitmap(key string, bytes []byte) gfx.Bitmap {
 	return decoded
 }
 
-func drawLocalSendMark(f ui.C, theme ui.Theme, size float32) {
+func drawLocalSendMark(theme ui.Theme, size float32) {
 	mark := localSendMarks[0]
 	if panelDark(theme) {
 		mark = localSendMarks[1]
 	}
-	ui.Image(f, mark).Size(size, size)
+	ui.Image(mark).Size(size, size)
 }
 
 type localSendDraftFile struct {
@@ -85,58 +85,62 @@ func (v *localSendPanel) observe(state domain.LocalSendStatus) {
 	}
 }
 
-func (p *Panels) drawLocalSend(f ui.C, theme ui.Theme, width float32, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawLocalSend(theme ui.Theme, width float32, state domain.State, submit func(domain.Command)) {
 	v := &p.localSend
 	status := state.LocalSend
 	pad := panelPageInset(width)
 	bodyWidth := width - 2*pad
-	ui.Column(f.Part("localsend-panel")).Fill().PadSides(panelPageTop, pad, 18, pad).Children(func() {
-		ui.Row(f).FillWidth().Gap(12).Items(ui.Start).Children(func() {
-			drawPanelPageHeading(f, width, "LocalSend", i18n.T("与同一局域网的设备互传文件。"))
+	ui.Part("localsend-panel")
+	ui.Column().Fill().PadSides(panelPageTop, pad, 18, pad).Children(func() {
+		ui.Row().FillWidth().Gap(12).Items(ui.Start).Children(func() {
+			drawPanelPageHeading(width, "LocalSend", i18n.T("与同一局域网的设备互传文件。"))
 			height, labelSize := float32(45), float32(15)
 			if width < 760 {
 				height, labelSize = 39, 13
 			}
-			fontSize := textSize(f, labelSize)
-			if namedButton(f, p.tree.ID(v.scope, "settings"), i18n.T("模块设置")).
+			fontSize := textSize(labelSize)
+			if namedButton(p.tree.ID(v.scope, "settings"), i18n.T("模块设置")).
 				Icon(panelIconGeneral).Outline().FontSize(fontSize).Height(max(height, fontSize+14)).Clicked() {
 				v.openSettings(state.Settings.LocalSend)
 			}
 		})
 		if !status.Active {
-			ui.Column(f).Fill().Center().Gap(14).Children(func() {
-				drawLocalSendMark(f, theme, 52)
+			ui.Column().Fill().Center().Gap(14).Children(func() {
+				drawLocalSendMark(theme, 52)
 				title := i18n.T("LocalSend 服务未启动")
 				body := status.Problem
-				ui.Text(f, title).FontSize(textSize(f, 23)).Weight(gfx.WeightSemibold)
-				ui.Wrap(f, body).MaxWidth(470).Muted()
+				ui.Text(title).FontSize(textSize(23)).Weight(gfx.WeightSemibold)
+				ui.Wrap(body).MaxWidth(470).Muted()
 			})
 			return
 		}
 		tabs := [...]int{0, 1, 2}
 		labels := [...]string{i18n.T("发送"), i18n.T("接收"), i18n.T("记录")}
-		ui.Row(f).FillWidth().PadSides(6, 0, 0, 0).Items(ui.Center).Children(func() {
-			if ui.Tabs(f.Part("localsend-tabs"), &v.tab, tabs[:], func(i int) string { return labels[i] }).
-				Line().FontSize(textSize(f, panelTabFontSize)).Changed() {
+		ui.Row().FillWidth().PadSides(6, 0, 0, 0).Items(ui.Center).Children(func() {
+			ui.Part("localsend-tabs")
+			if ui.Tabs(&v.tab, tabs[:], func(i int) string { return labels[i] }).
+				Line().FontSize(textSize(panelTabFontSize)).Changed() {
 				p.transferMenu = ""
 			}
 		})
-		ui.Divider(f).FillWidth()
-		ui.Column(f).FillWidth().Grow(1).MinHeight(0).PadY(14).Gap(14).Children(func() {
+		ui.Divider().FillWidth()
+		ui.Column().FillWidth().Grow(1).MinHeight(0).PadY(14).Gap(14).Children(func() {
 			if status.Problem != "" {
-				ui.Wrap(f, status.Problem).Muted()
+				ui.Wrap(status.Problem).Muted()
 			}
 			if v.tab == 2 {
-				p.drawLocalSendRecords(f, theme, bodyWidth, submit)
+				p.drawLocalSendRecords(theme, bodyWidth, submit)
 				return
 			}
-			ui.Scroll(f.KeyInt(v.tab).Part("body")).Grow(1).MinHeight(0).FillWidth().Scrollbars().Children(func() {
-				ui.Column(f).FillWidth().Gap(14).Children(func() {
+			ui.KeyInt(v.tab)
+			ui.Part("body")
+			ui.Scroll().Grow(1).MinHeight(0).FillWidth().Scrollbars().Children(func() {
+				ui.Column().FillWidth().Gap(14).Children(func() {
 					switch v.tab {
 					case 0:
-						p.drawLocalSendSend(f, theme, bodyWidth, status, submit)
+						p.drawLocalSendSend(theme, bodyWidth, status, submit)
 					case 1:
-						p.drawLocalSendReceive(f, theme, bodyWidth, state, submit)
+						p.drawLocalSendReceive(theme, bodyWidth, state, submit)
 					}
 				})
 			})
@@ -144,38 +148,39 @@ func (p *Panels) drawLocalSend(f ui.C, theme ui.Theme, width float32, state doma
 	})
 }
 
-func (p *Panels) drawLocalSendSend(f ui.C, theme ui.Theme, width float32, status domain.LocalSendStatus, submit func(domain.Command)) {
+func (p *Panels) drawLocalSendSend(theme ui.Theme, width float32, status domain.LocalSendStatus, submit func(domain.Command)) {
 	v := &p.localSend
-	ui.Row(f).FillWidth().Items(ui.Center).Gap(8).Children(func() {
-		ui.Text(f, i18n.T("选择接收设备")).Grow(1).FontSize(textSize(f, 19)).Weight(gfx.WeightSemibold)
-		if namedButton(f, p.tree.ID(v.scope, "manual"), i18n.T("按地址添加")).Icon(UserPlus).Outline().Clicked() {
+	ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
+		ui.Text(i18n.T("选择接收设备")).Grow(1).FontSize(textSize(19)).Weight(gfx.WeightSemibold)
+		if namedButton(p.tree.ID(v.scope, "manual"), i18n.T("按地址添加")).Icon(UserPlus).Outline().Clicked() {
 			v.manual = !v.manual
 		}
-		if namedButton(f, p.tree.ID(v.scope, "refresh"), i18n.T("刷新")).Icon(RefreshCw).Outline().Clicked() {
+		if namedButton(p.tree.ID(v.scope, "refresh"), i18n.T("刷新")).Icon(RefreshCw).Outline().Clicked() {
 			submit(domain.Command{Kind: domain.LocalSendRefresh})
 		}
 	})
 	if v.manual {
-		ui.Column(f).FillWidth().Pad(12).Gap(8).Radius(radiusControl).Border(1, theme.Border).Children(func() {
-			ui.Row(f).FillWidth().Items(ui.Center).Gap(8).Children(func() {
-				ui.TextField(f, &v.address, i18n.T("设备 IP 地址"), "192.168.1.85:53317", ui.WithID(p.tree.ID(v.scope, "device-address"))).Grow(1)
-				if namedButton(f, p.tree.ID(v.scope, "add-device"), i18n.T("添加设备")).Disabled(strings.TrimSpace(v.address.Text()) == "").Clicked() {
+		ui.Column().FillWidth().Pad(12).Gap(8).Radius(radiusControl).Border(1, theme.Border).Children(func() {
+			ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
+				ui.TextField(&v.address, i18n.T("设备 IP 地址"), "192.168.1.85:53317", ui.WithID(p.tree.ID(v.scope, "device-address"))).Grow(1)
+				if namedButton(p.tree.ID(v.scope, "add-device"), i18n.T("添加设备")).Disabled(strings.TrimSpace(v.address.Text()) == "").Clicked() {
 					submit(domain.Command{Kind: domain.LocalSendAddDevice, Address: v.address.Text(), LocalSend: domain.LocalSendRequest{AllowHTTP: v.manualHTTP}})
 				}
 			})
-			ui.Checkbox(f.Part("manual-http"), &v.manualHTTP, i18n.T("通过 HTTP（明文）连接"))
-			ui.Wrap(f, i18n.T("证书变更时，请先在对方设备上核对地址，再手动添加。")).Muted()
+			ui.Part("manual-http")
+			ui.Checkbox(&v.manualHTTP, i18n.T("通过 HTTP（明文）连接"))
+			ui.Wrap(i18n.T("证书变更时，请先在对方设备上核对地址，再手动添加。")).Muted()
 		})
 	}
 	var ids []string
 	cleartext := false
 	if len(status.Devices) == 0 {
-		ui.Column(f).FillWidth().Height(190).Center().Gap(10).Radius(radiusCard).Background(theme.Background).Border(1, theme.Border).Children(func() {
-			ui.Stack(f).Size(56, 56).Center().Radius(28).Background(panelAccentSurface(theme)).Children(func() {
-				ui.Icon(f, Wifi).Size(25, 25).Color(panelAccentText(theme))
+		ui.Column().FillWidth().Height(190).Center().Gap(10).Radius(radiusCard).Background(theme.Background).Border(1, theme.Border).Children(func() {
+			ui.Stack().Size(56, 56).Center().Radius(28).Background(panelAccentSurface(theme)).Children(func() {
+				ui.Icon(Wifi).Size(25, 25).Color(panelAccentText(theme))
 			})
-			ui.Text(f, i18n.T("暂未找到附近设备")).FontSize(textSize(f, 18)).Weight(gfx.WeightSemibold)
-			ui.Wrap(f, i18n.T("让两台设备连接同一 Wi-Fi，并在手机上打开 LocalSend。")).Muted().MaxWidth(400)
+			ui.Text(i18n.T("暂未找到附近设备")).FontSize(textSize(18)).Weight(gfx.WeightSemibold)
+			ui.Wrap(i18n.T("让两台设备连接同一 Wi-Fi，并在手机上打开 LocalSend。")).Muted().MaxWidth(400)
 		})
 	}
 	if v.selected == nil {
@@ -186,10 +191,12 @@ func (p *Panels) drawLocalSendSend(f ui.C, theme ui.Theme, width float32, status
 		columns = 2
 	}
 	for index := 0; index < len(status.Devices); index += columns {
-		ui.Row(f.KeyInt(index)).FillWidth().Items(ui.Stretch).Gap(12).Children(func() {
+		ui.KeyInt(index)
+		ui.Row().FillWidth().Items(ui.Stretch).Gap(12).Children(func() {
 			for _, device := range status.Devices[index:min(index+columns, len(status.Devices))] {
 				picked := v.selected[device.ID]
-				card := ui.Row(f.Key(device.ID)).Grow(1).MinWidth(0).MinHeight(76).Pad(12).Gap(11).Items(ui.Center).
+				ui.Key(device.ID)
+				card := ui.Row().Grow(1).MinWidth(0).MinHeight(76).Pad(12).Gap(11).Items(ui.Center).
 					Radius(radiusCard).Border(1, theme.Border).Background(theme.Background).Hover(ui.Look{}.Background(theme.Hover)).
 					HitWith(p.tree.ID(v.scope, "device:"+device.ID), device.Name, gfx.HitOptions{Role: gfx.RoleButton, Selected: picked, Disabled: device.Changed})
 				if picked {
@@ -200,11 +207,11 @@ func (p *Panels) drawLocalSendSend(f ui.C, theme ui.Theme, width float32, status
 					if device.Type == "mobile" {
 						glyph = Phone
 					}
-					ui.Stack(f).Size(40, 40).Radius(radiusControl).Background(theme.Muted).Center().Children(func() {
-						ui.Icon(f, glyph).Size(20, 20).Color(theme.MutedForeground)
+					ui.Stack().Size(40, 40).Radius(radiusControl).Background(theme.Muted).Center().Children(func() {
+						ui.Icon(glyph).Size(20, 20).Color(theme.MutedForeground)
 					})
-					ui.Column(f).Grow(1).MinWidth(0).Gap(4).Children(func() {
-						ui.Text(f, device.Name).Weight(gfx.WeightSemibold).Ellipsis()
+					ui.Column().Grow(1).MinWidth(0).Gap(4).Children(func() {
+						ui.Text(device.Name).Weight(gfx.WeightSemibold).Ellipsis()
 						meta := device.Address
 						if device.Model != "" {
 							meta = device.Model + " · " + meta
@@ -212,15 +219,15 @@ func (p *Panels) drawLocalSendSend(f ui.C, theme ui.Theme, width float32, status
 						if device.Changed {
 							meta = i18n.T("设备证书已变更，请核对后重新添加。")
 						}
-						ui.Text(f, meta).FontSize(textSize(f, 13)).Muted().Ellipsis()
+						ui.Text(meta).FontSize(textSize(13)).Muted().Ellipsis()
 					})
 					if !device.Changed && width >= 380 {
 						protocol := "HTTPS"
 						if device.Plain {
 							protocol = "HTTP"
 						}
-						ui.Row(f).Height(23).PadX(7).Items(ui.Center).Radius(radiusControl).Background(theme.Muted).Children(func() {
-							ui.Text(f, protocol).FontSize(textSize(f, 11)).Muted()
+						ui.Row().Height(23).PadX(7).Items(ui.Center).Radius(radiusControl).Background(theme.Muted).Children(func() {
+							ui.Text(protocol).FontSize(textSize(11)).Muted()
 						})
 					}
 				})
@@ -234,30 +241,30 @@ func (p *Panels) drawLocalSendSend(f ui.C, theme ui.Theme, width float32, status
 				}
 			}
 			if columns == 2 && index+1 == len(status.Devices) {
-				ui.Spacer(f)
+				ui.Spacer()
 			}
 		})
 	}
 
-	ui.Row(f).FillWidth().Items(ui.Center).Gap(8).Children(func() {
-		if namedButton(f, p.tree.ID(v.scope, "pick-files"), i18n.T("选择文件")).Icon(File).Outline().Disabled(v.picking).Clicked() {
-			p.pickLocalSend(f, false)
+	ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
+		if namedButton(p.tree.ID(v.scope, "pick-files"), i18n.T("选择文件")).Icon(File).Outline().Disabled(v.picking).Clicked() {
+			p.pickLocalSend(false)
 		}
-		if namedButton(f, p.tree.ID(v.scope, "pick-folder"), i18n.T("选择文件夹")).Icon(Folder).Outline().Disabled(v.picking).Clicked() {
-			p.pickLocalSend(f, true)
+		if namedButton(p.tree.ID(v.scope, "pick-folder"), i18n.T("选择文件夹")).Icon(Folder).Outline().Disabled(v.picking).Clicked() {
+			p.pickLocalSend(true)
 		}
-		if namedButton(f, p.tree.ID(v.scope, "write-text"), i18n.T("发送文字")).Icon(MessageSquare).Outline().Clicked() {
+		if namedButton(p.tree.ID(v.scope, "write-text"), i18n.T("发送文字")).Icon(MessageSquare).Outline().Clicked() {
 			v.composingText = !v.composingText
 		}
 	})
 	if v.composingText {
-		ui.TextArea(f, &v.text, i18n.T("要发送的文字"), i18n.T("输入文字"), ui.WithID(p.tree.ID(v.scope, "message"))).FillWidth().Height(95)
+		ui.TextArea(&v.text, i18n.T("要发送的文字"), i18n.T("输入文字"), ui.WithID(p.tree.ID(v.scope, "message"))).FillWidth().Height(95)
 	} else if len(v.draft) > 0 {
-		p.localSendTable(f, theme, "操作", func() {
+		p.localSendTable(theme, "操作", func() {
 			for _, item := range v.draft {
-				key := f.Key(item.path)
-				p.localSendFileRow(key, theme, item.name, item.size, item.folder, func() {
-					if namedButton(key, p.tree.ID(v.scope, "remove:"+item.path), i18n.T("移除")).Small().Outline().Clicked() {
+				ui.Key(item.path)
+				p.localSendFileRow(theme, item.name, item.size, item.folder, func() {
+					if namedButton(p.tree.ID(v.scope, "remove:"+item.path), i18n.T("移除")).Small().Outline().Clicked() {
 						draft := make([]localSendDraftFile, 0, len(v.draft)-1)
 						for _, other := range v.draft {
 							if other.path != item.path {
@@ -271,13 +278,14 @@ func (p *Panels) drawLocalSendSend(f ui.C, theme ui.Theme, width float32, status
 		})
 	}
 	if cleartext {
-		ui.Checkbox(f.Part("allow-http"), &v.allowHTTP, i18n.T("允许向所选设备明文发送文件和 PIN"))
+		ui.Part("allow-http")
+		ui.Checkbox(&v.allowHTTP, i18n.T("允许向所选设备明文发送文件和 PIN"))
 	} else {
 		v.allowHTTP = false
 	}
-	ui.Row(f).FillWidth().Items(ui.Center).Gap(8).Children(func() {
-		ui.Text(f, i18n.T("已选设备")+" "+intString(len(ids))).Grow(1).Muted()
-		if namedButton(f, p.tree.ID(v.scope, "send"), i18n.T("发送")).Icon(Send).Disabled(len(ids) == 0 ||
+	ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
+		ui.Text(i18n.T("已选设备") + " " + intString(len(ids))).Grow(1).Muted()
+		if namedButton(p.tree.ID(v.scope, "send"), i18n.T("发送")).Icon(Send).Disabled(len(ids) == 0 ||
 			v.composingText && v.text.Text() == "" || !v.composingText && len(v.draft) == 0 || cleartext && !v.allowHTTP).Clicked() {
 			c := domain.Command{Kind: domain.LocalSendSend, IDs: ids, LocalSend: domain.LocalSendRequest{AllowHTTP: v.allowHTTP}}
 			if v.composingText {
@@ -292,51 +300,52 @@ func (p *Panels) drawLocalSendSend(f ui.C, theme ui.Theme, width float32, status
 	})
 }
 
-func (p *Panels) pickLocalSend(f ui.C, folder bool) {
+func (p *Panels) pickLocalSend(folder bool) {
 	v := &p.localSend
 	v.picking = true
-	canvas := f.Canvas()
-	f.After(func() {
-		defer func() { v.picking = false; canvas.RequestFrame() }()
-		var paths []string
-		var err error
-		if folder {
-			var path string
-			path, err = app.OpenDirectory(app.OpenDirectoryOptions{Title: i18n.T("选择文件夹")})
-			if err == nil && path != "" {
-				paths = []string{path}
+	canvas := ui.Canvas()
+	ui.
+		After(func() {
+			defer func() { v.picking = false; canvas.RequestFrame() }()
+			var paths []string
+			var err error
+			if folder {
+				var path string
+				path, err = app.OpenDirectory(app.OpenDirectoryOptions{Title: i18n.T("选择文件夹")})
+				if err == nil && path != "" {
+					paths = []string{path}
+				}
+			} else {
+				paths, err = app.OpenFiles(app.OpenFileOptions{Title: i18n.T("选择文件"), AllowMultiple: true})
 			}
-		} else {
-			paths, err = app.OpenFiles(app.OpenFileOptions{Title: i18n.T("选择文件"), AllowMultiple: true})
-		}
-		if err != nil {
-			if !errors.Is(err, app.ErrCanceled) && p.toast != nil {
-				p.toast("LocalSend", filePickerProblem(err), components.ToastError)
+			if err != nil {
+				if !errors.Is(err, app.ErrCanceled) && p.toast != nil {
+					p.toast("LocalSend", filePickerProblem(err), components.ToastError)
+				}
+				return
 			}
-			return
-		}
-		for _, path := range paths {
-			known := false
-			for _, old := range v.draft {
-				known = known || old.path == path
-			}
-			if known {
-				continue
-			}
-			size := i18n.T("文件夹")
-			if !folder {
-				info, err := os.Stat(path)
-				if err != nil {
+			for _, path := range paths {
+				known := false
+				for _, old := range v.draft {
+					known = known || old.path == path
+				}
+				if known {
 					continue
 				}
-				size = panelFormatBytes(info.Size())
+				size := i18n.T("文件夹")
+				if !folder {
+					info, err := os.Stat(path)
+					if err != nil {
+						continue
+					}
+					size = panelFormatBytes(info.Size())
+				}
+				v.draft = append(v.draft, localSendDraftFile{path: path, name: filepath.Base(path), size: size, folder: folder})
 			}
-			v.draft = append(v.draft, localSendDraftFile{path: path, name: filepath.Base(path), size: size, folder: folder})
-		}
-		if len(paths) > 0 {
-			v.composingText = false
-		}
-	})
+			if len(paths) > 0 {
+				v.composingText = false
+			}
+		})
 }
 
 func (v *localSendPanel) paths() []string {
@@ -347,36 +356,38 @@ func (v *localSendPanel) paths() []string {
 	return paths
 }
 
-func (p *Panels) drawLocalSendReceive(f ui.C, theme ui.Theme, width float32, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawLocalSendReceive(theme ui.Theme, width float32, state domain.State, submit func(domain.Command)) {
 	v := &p.localSend
 	status := state.LocalSend
 	if status.Offer.ID == "" {
-		p.drawLocalSendReady(f, theme, width, state, submit)
+		p.drawLocalSendReady(theme, width, state, submit)
 		return
 	}
-	ui.Column(f).FillWidth().Items(ui.Center).Gap(12).Children(func() {
-		ui.Column(f.Part("receiver-card")).Width(min(700, width)).MinWidth(0).
+	ui.Column().FillWidth().Items(ui.Center).Gap(12).Children(func() {
+		ui.Part("receiver-card")
+		ui.Column().Width(min(700, width)).MinWidth(0).
 			Radius(radiusCard).Border(1, theme.Border).Background(theme.Background).Pad(18).Gap(12).Children(func() {
 			offer := status.Offer
-			ui.Row(f).FillWidth().Items(ui.Center).Gap(12).Children(func() {
-				ui.Stack(f).Size(42, 42).Radius(radiusControl).Background(panelAccentSurface(theme)).Center().Children(func() {
-					ui.Icon(f, Inbox).Size(22, 22).Color(panelAccentText(theme))
+			ui.Row().FillWidth().Items(ui.Center).Gap(12).Children(func() {
+				ui.Stack().Size(42, 42).Radius(radiusControl).Background(panelAccentSurface(theme)).Center().Children(func() {
+					ui.Icon(Inbox).Size(22, 22).Color(panelAccentText(theme))
 				})
-				ui.Column(f).Grow(1).MinWidth(0).Gap(3).Children(func() {
-					ui.Text(f, offer.From).FontSize(textSize(f, 20)).Weight(gfx.WeightSemibold).Ellipsis()
-					ui.Text(f, i18n.T("接收请求")).FontSize(textSize(f, 13)).Muted()
+				ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
+					ui.Text(offer.From).FontSize(textSize(20)).Weight(gfx.WeightSemibold).Ellipsis()
+					ui.Text(i18n.T("接收请求")).FontSize(textSize(13)).Muted()
 				})
 			})
 			c := domain.Command{Kind: domain.LocalSendAnswer, TransferID: offer.ID}
 			if offer.IsText {
-				ui.Wrap(f, offer.Text).FontSize(textSize(f, 15))
+				ui.Wrap(offer.Text).FontSize(textSize(15))
 			} else {
-				p.localSendTable(f, theme, "操作", func() {
+				p.localSendTable(theme, "操作", func() {
 					for _, file := range offer.Files {
-						key := f.Key(file.ID)
-						p.localSendFileRow(key, theme, file.Name, panelFormatBytes(file.Size), false, func() {
+						ui.Key(file.ID)
+						p.localSendFileRow(theme, file.Name, panelFormatBytes(file.Size), false, func() {
 							picked := v.checked[file.ID]
-							if ui.Checkbox(key.Part("accept"), &picked, "").Label(i18n.T("选择 ") + file.Name).Changed() {
+							ui.Part("accept")
+							if ui.Checkbox(&picked, "").Label(i18n.T("选择 ") + file.Name).Changed() {
 								v.checked[file.ID] = picked
 							}
 						})
@@ -387,13 +398,13 @@ func (p *Panels) drawLocalSendReceive(f ui.C, theme ui.Theme, width float32, sta
 						c.IDs = append(c.IDs, file.ID)
 					}
 				}
-				ui.Column(f).FillWidth().Radius(radiusControl).Background(theme.Muted).Children(func() {
-					p.drawLocalSendDestination(f, theme, state, submit)
+				ui.Column().FillWidth().Radius(radiusControl).Background(theme.Muted).Children(func() {
+					p.drawLocalSendDestination(theme, state, submit)
 				})
 			}
-			ui.Row(f).FillWidth().Gap(8).Items(ui.Center).Children(func() {
-				ui.Spacer(f)
-				if namedButton(f, p.tree.ID(v.scope, "reject"), i18n.T("拒绝")).Outline().Clicked() {
+			ui.Row().FillWidth().Gap(8).Items(ui.Center).Children(func() {
+				ui.Spacer()
+				if namedButton(p.tree.ID(v.scope, "reject"), i18n.T("拒绝")).Outline().Clicked() {
 					submit(c)
 				}
 				label := i18n.T("接收所选")
@@ -401,11 +412,11 @@ func (p *Panels) drawLocalSendReceive(f ui.C, theme ui.Theme, width float32, sta
 					label = i18n.T("接收并复制")
 				}
 				canAccept := offer.IsText || len(c.IDs) > 0 && v.directoryChange == nil
-				if namedButton(f, p.tree.ID(v.scope, "accept"), label).Disabled(!canAccept).Clicked() {
+				if namedButton(p.tree.ID(v.scope, "accept"), label).Disabled(!canAccept).Clicked() {
 					c.Bool = true
 					submit(c)
 					if offer.IsText {
-						p.localSendCopy(f, offer.Text)
+						p.localSendCopy(offer.Text)
 					}
 				}
 			})
@@ -413,37 +424,39 @@ func (p *Panels) drawLocalSendReceive(f ui.C, theme ui.Theme, width float32, sta
 	})
 }
 
-func (p *Panels) localSendTable(f ui.C, theme ui.Theme, trailing string, rows func()) {
-	ui.Column(f.Part("file-table")).FillWidth().Radius(radiusControl).Border(1, theme.Border).Children(func() {
-		ui.Row(f).FillWidth().Height(32).PadX(12).Items(ui.Center).Background(theme.Muted).Children(func() {
-			ui.Text(f, i18n.T("名称")).Grow(1).Muted()
-			ui.Text(f, i18n.T("大小")).Width(72).Muted()
-			ui.Text(f, i18n.T(trailing)).Width(63).Muted()
+func (p *Panels) localSendTable(theme ui.Theme, trailing string, rows func()) {
+	ui.Part("file-table")
+	ui.Column().FillWidth().Radius(radiusControl).Border(1, theme.Border).Children(func() {
+		ui.Row().FillWidth().Height(32).PadX(12).Items(ui.Center).Background(theme.Muted).Children(func() {
+			ui.Text(i18n.T("名称")).Grow(1).Muted()
+			ui.Text(i18n.T("大小")).Width(72).Muted()
+			ui.Text(i18n.T(trailing)).Width(63).Muted()
 		})
 		rows()
 	})
 }
 
-func (p *Panels) localSendFileRow(f ui.C, theme ui.Theme, name, size string, folder bool, actions func()) {
-	ui.Divider(f).FillWidth()
-	ui.Row(f).FillWidth().MinHeight(43).PadX(12).Gap(8).Items(ui.Center).Children(func() {
-		drawFileIcon(f, theme, fileTypeIcon(domain.File{Name: name, Folder: folder}), 30, 19)
-		ui.Text(f, name).Grow(1).MinWidth(0).Ellipsis()
-		ui.Text(f, size).Width(72).Muted().Ellipsis()
-		ui.Row(f).Width(60).Items(ui.Center).Children(actions)
+func (p *Panels) localSendFileRow(theme ui.Theme, name, size string, folder bool, actions func()) {
+	ui.Divider().FillWidth()
+	ui.Row().FillWidth().MinHeight(43).PadX(12).Gap(8).Items(ui.Center).Children(func() {
+		drawFileIcon(theme, fileTypeIcon(domain.File{Name: name, Folder: folder}), 30, 19)
+		ui.Text(name).Grow(1).MinWidth(0).Ellipsis()
+		ui.Text(size).Width(72).Muted().Ellipsis()
+		ui.Row().Width(60).Items(ui.Center).Children(actions)
 	})
 }
 
-func (p *Panels) localSendCopy(f ui.C, value string) {
-	f.After(func() {
-		err := app.SetClipboardText(value)
-		if p.toast == nil {
-			return
-		}
-		if err != nil {
-			p.toast(i18n.T("复制失败"), err.Error(), components.ToastError)
-		} else {
-			p.toast(i18n.T("已复制"), "", components.ToastSuccess)
-		}
-	})
+func (p *Panels) localSendCopy(value string) {
+	ui.
+		After(func() {
+			err := app.SetClipboardText(value)
+			if p.toast == nil {
+				return
+			}
+			if err != nil {
+				p.toast(i18n.T("复制失败"), err.Error(), components.ToastError)
+			} else {
+				p.toast(i18n.T("已复制"), "", components.ToastSuccess)
+			}
+		})
 }

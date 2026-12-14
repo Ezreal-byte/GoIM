@@ -231,7 +231,7 @@ func (f *panelInterfaceFontPicker) key(event gfx.KeyEvent, confirm func()) (gfx.
 	return gfx.EventResult{}, false
 }
 
-func (p *Panels) drawInterfaceFontPicker(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawInterfaceFontPicker(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	font := &p.settingsExtra.interfaceFont
 	if !font.open {
 		return
@@ -240,7 +240,7 @@ func (p *Panels) drawInterfaceFontPicker(f ui.C, theme ui.Theme, state domain.St
 	font.rowStep = max(interfaceFontRowStep, theme.Metrics.ScaledText(20)+8)
 
 	if load := font.load; load != nil {
-		ui.Effect(f, load, interfaceFontPickerLoadKind)
+		ui.Effect(load, interfaceFontPickerLoadKind)
 		if families, _, ok := load.Take(); ok {
 			font.load = nil
 			font.loading = false
@@ -260,16 +260,17 @@ func (p *Panels) drawInterfaceFontPicker(f ui.C, theme ui.Theme, state domain.St
 	font.rebuild(family, !font.built)
 
 	if len(font.filtered) > 0 {
-		if row, event, ok := f.Canvas().PointerIn(font.list); ok &&
+		if row, event, ok := ui.Canvas().PointerIn(font.list); ok &&
 			event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonPrimary && event.ClickCount == 2 {
 			font.selected = row
-			f.Canvas().Consume()
+			ui.
+				Canvas().Consume()
 			p.confirmInterfaceFont()
 			return
 		}
 	}
 
-	dialog := p.dialog(f, ui.DialogSpec{
+	dialog := p.dialog(ui.DialogSpec{
 		Title:          i18n.T("界面字体"),
 		Description:    i18n.T("更改 GoIM 窗口、菜单和设置页使用的字体"),
 		Width:          560,
@@ -281,32 +282,32 @@ func (p *Panels) drawInterfaceFontPicker(f ui.C, theme ui.Theme, state domain.St
 	})
 	var canceled, confirmed bool
 	dialog.Body(func() {
-		ui.Column(f).FillWidth().Gap(interfaceFontDialogListGap).Children(func() {
-			ui.TextField(f, &font.searchText, i18n.T("界面字体"), i18n.T("搜索已安装的字体"), ui.WithID(font.search)).
+		ui.Column().FillWidth().Gap(interfaceFontDialogListGap).Children(func() {
+			ui.TextField(&font.searchText, i18n.T("界面字体"), i18n.T("搜索已安装的字体"), ui.WithID(font.search)).
 				Height(38).FillWidth()
-			ui.Column(f).Height(interfaceFontListHeight).Shrink(0).Children(func() {
+			ui.Column().Height(interfaceFontListHeight).Shrink(0).Children(func() {
 				switch {
 				case font.loading:
-					ui.Text(f, i18n.T("正在读取已安装的字体…")).Muted().FontSize(theme.Metrics.FontSizeS + 1).
+					ui.Text(i18n.T("正在读取已安装的字体…")).Muted().FontSize(theme.Metrics.FontSizeS + 1).
 						TextCenter().PadY(24)
 				case len(font.filtered) == 0 && font.known && len(font.families) == 0:
-					ui.Text(f, i18n.T("当前平台没有可枚举的系统字体。")).Muted().FontSize(theme.Metrics.FontSizeS + 1).
+					ui.Text(i18n.T("当前平台没有可枚举的系统字体。")).Muted().FontSize(theme.Metrics.FontSizeS + 1).
 						TextCenter().PadY(24)
 				case len(font.filtered) == 0:
-					ui.Text(f, i18n.T("未找到匹配的字体。")).Muted().FontSize(theme.Metrics.FontSizeS + 1).
+					ui.Text(i18n.T("未找到匹配的字体。")).Muted().FontSize(theme.Metrics.FontSizeS + 1).
 						TextCenter().PadY(24)
 				default:
-					p.drawInterfaceFontRows(f, theme, font)
+					p.drawInterfaceFontRows(theme, font)
 				}
 			})
 			if len(font.filtered) > 0 {
-				p.drawInterfaceFontPreview(f, theme, font)
+				p.drawInterfaceFontPreview(theme, font)
 			}
 		})
 	})
 	dialog.Footer(func() {
-		canceled = dialogActionButton(f, font.cancel, i18n.T("取消")).Outline().Clicked()
-		confirmed = dialogActionButton(f, font.confirm, i18n.T("应用所选字体")).
+		canceled = dialogActionButton(font.cancel, i18n.T("取消")).Outline().Clicked()
+		confirmed = dialogActionButton(font.confirm, i18n.T("应用所选字体")).
 			Disabled(font.loading || len(font.filtered) == 0).Clicked()
 	})
 	if canceled || dialog.Dismissed() {
@@ -318,8 +319,9 @@ func (p *Panels) drawInterfaceFontPicker(f ui.C, theme ui.Theme, state domain.St
 	}
 }
 
-func (p *Panels) drawInterfaceFontRows(f ui.C, theme ui.Theme, font *panelInterfaceFontPicker) {
-	area := ui.Scroll(f.Part("interface-font-list")).Scrollbars()
+func (p *Panels) drawInterfaceFontRows(theme ui.Theme, font *panelInterfaceFontPicker) {
+	ui.Part("interface-font-list")
+	area := ui.Scroll().Scrollbars()
 	if font.scrollManual {
 		area.ScrollState().ScrollTo(font.scroll)
 		font.scrollManual = false
@@ -329,13 +331,13 @@ func (p *Panels) drawInterfaceFontRows(f ui.C, theme ui.Theme, font *panelInterf
 	last := min(len(font.filtered), first+font.visibleRows()+2)
 	area.Fill().Children(func() {
 		if top := float32(first) * font.rowStep; top > 0 {
-			ui.Slot(f).Height(top)
+			ui.Slot().Height(top)
 		}
 		for row := first; row < last; row++ {
 			entry := font.entries[font.filtered[row]]
 			selected := row == font.selected
 			color := theme.Foreground
-			line := ui.Row(f).Height(font.rowStep-2).Shrink(0).PadSides(interfaceFontDialogSidePad, 12, 0, 10).
+			line := ui.Row().Height(font.rowStep-2).Shrink(0).PadSides(interfaceFontDialogSidePad, 12, 0, 10).
 				Items(ui.Center).Radius(theme.Metrics.RadiusControl).
 				HitWith(font.list.At(row), entry.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected})
 			if selected {
@@ -348,28 +350,28 @@ func (p *Panels) drawInterfaceFontRows(f ui.C, theme ui.Theme, font *panelInterf
 				font.selected = row
 			}
 			line.Children(func() {
-				ui.Text(f, entry.label).FontSize(theme.Metrics.FontSizeM + 1).Weight(gfx.WeightMedium).
-					Color(color).LineHeight(textSize(f, 20)).Grow(1).Ellipsis()
+				ui.Text(entry.label).FontSize(theme.Metrics.FontSizeM + 1).Weight(gfx.WeightMedium).
+					Color(color).LineHeight(textSize(20)).Grow(1).Ellipsis()
 				if font.entries[font.filtered[row]].family == strings.TrimSpace(font.settings.InterfaceFont) {
-					ui.Text(f, i18n.T("当前")).Muted().FontSize(theme.Metrics.FontSizeS)
+					ui.Text(i18n.T("当前")).Muted().FontSize(theme.Metrics.FontSizeS)
 				}
 			})
 		}
 		if rest := font.contentHeight() - float32(last)*font.rowStep; rest > 0 {
-			ui.Slot(f).Height(rest)
+			ui.Slot().Height(rest)
 		}
 	})
 	font.scroll = area.ScrollState().Offset
 }
 
-func (p *Panels) drawInterfaceFontPreview(f ui.C, theme ui.Theme, font *panelInterfaceFontPicker) {
+func (p *Panels) drawInterfaceFontPreview(theme ui.Theme, font *panelInterfaceFontPicker) {
 	entry := font.entries[font.filtered[font.selected]]
 	lineHeight := theme.Metrics.ScaledText(22)
-	ui.Column(f).Height(max(66, 2*lineHeight+20)).Shrink(0).PadSides(12, 12, 8, 8).
+	ui.Column().Height(max(66, 2*lineHeight+20)).Shrink(0).PadSides(12, 12, 8, 8).
 		Background(theme.Muted).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).Children(func() {
-		first := ui.Text(f, interfaceFontSample).FontSize(theme.Metrics.FontSizeM).
+		first := ui.Text(interfaceFontSample).FontSize(theme.Metrics.FontSizeM).
 			Color(theme.Foreground).LineHeight(lineHeight).Height(lineHeight).Ellipsis()
-		second := ui.Text(f, interfaceFontSampleSymbols).FontSize(theme.Metrics.FontSizeM).
+		second := ui.Text(interfaceFontSampleSymbols).FontSize(theme.Metrics.FontSizeM).
 			Color(theme.MutedForeground).LineHeight(lineHeight).Height(lineHeight).Ellipsis()
 		if entry.family != "" {
 			face := gfx.MonoFamily(entry.family)

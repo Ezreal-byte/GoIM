@@ -246,34 +246,34 @@ func (v *remoteDesktopViewer) paint(canvas *gfx.Canvas, size gfx.Size) {
 	}
 	available := size.Width - leading - trailing - 24
 	compactWidth := 610 + 10*max(0, v.view.theme.Metrics.ScaledText(14)-14)
-	v.view.page.Draw(canvas, ui.Rect{Width: size.Width, Height: size.Height}, func(f ui.C) {
-		v.drawTitlebar(f, leading, trailing, available, available < compactWidth)
+	v.view.page.Draw(canvas, ui.Rect{Width: size.Width, Height: size.Height}, func() {
+		v.drawTitlebar(leading, trailing, available, available < compactWidth)
 	})
 }
 
-func (v *remoteDesktopViewer) drawTitlebar(f ui.C, leading, trailing, available float32, compact bool) {
+func (v *remoteDesktopViewer) drawTitlebar(leading, trailing, available float32, compact bool) {
 	theme := v.view.theme
-	ui.Row(f).FillWidth().Height(v.titlebarHeight).MovesWindow().
+	ui.Row().FillWidth().Height(v.titlebarHeight).MovesWindow().
 		PadSides(0, trailing+12, 0, leading+12).Gap(10).Items(ui.Center).Children(func() {
 		if shell := v.view.avatarShell; shell != nil {
-			shell.avatarWithPresence(f, v.view.peerName, v.view.peerAvatar, 30, false, false, theme.Card)
+			shell.avatarWithPresence(v.view.peerName, v.view.peerAvatar, 30, false, false, theme.Card)
 		}
-		ui.Row(f).Grow(1).MinWidth(0).Gap(12).Items(ui.Center).Children(func() {
+		ui.Row().Grow(1).MinWidth(0).Gap(12).Items(ui.Center).Children(func() {
 			// The native caption's height is fixed for this viewer, even if the font setting changes.
-			titleSize := min(textSize(f, 14), v.titlebarHeight*.52)
-			statusSize := min(textSize(f, 11), v.titlebarHeight*.44)
-			ui.Text(f, v.view.peerName).MinWidth(0).Shrink(1).Weight(gfx.WeightSemibold).FontSize(titleSize).Ellipsis()
+			titleSize := min(textSize(14), v.titlebarHeight*.52)
+			statusSize := min(textSize(11), v.titlebarHeight*.44)
+			ui.Text(v.view.peerName).MinWidth(0).Shrink(1).Weight(gfx.WeightSemibold).FontSize(titleSize).Ellipsis()
 			label, statusColor := v.status(compact)
-			ui.Row(f).MaxWidth(available * .35).Shrink(0).Gap(6).Items(ui.Center).Children(func() {
-				ui.Row(f).Size(6, 6).Radius(3).Shrink(0).Background(statusColor)
-				ui.Text(f, label).MinWidth(0).Shrink(1).FontSize(statusSize).Muted().Ellipsis()
+			ui.Row().MaxWidth(available * .35).Shrink(0).Gap(6).Items(ui.Center).Children(func() {
+				ui.Row().Size(6, 6).Radius(3).Shrink(0).Background(statusColor)
+				ui.Text(label).MinWidth(0).Shrink(1).FontSize(statusSize).Muted().Ellipsis()
 			})
 		})
-		ui.Row(f).Gap(5).Shrink(0).Items(ui.Center).Children(func() {
-			v.drawTitlebarActions(f, compact)
+		ui.Row().Gap(5).Shrink(0).Items(ui.Center).Children(func() {
+			v.drawTitlebarActions(compact)
 		})
 		if trailing > 0 && available >= 345 {
-			ui.Row(f).Size(1, 20).Shrink(0).Background(theme.Border)
+			ui.Row().Size(1, 20).Shrink(0).Background(theme.Border)
 		}
 	})
 }
@@ -297,17 +297,18 @@ func (v *remoteDesktopViewer) status(compact bool) (string, ui.Color) {
 	}
 }
 
-func (v *remoteDesktopViewer) drawTitlebarActions(f ui.C, compact bool) {
+func (v *remoteDesktopViewer) drawTitlebarActions(compact bool) {
 	if v.view.session.Control {
-		button := remoteDesktopToolButton(f.Part("shortcuts"), i18n.T("快捷键"), remoteDesktopKeyboardIcon, compact)
+		ui.Part("shortcuts")
+		button := remoteDesktopToolButton(i18n.T("快捷键"), remoteDesktopKeyboardIcon, compact)
 		if v.shortcutsOpen {
 			button = button.Secondary()
 		}
 		if button.Clicked() {
 			v.shortcutsOpen, v.audioOpen = !v.shortcutsOpen, false
 		}
-		ui.Popover(f, button, &v.shortcutsOpen, v.toolPopover(f, 236), func() {
-			v.drawShortcuts(f)
+		ui.Popover(button, &v.shortcutsOpen, v.toolPopover(236), func() {
+			v.drawShortcuts()
 		})
 
 	}
@@ -316,15 +317,16 @@ func (v *remoteDesktopViewer) drawTitlebarActions(f ui.C, compact bool) {
 		if v.muted {
 			icon = VolumeX
 		}
-		button := remoteDesktopToolButton(f.Part("audio"), i18n.T("声音"), icon, compact)
+		ui.Part("audio")
+		button := remoteDesktopToolButton(i18n.T("声音"), icon, compact)
 		if v.audioOpen {
 			button = button.Secondary()
 		}
 		if button.Clicked() {
 			v.audioOpen, v.shortcutsOpen = !v.audioOpen, false
 		}
-		ui.Popover(f, button, &v.audioOpen, v.toolPopover(f, 272), func() {
-			v.drawAudio(f)
+		ui.Popover(button, &v.audioOpen, v.toolPopover(272), func() {
+			v.drawAudio()
 		})
 
 	}
@@ -332,90 +334,105 @@ func (v *remoteDesktopViewer) drawTitlebarActions(f ui.C, compact bool) {
 	if v.fullscreen {
 		fullscreen, icon = i18n.T("退出全屏"), remoteDesktopExitFullscreenIcon
 	}
-	if remoteDesktopToolButton(f.Part("fullscreen"), fullscreen, icon, compact).Clicked() && v.view.handle != nil {
-		f.After(func() {
-			v.fullscreenFail = v.view.handle.SetFullscreen(!v.fullscreen) != nil
-			v.view.wake.Invalidate()
-		})
+	ui.Part("fullscreen")
+	if remoteDesktopToolButton(fullscreen, icon, compact).Clicked() && v.view.handle != nil {
+		ui.
+			After(func() {
+				v.fullscreenFail = v.view.handle.SetFullscreen(!v.fullscreen) != nil
+				v.view.wake.Invalidate()
+			})
 	}
 	end := i18n.T("结束协助")
-	if remoteDesktopToolButton(f, end, remoteDesktopStopIcon, compact).
+	if remoteDesktopToolButton(end, remoteDesktopStopIcon, compact).
 		Hit(v.view.stopID, end).Variant(style.VariantDefault).ButtonRecipe(remoteDesktopCancelLook).Clicked() {
-		f.After(v.view.stop)
+		ui.
+			After(v.view.stop)
 	}
 }
 
-func remoteDesktopToolButton(f ui.C, label string, icon gfx.Icon, compact bool) ui.Box {
-	button := ui.Button(f, label).Icon(icon).Small().Height(34).Ghost().Tooltip(label)
+func remoteDesktopToolButton(label string, icon gfx.Icon, compact bool) ui.Box {
+	button := ui.Button(label).Icon(icon).Small().Height(34).Ghost().Tooltip(label)
 	if compact {
 		return button.IconOnly().Size(36, 34)
 	}
 	return button
 }
 
-func (v *remoteDesktopViewer) toolPopover(f ui.C, width float32) ui.PopoverSpec {
+func (v *remoteDesktopViewer) toolPopover(width float32) ui.PopoverSpec {
 	return ui.PopoverSpec{
-		Align: ui.End, Width: max(width, textSize(f, width-48)),
+		Align: ui.End, Width: max(width, textSize(width-48)),
 		Padding: 12, Offset: (v.titlebarHeight-34)/2 + 4, Instant: true, ConsumeOutsidePress: true,
 	}
 }
 
-func (v *remoteDesktopViewer) drawShortcuts(f ui.C) {
-	height := max(34, textSize(f, 14)+14)
-	if remoteDesktopShortcutAction(f.Part("switch-app"), i18n.T("切换远端应用"), ArrowRightLeft, height) {
+func (v *remoteDesktopViewer) drawShortcuts() {
+	height := max(34, textSize(14)+14)
+	ui.Part("switch-app")
+	if remoteDesktopShortcutAction(i18n.T("切换远端应用"), ArrowRightLeft, height) {
 		v.shortcutsOpen = false
-		f.After(func() { v.send(domain.RemoteDesktopInput{Action: "shortcut", Key: "switch-app"}) })
+		ui.
+			After(func() { v.send(domain.RemoteDesktopInput{Action: "shortcut", Key: "switch-app"}) })
 	}
-	if remoteDesktopShortcutAction(f.Part("close-window"), i18n.T("关闭远端窗口"), X, height) {
+	ui.Part("close-window")
+	if remoteDesktopShortcutAction(i18n.T("关闭远端窗口"), X, height) {
 		v.shortcutsOpen = false
-		f.After(func() { v.send(domain.RemoteDesktopInput{Action: "shortcut", Key: "close-window"}) })
+		ui.
+			After(func() { v.send(domain.RemoteDesktopInput{Action: "shortcut", Key: "close-window"}) })
 	}
-	if remoteDesktopShortcutAction(f.Part("release-input"), i18n.T("释放键鼠"), Lock, height) {
+	ui.Part("release-input")
+	if remoteDesktopShortcutAction(i18n.T("释放键鼠"), Lock, height) {
 		v.shortcutsOpen = false
-		f.After(func() { v.releaseInput(); v.view.wake.Invalidate() })
+		ui.
+			After(func() { v.releaseInput(); v.view.wake.Invalidate() })
 	}
-	ui.Text(f, "Ctrl+Shift+F12").FillWidth().TextCenter().Muted().FontSize(textSize(f, 11))
+	ui.Text("Ctrl+Shift+F12").FillWidth().TextCenter().Muted().FontSize(textSize(11))
 }
 
-func remoteDesktopShortcutAction(f ui.C, label string, icon gfx.Icon, height float32) bool {
-	return ui.Button(f, label).Ghost().FillWidth().Height(height).PadX(8).Gap(10).
+func remoteDesktopShortcutAction(label string, icon gfx.Icon, height float32) bool {
+	return ui.Button(label).Ghost().FillWidth().Height(height).PadX(8).Gap(10).
 		Items(ui.Center).Justify(ui.Start).Children(func() {
-		ui.Icon(f, icon).Size(16, 16).Shrink(0).Color(f.Theme().MutedForeground)
-		ui.Text(f, label).MinWidth(0).Ellipsis()
+		ui.Icon(icon).Size(16, 16).Shrink(0).Color(ui.PageTheme().MutedForeground)
+		ui.Text(label).MinWidth(0).Ellipsis()
 	}).Clicked()
 }
 
-func (v *remoteDesktopViewer) drawAudio(f ui.C) {
+func (v *remoteDesktopViewer) drawAudio() {
 	volume := i18n.T("扬声器音量")
-	ui.Row(f).FillWidth().Gap(12).Items(ui.Center).Children(func() {
-		ui.Text(f, volume).Grow(1).Weight(gfx.WeightSemibold)
-		ui.Text(f, strconv.Itoa(int(v.volume.Value))+"%").Muted()
+	ui.Row().FillWidth().Gap(12).Items(ui.Center).Children(func() {
+		ui.Text(volume).Grow(1).Weight(gfx.WeightSemibold)
+		ui.Text(strconv.Itoa(int(v.volume.Value)) + "%").Muted()
 	})
-	ui.Row(f).FillWidth().Gap(10).Items(ui.Center).Children(func() {
-		if ui.Slider(f.Part("volume"), &v.volume).Range(0, 100).Step(1).Grow(1).Label(i18n.T("扬声器音量")).Changed() {
+	ui.Row().FillWidth().Gap(10).Items(ui.Center).Children(func() {
+		ui.Part("volume")
+		if ui.Slider(&v.volume).Range(0, 100).Step(1).Grow(1).Label(i18n.T("扬声器音量")).Changed() {
 			v.volumeChanged = true
 		}
 		if v.volumeChanged && !v.volume.Dragging() {
 			v.volumeChanged = false
-			f.After(v.updateAudio)
+			ui.
+				After(v.updateAudio)
 		}
 		label := i18n.T("静音")
 		if v.muted {
 			label = i18n.T("取消静音")
 		}
-		if ui.Button(f.Part("mute"), label).Small().Outline().Height(max(34, textSize(f, 13)+14)).Clicked() {
+		ui.Part("mute")
+		if ui.Button(label).Small().Outline().Height(max(34, textSize(13)+14)).Clicked() {
 			v.muted = !v.muted
-			f.After(v.updateAudio)
+			ui.
+				After(v.updateAudio)
 		}
 	})
-	ui.Text(f, i18n.T("扬声器")).Muted().FontSize(textSize(f, 12))
+	ui.Text(i18n.T("扬声器")).Muted().FontSize(textSize(12))
 	if len(v.devices) > 1 {
-		if ui.Select(f.Part("audio-device"), &v.device, v.devices, remoteDesktopSpeakerLabel).
+		ui.Part("audio-device")
+		if ui.Select(&v.device, v.devices, remoteDesktopSpeakerLabel).
 			FillWidth().Label(i18n.T("扬声器")).Changed() {
-			f.After(v.updateAudio)
+			ui.
+				After(v.updateAudio)
 		}
 	} else {
-		ui.Text(f, i18n.T("系统默认")).Muted()
+		ui.Text(i18n.T("系统默认")).Muted()
 	}
 }
 

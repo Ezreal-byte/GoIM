@@ -40,17 +40,17 @@ func (u *UI) drawEmojiPicker(c *gfx.Canvas, viewport ui.Rect) {
 	columns := max(1, min(10, int((panel.Width-28)/42)))
 
 	var picked string
-	u.emojiPage.Draw(c, panel, func(f ui.C) {
-		ui.Scroll(f).Scrollbars().Fill().PadSides(12, 12, 14, 12).Children(func() {
-			ui.Column(f).FillWidth().Gap(7).Children(func() {
+	u.emojiPage.Draw(c, panel, func() {
+		ui.Scroll().Scrollbars().Fill().PadSides(12, 12, 14, 12).Children(func() {
+			ui.Column().FillWidth().Gap(7).Children(func() {
 				if len(u.recentEmoji) > 0 {
-					ui.Text(f, i18n.T("最近使用")).FontSize(textSize(f, 12)).Muted().PadX(6)
+					ui.Text(i18n.T("最近使用")).FontSize(textSize(12)).Muted().PadX(6)
 					for start := 0; start < len(u.recentEmoji); start += columns {
-						ui.Row(f).Height(41).Children(func() {
+						ui.Row().Height(41).Children(func() {
 							for _, value := range u.recentEmoji[start:min(start+columns, len(u.recentEmoji))] {
 								for _, choice := range emojiChoices {
 									if choice.Value == value {
-										if u.emojiTile(f, choice, u.emojiRecentIDs[choice.Name]) {
+										if u.emojiTile(choice, u.emojiRecentIDs[choice.Name]) {
 											picked = choice.Value
 										}
 										break
@@ -59,13 +59,13 @@ func (u *UI) drawEmojiPicker(c *gfx.Canvas, viewport ui.Rect) {
 							}
 						})
 					}
-					ui.Row(f).Height(6)
+					ui.Row().Height(6)
 				}
-				ui.Text(f, i18n.T("所有表情")).FontSize(textSize(f, 12)).Muted().PadX(6)
+				ui.Text(i18n.T("所有表情")).FontSize(textSize(12)).Muted().PadX(6)
 				for start := 0; start < len(emojiChoices); start += columns {
-					ui.Row(f).Height(41).Children(func() {
+					ui.Row().Height(41).Children(func() {
 						for _, choice := range emojiChoices[start:min(start+columns, len(emojiChoices))] {
-							if u.emojiTile(f, choice, u.emojiIDs[choice.Name]) {
+							if u.emojiTile(choice, u.emojiIDs[choice.Name]) {
 								picked = choice.Value
 							}
 						}
@@ -88,15 +88,15 @@ func (u *UI) drawEmojiPicker(c *gfx.Canvas, viewport ui.Rect) {
 	}
 }
 
-func (u *UI) emojiTile(f ui.C, choice emojiChoice, id gfx.ID) bool {
+func (u *UI) emojiTile(choice emojiChoice, id gfx.ID) bool {
 	label := i18n.T(choice.Label)
-	tile := ui.Row(f).Size(42, 41).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
+	tile := ui.Row().Size(42, 41).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
 		Hover(ui.Look{}.Background(u.palette.hover)).
 		HitWith(id, i18n.T("表情 ")+label, gfx.HitOptions{Role: gfx.RoleButton, Hint: label})
-	if f.Canvas().FocusVisible() == id {
+	if ui.Canvas().FocusVisible() == id {
 		tile.Stroke(1.5, u.theme.Ring)
 	}
 	return tile.Children(func() {
-		ui.Image(f, emojiBitmaps()[choice.Name]).Size(27, 27)
+		ui.Image(emojiBitmaps()[choice.Name]).Size(27, 27)
 	}).Clicked()
 }

@@ -103,11 +103,11 @@ func (view *UI) videoConfig() app.Config {
 			stageBg := ui.RGB(18, 22, 30)
 			canvas.Fill(ui.Rect{Width: size.Width, Height: size.Height}, stageBg)
 			title := ui.Rect{Width: size.Width, Height: voiceTitlebarHeight}
-			view.titlePage.Draw(canvas, title, func(f ui.C) {
+			view.titlePage.Draw(canvas, title, func() {
 				leading, trailing := canvas.TitlebarInsets()
-				ui.Row(f).Fill().MovesWindow().PadSides(8, trailing+12, 8, leading+12).Items(ui.Center).Gap(8).Children(func() {
-					ui.Icon(f, videoCallIcon).Size(18, 18).Color(ui.RGB(235, 240, 248))
-					ui.Text(f, i18n.T("视频通话")+" · GoIM").FontSize(textSize(f, 13)).Color(ui.RGB(235, 240, 248)).Ellipsis()
+				ui.Row().Fill().MovesWindow().PadSides(8, trailing+12, 8, leading+12).Items(ui.Center).Gap(8).Children(func() {
+					ui.Icon(videoCallIcon).Size(18, 18).Color(ui.RGB(235, 240, 248))
+					ui.Text(i18n.T("视频通话") + " · GoIM").FontSize(textSize(13)).Color(ui.RGB(235, 240, 248)).Ellipsis()
 				})
 			})
 			view.drawVideoCall(canvas, ui.Rect{Y: title.Height, Width: size.Width, Height: max(size.Height-title.Height, 0)})
@@ -176,52 +176,53 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 	audioHealth := u.currentVoiceAudioHealth(call.ID)
 	audioBanner := voiceAudioHealthBanner(audioHealth)
 
-	u.dialogPage.Draw(canvas, viewport, func(f ui.C) {
-		f.Canvas().Block(viewport)
-		ui.Column(f).Fill().PadSides(12, 20, 20, 20).Children(func() {
+	u.dialogPage.Draw(canvas, viewport, func() {
+		ui.
+			Canvas().Block(viewport)
+		ui.Column().Fill().PadSides(12, 20, 20, 20).Children(func() {
 			// Top peer & timer pill
-			ui.Column(f).FillWidth().Items(ui.Center).Gap(6).Children(func() {
-				ui.Row(f).PadSides(7, 14, 7, 14).Radius(18).Background(pillBg).Items(ui.Center).Gap(8).Children(func() {
-					ui.Text(f, name).FontSize(textSize(f, 13.5)).Weight(gfx.WeightSemibold).Color(lightText).Ellipsis()
+			ui.Column().FillWidth().Items(ui.Center).Gap(6).Children(func() {
+				ui.Row().PadSides(7, 14, 7, 14).Radius(18).Background(pillBg).Items(ui.Center).Gap(8).Children(func() {
+					ui.Text(name).FontSize(textSize(13.5)).Weight(gfx.WeightSemibold).Color(lightText).Ellipsis()
 					if call.Status == domain.VoiceCallActive {
-						ui.Text(f, "· "+voiceCallElapsed(call.ConnectedAt)).FontSize(textSize(f, 12.5)).Color(mutedText)
+						ui.Text("· " + voiceCallElapsed(call.ConnectedAt)).FontSize(textSize(12.5)).Color(mutedText)
 					} else {
-						ui.Text(f, "· "+i18n.T("等待对方接听…")).FontSize(textSize(f, 12.5)).Color(mutedText)
+						ui.Text("· " + i18n.T("等待对方接听…")).FontSize(textSize(12.5)).Color(mutedText)
 					}
 				})
 				if call.Status == domain.VoiceCallActive && audioBanner != "" {
-					ui.Row(f).PadSides(5, 12, 5, 12).Radius(14).Background(pillBg).Children(func() {
-						ui.Text(f, audioBanner).FontSize(textSize(f, 11.5)).Color(ui.RGB(255, 210, 130))
+					ui.Row().PadSides(5, 12, 5, 12).Radius(14).Background(pillBg).Children(func() {
+						ui.Text(audioBanner).FontSize(textSize(11.5)).Color(ui.RGB(255, 210, 130))
 					})
 				}
 				if showMainVideo && cameraProblem != "" && !call.CameraOff {
-					ui.Row(f).PadSides(5, 12, 5, 12).Radius(14).Background(pillBg).Children(func() {
-						ui.Text(f, cameraProblem).FontSize(textSize(f, 11.5)).Color(ui.RGB(255, 210, 130))
+					ui.Row().PadSides(5, 12, 5, 12).Radius(14).Background(pillBg).Children(func() {
+						ui.Text(cameraProblem).FontSize(textSize(11.5)).Color(ui.RGB(255, 210, 130))
 					})
 				}
 			})
 
 			// Center placeholder when no video stream is visible
-			ui.Column(f).FillWidth().Grow(1).Items(ui.Center).Justify(ui.Center).Gap(12).Children(func() {
+			ui.Column().FillWidth().Grow(1).Items(ui.Center).Justify(ui.Center).Gap(12).Children(func() {
 				if !showMainVideo {
 					avatarSize := min(float32(116), max(float32(72), viewport.Height*0.24))
-					ui.Stack(f).Size(avatarSize, avatarSize).Pad(6).Radius(avatarSize / 2).Background(ui.RGBA(255, 255, 255, 0.10)).Children(func() {
-						u.avatarWithPresence(f, name, path, avatarSize-12, false, false, stageBg)
+					ui.Stack().Size(avatarSize, avatarSize).Pad(6).Radius(avatarSize / 2).Background(ui.RGBA(255, 255, 255, 0.10)).Children(func() {
+						u.avatarWithPresence(name, path, avatarSize-12, false, false, stageBg)
 					})
-					ui.Text(f, name).FontSize(textSize(f, 22)).Weight(gfx.WeightSemibold).Color(lightText).TextCenter().Ellipsis()
+					ui.Text(name).FontSize(textSize(22)).Weight(gfx.WeightSemibold).Color(lightText).TextCenter().Ellipsis()
 					placeholderStatus := u.videoCallStatus(call)
-					ui.Text(f, placeholderStatus).FontSize(textSize(f, 13.5)).Color(mutedText).TextCenter()
+					ui.Text(placeholderStatus).FontSize(textSize(13.5)).Color(mutedText).TextCenter()
 					if cameraProblem != "" && !call.CameraOff {
-						ui.Row(f).PadSides(6, 12, 6, 12).Radius(14).Background(pillBg).Children(func() {
-							ui.Text(f, cameraProblem).FontSize(textSize(f, 12)).Color(ui.RGB(255, 210, 130))
+						ui.Row().PadSides(6, 12, 6, 12).Radius(14).Background(pillBg).Children(func() {
+							ui.Text(cameraProblem).FontSize(textSize(12)).Color(ui.RGB(255, 210, 130))
 						})
 					}
 				}
 			})
 
 			// Bottom control dock
-			ui.Row(f).FillWidth().Justify(ui.Center).Children(func() {
-				ui.Row(f).PadSides(12, 20, 10, 20).Radius(24).Background(pillBg).Items(ui.Center).Gap(16).Children(func() {
+			ui.Row().FillWidth().Justify(ui.Center).Children(func() {
+				ui.Row().PadSides(12, 20, 10, 20).Radius(24).Background(pillBg).Items(ui.Center).Gap(16).Children(func() {
 					muteLabel, muteIcon := i18n.T("麦克风已开"), u.iconMic
 					muteBg, muteFg := ctrlBg, lightText
 					muteSelected := call.Muted
@@ -232,7 +233,7 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 						muteLabel, muteIcon = i18n.T("麦克风已关闭"), u.iconMicOff
 						muteBg, muteFg = ctrlActiveBg, ctrlActiveFg
 					}
-					muteButton = u.videoControl(f, u.ids.voiceMute, muteIcon, muteLabel, muteBg, muteFg, lightText, muteSelected, false)
+					muteButton = u.videoControl(u.ids.voiceMute, muteIcon, muteLabel, muteBg, muteFg, lightText, muteSelected, false)
 
 					camLabel, camIcon := i18n.T("摄像头已开"), videoCallIcon
 					camBg, camFg := ctrlBg, lightText
@@ -240,13 +241,13 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 						camLabel, camIcon = i18n.T("摄像头已关闭"), videoCallOffIcon
 						camBg, camFg = ctrlActiveBg, ctrlActiveFg
 					}
-					cameraButton = u.videoControl(f, u.ids.videoCamera, camIcon, camLabel, camBg, camFg, lightText, call.CameraOff, false)
+					cameraButton = u.videoControl(u.ids.videoCamera, camIcon, camLabel, camBg, camFg, lightText, call.CameraOff, false)
 
 					hangupLabel := i18n.T("挂断")
 					if call.Status == domain.VoiceCallRinging {
 						hangupLabel = i18n.T("取消")
 					}
-					hangupButton = u.videoControl(f, u.ids.voiceHangup, u.iconPhoneOff, hangupLabel,
+					hangupButton = u.videoControl(u.ids.voiceHangup, u.iconPhoneOff, hangupLabel,
 						ui.RGB(230, 63, 72), ui.RGB(255, 255, 255), lightText, false, true)
 
 					speakerLabel, speakerIcon := i18n.T("扬声器已开"), u.iconVolume
@@ -259,7 +260,7 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 						speakerLabel, speakerIcon = i18n.T("扬声器已关闭"), u.iconVolumeX
 						speakerBg, speakerFg = ctrlActiveBg, ctrlActiveFg
 					}
-					speakerButton = u.videoControl(f, u.ids.voiceSpeaker, speakerIcon, speakerLabel, speakerBg, speakerFg, lightText, speakerSelected, false)
+					speakerButton = u.videoControl(u.ids.voiceSpeaker, speakerIcon, speakerLabel, speakerBg, speakerFg, lightText, speakerSelected, false)
 				})
 			})
 		})
@@ -310,7 +311,7 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 }
 
-func (u *UI) videoControl(f ui.C, id gfx.ID, icon gfx.Icon, label string, background, foreground, labelColor ui.Color, selected, primary bool) ui.Box {
+func (u *UI) videoControl(id gfx.ID, icon gfx.Icon, label string, background, foreground, labelColor ui.Color, selected, primary bool) ui.Box {
 	diameter := float32(54)
 	if primary {
 		diameter = 60
@@ -319,17 +320,17 @@ func (u *UI) videoControl(f ui.C, id gfx.ID, icon gfx.Icon, label string, backgr
 	if id == u.ids.voiceMute || id == u.ids.voiceSpeaker {
 		options.Hint = i18n.T("右键或按 Shift+F10 调整设备和音量")
 	}
-	button := ui.Column(f).Width(84).Gap(6).Items(ui.Center).HitWith(id, label, options)
+	button := ui.Column().Width(84).Gap(6).Items(ui.Center).HitWith(id, label, options)
 	button.Children(func() {
-		circle := ui.Row(f).Size(diameter, diameter).Radius(diameter / 2).Background(background).
+		circle := ui.Row().Size(diameter, diameter).Radius(diameter / 2).Background(background).
 			Items(ui.Center).Justify(ui.Center)
-		if f.Canvas().FocusVisible() == id || f.Canvas().Hovered() == id {
+		if ui.Canvas().FocusVisible() == id || ui.Canvas().Hovered() == id {
 			circle = circle.Stroke(2, u.theme.Ring)
 		}
 		circle.Children(func() {
-			ui.Icon(f, icon).Size(22, 22).Color(foreground)
+			ui.Icon(icon).Size(22, 22).Color(foreground)
 		})
-		ui.Text(f, label).FillWidth().FontSize(textSize(f, 11.5)).Weight(gfx.WeightMedium).Color(labelColor).TextCenter().MaxLines(2)
+		ui.Text(label).FillWidth().FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(labelColor).TextCenter().MaxLines(2)
 	})
 	return button
 }

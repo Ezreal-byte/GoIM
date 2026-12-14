@@ -178,19 +178,19 @@ func (p *Panels) closeShareQR() {
 	p.shareQR = shareQRDialogState{}
 }
 
-func (p *Panels) drawShareDialogs(f ui.C, theme ui.Theme, submit func(domain.Command)) {
+func (p *Panels) drawShareDialogs(theme ui.Theme, submit func(domain.Command)) {
 	if p.shareDialog.open {
-		p.drawShareSendDialog(f, theme, submit)
+		p.drawShareSendDialog(theme, submit)
 	}
 	if p.sharePassword.open {
-		p.drawSharePasswordDialog(f, theme, submit)
+		p.drawSharePasswordDialog(theme, submit)
 	}
 	if p.shareQR.open {
-		p.drawShareQRDialog(f, theme)
+		p.drawShareQRDialog(theme)
 	}
 }
 
-func (p *Panels) drawShareSendDialog(f ui.C, theme ui.Theme, submit func(domain.Command)) {
+func (p *Panels) drawShareSendDialog(theme ui.Theme, submit func(domain.Command)) {
 	count := len(p.shareDialog.paths)
 	title := i18n.T("分享所选文件")
 	description := fmt.Sprintf(i18n.T("成员可在 GoIM 中直接获取这 %d 个文件。设置密码后，成员需在共享页面输入密码。"), count)
@@ -198,14 +198,14 @@ func (p *Panels) drawShareSendDialog(f ui.C, theme ui.Theme, submit func(domain.
 		title = i18n.T("分享文件夹")
 		description = i18n.T("文件夹中新增和删除的内容会自动同步到分享。以点开头的项目和符号链接会被跳过。")
 	}
-	dialog := p.dialog(f, ui.DialogSpec{
+	dialog := p.dialog(ui.DialogSpec{
 		Title: title, Description: description, Width: 460,
 		Scope: p.ids.shareDialogScope, DismissID: p.ids.shareDialogDismiss,
 		CloseID: p.ids.shareDialogClose, InitialFocusID: p.ids.shareDialogPassword,
 	})
 	var submitted bool
 	dialog.Body(func() {
-		ui.Column(f).Fill().Gap(8).Children(func() {
+		ui.Column().Fill().Gap(8).Children(func() {
 			names := make([]string, 0, min(count, 3))
 			for _, path := range p.shareDialog.paths {
 				if len(names) == 3 {
@@ -216,20 +216,20 @@ func (p *Panels) drawShareSendDialog(f ui.C, theme ui.Theme, submit func(domain.
 			if count > 3 {
 				names = append(names, fmt.Sprintf(i18n.T("等 %d 个文件"), count))
 			}
-			ui.Text(f, strings.Join(names, "、")).FontSize(theme.Metrics.FontSizeS + 1).
+			ui.Text(strings.Join(names, "、")).FontSize(theme.Metrics.FontSizeS + 1).
 				Weight(gfx.WeightMedium).Ellipsis()
-			field := ui.TextField(f, &p.shareDialog.password, i18n.T("访问密码（可选）"), i18n.T("留空表示无需密码"), ui.WithID(p.ids.shareDialogPassword)).
+			field := ui.TextField(&p.shareDialog.password, i18n.T("访问密码（可选）"), i18n.T("留空表示无需密码"), ui.WithID(p.ids.shareDialogPassword)).
 				FillWidth()
 			submitted = field.Submitted()
-			ui.Text(f, i18n.T("不设密码时，持有链接的同网用户可下载。")).Muted().
+			ui.Text(i18n.T("不设密码时，持有链接的同网用户可下载。")).Muted().
 				FontSize(theme.Metrics.FontSizeS)
 		})
 	})
 	dialog.Footer(func() {
-		if dialogActionButton(f, p.ids.shareDialogCancel, i18n.T("取消")).Outline().Clicked() {
+		if dialogActionButton(p.ids.shareDialogCancel, i18n.T("取消")).Outline().Clicked() {
 			p.closeShareSendDialog()
 		}
-		if dialogActionButton(f, p.ids.shareDialogSubmit, i18n.T("创建分享")).Clicked() {
+		if dialogActionButton(p.ids.shareDialogSubmit, i18n.T("创建分享")).Clicked() {
 			submitted = true
 		}
 	})
@@ -242,31 +242,31 @@ func (p *Panels) drawShareSendDialog(f ui.C, theme ui.Theme, submit func(domain.
 	}
 }
 
-func (p *Panels) drawSharePasswordDialog(f ui.C, theme ui.Theme, submit func(domain.Command)) {
+func (p *Panels) drawSharePasswordDialog(theme ui.Theme, submit func(domain.Command)) {
 	title := i18n.T("设置访问密码")
 	if p.sharePassword.protected {
 		title = i18n.T("更改访问密码")
 	}
-	dialog := p.dialog(f, ui.DialogSpec{
+	dialog := p.dialog(ui.DialogSpec{
 		Title: title, Description: i18n.T("密码只影响这项分享；留空并保存会清除密码。"), Width: 440,
 		Scope: p.ids.sharePasswordScope, DismissID: p.ids.sharePasswordDismiss,
 		CloseID: p.ids.sharePasswordClose, InitialFocusID: p.ids.sharePasswordField,
 	})
 	var submitted bool
 	dialog.Body(func() {
-		ui.Column(f).Fill().Gap(8).Children(func() {
-			field := ui.TextField(f, &p.sharePassword.field, i18n.T("访问密码"), i18n.T("留空清除密码"), ui.WithID(p.ids.sharePasswordField)).
+		ui.Column().Fill().Gap(8).Children(func() {
+			field := ui.TextField(&p.sharePassword.field, i18n.T("访问密码"), i18n.T("留空清除密码"), ui.WithID(p.ids.sharePasswordField)).
 				FillWidth()
 			submitted = field.Submitted()
-			ui.Text(f, i18n.T("访问者打开分享链接或扫描二维码后需要输入此密码。")).Muted().
+			ui.Text(i18n.T("访问者打开分享链接或扫描二维码后需要输入此密码。")).Muted().
 				FontSize(theme.Metrics.FontSizeS)
 		})
 	})
 	dialog.Footer(func() {
-		if dialogActionButton(f, p.ids.sharePasswordCancel, i18n.T("取消")).Outline().Clicked() {
+		if dialogActionButton(p.ids.sharePasswordCancel, i18n.T("取消")).Outline().Clicked() {
 			p.closeSharePassword()
 		}
-		if dialogActionButton(f, p.ids.sharePasswordSubmit, i18n.T("保存")).Clicked() {
+		if dialogActionButton(p.ids.sharePasswordSubmit, i18n.T("保存")).Clicked() {
 			submitted = true
 		}
 	})
@@ -279,46 +279,46 @@ func (p *Panels) drawSharePasswordDialog(f ui.C, theme ui.Theme, submit func(dom
 	}
 }
 
-func (p *Panels) drawShareQRDialog(f ui.C, theme ui.Theme) {
-	dialog := p.dialog(f, ui.DialogSpec{
+func (p *Panels) drawShareQRDialog(theme ui.Theme) {
+	dialog := p.dialog(ui.DialogSpec{
 		Title: i18n.T("分享二维码"), Description: p.shareQR.name, Width: 380,
 		Scope: p.ids.shareQRScope, DismissID: p.ids.shareQRDismiss,
 		CloseID: p.ids.shareQRClose,
 	})
 	dialog.Body(func() {
-		ui.Column(f).Fill().Gap(10).Items(ui.Center).Children(func() {
+		ui.Column().Fill().Gap(10).Items(ui.Center).Children(func() {
 			switch {
 			case p.shareQR.err != "":
-				ui.Column(f).FillWidth().PadY(28).Items(ui.Center).Children(func() {
-					ui.Paragraph(f, p.shareQR.err, 3).Muted().TextCenter().
+				ui.Column().FillWidth().PadY(28).Items(ui.Center).Children(func() {
+					ui.Paragraph(p.shareQR.err, 3).Muted().TextCenter().
 						FontSize(theme.Metrics.FontSizeS + 1).MaxWidth(280)
 				})
 			case p.shareQR.loading:
-				ui.Row(f).Size(224, 224).Radius(radiusControl).Background(theme.Muted).
+				ui.Row().Size(224, 224).Radius(radiusControl).Background(theme.Muted).
 					Items(ui.Center).Justify(ui.Center).Children(func() {
-					ui.Spinner(f).Size(20, 20)
+					ui.Spinner().Size(20, 20)
 				})
 			default:
-				ui.Row(f).Size(224, 224).Radius(radiusControl).Background(ui.RGB(255, 255, 255)).
+				ui.Row().Size(224, 224).Radius(radiusControl).Background(ui.RGB(255, 255, 255)).
 					Items(ui.Center).Justify(ui.Center).Children(func() {
-					ui.Image(f, p.shareQR.bitmap).Size(208, 208)
+					ui.Image(p.shareQR.bitmap).Size(208, 208)
 				})
 			}
 			if p.shareQR.url != "" {
-				ui.Text(f, p.shareQR.url).Muted().FontSize(theme.Metrics.FontSizeS).
+				ui.Text(p.shareQR.url).Muted().FontSize(theme.Metrics.FontSizeS).
 					Ellipsis().MaxWidth(300)
 			}
-			ui.Text(f, i18n.T("手机与电脑连接同一局域网后，即可扫码打开。")).Muted().
+			ui.Text(i18n.T("手机与电脑连接同一局域网后，即可扫码打开。")).Muted().
 				FontSize(theme.Metrics.FontSizeS).TextCenter()
 		})
 	})
 	dialog.Footer(func() {
 		if p.shareQR.url != "" {
-			if dialogActionButton(f, p.ids.shareQRCopy, i18n.T("复制链接")).Outline().Clicked() {
-				p.copyShareLink(f.Canvas(), p.shareQR.url)
+			if dialogActionButton(p.ids.shareQRCopy, i18n.T("复制链接")).Outline().Clicked() {
+				p.copyShareLink(ui.Canvas(), p.shareQR.url)
 			}
 		}
-		if dialogActionButton(f, p.ids.shareQRDismissButton, i18n.T("关闭")).Clicked() {
+		if dialogActionButton(p.ids.shareQRDismissButton, i18n.T("关闭")).Clicked() {
 			p.closeShareQR()
 		}
 	})

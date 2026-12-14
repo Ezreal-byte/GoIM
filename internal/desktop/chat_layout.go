@@ -53,11 +53,13 @@ type chatSurface struct {
 	historyPlaced     float32
 	composerPreferred float32
 
-	sidebarWidth float32
-	filesPane    ui.Rect
-	maximized    bool
-	fullscreen   bool
-	viewer       imageViewerState
+	sidebarWidth  float32
+	sidebarBounds ui.Rect
+	chatBounds    ui.Rect
+	filesPane     ui.Rect
+	maximized     bool
+	fullscreen    bool
+	viewer        imageViewerState
 }
 
 type windowGeometry interface {
@@ -125,18 +127,24 @@ func (u *UI) drawChatWorkspace(canvas *gfx.Canvas, workspace ui.Rect) {
 	surface.clampSidebar()
 	canvas.Fill(workspace, u.palette.sidebar)
 	var sidebar, chat ui.Box
-	surface.workspace.Draw(canvas, workspace, func(f ui.C) {
-		ui.Row(f).Fill().Children(func() {
-			sidebar = ui.Row(f).Width(surface.sidebar.Pos)
-			ui.Splitter(f, &surface.sidebar).
+	surface.workspace.Draw(canvas, workspace, func() {
+		ui.Row().Fill().Children(func() {
+			sidebar = ui.Row().Width(surface.sidebar.Pos)
+			ui.Splitter(&surface.sidebar).
 				Mins(chatSidebarMinWidth, chatWorkspaceMinWidth).
 				Label(i18n.T("调整联系人和聊天区域宽度"))
-			chat = ui.Row(f).Grow(1)
+			chat = ui.Row().Grow(1)
 		})
 	})
 
-	sidebarBounds := sidebar.Rect()
-	chatBounds := chat.Rect()
+	if sidebar.Valid() {
+		surface.sidebarBounds = sidebar.Rect()
+	}
+	if chat.Valid() {
+		surface.chatBounds = chat.Rect()
+	}
+	sidebarBounds := surface.sidebarBounds
+	chatBounds := surface.chatBounds
 	surface.sidebarWidth = sidebarBounds.Width
 	u.drawSidebar(canvas, sidebarBounds)
 	if sidebarBounds.Width > 1 {

@@ -170,11 +170,11 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 	defer app.SetFaultHandler(nil)
 	return app.RunApplication(func(application *app.Application) error {
 		r.application = application
-		r.post = application.Post
+		r.post = func(fn func()) { application.Delivery().Post(fn) }
 		if headlessApplication() {
-			// Viva's headless host executes Application.Post synchronously.
-			// Its driver serializes Invalidator.Post with simulated inputs.
-			r.post = func(fn func()) { shell.invalidator.Post(fn) }
+			// Viva's headless host executes Application.Delivery synchronously.
+			// Its driver serializes window Delivery with simulated inputs.
+			r.post = func(fn func()) { shell.postUI(fn) }
 		}
 		shell.openDragPreview = func(config app.DragPreviewConfig) (conversationDragPreview, error) {
 			return application.OpenDragPreview(config)

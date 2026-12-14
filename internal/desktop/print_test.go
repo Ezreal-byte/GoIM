@@ -10,7 +10,6 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	vivaheadless "github.com/vivaui/viva/headless"
-	"github.com/vivaui/viva/ui"
 
 	"goim/internal/domain"
 )
@@ -111,7 +110,7 @@ func TestPrintIndependentWindowSubmitsSelectedFile(t *testing.T) {
 	t.Cleanup(view.Close)
 
 	var commands []domain.Command
-	view.avatar = func(f ui.C, _, _, _ string, _ float32, _ bool) {}
+	view.avatar = func(_, _, _ string, _ float32, _ bool) {}
 	view.submit = func(command domain.Command) { commands = append(commands, command) }
 	view.close = func() {}
 	path := filepath.Join(t.TempDir(), "会议议程.pdf")

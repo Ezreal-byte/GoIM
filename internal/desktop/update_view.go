@@ -63,7 +63,7 @@ func (u *UI) observeUpdate() {
 	}
 }
 
-func (u *UI) drawUpdateTitlebar(f ui.C, wide bool) {
+func (u *UI) drawUpdateTitlebar(wide bool) {
 	if u.update.offer.Version == "" || u.state.Locked {
 		return
 	}
@@ -72,16 +72,16 @@ func (u *UI) drawUpdateTitlebar(f ui.C, wide bool) {
 	if wide {
 		size = 28
 	}
-	button := ui.Stack(f).Size(size, size).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
+	button := ui.Stack().Size(size, size).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
 		Background(panelTint(u.palette.success, 0.16, u.palette.rail)).
 		Hover(ui.Look{}.Background(panelTint(u.palette.success, 0.24, u.palette.rail))).
 		HitWith(u.updateIDs.chrome, label, gfx.HitOptions{
 			Role: gfx.RoleButton, Hint: label, Cursor: gfx.PointerCursorHand,
 		}).
 		Children(func() {
-			ui.Icon(f, u.iconDownload).Size(15, 15).Color(u.palette.success)
+			ui.Icon(u.iconDownload).Size(15, 15).Color(u.palette.success)
 		})
-	if f.Canvas().FocusVisible() == u.updateIDs.chrome {
+	if ui.Canvas().FocusVisible() == u.updateIDs.chrome {
 		button.Stroke(1.5, u.theme.Ring)
 	}
 	if button.Clicked() {
@@ -119,25 +119,25 @@ func (v updateView) status() string {
 	}
 }
 
-func (p *Panels) drawUpdateSettings(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
-	panelSection(f, i18n.T("软件更新"), "", func() {
-		p.settingsRow(f, theme, i18n.T("自动检查更新"), i18n.T("默认开启；启动及每 6 小时检查，失败后 30 分钟重试"), func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "auto-update-check")
+func (p *Panels) drawUpdateSettings(theme ui.Theme, state domain.State, submit func(domain.Command)) {
+	panelSection(i18n.T("软件更新"), "", func() {
+		p.settingsRow(theme, i18n.T("自动检查更新"), i18n.T("默认开启；启动及每 6 小时检查，失败后 30 分钟重试"), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("auto-update-check")
 				*enabled = !state.Settings.DisableAutoUpdateCheck
-				if ui.Switch(f, enabled, "").Hit(p.ids.aboutAutoUpdate, i18n.T("自动检查更新")).Changed() {
+				if ui.Switch(enabled, "").Hit(p.ids.aboutAutoUpdate, i18n.T("自动检查更新")).Changed() {
 					p.submitBool(submit, state, "disable_auto_update_check", !*enabled)
 				}
 			})
 		})
-		p.settingsRow(f, theme, i18n.T("检查更新"), p.update.status(), func() {
+		p.settingsRow(theme, i18n.T("检查更新"), p.update.status(), func() {
 			check := p.update.offer.Version == ""
 			label := i18n.T("检查更新")
 			if !check {
 				label = i18n.T("查看更新")
 			}
 			if p.openUpdates != nil &&
-				namedButton(f, p.ids.aboutCards.ID(p.tree.Name("check-updates")), label).Small().Outline().Clicked() {
+				namedButton(p.ids.aboutCards.ID(p.tree.Name("check-updates")), label).Small().Outline().Clicked() {
 				p.openUpdates(check)
 			}
 		})
@@ -147,60 +147,60 @@ func (p *Panels) drawUpdateSettings(f ui.C, theme ui.Theme, state domain.State, 
 func (u *UI) drawUpdateDialog(c *gfx.Canvas, viewport gfx.Rect) {
 	view, ids := u.update, u.updateIDs
 	installBlocked := u.updateBlocked()
-	u.dialogPage.Draw(c, viewport, func(f ui.C) {
-		dialog := ui.Dialog(f, ui.DialogSpec{Title: i18n.T("软件更新"), Layer: 77, Width: updateDialogWidth,
+	u.dialogPage.Draw(c, viewport, func() {
+		dialog := ui.Dialog(ui.DialogSpec{Title: i18n.T("软件更新"), Layer: 77, Width: updateDialogWidth,
 			Scope: ids.scope, DismissID: ids.dismiss, CloseID: ids.close,
 			InitialFocusID: ids.action, NoClose: view.phase == updateInstalling})
 		open := func(url string) { u.panels.openAboutURL(c, url) }
 		dialog.Body(func() {
-			ui.Column(f).FillWidth().Gap(10).Children(func() {
+			ui.Column().FillWidth().Gap(10).Children(func() {
 				if view.offer.Version != "" {
 					title := "GoIM " + view.offer.Version
 					if view.offer.Bytes > 0 {
 						title += " · " + formatBytes(view.offer.Bytes)
 					}
-					ui.Text(f, title).Weight(gfx.WeightSemibold)
+					ui.Text(title).Weight(gfx.WeightSemibold)
 				}
-				ui.Paragraph(f, view.status(), 3).Muted()
+				ui.Paragraph(view.status(), 3).Muted()
 				if view.offer.Version != "" && (view.notesLoading || view.notes != "" || view.notesProblem != "") {
-					ui.Text(f, i18n.T("更新说明")).Weight(gfx.WeightMedium)
+					ui.Text(i18n.T("更新说明")).Weight(gfx.WeightMedium)
 					switch {
 					case view.notes != "":
-						ui.Column(f).FillWidth().Height(190).Shrink(0).PadSides(12, 12, 10, 10).
+						ui.Column().FillWidth().Height(190).Shrink(0).PadSides(12, 12, 10, 10).
 							Background(u.theme.Muted).Border(1, u.theme.Border).
 							Radius(u.theme.Metrics.RadiusControl).Children(func() {
-							u.drawUpdateNotes(f, c, viewport)
+							u.drawUpdateNotes(c, viewport)
 						})
 					case view.notesProblem != "":
-						ui.Paragraph(f, i18n.T(view.notesProblem), 2).Muted()
+						ui.Paragraph(i18n.T(view.notesProblem), 2).Muted()
 					default:
-						ui.Text(f, i18n.T("正在加载发布说明…")).Muted()
+						ui.Text(i18n.T("正在加载发布说明…")).Muted()
 					}
 				}
 				if view.phase == updateDownloading || view.phase == updateReady {
-					ui.Progress(f, view.progress).FillWidth()
+					ui.Progress(view.progress).FillWidth()
 					if view.phase == updateDownloading {
-						ui.Text(f, fmt.Sprintf("%.0f%%", view.progress*100)).Muted()
+						ui.Text(fmt.Sprintf("%.0f%%", view.progress*100)).Muted()
 					}
 				}
 				if view.phase == updateReady && installBlocked {
-					ui.Paragraph(f, i18n.T("请等文件传输或截图结束，再安装更新。"), 2).Muted()
+					ui.Paragraph(i18n.T("请等文件传输或截图结束，再安装更新。"), 2).Muted()
 				}
 				if view.phase == updateCheckFailed {
-					if namedButton(f, ids.notes, i18n.T("打开发布页")).Small().Ghost().Clicked() {
+					if namedButton(ids.notes, i18n.T("打开发布页")).Small().Ghost().Clicked() {
 						open(selfupdate.Releases + "/latest")
 					}
 				} else if view.offer.FeedUnavailable {
-					if namedButton(f, ids.notes, i18n.T("重新检查")).Small().Ghost().Clicked() {
+					if namedButton(ids.notes, i18n.T("重新检查")).Small().Ghost().Clicked() {
 						u.updater.checkNow()
 					}
 				} else if view.offer.NotesURL != "" {
-					ui.Row(f).Gap(6).Children(func() {
-						if namedButton(f, ids.notes, i18n.T("发布说明")).Small().Ghost().Clicked() {
+					ui.Row().Gap(6).Children(func() {
+						if namedButton(ids.notes, i18n.T("发布说明")).Small().Ghost().Clicked() {
 							open(view.offer.NotesURL)
 						}
 						if view.offer.Automatic && (view.phase == updateOffered || view.phase == updateDownloadFailed) &&
-							namedButton(f, ids.download, i18n.T("官方下载")).Small().Ghost().Clicked() {
+							namedButton(ids.download, i18n.T("官方下载")).Small().Ghost().Clicked() {
 							open(view.offer.DownloadURL)
 						}
 					})
@@ -208,13 +208,13 @@ func (u *UI) drawUpdateDialog(c *gfx.Canvas, viewport gfx.Rect) {
 			})
 		})
 		dialog.Footer(func() {
-			if view.phase != updateInstalling && dialogActionButton(f, ids.cancel, i18n.T("关闭")).Outline().Clicked() {
+			if view.phase != updateInstalling && dialogActionButton(ids.cancel, i18n.T("关闭")).Outline().Clicked() {
 				u.updateOpen = false
 			}
 			switch view.phase {
 			case updateChecking, updateInstalling:
 			case updateDisabled:
-				if dialogActionButton(f, ids.action, i18n.T("打开发布页")).Clicked() {
+				if dialogActionButton(ids.action, i18n.T("打开发布页")).Clicked() {
 					open(selfupdate.Releases + "/latest")
 				}
 			case updateOffered, updateDownloadFailed:
@@ -223,7 +223,7 @@ func (u *UI) drawUpdateDialog(c *gfx.Canvas, viewport gfx.Rect) {
 					if view.offer.FeedUnavailable {
 						label = "打开发布页"
 					}
-					if dialogActionButton(f, ids.action, i18n.T(label)).Clicked() {
+					if dialogActionButton(ids.action, i18n.T(label)).Clicked() {
 						open(view.offer.DownloadURL)
 					}
 				} else {
@@ -231,16 +231,16 @@ func (u *UI) drawUpdateDialog(c *gfx.Canvas, viewport gfx.Rect) {
 					if view.problem != "" {
 						label = i18n.T("继续下载")
 					}
-					if dialogActionButton(f, ids.action, label).Clicked() {
+					if dialogActionButton(ids.action, label).Clicked() {
 						u.updater.download()
 					}
 				}
 			case updateDownloading:
-				if dialogActionButton(f, ids.action, i18n.T("暂停下载")).Clicked() {
+				if dialogActionButton(ids.action, i18n.T("暂停下载")).Clicked() {
 					u.updater.pauseDownload()
 				}
 			case updateReady:
-				if dialogActionButton(f, ids.action, i18n.T("安装并重启")).Disabled(installBlocked).Clicked() {
+				if dialogActionButton(ids.action, i18n.T("安装并重启")).Disabled(installBlocked).Clicked() {
 					c.AfterPaint(func() {
 						// Consult the backend again after the paint pass.
 						// Incoming work can have started since the last wake.
@@ -252,7 +252,7 @@ func (u *UI) drawUpdateDialog(c *gfx.Canvas, viewport gfx.Rect) {
 					})
 				}
 			default:
-				if dialogActionButton(f, ids.action, i18n.T("检查更新")).Clicked() {
+				if dialogActionButton(ids.action, i18n.T("检查更新")).Clicked() {
 					u.updater.checkNow()
 				}
 			}
@@ -263,7 +263,7 @@ func (u *UI) drawUpdateDialog(c *gfx.Canvas, viewport gfx.Rect) {
 	})
 }
 
-func (u *UI) drawUpdateNotes(f ui.C, canvas *gfx.Canvas, viewport gfx.Rect) {
+func (u *UI) drawUpdateNotes(canvas *gfx.Canvas, viewport gfx.Rect) {
 	width := updateNotesWidth(viewport.Width, u.theme)
 	if width <= 0 {
 		return
@@ -285,8 +285,8 @@ func (u *UI) drawUpdateNotes(f ui.C, canvas *gfx.Canvas, viewport gfx.Rect) {
 		}, &notes.document, width)
 	}
 	linkScope := u.updateIDs.notes.Scope()
-	ui.Scroll(f).Scrollbars().Fill().Children(func() {
-		ui.Slot(f).FillWidth().Height(max(notes.height, 1)).Draw(func(d *ui.DrawContext) {
+	ui.Scroll().Scrollbars().Fill().Children(func() {
+		ui.Slot().FillWidth().Height(max(notes.height, 1)).Draw(func(d *ui.DrawContext) {
 			notes.view.Paint(d.Canvas, components.MarkdownPaint{
 				Look: components.MarkdownLookFor(*d.Theme), X: d.Rect.X, Y: d.Rect.Y, Links: linkScope,
 			})

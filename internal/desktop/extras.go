@@ -134,52 +134,52 @@ func (u *UI) drawProfileDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 	})
 	layout := dialog.Begin(i18n.T("个人资料"), i18n.T("已填写的资料对已连接的 GoIM 和内网通联系人可见。"))
 	var chooseClicked, submitted bool
-	u.dialogPage.Draw(canvas, layout.Body, func(f ui.C) {
-		ui.Column(f).Fill().Gap(8).Children(func() {
-			ui.Row(f).Items(ui.Center).Gap(14).Children(func() {
+	u.dialogPage.Draw(canvas, layout.Body, func() {
+		ui.Column().Fill().Gap(8).Children(func() {
+			ui.Row().Items(ui.Center).Gap(14).Children(func() {
 				avatarName := strings.TrimSpace(u.profile.nickname.Text())
 				if avatarName == "" {
 					avatarName = u.state.Self.Name
 				}
-				avatar := ui.Row(f).Size(72, 72).Pad(4).Radius(36).Items(ui.Center).Justify(ui.Center).
+				avatar := ui.Row().Size(72, 72).Pad(4).Radius(36).Items(ui.Center).Justify(ui.Center).
 					Hover(ui.Look{}.Background(u.palette.hover)).
 					HitWith(u.ids.profileChooseImage, i18n.T("更换头像"), gfx.HitOptions{
 						Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, Hint: i18n.T("选择图片并调整裁切"),
 					})
 				avatar.Children(func() {
-					u.avatarStatus(f, avatarName, u.profile.avatar, 64, true)
+					u.avatarStatus(avatarName, u.profile.avatar, 64, true)
 				})
 				if avatar.Clicked() {
 					chooseClicked = true
 				}
-				ui.Column(f).Grow(1).Gap(6).Children(func() {
-					ui.Text(f, i18n.T("头像")).FontSize(textSize(f, 12)).Weight(gfx.WeightMedium)
-					ui.Row(f).Gap(6).Children(func() {
-						if u.profile.avatar != "" && namedButton(f, u.ids.profileRemoveImage, i18n.T("移除头像")).XSmall().Ghost().Clicked() {
+				ui.Column().Grow(1).Gap(6).Children(func() {
+					ui.Text(i18n.T("头像")).FontSize(textSize(12)).Weight(gfx.WeightMedium)
+					ui.Row().Gap(6).Children(func() {
+						if u.profile.avatar != "" && namedButton(u.ids.profileRemoveImage, i18n.T("移除头像")).XSmall().Ghost().Clicked() {
 							u.profile.avatar = ""
 							u.profile.avatarPreview = gfx.Bitmap{}
 							u.profile.avatarPreviewRound = gfx.Bitmap{}
 							u.profile.err = ""
 						}
 					})
-					ui.Text(f, i18n.T("点击头像更换；支持 PNG、JPEG 和 GIF。")).FontSize(textSize(f, 10.5)).Muted()
+					ui.Text(i18n.T("点击头像更换；支持 PNG、JPEG 和 GIF。")).FontSize(textSize(10.5)).Muted()
 				})
 			})
-			ui.Row(f).FillWidth().Gap(16).Children(func() {
-				profileFormColumn(f, i18n.T("昵称"), func() {
-					submitted = ui.TextField(f, &u.profile.nickname, i18n.T("昵称"), i18n.T("输入昵称"), ui.WithID(u.ids.profileField)).
+			ui.Row().FillWidth().Gap(16).Children(func() {
+				profileFormColumn(i18n.T("昵称"), func() {
+					submitted = ui.TextField(&u.profile.nickname, i18n.T("昵称"), i18n.T("输入昵称"), ui.WithID(u.ids.profileField)).
 						Height(38).FillWidth().Submitted()
 				})
-				profileFormColumn(f, i18n.T("个性签名"), func() {
-					submitted = ui.TextField(f, &u.profile.signature, i18n.T("个性签名"), i18n.T("写一句介绍，最多 80 字"), ui.WithID(u.ids.profileSignature)).
+				profileFormColumn(i18n.T("个性签名"), func() {
+					submitted = ui.TextField(&u.profile.signature, i18n.T("个性签名"), i18n.T("写一句介绍，最多 80 字"), ui.WithID(u.ids.profileSignature)).
 						Height(38).FillWidth().Submitted() || submitted
 				})
 			})
-			ui.Row(f).Items(ui.Center).Gap(8).Children(func() {
-				ui.Text(f, i18n.T("状态")).FontSize(textSize(f, 12)).Weight(gfx.WeightMedium)
-				ui.Text(f, i18n.T(profilePresenceName(u.profile.presence))).FontSize(textSize(f, 11)).Muted()
+			ui.Row().Items(ui.Center).Gap(8).Children(func() {
+				ui.Text(i18n.T("状态")).FontSize(textSize(12)).Weight(gfx.WeightMedium)
+				ui.Text(i18n.T(profilePresenceName(u.profile.presence))).FontSize(textSize(11)).Muted()
 			})
-			ui.Row(f).FillWidth().Gap(8).Children(func() {
+			ui.Row().FillWidth().Gap(8).Children(func() {
 				for index, presence := range profilePresences {
 					active := presence.value == u.profile.presence
 					tint := presence.color
@@ -187,35 +187,35 @@ func (u *UI) drawProfileDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 						tint = tint.Mix(ui.RGB(255, 255, 255), 0.32)
 					}
 					label := i18n.T(presence.label)
-					button := ui.Row(f).Size(42, 36).Radius(8).Items(ui.Center).Justify(ui.Center).
+					button := ui.Row().Size(42, 36).Radius(8).Items(ui.Center).Justify(ui.Center).
 						Hover(ui.Look{}.Background(u.palette.hover)).
 						HitWith(u.ids.profilePresence.At(index), label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active, Hint: label})
 					if active {
 						button.Background(u.palette.selected).Stroke(1, u.palette.selectedText)
 					}
-					if f.Canvas().FocusVisible() == u.ids.profilePresence.At(index) {
+					if ui.Canvas().FocusVisible() == u.ids.profilePresence.At(index) {
 						button.Stroke(1.5, u.theme.Ring)
 					}
-					button.Children(func() { ui.Icon(f, presence.icon).Size(19, 19).Color(tint) })
+					button.Children(func() { ui.Icon(presence.icon).Size(19, 19).Color(tint) })
 					if button.Clicked() {
 						u.profile.presence = presence.value
 					}
 				}
 			})
-			u.drawProfileDetails(f)
-			ui.Row(f).FillWidth().Gap(16).Children(func() {
-				ui.Text(f, i18n.T("版本")+"  "+defaultIfEmpty(u.state.Self.Version, "—")).FontSize(textSize(f, 11)).Muted().Grow(1).Ellipsis()
-				ui.Text(f, "IP  "+defaultIfEmpty(u.state.LocalIP, "—")).FontSize(textSize(f, 11)).Muted().Grow(1).Ellipsis()
+			u.drawProfileDetails()
+			ui.Row().FillWidth().Gap(16).Children(func() {
+				ui.Text(i18n.T("版本") + "  " + defaultIfEmpty(u.state.Self.Version, "—")).FontSize(textSize(11)).Muted().Grow(1).Ellipsis()
+				ui.Text("IP  " + defaultIfEmpty(u.state.LocalIP, "—")).FontSize(textSize(11)).Muted().Grow(1).Ellipsis()
 			})
 			if u.profile.err != "" {
-				ui.Text(f, u.profile.err).FontSize(textSize(f, 11)).Color(u.palette.danger).MaxLines(2)
+				ui.Text(u.profile.err).FontSize(textSize(11)).Color(u.palette.danger).MaxLines(2)
 			} else {
-				ui.Text(f, i18n.T("隐身时不广播上线，已连接的会话仍可收发。")).FontSize(textSize(f, 10.5)).Muted()
+				ui.Text(i18n.T("隐身时不广播上线，已连接的会话仍可收发。")).FontSize(textSize(10.5)).Muted()
 			}
 		})
 	})
 	paintDialogActions(canvas, u.theme, layout.Footer,
-		components.ButtonAction{ID: u.ids.profileCancel, Label: i18n.T("取消"), Variant: components.ButtonOutline},
+		components.ButtonAction{ID: u.ids.profileCancel, Label: i18n.T("取消"), Outline: true},
 		components.ButtonAction{ID: u.ids.profileSave, Label: i18n.T("保存")},
 	)
 	dialog.End()
@@ -316,7 +316,7 @@ func (u *UI) drawProfileAvatarEditor(canvas *gfx.Canvas, viewport ui.Rect) {
 	crop.state, crop.layout = layout.State, layout
 	paintDialogActions(canvas, u.theme, dialogLayout.Footer,
 		components.ButtonAction{ID: u.ids.profileCropConfirm, Label: i18n.T("保存"), Disabled: !layout.Ready},
-		components.ButtonAction{ID: u.ids.profileCropCancel, Label: i18n.T("取消"), Variant: components.ButtonOutline},
+		components.ButtonAction{ID: u.ids.profileCropCancel, Label: i18n.T("取消"), Outline: true},
 	)
 	dialog.End()
 	switch {
@@ -369,26 +369,26 @@ func profileDetailValues(details domain.ProfileDetails) [5]string {
 	return [5]string{details.Company, details.Department, details.Phone, details.Mobile, details.Email}
 }
 
-func profileFormColumn(f ui.C, label string, control func()) {
-	ui.Column(f).Grow(1).Basis(0).MinWidth(0).Gap(4).Children(func() {
-		ui.Text(f, label).FontSize(textSize(f, 12)).Weight(gfx.WeightMedium)
+func profileFormColumn(label string, control func()) {
+	ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(4).Children(func() {
+		ui.Text(label).FontSize(textSize(12)).Weight(gfx.WeightMedium)
 		control()
 	})
 }
 
-func (u *UI) drawProfileDetails(f ui.C) {
+func (u *UI) drawProfileDetails() {
 	field := func(i int) {
 		label := i18n.T(profileDetailLabels[i])
-		profileFormColumn(f, label, func() {
-			ui.TextField(f, &u.profile.details[i], label, i18n.T("选填"), ui.WithID(u.ids.profileDetails[i])).Height(34).FillWidth()
+		profileFormColumn(label, func() {
+			ui.TextField(&u.profile.details[i], label, i18n.T("选填"), ui.WithID(u.ids.profileDetails[i])).Height(34).FillWidth()
 		})
 	}
-	ui.Divider(f)
-	ui.Row(f).FillWidth().Gap(16).Children(func() {
-		profileFormColumn(f, i18n.T("性别"), func() {
-			ui.Row(f).Height(34).Gap(5).Items(ui.Center).Children(func() {
+	ui.Divider()
+	ui.Row().FillWidth().Gap(16).Children(func() {
+		profileFormColumn(i18n.T("性别"), func() {
+			ui.Row().Height(34).Gap(5).Items(ui.Center).Children(func() {
 				for i, label := range profileGenderLabels {
-					button := namedButton(f, u.ids.profileGender.At(i), i18n.T(label)).XSmall()
+					button := namedButton(u.ids.profileGender.At(i), i18n.T(label)).XSmall()
 					if i != u.profile.gender {
 						button.Outline()
 					}
@@ -400,8 +400,8 @@ func (u *UI) drawProfileDetails(f ui.C) {
 		})
 		field(0)
 	})
-	ui.Row(f).FillWidth().Gap(16).Children(func() { field(1); field(2) })
-	ui.Row(f).FillWidth().Gap(16).Children(func() { field(3); field(4) })
+	ui.Row().FillWidth().Gap(16).Children(func() { field(1); field(2) })
+	ui.Row().FillWidth().Gap(16).Children(func() { field(3); field(4) })
 }
 
 var profilePresences = [...]struct {
@@ -598,10 +598,10 @@ func (u *UI) drawMentionPicker(canvas *gfx.Canvas, viewport ui.Rect) {
 		SideOffset: 8, ContentSize: ui.Size{Width: 390}, BodyHeight: bodyHeight,
 	})
 	layout := popover.Begin(i18n.T("提及成员"), i18n.T("↑↓ 选择 · Enter 插入 · Esc 关闭"))
-	u.mentionPage.Draw(canvas, layout.Body, func(f ui.C) {
-		ui.Column(f).Fill().Gap(2).Children(func() {
+	u.mentionPage.Draw(canvas, layout.Body, func() {
+		ui.Column().Fill().Gap(2).Children(func() {
 			if len(u.mention.candidates) == 0 {
-				u.emptyListMessage(f, i18n.T("没有匹配的成员"), i18n.T("换一个群昵称或昵称试试。"))
+				u.emptyListMessage(i18n.T("没有匹配的成员"), i18n.T("换一个群昵称或昵称试试。"))
 				return
 			}
 			for index, candidate := range u.mention.candidates {
@@ -609,14 +609,14 @@ func (u *UI) drawMentionPicker(canvas *gfx.Canvas, viewport ui.Rect) {
 				if index == u.mention.selected {
 					background = u.palette.selected
 				}
-				row := ui.Row(f).FillWidth().Height(36).PadSides(7, 8, 7, 8).Radius(radiusControl).
+				row := ui.Row().FillWidth().Height(36).PadSides(7, 8, 7, 8).Radius(radiusControl).
 					Background(background).Hover(ui.Look{}.Background(u.palette.hover)).
 					HitWith(u.mentionCandidateIDs[candidate.peerID], i18n.T("提及 ")+candidate.name,
 						gfx.HitOptions{Role: gfx.RoleButton, Selected: index == u.mention.selected}).
 					Children(func() {
-						u.avatarStatus(f, candidate.name, candidate.avatar, 26, candidate.online)
-						ui.Text(f, candidate.name).FontSize(textSize(f, 12.5)).Weight(gfx.WeightMedium).Grow(1).Ellipsis()
-						ui.Text(f, "@"+candidate.name).FontSize(textSize(f, 10.5)).Muted().Ellipsis()
+						u.avatarStatus(candidate.name, candidate.avatar, 26, candidate.online)
+						ui.Text(candidate.name).FontSize(textSize(12.5)).Weight(gfx.WeightMedium).Grow(1).Ellipsis()
+						ui.Text("@" + candidate.name).FontSize(textSize(10.5)).Muted().Ellipsis()
 					})
 				if row.Clicked() {
 					u.mention.selected = index
@@ -631,20 +631,20 @@ func (u *UI) drawMentionPicker(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 }
 
-func (u *UI) avatarStatus(f ui.C, name, path string, size float32, online bool) {
-	u.avatarStatusOn(f, name, path, size, online, u.palette.chat)
+func (u *UI) avatarStatus(name, path string, size float32, online bool) {
+	u.avatarStatusOn(name, path, size, online, u.palette.chat)
 }
 
-func (u *UI) avatarStatusOn(f ui.C, name, path string, size float32, online bool, ring ui.Color) {
-	u.avatarWithPresence(f, name, path, size, online, true, ring)
+func (u *UI) avatarStatusOn(name, path string, size float32, online bool, ring ui.Color) {
+	u.avatarWithPresence(name, path, size, online, true, ring)
 }
 
-func (u *UI) avatarWithPresence(f ui.C, name, path string, size float32, online, presence bool, ring ui.Color) {
+func (u *UI) avatarWithPresence(name, path string, size float32, online, presence bool, ring ui.Color) {
 	status := domain.PresenceOffline
 	if online {
 		status = domain.PresenceOnline
 	}
-	u.avatarPresence(f, name, path, size, status, presence, ring)
+	u.avatarPresence(name, path, size, status, presence, ring)
 }
 
 func visiblePeerPresence(peer domain.Peer) domain.Presence {
@@ -657,8 +657,8 @@ func visiblePeerPresence(peer domain.Peer) domain.Presence {
 	return peer.Presence
 }
 
-func (u *UI) peerAvatarStatus(f ui.C, name, path string, size float32, peer domain.Peer, ring ui.Color) {
-	u.avatarPresence(f, name, path, size, visiblePeerPresence(peer), true, ring)
+func (u *UI) peerAvatarStatus(name, path string, size float32, peer domain.Peer, ring ui.Color) {
+	u.avatarPresence(name, path, size, visiblePeerPresence(peer), true, ring)
 }
 
 var presenceOffline = viewerLineIcon(
@@ -668,15 +668,15 @@ var presenceOffline = viewerLineIcon(
 	gfx.MoveTo(8, 12), gfx.LineTo(16, 12),
 )
 
-func (u *UI) avatarPresence(f ui.C, name, path string, size float32, status domain.Presence, presence bool, ring ui.Color) {
+func (u *UI) avatarPresence(name, path string, size float32, status domain.Presence, presence bool, ring ui.Color) {
 	if status == "" {
 		status = domain.PresenceOnline
 	}
 	if name == "" {
 		name = "?"
 	}
-	ui.Stack(f).Size(size, size).Shrink(0).Children(func() {
-		avatar := ui.Stack(f).Size(size, size).Radius(size / 2).Clip().
+	ui.Stack().Size(size, size).Shrink(0).Children(func() {
+		avatar := ui.Stack().Size(size, size).Radius(size / 2).Clip().
 			Background(u.palette.mutedAvatar)
 		avatar.Children(func() {
 			bitmap := u.avatarBitmap(path)
@@ -684,11 +684,11 @@ func (u *UI) avatarPresence(f ui.C, name, path string, size float32, status doma
 				bitmap = u.profile.avatarPreviewRound
 			}
 			if bitmapReady(bitmap) {
-				ui.Image(f, bitmap).Fill()
+				ui.Image(bitmap).Fill()
 				return
 			}
-			ui.Row(f).Fill().Items(ui.Center).Justify(ui.Center).Children(func() {
-				u.avatarInitial(f, name, size)
+			ui.Row().Fill().Items(ui.Center).Justify(ui.Center).Children(func() {
+				u.avatarInitial(name, size)
 			})
 		})
 		if !presence {
@@ -703,9 +703,9 @@ func (u *UI) avatarPresence(f ui.C, name, path string, size float32, status doma
 				break
 			}
 		}
-		ui.Stack(f).Size(dot, dot).Absolute().Right(0).Bottom(0).Radius(dot / 2).
+		ui.Stack().Size(dot, dot).Absolute().Right(0).Bottom(0).Radius(dot / 2).
 			Background(ring).Items(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Icon(f, icon).Size(dot-2, dot-2).Color(color)
+			ui.Icon(icon).Size(dot-2, dot-2).Color(color)
 		})
 	})
 }
@@ -749,7 +749,7 @@ func (u *UI) saveGroupNickname(group domain.Group) {
 	u.nicknameErr = ""
 }
 
-func (u *UI) drawGroupNicknameEditor(f ui.C, group domain.Group) {
+func (u *UI) drawGroupNicknameEditor(group domain.Group) {
 	if u.nicknameGroup != "" && u.nicknameGroup != group.ID {
 		u.nicknameOpen = false
 		u.nicknameErr = ""
@@ -760,32 +760,32 @@ func (u *UI) drawGroupNicknameEditor(f ui.C, group domain.Group) {
 		display = i18n.T("使用本名")
 	}
 	if !u.nicknameOpen {
-		ui.Row(f).Height(40).Items(ui.Center).Gap(10).Children(func() {
-			ui.Column(f).Grow(1).Gap(2).Children(func() {
-				ui.Text(f, i18n.T("我在群里的昵称")).FontSize(textSize(f, 13))
-				ui.Text(f, display).FontSize(textSize(f, 10.5)).Muted().Ellipsis()
+		ui.Row().Height(40).Items(ui.Center).Gap(10).Children(func() {
+			ui.Column().Grow(1).Gap(2).Children(func() {
+				ui.Text(i18n.T("我在群里的昵称")).FontSize(textSize(13))
+				ui.Text(display).FontSize(textSize(10.5)).Muted().Ellipsis()
 			})
-			edit := u.iconButton(f, u.ids.memberStartNickname, u.iconPencil, i18n.T("修改我的群昵称"), 28)
+			edit := u.iconButton(u.ids.memberStartNickname, u.iconPencil, i18n.T("修改我的群昵称"), 28)
 			if edit.Clicked() {
 				u.openGroupNicknameEdit(group)
 			}
 		})
 		return
 	}
-	ui.Column(f).FillWidth().Gap(5).Children(func() {
-		ui.Row(f).Height(36).Items(ui.Center).Gap(8).Children(func() {
-			field := ui.TextField(f, &u.nicknameField, i18n.T("我在群里的昵称"), i18n.T("留空使用本名"), ui.WithID(u.ids.memberNickname)).
+	ui.Column().FillWidth().Gap(5).Children(func() {
+		ui.Row().Height(36).Items(ui.Center).Gap(8).Children(func() {
+			field := ui.TextField(&u.nicknameField, i18n.T("我在群里的昵称"), i18n.T("留空使用本名"), ui.WithID(u.ids.memberNickname)).
 				Height(36).Grow(1)
-			if namedButton(f, u.ids.memberCancelNickname, i18n.T("取消")).XSmall().Outline().Clicked() {
+			if namedButton(u.ids.memberCancelNickname, i18n.T("取消")).XSmall().Outline().Clicked() {
 				u.nicknameOpen = false
 				u.nicknameErr = ""
 			}
-			if namedButton(f, u.ids.memberSaveNickname, i18n.T("保存")).XSmall().Clicked() || field.Submitted() {
+			if namedButton(u.ids.memberSaveNickname, i18n.T("保存")).XSmall().Clicked() || field.Submitted() {
 				u.saveGroupNickname(group)
 			}
 		})
 		if u.nicknameErr != "" {
-			ui.Text(f, u.nicknameErr).FontSize(textSize(f, 10.5)).Color(u.palette.danger)
+			ui.Text(u.nicknameErr).FontSize(textSize(10.5)).Color(u.palette.danger)
 		}
 	})
 }
@@ -821,8 +821,8 @@ func (u *UI) inviteAgain(group domain.Group, peer domain.Peer) {
 	u.submit(domain.Command{Kind: domain.InviteMembers, GroupID: group.ID, IDs: []string{peer.ID}})
 }
 
-func (u *UI) drawGroupInvitations(f ui.C, group domain.Group, owner bool) {
-	u.drawOutgoingOwnershipInvites(f, group, owner)
+func (u *UI) drawGroupInvitations(group domain.Group, owner bool) {
+	u.drawOutgoingOwnershipInvites(group, owner)
 
 	pending := 0
 	for _, peerID := range group.Pending {
@@ -843,16 +843,16 @@ func (u *UI) drawGroupInvitations(f ui.C, group domain.Group, owner bool) {
 		}
 	}
 	if pending > 0 {
-		ui.Row(f).Height(30).Items(ui.Center).Gap(8).Children(func() {
-			ui.Text(f, i18n.T("待确认邀请")).FontSize(textSize(f, 12)).Weight(gfx.WeightSemibold)
-			u.badgeText(f, intString(pending), false)
+		ui.Row().Height(30).Items(ui.Center).Gap(8).Children(func() {
+			ui.Text(i18n.T("待确认邀请")).FontSize(textSize(12)).Weight(gfx.WeightSemibold)
+			u.badgeText(intString(pending), false)
 		})
 		for _, peerID := range group.Pending {
 			if peerID == "" {
 				continue
 			}
 			invitation, _ := u.outgoingInvitation(group.ID, peerID, "pending", "failed")
-			u.drawOutgoingInviteRow(f, group, peerID, invitation, i18n.T("待确认"), owner, "withdraw")
+			u.drawOutgoingInviteRow(group, peerID, invitation, i18n.T("待确认"), owner, "withdraw")
 		}
 		for _, invitation := range u.outgoingInvites {
 			if invitation.GroupID != group.ID || invitation.ToID == "" ||
@@ -862,7 +862,7 @@ func (u *UI) drawGroupInvitations(f ui.C, group domain.Group, owner bool) {
 			if invitation.Status != "" && invitation.Status != "pending" {
 				continue
 			}
-			u.drawOutgoingInviteRow(f, group, invitation.ToID, invitation, i18n.T("待确认"), owner, "withdraw")
+			u.drawOutgoingInviteRow(group, invitation.ToID, invitation, i18n.T("待确认"), owner, "withdraw")
 		}
 	}
 
@@ -883,9 +883,9 @@ func (u *UI) drawGroupInvitations(f ui.C, group domain.Group, owner bool) {
 		}
 	}
 	if failed > 0 {
-		ui.Row(f).Height(30).Items(ui.Center).Gap(8).Children(func() {
-			ui.Text(f, i18n.T("发送失败的邀请")).FontSize(textSize(f, 12)).Weight(gfx.WeightSemibold)
-			u.badgeText(f, intString(failed), false)
+		ui.Row().Height(30).Items(ui.Center).Gap(8).Children(func() {
+			ui.Text(i18n.T("发送失败的邀请")).FontSize(textSize(12)).Weight(gfx.WeightSemibold)
+			u.badgeText(intString(failed), false)
 		})
 		for _, peerID := range group.Pending {
 			if peerID == "" {
@@ -895,14 +895,14 @@ func (u *UI) drawGroupInvitations(f ui.C, group domain.Group, owner bool) {
 			if !found || invitation.Status != "failed" {
 				continue
 			}
-			u.drawOutgoingInviteRow(f, group, peerID, invitation, i18n.T("发送失败"), owner, "retry")
+			u.drawOutgoingInviteRow(group, peerID, invitation, i18n.T("发送失败"), owner, "retry")
 		}
 		for _, invitation := range u.outgoingInvites {
 			if invitation.GroupID != group.ID || invitation.Status != "failed" ||
 				invitation.ToID == "" || containsString(group.Pending, invitation.ToID) {
 				continue
 			}
-			u.drawOutgoingInviteRow(f, group, invitation.ToID, invitation, i18n.T("发送失败"), owner, "retry")
+			u.drawOutgoingInviteRow(group, invitation.ToID, invitation, i18n.T("发送失败"), owner, "retry")
 		}
 	}
 
@@ -913,20 +913,20 @@ func (u *UI) drawGroupInvitations(f ui.C, group domain.Group, owner bool) {
 		}
 	}
 	if rejected > 0 {
-		ui.Row(f).Height(30).Items(ui.Center).Gap(8).Children(func() {
-			ui.Text(f, i18n.T("已拒绝邀请")).FontSize(textSize(f, 12)).Weight(gfx.WeightSemibold)
-			u.badgeText(f, intString(rejected), false)
+		ui.Row().Height(30).Items(ui.Center).Gap(8).Children(func() {
+			ui.Text(i18n.T("已拒绝邀请")).FontSize(textSize(12)).Weight(gfx.WeightSemibold)
+			u.badgeText(intString(rejected), false)
 		})
 		for _, invitation := range u.outgoingInvites {
 			if invitation.GroupID != group.ID || invitation.Status != "rejected" || invitation.ToID == "" {
 				continue
 			}
-			u.drawOutgoingInviteRow(f, group, invitation.ToID, invitation, i18n.T("已拒绝"), owner, "retry")
+			u.drawOutgoingInviteRow(group, invitation.ToID, invitation, i18n.T("已拒绝"), owner, "retry")
 		}
 	}
 }
 
-func (u *UI) drawOutgoingOwnershipInvites(f ui.C, group domain.Group, owner bool) {
+func (u *UI) drawOutgoingOwnershipInvites(group domain.Group, owner bool) {
 	if !owner {
 		return
 	}
@@ -939,9 +939,9 @@ func (u *UI) drawOutgoingOwnershipInvites(f ui.C, group domain.Group, owner bool
 	if count == 0 {
 		return
 	}
-	ui.Row(f).Height(30).Items(ui.Center).Gap(8).Children(func() {
-		ui.Text(f, i18n.T("群主转让")).FontSize(textSize(f, 12)).Weight(gfx.WeightSemibold)
-		u.badgeText(f, intString(count), false)
+	ui.Row().Height(30).Items(ui.Center).Gap(8).Children(func() {
+		ui.Text(i18n.T("群主转让")).FontSize(textSize(12)).Weight(gfx.WeightSemibold)
+		u.badgeText(intString(count), false)
 	})
 	for _, invitation := range u.ownershipInvites {
 		if invitation.GroupID != group.ID || invitation.ToID == "" {
@@ -961,31 +961,31 @@ func (u *UI) drawOutgoingOwnershipInvites(f ui.C, group domain.Group, owner bool
 		case "expired":
 			status = i18n.T("群主转让邀请已过期")
 		}
-		ui.Row(f).FillWidth().MinHeight(42).PadX(8).Items(ui.Center).Gap(9).Children(func() {
-			u.avatarStatus(f, peer.Name, peer.Avatar, 26, peerOnline(u, peer.ID))
-			ui.Column(f).Grow(1).Gap(2).Children(func() {
-				ui.Text(f, i18n.T("群主转让给 ")+peer.Name).FontSize(textSize(f, 12)).Weight(gfx.WeightMedium).Ellipsis()
-				ui.Text(f, status).FontSize(textSize(f, 10.5)).Muted().Ellipsis()
+		ui.Row().FillWidth().MinHeight(42).PadX(8).Items(ui.Center).Gap(9).Children(func() {
+			u.avatarStatus(peer.Name, peer.Avatar, 26, peerOnline(u, peer.ID))
+			ui.Column().Grow(1).Gap(2).Children(func() {
+				ui.Text(i18n.T("群主转让给 ") + peer.Name).FontSize(textSize(12)).Weight(gfx.WeightMedium).Ellipsis()
+				ui.Text(status).FontSize(textSize(10.5)).Muted().Ellipsis()
 			})
 		})
 	}
 }
 
-func (u *UI) drawOutgoingInviteRow(f ui.C, group domain.Group, peerID string,
+func (u *UI) drawOutgoingInviteRow(group domain.Group, peerID string,
 	invitation domain.Invitation, status string, owner bool, action string) {
 	peer := u.state.Peer(peerID)
 	key := groupInviteKey(group.ID, peerID)
-	ui.Row(f).Height(42).PadX(8).Items(ui.Center).Gap(9).Children(func() {
-		u.avatarStatus(f, peer.Name, peer.Avatar, 26, peerOnline(u, peer.ID))
-		ui.Column(f).Grow(1).Gap(2).Children(func() {
-			ui.Text(f, peer.Name).FontSize(textSize(f, 12)).Weight(gfx.WeightMedium).Ellipsis()
-			ui.Text(f, status).FontSize(textSize(f, 10.5)).Muted().Ellipsis()
+	ui.Row().Height(42).PadX(8).Items(ui.Center).Gap(9).Children(func() {
+		u.avatarStatus(peer.Name, peer.Avatar, 26, peerOnline(u, peer.ID))
+		ui.Column().Grow(1).Gap(2).Children(func() {
+			ui.Text(peer.Name).FontSize(textSize(12)).Weight(gfx.WeightMedium).Ellipsis()
+			ui.Text(status).FontSize(textSize(10.5)).Muted().Ellipsis()
 		})
 		if !owner {
 			return
 		}
 		if action == "withdraw" {
-			withdraw := namedButton(f, u.inviteWithdrawIDs[key], i18n.T("撤回")).XSmall().Outline()
+			withdraw := namedButton(u.inviteWithdrawIDs[key], i18n.T("撤回")).XSmall().Outline()
 			if withdraw.Clicked() {
 				u.inviteWithdraw(group, peer, invitation)
 			}
@@ -1001,7 +1001,7 @@ func (u *UI) drawOutgoingInviteRow(f ui.C, group domain.Group, peerID string,
 		if !peer.Online {
 			label += i18n.T("（离线）")
 		}
-		again := namedButton(f, u.inviteReinviteIDs[key], label).XSmall().Outline().
+		again := namedButton(u.inviteReinviteIDs[key], label).XSmall().Outline().
 			Disabled(!peer.Online)
 		if again.Clicked() && peer.Online {
 			u.inviteAgain(group, peer)

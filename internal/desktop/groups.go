@@ -45,17 +45,17 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 
 	var menuAnchor ui.Box
 	var avatarClicked bool
-	u.drawerPage.Draw(canvas, body, func(f ui.C) {
-		ui.Column(f).Fill().Gap(11).Children(func() {
-			ui.Row(f).FillWidth().Height(38).Items(ui.Center).Children(func() {
-				ui.Text(f, i18n.T("群聊信息")).FontSize(textSize(f, 16)).Weight(gfx.WeightSemibold).Grow(1)
-				if u.iconButton(f, u.ids.memberClose, u.iconX, i18n.T("关闭详情"), 32).Clicked() {
+	u.drawerPage.Draw(canvas, body, func() {
+		ui.Column().Fill().Gap(11).Children(func() {
+			ui.Row().FillWidth().Height(38).Items(ui.Center).Children(func() {
+				ui.Text(i18n.T("群聊信息")).FontSize(textSize(16)).Weight(gfx.WeightSemibold).Grow(1)
+				if u.iconButton(u.ids.memberClose, u.iconX, i18n.T("关闭详情"), 32).Clicked() {
 					u.requestCloseDrawer()
 				}
 			})
-			ui.Divider(f)
-			ui.Row(f).Items(ui.Center).Gap(12).Children(func() {
-				avatar := ui.Row(f).Size(46, 46).Radius(23).Items(ui.Center).Justify(ui.Center)
+			ui.Divider()
+			ui.Row().Items(ui.Center).Gap(12).Children(func() {
+				avatar := ui.Row().Size(46, 46).Radius(23).Items(ui.Center).Justify(ui.Center)
 				if owner {
 					avatar = avatar.Hover(ui.Look{}.Background(u.palette.hover)).
 						HitWith(u.ids.memberAvatar, i18n.T("更换群头像"), gfx.HitOptions{
@@ -64,13 +64,13 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 						})
 				}
 				avatar.Children(func() {
-					u.avatarStatus(f, group.Name, group.Avatar, 46, true)
+					u.avatarStatus(group.Name, group.Avatar, 46, true)
 				})
 				if owner && avatar.Clicked() {
 					avatarClicked = true
 				}
-				ui.Column(f).Grow(1).Gap(3).Children(func() {
-					ui.Text(f, group.Name).FontSize(textSize(f, 17)).Weight(gfx.WeightSemibold).Ellipsis()
+				ui.Column().Grow(1).Gap(3).Children(func() {
+					ui.Text(group.Name).FontSize(textSize(17)).Weight(gfx.WeightSemibold).Ellipsis()
 					note := i18n.T("群主可修改群名")
 					if !owner {
 						note = i18n.T("群成员可查看成员信息")
@@ -78,10 +78,10 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 					if native {
 						note = i18n.T("内网通群聊")
 					}
-					ui.Text(f, note).FontSize(textSize(f, 11)).Muted()
+					ui.Text(note).FontSize(textSize(11)).Muted()
 				})
 				if owner && !u.renameOpen {
-					edit := u.iconButton(f, u.ids.memberStartRename, u.iconPencil, i18n.T("修改群名"), 30)
+					edit := u.iconButton(u.ids.memberStartRename, u.iconPencil, i18n.T("修改群名"), 30)
 					if edit.Clicked() {
 						u.renameOpen = true
 						u.renameGroupID = group.ID
@@ -91,35 +91,36 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 				}
 			})
 			if owner && u.renameOpen {
-				ui.Row(f).Height(38).Items(ui.Center).Gap(8).Children(func() {
-					field := ui.TextField(f, &u.renameField, i18n.T("群名称"), i18n.T("群名称"), ui.WithID(u.ids.memberRename)).Height(36).Grow(1)
-					if namedButton(f, u.ids.memberCancelRename, i18n.T("取消")).XSmall().Outline().Clicked() {
+				ui.Row().Height(38).Items(ui.Center).Gap(8).Children(func() {
+					field := ui.TextField(&u.renameField, i18n.T("群名称"), i18n.T("群名称"), ui.WithID(u.ids.memberRename)).Height(36).Grow(1)
+					if namedButton(u.ids.memberCancelRename, i18n.T("取消")).XSmall().Outline().Clicked() {
 						u.resetGroupRename()
 					}
-					if namedButton(f, u.ids.memberSaveRename, i18n.T("保存")).XSmall().Clicked() ||
+					if namedButton(u.ids.memberSaveRename, i18n.T("保存")).XSmall().Clicked() ||
 						field.Submitted() {
 						u.saveGroupName(group)
 					}
 				})
 			}
-			ui.Row(f).Height(26).Items(ui.Center).Children(func() {
+			ui.Row().Height(26).Items(ui.Center).Children(func() {
 				total, _ := u.groupCounts(group)
-				ui.Text(f, i18n.T("成员 (")+intString(total)+")").FontSize(textSize(f, 14)).
+				ui.Text(i18n.T("成员 (") + intString(total) + ")").FontSize(textSize(14)).
 					Weight(gfx.WeightSemibold)
-				ui.Spacer(f)
+				ui.Spacer()
 				if owner {
 					label := i18n.T("邀请成员")
 					if native {
 						label = i18n.T("添加成员")
 					}
-					invite := namedButton(f, u.ids.memberInvite, label).XSmall().Outline()
+					invite := namedButton(u.ids.memberInvite, label).XSmall().Outline()
 					if invite.Clicked() {
 						u.openCompose("invite", group.ID)
 					}
 				}
 			})
-			ui.TextField(f, &u.memberSearch, i18n.T("搜索群成员"), i18n.T("搜索群成员"), ui.WithID(u.ids.memberSearch)).Height(36)
-			ui.Scroll(f.Part("members")).Grow(1).Gap(3).Children(func() {
+			ui.TextField(&u.memberSearch, i18n.T("搜索群成员"), i18n.T("搜索群成员"), ui.WithID(u.ids.memberSearch)).Height(36)
+			ui.Part("members")
+			ui.Scroll().Grow(1).Gap(3).Children(func() {
 				query := strings.TrimSpace(u.memberSearch.Text())
 				members := orderedMembers(u, group)
 				shown := 0
@@ -132,7 +133,7 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 						continue
 					}
 					shown++
-					row := ui.Row(f).FillWidth().Height(58).PadSides(7, 8, 7, 8).Radius(radiusControl).
+					row := ui.Row().FillWidth().Height(58).PadSides(7, 8, 7, 8).Radius(radiusControl).
 						Gap(10).Background(func() ui.Color {
 						if peer.ID == u.memberMenu {
 							return u.palette.selected
@@ -147,14 +148,14 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 						menuAnchor = row
 					}
 					row.Children(func() {
-						u.avatarStatus(f, name, peer.Avatar, 36, peerOnline(u, peer.ID))
-						ui.Column(f).Grow(1).Gap(3).Justify(ui.Center).Children(func() {
-							ui.Row(f).Items(ui.Center).Gap(6).Children(func() {
-								ui.Text(f, name).FontSize(textSize(f, 13.5)).Weight(gfx.WeightMedium).Ellipsis()
+						u.avatarStatus(name, peer.Avatar, 36, peerOnline(u, peer.ID))
+						ui.Column().Grow(1).Gap(3).Justify(ui.Center).Children(func() {
+							ui.Row().Items(ui.Center).Gap(6).Children(func() {
+								ui.Text(name).FontSize(textSize(13.5)).Weight(gfx.WeightMedium).Ellipsis()
 								if peer.ID == group.OwnerID {
-									ui.Row(f).PadSides(2, 7, 2, 7).Radius(8).
+									ui.Row().PadSides(2, 7, 2, 7).Radius(8).
 										Background(u.palette.mutedAvatar).Children(func() {
-										ui.Text(f, i18n.T("群主")).FontSize(textSize(f, 9.5)).Muted()
+										ui.Text(i18n.T("群主")).FontSize(textSize(9.5)).Muted()
 									})
 								}
 							})
@@ -162,10 +163,10 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 							if peerOnline(u, peer.ID) {
 								status = i18n.T("在线")
 							}
-							ui.Text(f, status).FontSize(textSize(f, 10.5)).Muted()
+							ui.Text(status).FontSize(textSize(10.5)).Muted()
 						})
 						if peer.ID != u.state.Self.ID {
-							ui.Icon(f, u.iconMore).Size(17, 17).Color(u.palette.secondaryText)
+							ui.Icon(u.iconMore).Size(17, 17).Color(u.palette.secondaryText)
 						}
 					})
 					if row.Clicked() {
@@ -174,27 +175,27 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 					}
 				}
 				if shown == 0 && query != "" {
-					u.emptyListMessage(f, i18n.T("没有匹配的成员"), i18n.T("换一个昵称试试。"))
+					u.emptyListMessage(i18n.T("没有匹配的成员"), i18n.T("换一个昵称试试。"))
 				}
-				u.drawGroupInvitations(f, group, owner)
+				u.drawGroupInvitations(group, owner)
 			})
-			ui.Divider(f)
+			ui.Divider()
 			if !native {
-				u.drawGroupNicknameEditor(f, group)
+				u.drawGroupNicknameEditor(group)
 			}
-			ui.Row(f).Height(36).Items(ui.Center).Children(func() {
-				ui.Text(f, i18n.T("消息免打扰")).FontSize(textSize(f, 13)).Grow(1)
-				muted := ui.State[bool](f, "muted")
+			ui.Row().Height(36).Items(ui.Center).Children(func() {
+				ui.Text(i18n.T("消息免打扰")).FontSize(textSize(13)).Grow(1)
+				muted := ui.State[bool]("muted")
 				*muted = conversation.Muted
-				if ui.Switch(f, muted, "").Hit(u.ids.memberMuteToggle, i18n.T("消息免打扰")).Changed() {
+				if ui.Switch(muted, "").Hit(u.ids.memberMuteToggle, i18n.T("消息免打扰")).Changed() {
 					u.submit(domain.Command{Kind: domain.ToggleMute, ConversationID: conversation.ID})
 				}
 			})
-			ui.Row(f).Height(36).Items(ui.Center).Children(func() {
-				ui.Text(f, i18n.T("置顶聊天")).FontSize(textSize(f, 13)).Grow(1)
-				pinned := ui.State[bool](f, "pinned")
+			ui.Row().Height(36).Items(ui.Center).Children(func() {
+				ui.Text(i18n.T("置顶聊天")).FontSize(textSize(13)).Grow(1)
+				pinned := ui.State[bool]("pinned")
 				*pinned = conversation.Pinned
-				if ui.Switch(f, pinned, "").Hit(u.ids.memberPinToggle, i18n.T("置顶聊天")).Changed() {
+				if ui.Switch(pinned, "").Hit(u.ids.memberPinToggle, i18n.T("置顶聊天")).Changed() {
 					u.submit(domain.Command{Kind: domain.TogglePin, ConversationID: conversation.ID})
 				}
 			})
@@ -209,9 +210,9 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 
 func (u *UI) membershipAction(owner bool) components.ButtonAction {
 	if owner {
-		return components.ButtonAction{ID: u.ids.memberDissolve, Label: i18n.T("解散群聊"), Variant: components.ButtonDestructiveOutline}
+		return components.ButtonAction{ID: u.ids.memberDissolve, Label: i18n.T("解散群聊"), Variant: components.ButtonDanger, Outline: true}
 	}
-	return components.ButtonAction{ID: u.ids.memberLeave, Label: i18n.T("退出群聊"), Variant: components.ButtonDestructiveOutline}
+	return components.ButtonAction{ID: u.ids.memberLeave, Label: i18n.T("退出群聊"), Variant: components.ButtonDanger, Outline: true}
 }
 
 func (u *UI) handleMemberActions(canvas *gfx.Canvas, viewport ui.Rect, group domain.Group, owner bool, anchor ui.Rect, avatarClicked bool) {
@@ -329,11 +330,11 @@ func (u *UI) drawGroupAvatarEditor(canvas *gfx.Canvas, viewport ui.Rect) {
 	if group.Avatar != "" || group.AvatarHash != "" || group.AvatarMD5 != "" {
 		actions = append(actions, components.ButtonAction{
 			ID: u.ids.groupAvatarRemove, Label: i18n.T("移除群头像"),
-			Variant: components.ButtonDestructiveOutline,
+			Variant: components.ButtonDanger, Outline: true,
 		})
 	}
 	actions = append(actions,
-		components.ButtonAction{ID: u.ids.groupAvatarCancel, Label: i18n.T("取消"), Variant: components.ButtonOutline},
+		components.ButtonAction{ID: u.ids.groupAvatarCancel, Label: i18n.T("取消"), Outline: true},
 		components.ButtonAction{ID: u.ids.groupAvatarConfirm, Label: i18n.T("保存"), Disabled: !layout.Ready},
 	)
 	paintDialogActions(canvas, u.theme, dialogLayout.Footer, actions...)
@@ -457,9 +458,10 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 		title = i18n.T("成员资料")
 	}
 	layout := dialog.Begin(title, "")
-	u.dialogPage.Draw(canvas, layout.Body, func(f ui.C) {
-		ui.Scroll(f.Part("member-profile")).Fill().Gap(8).Children(func() {
-			u.drawContactProfile(f, peer, group, 52)
+	u.dialogPage.Draw(canvas, layout.Body, func() {
+		ui.Part("member-profile")
+		ui.Scroll().Fill().Gap(8).Children(func() {
+			u.drawContactProfile(peer, group, 52)
 		})
 	})
 	self := peer.ID == u.state.Self.ID
@@ -783,34 +785,34 @@ func (u *UI) drawChatFilesPane(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 	canvas.Fill(viewport, u.palette.sidebar)
 	canvas.Fill(ui.Rect{X: viewport.X, Y: viewport.Y, Width: 1, Height: viewport.Height}, u.palette.border)
-	u.drawerPage.Draw(canvas, viewport, func(f ui.C) {
-		ui.Column(f).Fill().Children(func() {
-			ui.Row(f).FillWidth().Height(u.textExtent(60, 32)).PadX(20).Items(ui.Center).Gap(12).Children(func() {
-				ui.Text(f, title).FontSize(textSize(f, 16)).Weight(gfx.WeightSemibold).Grow(1)
-				if u.iconButton(f, u.ids.fileClose, u.iconX, i18n.T("关闭详情"), 36).Clicked() {
+	u.drawerPage.Draw(canvas, viewport, func() {
+		ui.Column().Fill().Children(func() {
+			ui.Row().FillWidth().Height(u.textExtent(60, 32)).PadX(20).Items(ui.Center).Gap(12).Children(func() {
+				ui.Text(title).FontSize(textSize(16)).Weight(gfx.WeightSemibold).Grow(1)
+				if u.iconButton(u.ids.fileClose, u.iconX, i18n.T("关闭详情"), 36).Clicked() {
 					u.closeDrawer()
 					u.activePrintID = ""
 				}
 			})
-			ui.Divider(f)
-			ui.Column(f).FillWidth().Height(max(viewport.Height-u.textExtent(60, 32)-1, 0)).Pad(20).Children(func() {
+			ui.Divider()
+			ui.Column().FillWidth().Height(max(viewport.Height-u.textExtent(60, 32)-1, 0)).Pad(20).Children(func() {
 				if u.activeVoiceRecord.ID != "" {
-					u.drawVoiceRecordDetail(f, u.activeVoiceRecord)
+					u.drawVoiceRecordDetail(u.activeVoiceRecord)
 				} else if u.activePrintID != "" {
-					u.drawPrintDetail(f, u.state.PrintJob(u.activePrintID))
+					u.drawPrintDetail(u.state.PrintJob(u.activePrintID))
 				} else if detail {
-					u.drawFileDetail(f, u.state.File(u.activeFileID))
+					u.drawFileDetail(u.state.File(u.activeFileID))
 				} else {
-					u.drawFileList(f)
+					u.drawFileList()
 				}
 			})
 		})
 	})
 }
 
-func (u *UI) drawFileList(f ui.C) {
-	ui.Column(f).Fill().Gap(10).Children(func() {
-		ui.Row(f).Height(32).Gap(7).Children(func() {
+func (u *UI) drawFileList() {
+	ui.Column().Fill().Gap(10).Children(func() {
+		ui.Row().Height(32).Gap(7).Children(func() {
 			labels := []struct {
 				id    gfx.ID
 				label string
@@ -826,7 +828,7 @@ func (u *UI) drawFileList(f ui.C) {
 				if active {
 					background = u.palette.selected
 				}
-				filter := ui.Row(f).Height(30).PadX(12).Radius(8).Items(ui.Center).
+				filter := ui.Row().Height(30).PadX(12).Radius(8).Items(ui.Center).
 					Background(background).Hover(ui.Look{}.Background(u.palette.hover)).
 					HitWith(item.id, i18n.T("筛选")+item.label,
 						gfx.HitOptions{Role: gfx.RoleButton, Selected: active}).
@@ -835,17 +837,18 @@ func (u *UI) drawFileList(f ui.C) {
 						if active {
 							foreground = u.palette.selectedText
 						}
-						ui.Text(f, item.label).FontSize(textSize(f, 11.5)).Weight(gfx.WeightMedium).Color(foreground)
+						ui.Text(item.label).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(foreground)
 					})
 				if filter.Clicked() {
 					u.fileFilter = item.value
 				}
 			}
-			ui.Spacer(f)
-			ui.Icon(f, u.iconSearch).Size(14, 14).Color(u.palette.secondaryText)
+			ui.Spacer()
+			ui.Icon(u.iconSearch).Size(14, 14).Color(u.palette.secondaryText)
 		})
-		ui.TextField(f, &u.fileSearch, i18n.T("搜索聊天文件"), i18n.T("按文件名搜索"), ui.WithID(u.ids.fileSearch)).Height(36)
-		ui.Scroll(f.Part("conversation-files")).Grow(1).Gap(4).Children(func() {
+		ui.TextField(&u.fileSearch, i18n.T("搜索聊天文件"), i18n.T("按文件名搜索"), ui.WithID(u.ids.fileSearch)).Height(36)
+		ui.Part("conversation-files")
+		ui.Scroll().Grow(1).Gap(4).Children(func() {
 			query := strings.TrimSpace(u.fileSearch.Text())
 			shown := 0
 			for _, file := range u.files {
@@ -853,136 +856,137 @@ func (u *UI) drawFileList(f ui.C) {
 					continue
 				}
 				shown++
-				row := ui.Row(f).FillWidth().MinHeight(64).Pad(10).Radius(radiusControl).Gap(10).
+				row := ui.Row().FillWidth().MinHeight(64).Pad(10).Radius(radiusControl).Gap(10).
 					Hover(ui.Look{}.Background(u.palette.hover)).
 					HitWith(u.fileRowIDs[file.ID], file.Name,
 						gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("文件详情")}).
 					Children(func() {
-						drawFileIcon(f, u.theme, fileTypeIcon(file), 36, 19)
-						ui.Column(f).Grow(1).Gap(3).Justify(ui.Center).Children(func() {
-							ui.Text(f, file.Name).FontSize(textSize(f, 13)).Weight(gfx.WeightMedium).Ellipsis()
+						drawFileIcon(u.theme, fileTypeIcon(file), 36, 19)
+						ui.Column().Grow(1).Gap(3).Justify(ui.Center).Children(func() {
+							ui.Text(file.Name).FontSize(textSize(13)).Weight(gfx.WeightMedium).Ellipsis()
 							sender := i18n.T("我")
 							if file.SenderID != "" && file.SenderID != u.state.Self.ID {
 								sender = u.state.Peer(file.SenderID).Name
 							}
-							ui.Text(f, sender+" · "+shortFileDate(file.CreatedAt)+" · "+formatBytes(file.Size)).
-								FontSize(textSize(f, 10.5)).Muted().Ellipsis()
-							ui.Text(f, fileAvailability(u, file)).FontSize(textSize(f, 10.5)).
+							ui.Text(sender + " · " + shortFileDate(file.CreatedAt) + " · " + formatBytes(file.Size)).
+								FontSize(textSize(10.5)).Muted().Ellipsis()
+							ui.Text(fileAvailability(u, file)).FontSize(textSize(10.5)).
 								Color(u.availabilityColor(file)).Ellipsis()
 						})
-						ui.Icon(f, u.iconChevronRight).Size(15, 15).Color(u.palette.secondaryText)
+						ui.Icon(u.iconChevronRight).Size(15, 15).Color(u.palette.secondaryText)
 					})
 				if row.Clicked() {
 					u.openFileDetail(file.ID, "list")
 				}
 			}
 			if len(u.files) == 0 {
-				u.emptyListMessage(f, i18n.T("还没有聊天文件"), i18n.T("发送或接收的文件会出现在这里。"))
+				u.emptyListMessage(i18n.T("还没有聊天文件"), i18n.T("发送或接收的文件会出现在这里。"))
 			} else if shown == 0 {
-				u.emptyListMessage(f, i18n.T("没有匹配的文件"), i18n.T("换一个文件名试试。"))
+				u.emptyListMessage(i18n.T("没有匹配的文件"), i18n.T("换一个文件名试试。"))
 			}
 		})
-		ui.Row(f).Height(34).Items(ui.Center).Gap(7).Children(func() {
-			refresh := u.iconButton(f, u.ids.fileRefresh, u.iconRefresh, i18n.T("刷新文件状态"), 28)
+		ui.Row().Height(34).Items(ui.Center).Gap(7).Children(func() {
+			refresh := u.iconButton(u.ids.fileRefresh, u.iconRefresh, i18n.T("刷新文件状态"), 28)
 			if refresh.Clicked() {
 				u.submit(domain.Command{Kind: domain.RefreshShares})
 			}
-			ui.Text(f, i18n.T("文件来源为发送方或本机已接收副本")).FontSize(textSize(f, 10)).Muted().Ellipsis()
+			ui.Text(i18n.T("文件来源为发送方或本机已接收副本")).FontSize(textSize(10)).Muted().Ellipsis()
 		})
 	})
 }
 
-func (u *UI) drawFileDetail(f ui.C, file domain.File) {
-	ui.Scroll(f.Part("inspector-content")).Fill().Scrollbars().Gap(16).Children(func() {
+func (u *UI) drawFileDetail(file domain.File) {
+	ui.Part("inspector-content")
+	ui.Scroll().Fill().Scrollbars().Gap(16).Children(func() {
 		if u.fileReturn == "list" {
-			if namedButton(f, u.ids.fileBack, i18n.T("返回文件列表")).Height(36).Ghost().Clicked() {
+			if namedButton(u.ids.fileBack, i18n.T("返回文件列表")).Height(36).Ghost().Clicked() {
 				u.activeFileID = ""
 				u.fileReturn = ""
 			}
 		}
-		ui.Row(f).Items(ui.Center).Gap(13).Children(func() {
-			drawFileIcon(f, u.theme, fileTypeIcon(file), 52, 25)
-			ui.Column(f).Grow(1).Gap(4).Children(func() {
-				ui.Wrap(f, file.Name).FontSize(textSize(f, 17)).Weight(gfx.WeightSemibold)
-				ui.Text(f, formatBytes(file.Size)+fileTypeSuffix(file)).FontSize(textSize(f, 12)).Muted()
+		ui.Row().Items(ui.Center).Gap(13).Children(func() {
+			drawFileIcon(u.theme, fileTypeIcon(file), 52, 25)
+			ui.Column().Grow(1).Gap(4).Children(func() {
+				ui.Wrap(file.Name).FontSize(textSize(17)).Weight(gfx.WeightSemibold)
+				ui.Text(formatBytes(file.Size) + fileTypeSuffix(file)).FontSize(textSize(12)).Muted()
 			})
 		})
 		if fileIsImage(file) {
 			if bitmap := u.fileBitmap(u.fileLocalPath[file.ID]); bitmap.Width > 0 && bitmap.Height > 0 {
-				ui.Stack(f).FillWidth().Height(190).Radius(radiusControl).Clip().
+				ui.Stack().FillWidth().Height(190).Radius(radiusControl).Clip().
 					Background(u.palette.mutedAvatar).Children(func() {
-					ui.Image(f, bitmap).Fill()
+					ui.Image(bitmap).Fill()
 				})
 			}
 		}
-		ui.Divider(f)
-		u.fileInfoRow(f, i18n.T("发送者"), senderName(u.state, file))
-		u.fileInfoRow(f, i18n.T("发送时间"), longDate(file.CreatedAt))
-		u.fileInfoRow(f, i18n.T("所在会话"), u.conversationTitle(u.state.Conversation(file.ConversationID)))
-		u.fileInfoRow(f, i18n.T("本机状态"), fileAvailability(u, file))
+		ui.Divider()
+		u.fileInfoRow(i18n.T("发送者"), senderName(u.state, file))
+		u.fileInfoRow(i18n.T("发送时间"), longDate(file.CreatedAt))
+		u.fileInfoRow(i18n.T("所在会话"), u.conversationTitle(u.state.Conversation(file.ConversationID)))
+		u.fileInfoRow(i18n.T("本机状态"), fileAvailability(u, file))
 		if path := u.fileLocalPath[file.ID]; path != "" {
-			u.fileInfoRow(f, i18n.T("本地路径"), path)
+			u.fileInfoRow(i18n.T("本地路径"), path)
 		}
-		ui.Divider(f)
-		ui.Text(f, i18n.T("传输状态")).FontSize(textSize(f, 13)).Weight(gfx.WeightSemibold)
-		ui.Column(f).FillWidth().Gap(10).Children(func() {
+		ui.Divider()
+		ui.Text(i18n.T("传输状态")).FontSize(textSize(13)).Weight(gfx.WeightSemibold)
+		ui.Column().FillWidth().Gap(10).Children(func() {
 			transfers := u.transfersFor[file.ID]
 			if len(transfers) == 0 {
-				ui.Row(f).PadSides(10, 8, 10, 8).Children(func() {
-					ui.Text(f, fileAvailability(u, file)).FontSize(textSize(f, 11.5)).Muted()
+				ui.Row().PadSides(10, 8, 10, 8).Children(func() {
+					ui.Text(fileAvailability(u, file)).FontSize(textSize(11.5)).Muted()
 				})
 			}
 			for _, entry := range transfers {
-				u.drawTransferRow(f, entry)
+				u.drawTransferRow(entry)
 			}
 		})
-		u.drawFileActions(f, file)
+		u.drawFileActions(file)
 	})
 }
 
-func (u *UI) drawTransferRow(f ui.C, transfer domain.Transfer) {
+func (u *UI) drawTransferRow(transfer domain.Transfer) {
 	peer := u.state.Peer(transfer.PeerID)
-	ui.Column(f).FillWidth().Pad(14).Radius(10).Background(u.palette.incoming).Gap(12).Children(func() {
-		ui.Row(f).FillWidth().Items(ui.Center).Gap(10).Children(func() {
-			u.avatarStatus(f, peer.Name, peer.Avatar, 32, peerOnline(u, peer.ID))
-			ui.Column(f).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				ui.Text(f, transferPeerLabel(u, transfer)).FontSize(textSize(f, 13)).Weight(gfx.WeightMedium).Ellipsis()
-				ui.Wrap(f, transferStatusText(transfer)).FontSize(textSize(f, 13)).Muted()
+	ui.Column().FillWidth().Pad(14).Radius(10).Background(u.palette.incoming).Gap(12).Children(func() {
+		ui.Row().FillWidth().Items(ui.Center).Gap(10).Children(func() {
+			u.avatarStatus(peer.Name, peer.Avatar, 32, peerOnline(u, peer.ID))
+			ui.Column().Grow(1).MinWidth(0).Gap(5).Children(func() {
+				ui.Text(transferPeerLabel(u, transfer)).FontSize(textSize(13)).Weight(gfx.WeightMedium).Ellipsis()
+				ui.Wrap(transferStatusText(transfer)).FontSize(textSize(13)).Muted()
 			})
 		})
 		if transfer.Status == "preparing" || transfer.Status == "transferring" || transfer.Status == "verifying" {
-			ui.Progress(f, transferFraction(transfer)).FillWidth().Height(5)
-			ui.Text(f, u.transferProgressLabel(transfer)).FontSize(textSize(f, 11)).Muted().Ellipsis()
+			ui.Progress(transferFraction(transfer)).FillWidth().Height(5)
+			ui.Text(u.transferProgressLabel(transfer)).FontSize(textSize(11)).Muted().Ellipsis()
 		}
-		ui.Flow(f).FillWidth().Gap(8).Items(ui.Center).Children(func() { u.drawTransferRowActions(f, transfer) })
+		ui.Flow().FillWidth().Gap(8).Items(ui.Center).Children(func() { u.drawTransferRowActions(transfer) })
 	})
 }
 
-func (u *UI) drawTransferRowActions(f ui.C, transfer domain.Transfer) {
+func (u *UI) drawTransferRowActions(transfer domain.Transfer) {
 	if transfer.Revoked {
 		return
 	}
 	switch {
 	case transfer.CanRedownload(u.state.File(transfer.FileID)):
-		if namedButton(f, u.fileRetryIDs[transfer.ID], i18n.T("重新下载")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().Clicked() {
+		if namedButton(u.fileRetryIDs[transfer.ID], i18n.T("重新下载")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
 			u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: transfer.ID})
 		}
 	case transfer.Direction == "receive" && (transfer.Status == "offered" || transfer.Status == "waiting"):
-		if namedButton(f, u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Height(u.textExtent(40, 18)).FontSize(textSize(f, 14)).Clicked() {
+		if namedButton(u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Height(u.textExtent(40, 18)).FontSize(textSize(14)).Clicked() {
 			u.submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: transfer.ID})
 		}
-		if namedButton(f, u.fileSaveIDs[transfer.ID], i18n.T("另存为")).Height(u.textExtent(40, 18)).FontSize(textSize(f, 14)).Outline().Clicked() {
-			u.chooseTransferDestination(f.Canvas(), transfer)
+		if namedButton(u.fileSaveIDs[transfer.ID], i18n.T("另存为")).Height(u.textExtent(40, 18)).FontSize(textSize(14)).Outline().Clicked() {
+			u.chooseTransferDestination(ui.Canvas(), transfer)
 		}
-		if namedButton(f, u.fileRejectIDs[transfer.ID], i18n.T("拒绝")).Height(u.textExtent(40, 18)).FontSize(textSize(f, 14)).Ghost().Clicked() {
+		if namedButton(u.fileRejectIDs[transfer.ID], i18n.T("拒绝")).Height(u.textExtent(40, 18)).FontSize(textSize(14)).Ghost().Clicked() {
 			u.submit(domain.Command{Kind: domain.RejectTransfer, TransferID: transfer.ID})
 		}
 	case transfer.Direction == "receive" && transferNeedsAttention(transfer):
-		if namedButton(f, u.fileCancelIDs[transfer.ID], i18n.T("取消接收")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().Clicked() {
+		if namedButton(u.fileCancelIDs[transfer.ID], i18n.T("取消接收")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
 			u.submit(domain.Command{Kind: domain.CancelTransfer, TransferID: transfer.ID})
 		}
 	case transfer.Direction != "receive" && transferNeedsAttention(transfer):
-		if namedButton(f, u.fileCancelIDs[transfer.ID], i18n.T("取消发送")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().Clicked() {
+		if namedButton(u.fileCancelIDs[transfer.ID], i18n.T("取消发送")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
 			u.submit(domain.Command{Kind: domain.CancelTransfer, TransferID: transfer.ID})
 		}
 	case transfer.Status == "failed" || transfer.Status == "cancelled" || transfer.Status == "rejected":
@@ -990,39 +994,41 @@ func (u *UI) drawTransferRowActions(f ui.C, transfer domain.Transfer) {
 		if transfer.Direction == "receive" {
 			label = i18n.T("重试接收")
 		}
-		if namedButton(f, u.fileRetryIDs[transfer.ID], label).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Clicked() {
+		if namedButton(u.fileRetryIDs[transfer.ID], label).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Clicked() {
 			u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: transfer.ID})
 		}
-		if transfer.CanRelocateFailedReceive() && namedButton(f, u.fileSaveIDs[transfer.ID], i18n.T("另存为")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().Clicked() {
-			u.chooseTransferDestination(f.Canvas(), transfer)
+		if transfer.CanRelocateFailedReceive() && namedButton(u.fileSaveIDs[transfer.ID], i18n.T("另存为")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
+			u.chooseTransferDestination(ui.Canvas(), transfer)
 		}
 	}
 }
 
-func (u *UI) drawFileActions(f ui.C, file domain.File) {
+func (u *UI) drawFileActions(file domain.File) {
 	localPath := u.fileLocalPath[file.ID]
 	localAvailable := u.fileAvailable[file.ID]
-	ui.Flow(f).MinHeight(u.textExtent(36, 16)).Gap(8).Items(ui.Center).Children(func() {
+	ui.Flow().MinHeight(u.textExtent(36, 16)).Gap(8).Items(ui.Center).Children(func() {
 		if localPath != "" && localAvailable {
-			if namedButton(f, u.ids.fileOpen, i18n.T("打开文件")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).
+			if namedButton(u.ids.fileOpen, i18n.T("打开文件")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).
 				Disabled(u.panels.localActionPending(localPath, false)).Clicked() {
-				f.Canvas().AfterPaint(func() { u.openChatFile(localPath, false) })
+				ui.
+					Canvas().AfterPaint(func() { u.openChatFile(localPath, false) })
 			}
-			if namedButton(f, u.ids.fileReveal, i18n.T("打开文件夹")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().
+			if namedButton(u.ids.fileReveal, i18n.T("打开文件夹")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().
 				Disabled(u.panels.localActionPending(localPath, true)).Clicked() {
-				f.Canvas().AfterPaint(func() { u.openChatFile(localPath, true) })
+				ui.
+					Canvas().AfterPaint(func() { u.openChatFile(localPath, true) })
 			}
 		}
 		if cancellable := u.fileCancelCount(file.ID); cancellable > 1 {
 			label := i18n.T("取消全部（") + intString(cancellable) + "）…"
-			if namedButton(f, u.ids.fileBatchCancel, label).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().Clicked() {
+			if namedButton(u.ids.fileBatchCancel, label).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
 				u.requestBatchCancel(file)
 			}
 		}
 		if file.SenderID == u.state.Self.ID && !file.Shared && !file.Folder && !file.InlineImage {
 			for _, t := range u.transfersFor[file.ID] {
 				if t.Direction == "send" && t.LegacyTransport == "" && !t.Revoked && t.PrintJobID == "" {
-					if namedButton(f, u.ids.fileStop, i18n.T("停止提供下载")).Height(u.textExtent(36, 16)).FontSize(textSize(f, 13)).Outline().Clicked() {
+					if namedButton(u.ids.fileStop, i18n.T("停止提供下载")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
 						u.submit(domain.Command{Kind: domain.StopFileDownload, FileID: file.ID})
 					}
 					break
@@ -1105,10 +1111,10 @@ func (u *UI) chooseTransferDestination(canvas *gfx.Canvas, transfer domain.Trans
 	})
 }
 
-func (u *UI) fileInfoRow(f ui.C, label, value string) {
-	ui.Row(f).MinHeight(30).Items(ui.Center).Gap(12).Children(func() {
-		ui.Text(f, label).Width(u.textExtent(86, 60)).Shrink(0).FontSize(textSize(f, 13)).Muted()
-		ui.Wrap(f, value).FontSize(textSize(f, 13)).Grow(1).Basis(0).MinWidth(0)
+func (u *UI) fileInfoRow(label, value string) {
+	ui.Row().MinHeight(30).Items(ui.Center).Gap(12).Children(func() {
+		ui.Text(label).Width(u.textExtent(86, 60)).Shrink(0).FontSize(textSize(13)).Muted()
+		ui.Wrap(value).FontSize(textSize(13)).Grow(1).Basis(0).MinWidth(0)
 	})
 }
 
@@ -1313,23 +1319,23 @@ func (u *UI) drawChatMenu(canvas *gfx.Canvas) {
 }
 
 func (u *UI) drawConnectDialog(canvas *gfx.Canvas, viewport ui.Rect) {
-	u.dialogPage.Draw(canvas, viewport, func(f ui.C) {
-		dialog := ui.Dialog(f, ui.DialogSpec{
+	u.dialogPage.Draw(canvas, viewport, func() {
+		dialog := ui.Dialog(ui.DialogSpec{
 			Title: i18n.T("手动连接"), Description: i18n.T("输入对方设备地址。连接成功后，对端联系人会出现在列表中。"),
 			Width: 500, Layer: 70, Scope: u.ids.connectScope, DismissID: u.ids.connectDismiss,
 			CloseID: u.ids.connectClose, InitialFocusID: u.ids.connectField,
 		})
 		var submitted, canceled bool
 		dialog.Body(func() {
-			submitted = connectionFields(f, u.state, panelConnectionFields{
+			submitted = connectionFields(u.state, panelConnectionFields{
 				route: &u.connectRoute, address: &u.connectField, addressID: u.ids.connectField,
 			})
-			connectionFeedbackText(f, u.theme, u.state)
+			connectionFeedbackText(u.theme, u.state)
 		})
 		dialog.Footer(func() {
-			canceled = dialogActionButton(f, u.ids.connectCancel, i18n.T("取消")).Outline().Clicked()
+			canceled = dialogActionButton(u.ids.connectCancel, i18n.T("取消")).Outline().Clicked()
 			enabled := connectionAvailable(u.state, u.connectRoute) && strings.TrimSpace(u.connectField.Text()) != "" && !u.connectPending && !u.state.ConnectionFeedback.Pending
-			submitted = dialogActionButton(f, u.ids.connectSubmit, i18n.T("连接")).Disabled(!enabled).Clicked() || submitted
+			submitted = dialogActionButton(u.ids.connectSubmit, i18n.T("连接")).Disabled(!enabled).Clicked() || submitted
 		})
 		if dialog.Dismissed() || canceled {
 			u.connectOpen = false
@@ -1370,8 +1376,8 @@ func (u *UI) drawComposeDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 		ButtonSize: dialogActionButtonSize,
 	})
 	layout := dialog.Begin(title, description)
-	u.dialogPage.Draw(canvas, layout.Body, func(f ui.C) {
-		u.drawComposeBody(f, create, group)
+	u.dialogPage.Draw(canvas, layout.Body, func() {
+		u.drawComposeBody(create, group)
 	})
 	selected := u.selectedPeersForCompose()
 	native := len(selected) > 0 && u.state.Peer(selected[0]).Transport == domain.TransportNeiwangtong
@@ -1396,7 +1402,7 @@ func (u *UI) drawComposeDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 	paintDialogActions(canvas, u.theme, layout.Footer,
 		components.ButtonAction{
-			ID: u.ids.composeCancel, Label: i18n.T("取消"), Variant: components.ButtonOutline,
+			ID: u.ids.composeCancel, Label: i18n.T("取消"), Outline: true,
 			Disabled: u.compose.pending,
 		},
 		components.ButtonAction{
@@ -1415,51 +1421,53 @@ func (u *UI) drawComposeDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 }
 
-func (u *UI) drawComposeBody(f ui.C, create bool, group domain.Group) {
-	ui.Column(f).Fill().Gap(10).Children(func() {
+func (u *UI) drawComposeBody(create bool, group domain.Group) {
+	ui.Column().Fill().Gap(10).Children(func() {
 		if create {
-			ui.Row(f).Height(36).Items(ui.Center).Gap(12).Children(func() {
-				ui.Text(f, i18n.T("群名称（可选）")).Width(96).FontSize(textSize(f, 12)).Weight(gfx.WeightMedium)
-				ui.TextField(f, &u.compose.name, i18n.T("群名称"), i18n.T("留空将按成员昵称生成"), ui.WithID(u.ids.composeName)).
+			ui.Row().Height(36).Items(ui.Center).Gap(12).Children(func() {
+				ui.Text(i18n.T("群名称（可选）")).Width(96).FontSize(textSize(12)).Weight(gfx.WeightMedium)
+				ui.TextField(&u.compose.name, i18n.T("群名称"), i18n.T("留空将按成员昵称生成"), ui.WithID(u.ids.composeName)).
 					Height(36).Grow(1)
 			})
 		}
-		ui.TextField(f, &u.compose.search, i18n.T("搜索联系人"), i18n.T("搜索昵称或分组"), ui.WithID(u.ids.composeSearch)).
+		ui.TextField(&u.compose.search, i18n.T("搜索联系人"), i18n.T("搜索昵称或分组"), ui.WithID(u.ids.composeSearch)).
 			Height(36)
-		ui.Divider(f)
-		ui.Row(f).Grow(1).Gap(18).Children(func() {
-			ui.Column(f).Grow(1).Gap(6).Children(func() {
-				ui.Text(f, i18n.T("可邀请联系人")).FontSize(textSize(f, 12)).Weight(gfx.WeightSemibold)
-				ui.Scroll(f.Part("candidate-members")).Grow(1).Gap(2).Children(func() {
-					u.drawComposeCandidates(f, create, group)
+		ui.Divider()
+		ui.Row().Grow(1).Gap(18).Children(func() {
+			ui.Column().Grow(1).Gap(6).Children(func() {
+				ui.Text(i18n.T("可邀请联系人")).FontSize(textSize(12)).Weight(gfx.WeightSemibold)
+				ui.Part("candidate-members")
+				ui.Scroll().Grow(1).Gap(2).Children(func() {
+					u.drawComposeCandidates(create, group)
 				})
 			})
-			ui.Row(f).Width(1).Background(u.palette.border)
-			ui.Column(f).Width(236).Gap(7).Children(func() {
+			ui.Row().Width(1).Background(u.palette.border)
+			ui.Column().Width(236).Gap(7).Children(func() {
 				selected := u.selectedPeersForCompose()
-				ui.Row(f).Height(24).Items(ui.Center).Children(func() {
-					ui.Text(f, i18n.T("已选择 ")+intString(len(selected))+i18n.T(" 人")).FontSize(textSize(f, 12)).
+				ui.Row().Height(24).Items(ui.Center).Children(func() {
+					ui.Text(i18n.T("已选择 ") + intString(len(selected)) + i18n.T(" 人")).FontSize(textSize(12)).
 						Weight(gfx.WeightSemibold)
-					ui.Spacer(f)
+					ui.Spacer()
 				})
-				ui.Scroll(f.Part("selected-members")).Grow(1).Gap(4).Children(func() {
+				ui.Part("selected-members")
+				ui.Scroll().Grow(1).Gap(4).Children(func() {
 					if len(selected) == 0 {
-						ui.Column(f).PadSides(10, 12, 8, 12).Gap(5).Children(func() {
-							ui.Text(f, i18n.T("尚未选择联系人")).FontSize(textSize(f, 12)).Weight(gfx.WeightMedium)
-							ui.Text(f, i18n.T("勾选左侧在线联系人。")).FontSize(textSize(f, 10.5)).Muted()
+						ui.Column().PadSides(10, 12, 8, 12).Gap(5).Children(func() {
+							ui.Text(i18n.T("尚未选择联系人")).FontSize(textSize(12)).Weight(gfx.WeightMedium)
+							ui.Text(i18n.T("勾选左侧在线联系人。")).FontSize(textSize(10.5)).Muted()
 						})
 					}
 					for _, id := range selected {
 						peer := u.state.Peer(id)
-						ui.Row(f).Height(38).Items(ui.Center).Gap(8).Children(func() {
-							u.avatarStatus(f, peer.Name, peer.Avatar, 26, true)
-							ui.Text(f, peer.Name).FontSize(textSize(f, 12)).Grow(1).Ellipsis()
-							remove := ui.Row(f).Size(24, 24).Radius(radiusControl).Items(ui.Center).
+						ui.Row().Height(38).Items(ui.Center).Gap(8).Children(func() {
+							u.avatarStatus(peer.Name, peer.Avatar, 26, true)
+							ui.Text(peer.Name).FontSize(textSize(12)).Grow(1).Ellipsis()
+							remove := ui.Row().Size(24, 24).Radius(radiusControl).Items(ui.Center).
 								Justify(ui.Center).Hover(ui.Look{}.Background(u.palette.hover)).
 								HitWith(u.groupRemoveIDs[peer.ID], i18n.T("移除 ")+peer.Name,
 									gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("移除")}).
 								Children(func() {
-									ui.Icon(f, u.iconX).Size(14, 14).Color(u.palette.secondaryText)
+									ui.Icon(u.iconX).Size(14, 14).Color(u.palette.secondaryText)
 								})
 							if remove.Clicked() {
 								delete(u.compose.selected, peer.ID)
@@ -1467,31 +1475,31 @@ func (u *UI) drawComposeBody(f ui.C, create bool, group domain.Group) {
 						})
 					}
 				})
-				ui.Text(f, i18n.T("你将自动加入群聊。")).FontSize(textSize(f, 10.5)).Muted()
+				ui.Text(i18n.T("你将自动加入群聊。")).FontSize(textSize(10.5)).Muted()
 				if u.compose.pending {
-					ui.Row(f).Height(26).Items(ui.Center).Gap(8).Children(func() {
-						ui.Spinner(f)
-						ui.Text(f, i18n.T("正在提交…")).FontSize(textSize(f, 11)).Muted()
+					ui.Row().Height(26).Items(ui.Center).Gap(8).Children(func() {
+						ui.Spinner()
+						ui.Text(i18n.T("正在提交…")).FontSize(textSize(11)).Muted()
 					})
 				}
 				if u.compose.err != "" {
-					ui.Text(f, u.compose.err).FontSize(textSize(f, 10.5)).Color(u.palette.danger).MaxLines(3)
+					ui.Text(u.compose.err).FontSize(textSize(10.5)).Color(u.palette.danger).MaxLines(3)
 				}
 			})
 		})
-		ui.Row(f).Height(20).Items(ui.Center).Children(func() {
+		ui.Row().Height(20).Items(ui.Center).Children(func() {
 			note := i18n.T("邀请尚待确认时仍可进入群聊。")
 			if create {
 				note = i18n.T("内网通群至少选 1 人，GoIM 群至少选 2 人。")
 			} else if group.Transport == domain.TransportNeiwangtong {
 				note = i18n.T("新成员会在内网通看到这个群聊。")
 			}
-			ui.Text(f, note).FontSize(textSize(f, 10.5)).Muted().Ellipsis()
+			ui.Text(note).FontSize(textSize(10.5)).Muted().Ellipsis()
 		})
 	})
 }
 
-func (u *UI) drawComposeCandidates(f ui.C, create bool, group domain.Group) {
+func (u *UI) drawComposeCandidates(create bool, group domain.Group) {
 	query := strings.TrimSpace(u.compose.search.Text())
 	transport, fixedTransport := group.Transport, !create
 	if create {
@@ -1524,7 +1532,7 @@ func (u *UI) drawComposeCandidates(f ui.C, create bool, group domain.Group) {
 		shown += len(peers)
 		collapsed := u.collapsed[contactGroup.Name] && query == ""
 		headerID := u.composeGroupHeadIDs[contactGroup.Name]
-		header := ui.Row(f).Height(28).Items(ui.Center).Gap(6).Radius(radiusControl).
+		header := ui.Row().Height(28).Items(ui.Center).Gap(6).Radius(radiusControl).
 			Hover(ui.Look{}.Background(u.palette.hover)).
 			HitWith(headerID, contactGroup.Name,
 				gfx.HitOptions{Role: gfx.RoleButton, Expanded: !collapsed}).
@@ -1533,10 +1541,10 @@ func (u *UI) drawComposeCandidates(f ui.C, create bool, group domain.Group) {
 				if collapsed {
 					icon = u.iconChevronRight
 				}
-				ui.Icon(f, icon).Size(14, 14).Color(u.palette.secondaryText)
-				ui.Text(f, contactGroup.Name).FontSize(textSize(f, 12)).Weight(gfx.WeightSemibold).Ellipsis()
-				ui.Spacer(f)
-				ui.Text(f, intString(len(peers))).FontSize(textSize(f, 10.5)).Muted()
+				ui.Icon(icon).Size(14, 14).Color(u.palette.secondaryText)
+				ui.Text(contactGroup.Name).FontSize(textSize(12)).Weight(gfx.WeightSemibold).Ellipsis()
+				ui.Spacer()
+				ui.Text(intString(len(peers))).FontSize(textSize(10.5)).Muted()
 			})
 		if header.Clicked() {
 			u.collapsed[contactGroup.Name] = !collapsed
@@ -1549,7 +1557,8 @@ func (u *UI) drawComposeCandidates(f ui.C, create bool, group domain.Group) {
 			supported := peer.SupportsGroups()
 			matches := !fixedTransport || peer.Transport == transport
 			available := peer.Online && (selected || supported && matches)
-			row := ui.Row(f.Key(peer.ID)).FillWidth().Height(46).PadSides(5, 8, 5, 8).Radius(radiusControl).Gap(8).
+			ui.Key(peer.ID)
+			row := ui.Row().FillWidth().Height(46).PadSides(5, 8, 5, 8).Radius(radiusControl).Gap(8).
 				Background(func() ui.Color {
 					if selected {
 						return u.palette.selected
@@ -1562,9 +1571,9 @@ func (u *UI) drawComposeCandidates(f ui.C, create bool, group domain.Group) {
 			}
 			var picked bool
 			row.Children(func() {
-				u.avatarStatus(f, peer.Name, peer.Avatar, 30, peer.Online)
-				ui.Column(f).Grow(1).Gap(2).Justify(ui.Center).Children(func() {
-					ui.Text(f, peer.Name).FontSize(textSize(f, 12.5)).Weight(gfx.WeightMedium).Ellipsis()
+				u.avatarStatus(peer.Name, peer.Avatar, 30, peer.Online)
+				ui.Column().Grow(1).Gap(2).Justify(ui.Center).Children(func() {
+					ui.Text(peer.Name).FontSize(textSize(12.5)).Weight(gfx.WeightMedium).Ellipsis()
 					status := i18n.T("在线")
 					if !peer.Online {
 						status = i18n.T("离线 · 上线后可邀请")
@@ -1577,11 +1586,11 @@ func (u *UI) drawComposeCandidates(f ui.C, create bool, group domain.Group) {
 					} else if peer.Transport == domain.TransportNeiwangtong {
 						status = i18n.T("内网通")
 					}
-					ui.Text(f, status).FontSize(textSize(f, 10.5)).Muted().Ellipsis()
+					ui.Text(status).FontSize(textSize(10.5)).Muted().Ellipsis()
 				})
-				checked := ui.State[bool](f, "selected")
+				checked := ui.State[bool]("selected")
 				*checked = selected
-				picked = ui.Checkbox(f, checked, "").Hit(u.groupSelectIDs[peer.ID], i18n.T("选择 ")+peer.Name).
+				picked = ui.Checkbox(checked, "").Hit(u.groupSelectIDs[peer.ID], i18n.T("选择 ")+peer.Name).
 					Disabled(!available).Changed()
 			})
 			if available && (row.Clicked() || picked) {
@@ -1590,7 +1599,7 @@ func (u *UI) drawComposeCandidates(f ui.C, create bool, group domain.Group) {
 		}
 	}
 	if shown == 0 {
-		u.emptyListMessage(f, i18n.T("没有可邀请的联系人"), i18n.T("联系人上线后会出现在这里。"))
+		u.emptyListMessage(i18n.T("没有可邀请的联系人"), i18n.T("联系人上线后会出现在这里。"))
 	}
 }
 
@@ -1602,12 +1611,12 @@ func (u *UI) drawConfirmation(canvas *gfx.Canvas, viewport ui.Rect) {
 		ButtonSize: dialogActionButtonSize,
 	})
 	layout := dialog.Begin(u.confirm.title, u.confirm.body)
-	u.dialogPage.Draw(canvas, layout.Body, func(f ui.C) {
-		ui.Row(f).Fill()
+	u.dialogPage.Draw(canvas, layout.Body, func() {
+		ui.Row().Fill()
 	})
 	paintDialogActions(canvas, u.theme, layout.Footer,
-		components.ButtonAction{ID: u.ids.confirmCancel, Label: i18n.T("取消"), Variant: components.ButtonOutline},
-		components.ButtonAction{ID: u.ids.confirmRun, Label: i18n.T("确认"), Variant: components.ButtonDestructive},
+		components.ButtonAction{ID: u.ids.confirmCancel, Label: i18n.T("取消"), Outline: true},
+		components.ButtonAction{ID: u.ids.confirmRun, Label: i18n.T("确认"), Variant: components.ButtonDanger},
 	)
 	dialog.End()
 

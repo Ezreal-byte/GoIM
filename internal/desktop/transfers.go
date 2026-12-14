@@ -28,11 +28,11 @@ func panelPageInset(width float32) float32 {
 	return 25
 }
 
-func drawPanelPageHeading(f ui.C, width float32, title, description string) {
-	ui.Column(f).Grow(1).MinWidth(112).Gap(6).Children(func() {
-		ui.Text(f, title).FontSize(textSize(f, 29)).Weight(gfx.WeightSemibold).Ellipsis()
+func drawPanelPageHeading(width float32, title, description string) {
+	ui.Column().Grow(1).MinWidth(112).Gap(6).Children(func() {
+		ui.Text(title).FontSize(textSize(29)).Weight(gfx.WeightSemibold).Ellipsis()
 		if width >= 760 {
-			ui.Text(f, description).Muted().FontSize(textSize(f, 15)).Ellipsis()
+			ui.Text(description).Muted().FontSize(textSize(15)).Ellipsis()
 		}
 	})
 }
@@ -68,32 +68,33 @@ func newTransferActionIDs(tree *gfx.Tree, scope gfx.Scope, entry panelTransferEn
 	return ids
 }
 
-func (p *Panels) drawTransfers(f ui.C, theme ui.Theme, bounds ui.Rect, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawTransfers(theme ui.Theme, bounds ui.Rect, state domain.State, submit func(domain.Command)) {
 	pad := panelPageInset(bounds.Width)
 	columns := measureTransferColumns(bounds.Width - 2*pad)
-	ui.Column(f).Fill().PadSides(panelPageTop, pad, 18, pad).Children(func() {
-		p.drawTransferHeader(f, theme, bounds.Width, state.Settings.DownloadDir)
+	ui.Column().Fill().PadSides(panelPageTop, pad, 18, pad).Children(func() {
+		p.drawTransferHeader(theme, bounds.Width, state.Settings.DownloadDir)
 		if p.localError != "" || state.Error != "" {
 			state.Notice = ""
-			ui.Column(f).FillWidth().PadSides(12, 0, 0, 0).Gap(6).Children(func() {
-				p.panelFeedback(f, theme, state, submit, p.ids.transfersDismiss, p.ids.transfersClearError)
+			ui.Column().FillWidth().PadSides(12, 0, 0, 0).Gap(6).Children(func() {
+				p.panelFeedback(theme, state, submit, p.ids.transfersDismiss, p.ids.transfersClearError)
 			})
 		}
-		drawTableSearch(f, p.ids.transferSearch, &p.transferSearch, i18n.T("搜索文件"))
-		p.drawTransferTabs(f, bounds.Width-2*pad)
-		ui.Divider(f).FillWidth()
-		p.drawTransferTableHead(f, columns)
+		drawTableSearch(p.ids.transferSearch, &p.transferSearch, i18n.T("搜索文件"))
+		p.drawTransferTabs(bounds.Width - 2*pad)
+		ui.Divider().FillWidth()
+		p.drawTransferTableHead(columns)
 		entries := p.transferEntries()
-		ui.Scroll(f.KeyInt(int(p.transferFilter))).Grow(1).MinHeight(0).FillWidth().AlwaysScrollbars().Children(func() {
-			ui.Column(f).FillWidth().Children(func() {
+		ui.KeyInt(int(p.transferFilter))
+		ui.Scroll().Grow(1).MinHeight(0).FillWidth().AlwaysScrollbars().Children(func() {
+			ui.Column().FillWidth().Children(func() {
 				if len(entries) == 0 {
-					ui.Column(f).FillWidth().PadSides(24, 0, 0, 0).Children(func() {
-						panelEmpty(f, theme, i18n.T("暂无匹配的传输"), i18n.T("换个筛选或关键词试试。"))
+					ui.Column().FillWidth().PadSides(24, 0, 0, 0).Children(func() {
+						panelEmpty(theme, i18n.T("暂无匹配的传输"), i18n.T("换个筛选或关键词试试。"))
 					})
 					return
 				}
 				for i := range entries {
-					p.drawTransferRow(f, theme, columns, &entries[i], submit)
+					p.drawTransferRow(theme, columns, &entries[i], submit)
 				}
 			})
 		})
@@ -132,9 +133,9 @@ func measureTransferColumns(width float32) panelTableColumns {
 	}
 }
 
-func drawTableSearch(f ui.C, id gfx.ID, field *ui.Field, placeholder string) {
-	ui.Row(f).FillWidth().PadSides(9, 0, 0, 0).Children(func() {
-		box := ui.TextField(f, field, placeholder, placeholder, ui.WithID(id)).Height(33).Width(220)
+func drawTableSearch(id gfx.ID, field *ui.Field, placeholder string) {
+	ui.Row().FillWidth().PadSides(9, 0, 0, 0).Children(func() {
+		box := ui.TextField(field, placeholder, placeholder, ui.WithID(id)).Height(33).Width(220)
 		box.Addons().SetEnd(components.InputGroupSlot{Kind: components.InputGroupSlotIcon, Icon: Search})
 	})
 }
@@ -156,23 +157,25 @@ func (p *Panels) transferEntries() []panelTransferEntry {
 	return panelFilterTransfers(entries, strings.TrimSpace(p.transferSearch.Text()))
 }
 
-func (p *Panels) drawTransferTabs(f ui.C, available float32) {
-	size := textSize(f, panelTabFontSize)
+func (p *Panels) drawTransferTabs(available float32) {
+	size := textSize(panelTabFontSize)
 	var widest float32
 	for _, label := range p.transferLabels {
-		widest = max(widest, f.Canvas().TextWidthWeight(label, size, gfx.WeightMedium))
+		widest = max(widest, ui.Canvas().TextWidthWeight(label, size, gfx.WeightMedium))
 	}
 	tabWidth := float32(len(transferFilters))*max(85, widest+18) + 4
 	label := func(filter transferFilter) string { return p.transferLabels[filter] }
-	ui.Row(f).FillWidth().PadSides(6, 0, 0, 0).Children(func() {
+	ui.Row().FillWidth().PadSides(6, 0, 0, 0).Children(func() {
 		if tabWidth > available {
-			if ui.Select(f.Part("transfer-filter-menu"), &p.transferFilter, transferFilters[:], label).
+			ui.Part("transfer-filter-menu")
+			if ui.Select(&p.transferFilter, transferFilters[:], label).
 				Label(i18n.T("文件传输")).FontSize(size).Width(min(available, widest+64)).Height(max(36, size+14)).Changed() {
 				p.transferMenu = ""
 			}
 			return
 		}
-		tabs := ui.Tabs(f.Part("transfer-filter"), &p.transferFilter, transferFilters[:], label).
+		ui.Part("transfer-filter")
+		tabs := ui.Tabs(&p.transferFilter, transferFilters[:], label).
 			Line().FontSize(size).Width(tabWidth)
 		if tabs.Changed() {
 			p.transferMenu = ""
@@ -180,22 +183,22 @@ func (p *Panels) drawTransferTabs(f ui.C, available float32) {
 	})
 }
 
-func (p *Panels) drawTransferHeader(f ui.C, theme ui.Theme, width float32, directory string) {
-	ui.Row(f).FillWidth().Gap(12).Items(ui.Start).Children(func() {
-		drawPanelPageHeading(f, width, i18n.T("文件传输"), i18n.T("接收新文件，并跟进发送和接收进度。"))
+func (p *Panels) drawTransferHeader(theme ui.Theme, width float32, directory string) {
+	ui.Row().FillWidth().Gap(12).Items(ui.Start).Children(func() {
+		drawPanelPageHeading(width, i18n.T("文件传输"), i18n.T("接收新文件，并跟进发送和接收进度。"))
 		label := i18n.T("接收目录")
 		height, size := float32(45), float32(15)
 		if width < 760 {
 			height, size = 39, 13
 		}
-		fontSize := textSize(f, size)
-		buttonWidth := 28 + 18 + 9 + f.Canvas().TextWidthWeight(label, fontSize, gfx.WeightMedium)
-		button := ui.Row(f).Width(buttonWidth+2).Shrink(0).Height(max(height, fontSize+14)).PadX(14).Gap(9).Items(ui.Center).Radius(8).
+		fontSize := textSize(size)
+		buttonWidth := 28 + 18 + 9 + ui.Canvas().TextWidthWeight(label, fontSize, gfx.WeightMedium)
+		button := ui.Row().Width(buttonWidth+2).Shrink(0).Height(max(height, fontSize+14)).PadX(14).Gap(9).Items(ui.Center).Radius(8).
 			Border(1, theme.Border).Hover(ui.Look{}.Background(theme.Hover)).
 			HitWith(p.ids.transferDirectory, label, gfx.HitOptions{Role: gfx.RoleButton, Disabled: directory == ""})
 		button.Children(func() {
-			ui.Icon(f, FolderOpen).Size(18, 18).Color(theme.MutedForeground)
-			ui.Text(f, label).FontSize(fontSize).Weight(gfx.WeightMedium)
+			ui.Icon(FolderOpen).Size(18, 18).Color(theme.MutedForeground)
+			ui.Text(label).FontSize(fontSize).Weight(gfx.WeightMedium)
 		})
 		if button.Clicked() {
 			p.queueLocalAction(mediaJob{path: directory, reveal: true, directory: true, ensureDirectory: true}, nil)
@@ -203,7 +206,7 @@ func (p *Panels) drawTransferHeader(f ui.C, theme ui.Theme, width float32, direc
 	})
 }
 
-func (p *Panels) drawIncomingTransfers(f ui.C, theme ui.Theme, bounds ui.Rect, submit func(domain.Command)) {
+func (p *Panels) drawIncomingTransfers(theme ui.Theme, bounds ui.Rect, submit func(domain.Command)) {
 	rowHeight, top, side := 71, float32(37), float32(21)
 	if bounds.Width < 800 {
 		rowHeight, top, side = 65, 22, 16
@@ -212,37 +215,38 @@ func (p *Panels) drawIncomingTransfers(f ui.C, theme ui.Theme, bounds ui.Rect, s
 	if bounds.Height < 580 {
 		limit = 2
 	}
-	ui.Column(f).FillWidth().PadSides(top, 0, 0, 0).Children(func() {
+	ui.Column().FillWidth().PadSides(top, 0, 0, 0).Children(func() {
 		tint := panelTint(panelAccentText(theme), .077, theme.Background)
 		if panelDark(theme) {
 			tint = panelAccentSurface(theme)
 		}
-		ui.Column(f).FillWidth().Radius(8).Background(tint).PadSides(14, side, 11, side).Gap(12).Children(func() {
-			ui.Text(f, p.transferIncomingLabel).FontSize(textSize(f, 19)).Weight(gfx.WeightSemibold)
+		ui.Column().FillWidth().Radius(8).Background(tint).PadSides(14, side, 11, side).Gap(12).Children(func() {
+			ui.Text(p.transferIncomingLabel).FontSize(textSize(19)).Weight(gfx.WeightSemibold)
 			drawRows := func() {
 				for i := range p.transferIncoming {
 					entry := &p.transferIncoming[i]
 					if i > 0 {
-						ui.Divider(f).FillWidth()
+						ui.Divider().FillWidth()
 					}
-					ui.Row(f).FillWidth().Height(float32(rowHeight)).Gap(12).Items(ui.Center).Children(func() {
-						drawTransferIdentity(f, theme, entry)
+					ui.Row().FillWidth().Height(float32(rowHeight)).Gap(12).Items(ui.Center).Children(func() {
+						drawTransferIdentity(theme, entry)
 						width := float32(90)
 						if bounds.Width < 760 {
 							width = 68
 						}
-						if entry.saveAs && namedButton(f, entry.ids.saveAs, i18n.T("另存为…")).Outline().FontSize(textSize(f, 15)).Height(38).MinWidth(width+8).Disabled(p.transferPickerOpen).Clicked() {
-							p.saveTransferAs(f.Canvas(), submit, entry.transfer)
+						if entry.saveAs && namedButton(entry.ids.saveAs, i18n.T("另存为…")).Outline().FontSize(textSize(15)).Height(38).MinWidth(width+8).Disabled(p.transferPickerOpen).Clicked() {
+							p.saveTransferAs(ui.Canvas(), submit, entry.transfer)
 						}
-						if namedButton(f, entry.ids.accept, i18n.T("接收")).FontSize(textSize(f, 15)).Height(38).MinWidth(width).Clicked() {
+						if namedButton(entry.ids.accept, i18n.T("接收")).FontSize(textSize(15)).Height(38).MinWidth(width).Clicked() {
 							submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: entry.transfer.ID})
 						}
-						p.drawTransferMore(f, theme, entry, true)
+						p.drawTransferMore(theme, entry, true)
 					})
 				}
 			}
 			if len(p.transferIncoming) > limit {
-				ui.Scroll(f.Part("incoming-transfers")).AlwaysScrollbars().FillWidth().Height(float32(limit * (rowHeight + 1))).Children(drawRows)
+				ui.Part("incoming-transfers")
+				ui.Scroll().AlwaysScrollbars().FillWidth().Height(float32(limit * (rowHeight + 1))).Children(drawRows)
 			} else {
 				drawRows()
 			}
@@ -250,28 +254,28 @@ func (p *Panels) drawIncomingTransfers(f ui.C, theme ui.Theme, bounds ui.Rect, s
 	})
 }
 
-func (p *Panels) drawTransferTableHead(f ui.C, columns panelTableColumns) {
-	ui.Row(f).FillWidth().Height(panelTableHeadHeight).PadX(15).Gap(12).Items(ui.Center).Children(func() {
+func (p *Panels) drawTransferTableHead(columns panelTableColumns) {
+	ui.Row().FillWidth().Height(panelTableHeadHeight).PadX(15).Gap(12).Items(ui.Center).Children(func() {
 		apply := func() {
 			p.transferMenu, p.transferMenuEntry = "", nil
 			p.sortTransfers()
 		}
-		p.transferSort.header(f, "文件名", 0, apply)
-		p.transferSort.header(f, "对方", columns.peer, apply)
-		p.transferSort.header(f, "来源", columns.source, apply)
-		p.transferSort.header(f, "大小", columns.size, apply)
-		p.transferSort.header(f, "状态", columns.status, apply)
-		ui.Row(f).Width(columns.actions)
+		p.transferSort.header("文件名", 0, apply)
+		p.transferSort.header("对方", columns.peer, apply)
+		p.transferSort.header("来源", columns.source, apply)
+		p.transferSort.header("大小", columns.size, apply)
+		p.transferSort.header("状态", columns.status, apply)
+		ui.Row().Width(columns.actions)
 	})
 }
 
-func drawTransferIdentity(f ui.C, theme ui.Theme, entry *panelTransferEntry) {
+func drawTransferIdentity(theme ui.Theme, entry *panelTransferEntry) {
 
-	ui.Row(f).Grow(1).MinWidth(0).Gap(15).Items(ui.Center).Children(func() {
-		drawFileIcon(f, theme, entry.icon, 40, 23)
-		ui.Column(f).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(f, entry.name).FontSize(textSize(f, 18)).Weight(gfx.WeightSemibold).Ellipsis()
-			ui.Text(f, entry.meta).FontSize(textSize(f, 15)).Muted().Ellipsis()
+	ui.Row().Grow(1).MinWidth(0).Gap(15).Items(ui.Center).Children(func() {
+		drawFileIcon(theme, entry.icon, 40, 23)
+		ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
+			ui.Text(entry.name).FontSize(textSize(18)).Weight(gfx.WeightSemibold).Ellipsis()
+			ui.Text(entry.meta).FontSize(textSize(15)).Muted().Ellipsis()
 		})
 	})
 }
@@ -289,7 +293,7 @@ func panelFilterTransfers(entries []panelTransferEntry, query string) []panelTra
 	return filtered
 }
 
-func (p *Panels) drawTransferRow(f ui.C, theme ui.Theme, columns panelTableColumns, entry *panelTransferEntry, submit func(domain.Command)) {
+func (p *Panels) drawTransferRow(theme ui.Theme, columns panelTableColumns, entry *panelTransferEntry, submit func(domain.Command)) {
 	rowID, hint := entry.ids.more, entry.name
 	if entry.preview {
 		rowID, hint = entry.ids.preview, i18n.T("预览")+" · "+entry.name
@@ -302,29 +306,29 @@ func (p *Panels) drawTransferRow(f ui.C, theme ui.Theme, columns panelTableColum
 	if p.module == panelModuleLocalSend {
 		rowHeight = 47
 	}
-	row := ui.Row(f).FillWidth().MinHeight(rowHeight).PadSides(4, 15, 4, 15).Gap(12).Items(ui.Center).Radius(radiusControl).
+	row := ui.Row().FillWidth().MinHeight(rowHeight).PadSides(4, 15, 4, 15).Gap(12).Items(ui.Center).Radius(radiusControl).
 		Hover(ui.Look{}.Background(theme.Hover)).
 		HitWith(rowID, entry.name, gfx.HitOptions{Role: gfx.RoleButton, Hint: hint}).
 		Tooltip(tooltip)
 	row.Children(func() {
-		ui.Row(f).Grow(1).MinWidth(0).Gap(11).Items(ui.Center).Children(func() {
+		ui.Row().Grow(1).MinWidth(0).Gap(11).Items(ui.Center).Children(func() {
 
-			drawFileIcon(f, theme, entry.icon, 32, 20)
-			ui.Text(f, entry.name).FontSize(textSize(f, 15)).Weight(gfx.WeightMedium).MinWidth(0).Ellipsis()
+			drawFileIcon(theme, entry.icon, 32, 20)
+			ui.Text(entry.name).FontSize(textSize(15)).Weight(gfx.WeightMedium).MinWidth(0).Ellipsis()
 		})
-		ui.Text(f, entry.peer).Width(columns.peer).FontSize(textSize(f, 13)).Ellipsis()
-		ui.Text(f, entry.source).Width(columns.source).FontSize(textSize(f, 13)).Ellipsis()
-		ui.Text(f, entry.size).Width(columns.size).FontSize(textSize(f, 13)).Ellipsis()
+		ui.Text(entry.peer).Width(columns.peer).FontSize(textSize(13)).Ellipsis()
+		ui.Text(entry.source).Width(columns.source).FontSize(textSize(13)).Ellipsis()
+		ui.Text(entry.size).Width(columns.size).FontSize(textSize(13)).Ellipsis()
 		if columns.date > 0 {
-			ui.Text(f, entry.timeLabel).Width(columns.date).FontSize(textSize(f, 13)).Muted().Ellipsis()
+			ui.Text(entry.timeLabel).Width(columns.date).FontSize(textSize(13)).Muted().Ellipsis()
 		}
-		drawTransferStatus(f, theme, entry, columns.status)
-		p.drawTransferActions(f, theme, columns, entry, submit)
+		drawTransferStatus(theme, entry, columns.status)
+		p.drawTransferActions(theme, columns, entry, submit)
 	})
 	if entry.preview && row.Clicked() {
 		p.openTransferPreview(entry)
 	}
-	ui.Divider(f).FillWidth()
+	ui.Divider().FillWidth()
 }
 
 func (p *Panels) openTransferPreview(entry *panelTransferEntry) {
@@ -333,18 +337,18 @@ func (p *Panels) openTransferPreview(entry *panelTransferEntry) {
 	}
 }
 
-func drawTransferStatus(f ui.C, theme ui.Theme, entry *panelTransferEntry, width float32) ui.Box {
+func drawTransferStatus(theme ui.Theme, entry *panelTransferEntry, width float32) ui.Box {
 	if entry.err != "" {
-		return ui.Text(f, i18n.T(entry.status)+" · "+i18n.T(entry.err)).Width(width).
-			FontSize(textSize(f, 13)).Color(theme.Danger).Ellipsis()
+		return ui.Text(i18n.T(entry.status) + " · " + i18n.T(entry.err)).Width(width).
+			FontSize(textSize(13)).Color(theme.Danger).Ellipsis()
 	}
 	if entry.percent == "" {
-		return ui.Text(f, entry.status).Width(width).FontSize(textSize(f, 13)).Color(panelStatusColor(theme, entry.transfer.Status)).Ellipsis()
+		return ui.Text(entry.status).Width(width).FontSize(textSize(13)).Color(panelStatusColor(theme, entry.transfer.Status)).Ellipsis()
 	}
-	return ui.Column(f).Width(width).Gap(2).Justify(ui.Center).Children(func() {
-		ui.Row(f).FillWidth().Gap(7).Items(ui.Center).Clip().Children(func() {
-			ui.Progress(f, entry.fraction).Grow(1).Basis(0).MinWidth(12).Height(6)
-			ui.Text(f, entry.percent).Muted().FontSize(textSize(f, 13)).Shrink(0)
+	return ui.Column().Width(width).Gap(2).Justify(ui.Center).Children(func() {
+		ui.Row().FillWidth().Gap(7).Items(ui.Center).Clip().Children(func() {
+			ui.Progress(entry.fraction).Grow(1).Basis(0).MinWidth(12).Height(6)
+			ui.Text(entry.percent).Muted().FontSize(textSize(13)).Shrink(0)
 		})
 		detail := transferRateLabel(entry.transfer)
 		if entry.transfer.Status == "preparing" {
@@ -355,24 +359,24 @@ func drawTransferStatus(f ui.C, theme ui.Theme, entry *panelTransferEntry, width
 			}
 		}
 		if detail != "" {
-			ui.Text(f, detail).Muted().FontSize(textSize(f, 12)).Ellipsis()
+			ui.Text(detail).Muted().FontSize(textSize(12)).Ellipsis()
 		}
 	})
 }
 
-func (p *Panels) drawTransferActions(f ui.C, theme ui.Theme, columns panelTableColumns, entry *panelTransferEntry, submit func(domain.Command)) {
-	ui.Row(f).Width(columns.actions).Gap(5).Items(ui.Center).Justify(ui.End).Children(func() {
+func (p *Panels) drawTransferActions(theme ui.Theme, columns panelTableColumns, entry *panelTransferEntry, submit func(domain.Command)) {
+	ui.Row().Width(columns.actions).Gap(5).Items(ui.Center).Justify(ui.End).Children(func() {
 		if p.module == panelModuleLocalSend {
-			p.drawLocalSendRecordActions(f, theme, entry)
+			p.drawLocalSendRecordActions(theme, entry)
 		}
-		if entry.accept && namedButton(f, entry.ids.accept, i18n.T("接收")).Small().Clicked() {
+		if entry.accept && namedButton(entry.ids.accept, i18n.T("接收")).Small().Clicked() {
 			submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: entry.transfer.ID})
 		}
 		retryLabel := i18n.T("重试")
 		if entry.transfer.Status == "completed" {
 			retryLabel = i18n.T("重新下载")
 		}
-		if entry.retry && namedButton(f, entry.ids.retry, retryLabel).Small().Outline().Clicked() {
+		if entry.retry && namedButton(entry.ids.retry, retryLabel).Small().Outline().Clicked() {
 			submit(domain.Command{Kind: domain.RetryTransfer, TransferID: entry.transfer.ID})
 		}
 		if entry.open {
@@ -380,7 +384,7 @@ func (p *Panels) drawTransferActions(f ui.C, theme ui.Theme, columns panelTableC
 			if entry.preview {
 				label = i18n.T("预览")
 			}
-			if namedButton(f, entry.ids.open, label).Small().Outline().Clicked() {
+			if namedButton(entry.ids.open, label).Small().Outline().Clicked() {
 				if entry.preview {
 					p.openTransferPreview(entry)
 				} else {
@@ -388,19 +392,19 @@ func (p *Panels) drawTransferActions(f ui.C, theme ui.Theme, columns panelTableC
 				}
 			}
 		}
-		if entry.cancel && panelActionIcon(f, theme, entry.ids.cancel, X, i18n.T("取消传输"), false, false).Clicked() {
+		if entry.cancel && panelActionIcon(theme, entry.ids.cancel, X, i18n.T("取消传输"), false, false).Clicked() {
 			submit(domain.Command{Kind: domain.CancelTransfer, TransferID: entry.transfer.ID})
 		}
-		p.drawTransferMore(f, theme, entry, false)
+		p.drawTransferMore(theme, entry, false)
 	})
 }
 
-func (p *Panels) drawTransferMore(f ui.C, theme ui.Theme, entry *panelTransferEntry, bordered bool) {
+func (p *Panels) drawTransferMore(theme ui.Theme, entry *panelTransferEntry, bordered bool) {
 	label := i18n.T("更多传输操作")
 	open := p.transferMenu == entry.transfer.ID
-	more := panelActionIcon(f, theme, entry.ids.more, MoreHorizontal, label, open, false).
+	more := panelActionIcon(theme, entry.ids.more, MoreHorizontal, label, open, false).
 		HitWith(entry.ids.more, label, gfx.HitOptions{Role: gfx.RoleButton, Hint: label, Expandable: true, Expanded: open})
-	if bordered && !open && f.Canvas().FocusVisible() != entry.ids.more {
+	if bordered && !open && ui.Canvas().FocusVisible() != entry.ids.more {
 		more.Size(41, 37).Background(theme.Background).Stroke(1, theme.Border)
 	} else if bordered {
 		more.Size(41, 37)
@@ -422,8 +426,12 @@ func (p *Panels) drawTransferMenu(c *gfx.Canvas, theme ui.Theme, viewport ui.Rec
 		return
 	}
 	entry := p.transferMenuEntry
+	if entry == nil || !p.transferAnchor.Valid() {
+		p.transferMenu = ""
+		return
+	}
 	anchor := p.transferAnchor.Rect()
-	if entry == nil || anchor.Width <= 0 || anchor.Y < viewport.Y || anchor.Y+anchor.Height > viewport.Y+viewport.Height {
+	if anchor.Width <= 0 || anchor.Y < viewport.Y || anchor.Y+anchor.Height > viewport.Y+viewport.Height {
 		p.transferMenu = ""
 		return
 	}

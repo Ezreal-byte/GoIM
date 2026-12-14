@@ -221,53 +221,56 @@ func shareDownloadColumnWidth(theme ui.Theme) float32 {
 	return theme.Metrics.ScaledText(106)
 }
 
-func drawShareFolderHeading(f ui.C, id gfx.ID, location string, disabled bool, back func()) {
-	if ui.Button(f.Part("back-projects"), i18n.T("返回")).Icon(viewerBackIcon).Small().Outline().Disabled(disabled).Clicked() {
+func drawShareFolderHeading(id gfx.ID, location string, disabled bool, back func()) {
+	ui.Part("back-projects")
+	if ui.Button(i18n.T("返回")).Icon(viewerBackIcon).Small().Outline().Disabled(disabled).Clicked() {
 		back()
 	}
-	ui.Row(f).Width(1).Height(f.Theme().Metrics.ScaledText(18)).Background(f.Theme().Border)
-	ui.Text(f, location).MinWidth(0).Grow(1).Ellipsis().Weight(gfx.WeightMedium).
+	ui.Row().Width(1).Height(ui.PageTheme().Metrics.ScaledText(18)).Background(ui.PageTheme().Border)
+	ui.Text(location).MinWidth(0).Grow(1).Ellipsis().Weight(gfx.WeightMedium).
 		HitWith(id, location, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).Tooltip(location)
 }
 
-func (p *Panels) drawOwnedShare(f ui.C, theme ui.Theme, project panelShareEntry, submit func(domain.Command)) {
+func (p *Panels) drawOwnedShare(theme ui.Theme, project panelShareEntry, submit func(domain.Command)) {
 	v := p.ownedShare
-	canvas := f.Canvas()
+	canvas := ui.Canvas()
 	sizeWidth, actionWidth := theme.Metrics.ScaledText(84), theme.Metrics.ScaledText(56)
 	var countWidth float32
 	if v.stats {
 		countWidth = shareDownloadColumnWidth(theme)
 	}
-	ui.Column(f.Part("owned-folder")).FillWidth().Grow(1).MinHeight(0).PadSides(8, 0, 0, 0).Gap(8).Children(func() {
-		ui.Row(f).FillWidth().Gap(8).Items(ui.Center).Children(func() {
-			drawShareFolderHeading(f, p.ids.shareLocation, v.location, false, p.backOwnedShare)
-			if ui.Button(f.Part("reload-directory"), i18n.T("刷新")).Small().Outline().Clicked() {
+	ui.Part("owned-folder")
+	ui.Column().FillWidth().Grow(1).MinHeight(0).PadSides(8, 0, 0, 0).Gap(8).Children(func() {
+		ui.Row().FillWidth().Gap(8).Items(ui.Center).Children(func() {
+			drawShareFolderHeading(p.ids.shareLocation, v.location, false, p.backOwnedShare)
+			ui.Part("reload-directory")
+			if ui.Button(i18n.T("刷新")).Small().Outline().Clicked() {
 				submit(domain.Command{Kind: domain.RefreshShares})
 				p.loadOwnedShareDir(v, v.directory.ID)
 			}
 		})
 		if project.file.ShareUnavailable {
-			ui.Text(f, i18n.T("分享不可用")).Muted()
+			ui.Text(i18n.T("分享不可用")).Muted()
 			return
 		}
-		ui.Row(f).FillWidth().Height(panelTableHeadHeight).PadX(15).Gap(12).Items(ui.Center).Children(func() {
-			v.sort.header(f, "名称", 0, v.sortRows)
-			v.sort.header(f, "大小", sizeWidth, v.sortRows)
+		ui.Row().FillWidth().Height(panelTableHeadHeight).PadX(15).Gap(12).Items(ui.Center).Children(func() {
+			v.sort.header("名称", 0, v.sortRows)
+			v.sort.header("大小", sizeWidth, v.sortRows)
 			if countWidth > 0 {
-				v.sort.header(f, "下载次数", countWidth, v.sortRows)
+				v.sort.header("下载次数", countWidth, v.sortRows)
 			}
-			ui.Row(f).Width(actionWidth)
+			ui.Row().Width(actionWidth)
 		})
 		if v.loading && len(v.rows) == 0 {
-			ui.Text(f, i18n.T("正在读取共享目录…")).Muted().PadX(15)
+			ui.Text(i18n.T("正在读取共享目录…")).Muted().PadX(15)
 			return
 		}
 		if v.loadErr != "" && len(v.rows) == 0 {
-			ui.Text(f, i18n.T("无法读取共享目录")).Muted().PadX(15)
+			ui.Text(i18n.T("无法读取共享目录")).Muted().PadX(15)
 			return
 		}
 		if len(v.rows) == 0 {
-			ui.Text(f, i18n.T("这个文件夹是空的")).Muted().PadX(15)
+			ui.Text(i18n.T("这个文件夹是空的")).Muted().PadX(15)
 			return
 		}
 		open := func(entry domain.ShareFolderEntry) {
@@ -285,28 +288,29 @@ func (p *Panels) drawOwnedShare(f ui.C, theme ui.Theme, project panelShareEntry,
 				}
 			})
 		}
-		ui.List(f, &v.list, len(v.rows), func(row ui.ListRow) {
+		ui.List(&v.list, len(v.rows), func(row ui.ListRow) {
 			item := v.rows[row.Index]
-			cell := row.C.KeyInt(row.Key)
 			row.Element.Height(max(44, theme.Metrics.ScaledText(36))).Tooltip(item.name).Children(func() {
-				ui.Column(cell).Fill().Children(func() {
-					ui.Row(cell).FillWidth().Grow(1).PadX(15).Gap(12).Items(ui.Center).Children(func() {
-						ui.Row(cell).MinWidth(0).Grow(1).Gap(10).Items(ui.Center).Children(func() {
-							drawFileIcon(cell, theme, item.icon, 28, 20)
-							ui.Text(cell, item.name).MinWidth(0).Grow(1).Ellipsis()
+				ui.KeyInt(row.Key)
+				ui.Column().Fill().Children(func() {
+					ui.Row().FillWidth().Grow(1).PadX(15).Gap(12).Items(ui.Center).Children(func() {
+						ui.Row().MinWidth(0).Grow(1).Gap(10).Items(ui.Center).Children(func() {
+							drawFileIcon(theme, item.icon, 28, 20)
+							ui.Text(item.name).MinWidth(0).Grow(1).Ellipsis()
 						})
-						ui.Text(cell, item.size).Width(sizeWidth).Muted().FontSize(textSize(cell, 13)).Ellipsis()
+						ui.Text(item.size).Width(sizeWidth).Muted().FontSize(textSize(13)).Ellipsis()
 						if countWidth > 0 {
-							ui.Text(cell, item.count).Width(countWidth).FontSize(textSize(cell, 13)).Ellipsis()
+							ui.Text(item.count).Width(countWidth).FontSize(textSize(13)).Ellipsis()
 						}
-						ui.Row(cell).Width(actionWidth).Justify(ui.End).Children(func() {
-							if ui.Button(cell.Part("open"), i18n.T("打开")).Small().Ghost().
+						ui.Row().Width(actionWidth).Justify(ui.End).Children(func() {
+							ui.Part("open")
+							if ui.Button(i18n.T("打开")).Small().Ghost().
 								Disabled(!item.entry.Folder && project.file.SourcePath == "").Clicked() {
 								open(item.entry)
 							}
 						})
 					})
-					ui.Divider(cell).FillWidth()
+					ui.Divider().FillWidth()
 				})
 			})
 		}).FillWidth().Grow(1).Label(i18n.T("文件列表"))

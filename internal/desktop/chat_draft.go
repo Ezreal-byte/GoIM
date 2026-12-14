@@ -323,15 +323,17 @@ func (u *UI) finishMixedChatSubmissions() {
 	}
 }
 
-func (u *UI) drawMixedChatComposer(f ui.C, draft *mixedChatDraft) {
+func (u *UI) drawMixedChatComposer(draft *mixedChatDraft) {
 	u.mentionEditor = ui.Box{}
-	u.draftScroll = ui.Scroll(f.Part("draft-scroll")).FillWidth().Grow(1).Basis(0).MinHeight(chatEditorMinHeight).Scrollbars().Children(func() {
-		ui.Flow(f.Part("draft-flow")).FillWidth().Items(ui.End).
+	ui.Part("draft-scroll")
+	u.draftScroll = ui.Scroll().FillWidth().Grow(1).Basis(0).MinHeight(chatEditorMinHeight).Scrollbars().Children(func() {
+		ui.Part("draft-flow")
+		ui.Flow().FillWidth().Items(ui.End).
 			PadSides(6, chatContentInset, 6, chatContentInset).Gap(0).LineGap(5).Children(func() {
 			width := max(float32(40), u.lastChat.Width-2*chatContentInset-16)
-			size := textSize(f, 14)
+			size := textSize(14)
 			for index, segment := range draft.texts {
-				fieldWidth, fieldHeight := segment.dimensions(f.Canvas(), size, width)
+				fieldWidth, fieldHeight := segment.dimensions(ui.Canvas(), size, width)
 				if segment.editor.RuneCount() == 0 {
 					fieldWidth = 12
 					for _, neighbor := range []int{index - 1, index} {
@@ -353,23 +355,24 @@ func (u *UI) drawMixedChatComposer(f ui.C, draft *mixedChatDraft) {
 				if draft.preedit != nil && index == draft.active && draft.selectedFile() < 0 {
 					field = &draft.preedit.field
 					segmentEditor = draft.preedit.editor
-					fieldWidth, fieldHeight = draft.preedit.dimensions(f.Canvas(), size, width)
+					fieldWidth, fieldHeight = draft.preedit.dimensions(ui.Canvas(), size, width)
 				}
 				opts := []ui.Option{ui.WithID(segment.id)}
-				if !f.Canvas().NativeTextMenu() {
+				if !ui.Canvas().NativeTextMenu() {
 					opts = append(opts, ui.WithoutEditMenu())
 				}
-				editor := ui.TextArea(f, field, i18n.T("消息输入框"), "", opts...).
+				editor := ui.TextArea(field, i18n.T("消息输入框"), "", opts...).
 					Width(fieldWidth).Height(fieldHeight).MinHeight(fieldHeight).PadSides(2, 1, 2, 1).
 					Background(ui.Color{}).Border(0, ui.Color{}).Shadow(gfx.ShadowNone).Disabled(u.chatDraftPending())
-				if !f.Canvas().NativeTextMenu() {
-					u.attachComposerEditMenu(f.Part("draft-edit-"+strconv.Itoa(index)), editor, segment.id, segmentEditor, u.chatDraftPending())
+				if !ui.Canvas().NativeTextMenu() {
+					ui.Part("draft-edit-" + strconv.Itoa(index))
+					u.attachComposerEditMenu(editor, segment.id, segmentEditor, u.chatDraftPending())
 				}
 				if index == draft.active && draft.selectedFile() < 0 {
 					u.mentionEditor = editor
 				}
 				if index < len(draft.files) {
-					u.drawDraftFile(f, draft.files[index], index+1)
+					u.drawDraftFile(draft.files[index], index+1)
 				}
 			}
 		})
@@ -391,7 +394,7 @@ func (u *UI) revealDraftEditorAfterThumbnailChange(path string) {
 
 // The active field must enter the scroll viewport before Viva can focus it.
 func (u *UI) revealDraftEditor(canvas *gfx.Canvas) bool {
-	if u.mixedDraft(u.selected) == nil || !u.draftScroll.Valid() {
+	if u.mixedDraft(u.selected) == nil || !u.draftScroll.Valid() || !u.mentionEditor.Valid() {
 		return false
 	}
 	viewport, editor := u.draftScroll.Rect(), u.mentionEditor.Rect()
@@ -430,14 +433,15 @@ func (segment *draftText) dimensions(canvas *gfx.Canvas, size, limit float32) (w
 	return width, 4 + (size+6)*float32(lines)
 }
 
-func (u *UI) drawDraftFile(f ui.C, attachment draftFile, right int) {
+func (u *UI) drawDraftFile(attachment draftFile, right int) {
 	draft := u.mixedDraft(u.selected)
 	selected := draft.fileSelected(right - 1)
 	file := attachment.file
 	image := fileIsImage(file)
 	bitmap := u.fileBitmap(file.SourcePath)
 	label := i18n.T("草稿附件") + " · " + file.Name
-	box := ui.Row(f.Key(file.ID)).Height(u.textExtent(28, 14)).MaxWidth(158).Radius(6).Clip().Items(ui.Center).
+	ui.Key(file.ID)
+	box := ui.Row().Height(u.textExtent(28, 14)).MaxWidth(158).Radius(6).Clip().Items(ui.Center).
 		Background(u.palette.fileCard).Border(1, u.palette.fileBorder).
 		Hover(ui.Look{}.Background(u.palette.selected)).
 		Focus(ui.Look{}.Ring(1.5, u.theme.Ring)).
@@ -446,7 +450,7 @@ func (u *UI) drawDraftFile(f ui.C, attachment draftFile, right int) {
 		box.Background(u.palette.selected).Border(2, u.theme.Ring)
 	}
 	if file.Video() {
-		box.Size(138, 82).Children(func() { u.drawVideoPreview(f, attachment.id, "draft/"+file.ID, file.SourcePath, 138, 82) })
+		box.Size(138, 82).Children(func() { u.drawVideoPreview(attachment.id, "draft/"+file.ID, file.SourcePath, 138, 82) })
 	} else if image && bitmapReady(bitmap) {
 		fitted := fitDraftBitmap(bitmap, gfx.Rect{Width: 138, Height: 82})
 		box.Size(max(30, fitted.Width), max(24, fitted.Height)).Draw(func(d *ui.DrawContext) {
@@ -459,8 +463,8 @@ func (u *UI) drawDraftFile(f ui.C, attachment draftFile, right int) {
 		})
 	} else {
 		box.PadX(5).Gap(4).Children(func() {
-			drawFileIcon(f, u.theme, fileTypeIcon(file), 18, 13)
-			ui.Text(f, file.Name).MinWidth(0).FontSize(textSize(f, 12)).Ellipsis()
+			drawFileIcon(u.theme, fileTypeIcon(file), 18, 13)
+			ui.Text(file.Name).MinWidth(0).FontSize(textSize(12)).Ellipsis()
 		})
 	}
 	if draft.selectedFile() == right-1 {

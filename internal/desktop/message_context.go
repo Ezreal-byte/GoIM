@@ -27,19 +27,19 @@ func (u *UI) messageContextPointer(c *gfx.Canvas, id gfx.ID, m domain.Message) {
 	}
 }
 
-func (u *UI) drawRecalledMessage(f ui.C, c domain.Conversation, m domain.Message) {
+func (u *UI) drawRecalledMessage(c domain.Conversation, m domain.Message) {
 	id := u.messageIDs[m.ID]
 	label := i18n.T("你撤回了一条消息")
 	if m.SenderID != u.state.Self.ID {
 		label = u.messageSenderName(c, m) + i18n.T(" 撤回了一条消息")
 	}
-	ui.Row(f).FillWidth().Justify(ui.Center).Children(func() {
-		ui.Row(f).PadSides(6, 10, 6, 10).Radius(radiusControl).Background(u.palette.mutedAvatar).
+	ui.Row().FillWidth().Justify(ui.Center).Children(func() {
+		ui.Row().PadSides(6, 10, 6, 10).Radius(radiusControl).Background(u.palette.mutedAvatar).
 			HitWith(id, label, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).Children(func() {
-			ui.Text(f, label).FontSize(textSize(f, 11)).Muted()
+			ui.Text(label).FontSize(textSize(11)).Muted()
 		})
 	})
-	u.messageContextPointer(f.Canvas(), id, m)
+	u.messageContextPointer(ui.Canvas(), id, m)
 }
 
 func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {

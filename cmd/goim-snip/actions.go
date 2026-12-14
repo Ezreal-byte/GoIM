@@ -87,19 +87,19 @@ func (e *editor) paintActions(c *gfx.Canvas, theme gfx.Theme, bounds gfx.Rect) {
 		return
 	}
 	e.text.theme = theme
-	e.text.page.Draw(c, bounds, func(f ui.C) {
-		dialog := ui.Dialog(f, ui.DialogSpec{
+	e.text.page.Draw(c, bounds, func() {
+		dialog := ui.Dialog(ui.DialogSpec{
 			Title: i18n.T("文字标注"), Width: 380, Layer: 10, Scope: textScope,
 			DismissID: textDismissID, CloseID: textCloseID, InitialFocusID: textFieldID,
 		})
 		var submitted, canceled bool
 		dialog.Body(func() {
-			submitted = ui.TextField(f, &e.text.field, i18n.T("标注文字"), i18n.T("输入标注文字…"), ui.WithID(textFieldID)).
+			submitted = ui.TextField(&e.text.field, i18n.T("标注文字"), i18n.T("输入标注文字…"), ui.WithID(textFieldID)).
 				FillWidth().Submitted()
 		})
 		dialog.Footer(func() {
-			canceled = ui.Button(f, i18n.T("取消")).Hit(textCancelID, i18n.T("取消")).Outline().Clicked()
-			submitted = ui.Button(f, i18n.T("添加文字")).Hit(textOKID, i18n.T("添加文字")).Clicked() || submitted
+			canceled = ui.Button(i18n.T("取消")).Hit(textCancelID, i18n.T("取消")).Outline().Clicked()
+			submitted = ui.Button(i18n.T("添加文字")).Hit(textOKID, i18n.T("添加文字")).Clicked() || submitted
 		})
 		if canceled || dialog.Dismissed() {
 			e.text.open = false

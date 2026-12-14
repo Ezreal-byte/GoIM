@@ -190,17 +190,17 @@ func (u *UI) reconcileContactSelection() {
 	}
 }
 
-func (u *UI) drawHiddenContacts(f ui.C, query string) {
+func (u *UI) drawHiddenContacts(query string) {
 	collapsed := u.hiddenCollapsed && query == ""
-	u.contactGroupHeader(f, u.hiddenContacts, collapsed)
+	u.contactGroupHeader(u.hiddenContacts, collapsed)
 	if collapsed {
 		return
 	}
 	peers := u.filteredPeers(u.hiddenContacts.Peers, query)
 	for _, peer := range peers {
-		u.contactRow(f, peer)
+		u.contactRow(peer)
 	}
 	if len(peers) == 0 && query != "" {
-		u.emptyListMessage(f, i18n.T("没有匹配的联系人"), i18n.T("换一个昵称或分组名称试试。"))
+		u.emptyListMessage(i18n.T("没有匹配的联系人"), i18n.T("换一个昵称或分组名称试试。"))
 	}
 }

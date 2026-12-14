@@ -13,10 +13,10 @@ func (e panelShareEntry) canDownload() bool {
 	return !e.memberWebProject() || e.online && e.file.MemberURL != ""
 }
 
-func selectionCheckbox(f ui.C, selected bool, name string, disabled bool) bool {
-	value := ui.State[bool](f, "checked")
+func selectionCheckbox(selected bool, name string, disabled bool) bool {
+	value := ui.State[bool]("checked")
 	*value = selected
-	return ui.Checkbox(f, value, "").Label(i18n.T("选择 ") + name).Disabled(disabled).Changed()
+	return ui.Checkbox(value, "").Label(i18n.T("选择 ") + name).Disabled(disabled).Changed()
 }
 func toggleShareSelection(selected map[string]bool, key string) {
 	if selected[key] {
@@ -36,7 +36,7 @@ func downloadSelectedLabel(count int) string {
 	return fmt.Sprintf(i18n.T("下载所选（%d）"), count)
 }
 
-func (p *Panels) drawShareSelectionActions(f ui.C, entries []panelShareEntry, submit func(domain.Command)) {
+func (p *Panels) drawShareSelectionActions(entries []panelShareEntry, submit func(domain.Command)) {
 	if len(entries) == 0 {
 		return
 	}
@@ -53,7 +53,8 @@ func (p *Panels) drawShareSelectionActions(f ui.C, entries []panelShareEntry, su
 		}
 	}
 	all := eligible > 0 && count == eligible
-	if ui.Button(f.Part("select-projects"), shareSelectAllLabel(all)).Ghost().Disabled(eligible == 0).Clicked() {
+	ui.Part("select-projects")
+	if ui.Button(shareSelectAllLabel(all)).Ghost().Disabled(eligible == 0).Clicked() {
 		for _, entry := range entries {
 			if entry.canDownload() {
 				if all {
@@ -64,7 +65,8 @@ func (p *Panels) drawShareSelectionActions(f ui.C, entries []panelShareEntry, su
 			}
 		}
 	}
-	if ui.Button(f.Part("download-projects"), downloadSelectedLabel(count)).Outline().Disabled(count == 0).Clicked() {
+	ui.Part("download-projects")
+	if ui.Button(downloadSelectedLabel(count)).Outline().Disabled(count == 0).Clicked() {
 		var selected []domain.File
 		for _, entry := range entries {
 			if entry.canDownload() && p.shareChecked[entry.file.ID] {

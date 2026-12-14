@@ -56,57 +56,57 @@ func panelReadBuildInfo() panelBuildInfo {
 	}
 }
 
-func (p *Panels) drawSettingsAbout(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawSettingsAbout(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	if p.aboutLicense {
-		p.drawLicense(f, theme)
+		p.drawLicense(theme)
 		return
 	}
 	version := panelDisplayVersion(state.Version, p.build.version)
-	ui.Row(f).FillWidth().PadY(12).Gap(16).Items(ui.Center).Children(func() {
-		ui.Stack(f).Size(64, 64).Radius(16).Clip().Children(func() {
-			ui.Image(f, titleMark).Fill()
+	ui.Row().FillWidth().PadY(12).Gap(16).Items(ui.Center).Children(func() {
+		ui.Stack().Size(64, 64).Radius(16).Clip().Children(func() {
+			ui.Image(titleMark).Fill()
 		})
-		ui.Column(f).Grow(1).Gap(4).Children(func() {
-			ui.Text(f, "GoIM").FontSize(textSize(f, 23)).Weight(gfx.WeightSemibold)
-			ui.Paragraph(f, i18n.T("局域网内的原生即时通讯与文件传输工具。"), 2).Muted().
+		ui.Column().Grow(1).Gap(4).Children(func() {
+			ui.Text("GoIM").FontSize(textSize(23)).Weight(gfx.WeightSemibold)
+			ui.Paragraph(i18n.T("局域网内的原生即时通讯与文件传输工具。"), 2).Muted().
 				FontSize(theme.Metrics.FontSizeS + 1)
-			ui.Text(f, version).Mono().FontSize(theme.Metrics.FontSizeS).Muted()
+			ui.Text(version).Mono().FontSize(theme.Metrics.FontSizeS).Muted()
 		})
 	})
-	ui.Row(f).FillWidth().PadSides(0, 0, 8, 0).Gap(10).Items(ui.Center).Children(func() {
-		if namedButton(f, p.ids.aboutCopyVersion, i18n.T("复制版本信息")).Small().Outline().Clicked() {
-			panelCopy(f.Canvas(), p, panelVersionReport(state, p.build))
+	ui.Row().FillWidth().PadSides(0, 0, 8, 0).Gap(10).Items(ui.Center).Children(func() {
+		if namedButton(p.ids.aboutCopyVersion, i18n.T("复制版本信息")).Small().Outline().Clicked() {
+			panelCopy(ui.Canvas(), p, panelVersionReport(state, p.build))
 		}
-		if namedButton(f, p.ids.aboutLicense, i18n.T("开源许可")).Small().Outline().Clicked() {
+		if namedButton(p.ids.aboutLicense, i18n.T("开源许可")).Small().Outline().Clicked() {
 			p.aboutLicense = true
 			p.localError = ""
 		}
 	})
 
-	panelSectionGap(f)
-	p.drawUpdateSettings(f, theme, state, submit)
-	panelSectionGap(f)
-	p.settingsRow(f, theme, i18n.T("诊断与反馈"),
+	panelSectionGap()
+	p.drawUpdateSettings(theme, state, submit)
+	panelSectionGap()
+	p.settingsRow(theme, i18n.T("诊断与反馈"),
 		i18n.T("遇到问题时导出脱敏报告，仅保留版本、协议状态、适配器和数据计数，不含聊天内容、联系人、完整地址、文件路径或凭据。"),
 		func() {
-			ui.Column(f).Shrink(0).Gap(6).Items(ui.End).Children(func() {
-				if namedButton(f, p.ids.aboutDiagnostics, i18n.T("导出脱敏报告")).Small().Outline().Clicked() {
-					p.exportDiagnostics(f.Canvas(), state)
+			ui.Column().Shrink(0).Gap(6).Items(ui.End).Children(func() {
+				if namedButton(p.ids.aboutDiagnostics, i18n.T("导出脱敏报告")).Small().Outline().Clicked() {
+					p.exportDiagnostics(ui.Canvas(), state)
 				}
-				if namedButton(f, p.ids.aboutCopyDiagnostics, i18n.T("复制脱敏报告")).Small().Outline().Clicked() {
-					p.copyDiagnostics(f.Canvas(), state)
+				if namedButton(p.ids.aboutCopyDiagnostics, i18n.T("复制脱敏报告")).Small().Outline().Clicked() {
+					p.copyDiagnostics(ui.Canvas(), state)
 				}
 			})
 		})
-	panelSectionGap(f)
-	p.settingsRow(f, theme, i18n.T("清除所有用户数据"),
+	panelSectionGap()
+	p.settingsRow(theme, i18n.T("清除所有用户数据"),
 		i18n.T("清除本机身份、联系人、聊天记录、密码、设置及应用缓存，不删除已下载或分享的原始文件。清除后需重新启动 GoIM。"), func() {
-			if namedButton(f, p.ids.aboutResetData, i18n.T("清除用户数据…")).Small().Outline().Disabled(state.DataResetPending).Clicked() {
+			if namedButton(p.ids.aboutResetData, i18n.T("清除用户数据…")).Small().Outline().Disabled(state.DataResetPending).Clicked() {
 				p.resetDataOpen = true
 			}
 		})
-	panelSectionGap(f)
-	panelSection(f, i18n.T("构建信息"), i18n.T("点击任一卡片可复制完整的构建信息。"), func() {
+	panelSectionGap()
+	panelSection(i18n.T("构建信息"), i18n.T("点击任一卡片可复制完整的构建信息。"), func() {
 		facts := []aboutFact{
 			{label: i18n.T("应用版本"), value: version},
 			{label: i18n.T("平台与架构"), value: panelValue(p.build.platform)},
@@ -116,21 +116,21 @@ func (p *Panels) drawSettingsAbout(f ui.C, theme ui.Theme, state domain.State, s
 			{label: "Viva", value: panelViva(p.build)},
 			{label: i18n.T("构建时间"), value: panelBuildTime(p.build.buildTime)},
 		}
-		p.aboutFactGrid(f, theme, facts, func() {
-			panelCopy(f.Canvas(), p, panelVersionReport(state, p.build))
+		p.aboutFactGrid(theme, facts, func() {
+			panelCopy(ui.Canvas(), p, panelVersionReport(state, p.build))
 		})
 	})
 
-	panelSectionGap(f)
-	panelSection(f, i18n.T("加入交流"), "", func() {
-		p.aboutLinkGrid(f, theme, []aboutLinkItem{
+	panelSectionGap()
+	panelSection(i18n.T("加入交流"), "", func() {
+		p.aboutLinkGrid(theme, []aboutLinkItem{
 			{id: "community-qq", name: i18n.T("QQ 群"), desc: aboutQQ, url: aboutQQURL, mark: aboutQQLinkMark},
 			{id: "community-wechat", name: i18n.T("微信群"), desc: i18n.T("查看入群方式"), url: aboutWeChat, mark: aboutWeChatLinkMark},
 		})
 	})
-	panelSectionGap(f)
-	panelSection(f, i18n.T("项目"), "", func() {
-		p.aboutLinkGrid(f, theme, []aboutLinkItem{
+	panelSectionGap()
+	panelSection(i18n.T("项目"), "", func() {
+		p.aboutLinkGrid(theme, []aboutLinkItem{
 			{id: "project-site", name: i18n.T("项目官网"), desc: i18n.T("了解和下载 GoIM"), url: aboutSite},
 			{id: "project-repository", name: i18n.T("GitHub 仓库"), desc: i18n.T("查看源码、版本与发布记录"), url: buildinfo.RepositoryURL, mark: aboutGitHubLinkMark},
 			{
@@ -142,25 +142,25 @@ func (p *Panels) drawSettingsAbout(f ui.C, theme ui.Theme, state domain.State, s
 		})
 	})
 
-	ui.Paragraph(f, i18n.T("版本信息与诊断报告均不包含聊天内容、联系人、文件路径或本机地址。"), 3).
+	ui.Paragraph(i18n.T("版本信息与诊断报告均不包含聊天内容、联系人、文件路径或本机地址。"), 3).
 		Muted().FontSize(theme.Metrics.FontSizeS)
 }
 
-func (p *Panels) drawResetDataDialog(f ui.C, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawResetDataDialog(state domain.State, submit func(domain.Command)) {
 	if !p.resetDataOpen {
 		return
 	}
-	dialog := p.dialog(f, ui.DialogSpec{
+	dialog := p.dialog(ui.DialogSpec{
 		Title:       i18n.T("确定清除所有用户数据？"),
 		Description: i18n.T("此操作不可撤销。GoIM 将退出并清除本机账号、联系人、聊天记录、密码和设置；已下载或分享的原始文件会保留。请重新启动软件，系统将创建新的身份。"),
 		Width:       520, Layer: 75, Scope: p.ids.aboutResetScope,
 		DismissID: p.ids.aboutResetDismiss, CloseID: p.ids.aboutResetClose, InitialFocusID: p.ids.aboutResetCancel,
 	})
 	dialog.Footer(func() {
-		if dialogActionButton(f, p.ids.aboutResetCancel, i18n.T("取消")).Outline().Clicked() {
+		if dialogActionButton(p.ids.aboutResetCancel, i18n.T("取消")).Outline().Clicked() {
 			p.resetDataOpen = false
 		}
-		if dialogActionButton(f, p.ids.aboutResetConfirm, i18n.T("清除并退出")).Destructive().Disabled(state.DataResetPending).Clicked() {
+		if dialogActionButton(p.ids.aboutResetConfirm, i18n.T("清除并退出")).Danger().Disabled(state.DataResetPending).Clicked() {
 			p.resetDataOpen = false
 			submit(domain.Command{Kind: domain.ResetUserData})
 		}
@@ -270,34 +270,34 @@ func diagnosticsBuildInfo(build panelBuildInfo) buildinfo.Info {
 	}
 }
 
-func (p *Panels) aboutFactGrid(f ui.C, theme ui.Theme, facts []aboutFact, copyAll func()) {
-	columns := f.Bounds().Width >= aboutTwoColumnMin
-	ui.Column(f).FillWidth().Gap(10).Children(func() {
+func (p *Panels) aboutFactGrid(theme ui.Theme, facts []aboutFact, copyAll func()) {
+	columns := ui.PageBounds().Width >= aboutTwoColumnMin
+	ui.Column().FillWidth().Gap(10).Children(func() {
 		for index := 0; index < len(facts); index += 2 {
 			left, right := index, index+1
 			if columns {
-				ui.Row(f).FillWidth().Gap(10).Children(func() {
-					ui.Column(f).Grow(1).Basis(0).Children(func() {
-						p.aboutFactCard(f, theme, p.ids.aboutCards.At(left), facts[left], copyAll)
+				ui.Row().FillWidth().Gap(10).Children(func() {
+					ui.Column().Grow(1).Basis(0).Children(func() {
+						p.aboutFactCard(theme, p.ids.aboutCards.At(left), facts[left], copyAll)
 					})
 					if right < len(facts) {
-						ui.Column(f).Grow(1).Basis(0).Children(func() {
-							p.aboutFactCard(f, theme, p.ids.aboutCards.At(right), facts[right], copyAll)
+						ui.Column().Grow(1).Basis(0).Children(func() {
+							p.aboutFactCard(theme, p.ids.aboutCards.At(right), facts[right], copyAll)
 						})
 					}
 				})
 			} else {
-				p.aboutFactCard(f, theme, p.ids.aboutCards.At(left), facts[left], copyAll)
+				p.aboutFactCard(theme, p.ids.aboutCards.At(left), facts[left], copyAll)
 				if right < len(facts) {
-					p.aboutFactCard(f, theme, p.ids.aboutCards.At(right), facts[right], copyAll)
+					p.aboutFactCard(theme, p.ids.aboutCards.At(right), facts[right], copyAll)
 				}
 			}
 		}
 	})
 }
 
-func (p *Panels) aboutFactCard(f ui.C, theme ui.Theme, id gfx.ID, fact aboutFact, copyAll func()) {
-	card := ui.Column(f).FillWidth().MinHeight(74).PadSides(12, 12, 12, 12).Gap(4).
+func (p *Panels) aboutFactCard(theme ui.Theme, id gfx.ID, fact aboutFact, copyAll func()) {
+	card := ui.Column().FillWidth().MinHeight(74).PadSides(12, 12, 12, 12).Gap(4).
 		Background(theme.Muted).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
 		Hover(ui.Look{}.Background(theme.Hover)).
 		HitWith(id, fact.label+"："+fact.value, gfx.HitOptions{
@@ -305,10 +305,10 @@ func (p *Panels) aboutFactCard(f ui.C, theme ui.Theme, id gfx.ID, fact aboutFact
 		})
 	p.settingAnchor(fact.label, card)
 	card.Children(func() {
-		ui.Text(f, fact.label).Muted().FontSize(theme.Metrics.FontSizeS)
-		ui.Paragraph(f, fact.value, 2).FontSize(theme.Metrics.FontSizeS + 2).Weight(gfx.WeightMedium)
+		ui.Text(fact.label).Muted().FontSize(theme.Metrics.FontSizeS)
+		ui.Paragraph(fact.value, 2).FontSize(theme.Metrics.FontSizeS + 2).Weight(gfx.WeightMedium)
 	})
-	if f.Canvas().FocusVisible() == id {
+	if ui.Canvas().FocusVisible() == id {
 		card.Stroke(1.5, theme.Ring)
 	}
 	if card.Clicked() {
@@ -350,39 +350,39 @@ type aboutLinkItem struct {
 	mark *aboutLinkMark
 }
 
-func (p *Panels) aboutLinkGrid(f ui.C, theme ui.Theme, items []aboutLinkItem) {
-	columns := f.Bounds().Width >= aboutTwoColumnMin
-	ui.Column(f).FillWidth().Gap(10).Children(func() {
+func (p *Panels) aboutLinkGrid(theme ui.Theme, items []aboutLinkItem) {
+	columns := ui.PageBounds().Width >= aboutTwoColumnMin
+	ui.Column().FillWidth().Gap(10).Children(func() {
 		for index := 0; index < len(items); index += 2 {
 			left, right := index, index+1
 			if columns {
-				ui.Row(f).FillWidth().Gap(10).Children(func() {
-					ui.Column(f).Grow(1).Basis(0).Children(func() {
-						p.aboutLinkCard(f, theme, items[left])
+				ui.Row().FillWidth().Gap(10).Children(func() {
+					ui.Column().Grow(1).Basis(0).Children(func() {
+						p.aboutLinkCard(theme, items[left])
 					})
 					if right < len(items) {
-						ui.Column(f).Grow(1).Basis(0).Children(func() {
-							p.aboutLinkCard(f, theme, items[right])
+						ui.Column().Grow(1).Basis(0).Children(func() {
+							p.aboutLinkCard(theme, items[right])
 						})
 					}
 				})
 			} else {
-				p.aboutLinkCard(f, theme, items[left])
+				p.aboutLinkCard(theme, items[left])
 				if right < len(items) {
-					p.aboutLinkCard(f, theme, items[right])
+					p.aboutLinkCard(theme, items[right])
 				}
 			}
 		}
 	})
 }
 
-func (p *Panels) aboutLinkCard(f ui.C, theme ui.Theme, item aboutLinkItem) {
+func (p *Panels) aboutLinkCard(theme ui.Theme, item aboutLinkItem) {
 	id := p.ids.aboutCards.ID(p.tree.Name(item.id))
 	role, hint, action := gfx.RoleLink, i18n.T("在浏览器中打开"), &ExternalLink
 	if item.copy != "" {
 		role, hint, action = gfx.RoleButton, i18n.T("复制群号"), &Copy
 	}
-	card := ui.Row(f).FillWidth().MinHeight(62).PadSides(12, 12, 12, 12).Gap(10).Items(ui.Center).
+	card := ui.Row().FillWidth().MinHeight(62).PadSides(12, 12, 12, 12).Gap(10).Items(ui.Center).
 		Background(theme.Muted).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
 		Hover(ui.Look{}.Background(theme.Hover)).
 		HitWith(id, item.name+"："+item.desc, gfx.HitOptions{
@@ -391,29 +391,29 @@ func (p *Panels) aboutLinkCard(f ui.C, theme ui.Theme, item aboutLinkItem) {
 	p.settingAnchor(item.name, card)
 	card.Children(func() {
 		if item.mark == nil {
-			ui.Stack(f).Size(34, 34).Radius(radiusControl).Clip().Children(func() {
-				ui.Image(f, titleMark).Fill()
+			ui.Stack().Size(34, 34).Radius(radiusControl).Clip().Children(func() {
+				ui.Image(titleMark).Fill()
 			})
 		} else {
-			ui.Row(f).Size(34, 34).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
+			ui.Row().Size(34, 34).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
 				Background(item.mark.chip).Children(func() {
-				ui.Icon(f, item.mark.icon).Size(item.mark.size, item.mark.size).Color(item.mark.ink)
+				ui.Icon(item.mark.icon).Size(item.mark.size, item.mark.size).Color(item.mark.ink)
 			})
 		}
-		ui.Column(f).Grow(1).Gap(2).Children(func() {
-			ui.Text(f, item.name).FontSize(theme.Metrics.FontSizeS + 2).Weight(gfx.WeightMedium)
-			ui.Text(f, item.desc).Muted().FontSize(theme.Metrics.FontSizeS).Ellipsis()
+		ui.Column().Grow(1).Gap(2).Children(func() {
+			ui.Text(item.name).FontSize(theme.Metrics.FontSizeS + 2).Weight(gfx.WeightMedium)
+			ui.Text(item.desc).Muted().FontSize(theme.Metrics.FontSizeS).Ellipsis()
 		})
-		ui.Icon(f, *action).Size(15, 15).Color(theme.MutedForeground)
+		ui.Icon(*action).Size(15, 15).Color(theme.MutedForeground)
 	})
-	if f.Canvas().FocusVisible() == id {
+	if ui.Canvas().FocusVisible() == id {
 		card.Stroke(1.5, theme.Ring)
 	}
 	if card.Clicked() {
 		if item.copy != "" {
-			panelCopy(f.Canvas(), p, item.copy)
+			panelCopy(ui.Canvas(), p, item.copy)
 		} else {
-			p.openAboutURL(f.Canvas(), item.url)
+			p.openAboutURL(ui.Canvas(), item.url)
 		}
 	}
 }
@@ -519,18 +519,18 @@ func panelValue(value string) string {
 	return value
 }
 
-func (p *Panels) drawLicense(f ui.C, theme ui.Theme) {
-	ui.Row(f).FillWidth().Gap(8).PadY(8).Items(ui.Center).Children(func() {
-		if namedButton(f, p.ids.aboutBack, i18n.T("返回关于")).Small().Ghost().Clicked() {
+func (p *Panels) drawLicense(theme ui.Theme) {
+	ui.Row().FillWidth().Gap(8).PadY(8).Items(ui.Center).Children(func() {
+		if namedButton(p.ids.aboutBack, i18n.T("返回关于")).Small().Ghost().Clicked() {
 			p.aboutLicense = false
 		}
-		ui.Spacer(f)
-		if namedButton(f, p.ids.aboutCopyLicense, i18n.T("复制许可摘要")).Small().Outline().Clicked() {
-			panelCopy(f.Canvas(), p, panelLicenseText)
+		ui.Spacer()
+		if namedButton(p.ids.aboutCopyLicense, i18n.T("复制许可摘要")).Small().Outline().Clicked() {
+			panelCopy(ui.Canvas(), p, panelLicenseText)
 		}
 	})
-	ui.Divider(f).FillWidth()
+	ui.Divider().FillWidth()
 	for _, paragraph := range strings.Split(panelLicenseText, "\n\n") {
-		ui.Paragraph(f, paragraph, 40).FontSize(theme.Metrics.FontSizeS + 1).PadY(10)
+		ui.Paragraph(paragraph, 40).FontSize(theme.Metrics.FontSizeS + 1).PadY(10)
 	}
 }

@@ -62,7 +62,7 @@ func (v *firewallPanel) start(config firewall.Config, apply bool) {
 	})
 }
 
-func (p *Panels) drawFirewall(f ui.C, theme ui.Theme, s domain.State, submit func(domain.Command)) {
+func (p *Panels) drawFirewall(theme ui.Theme, s domain.State, submit func(domain.Command)) {
 	v := &p.firewall
 	if runtime.GOOS != "linux" && v.run == nil {
 		return
@@ -72,7 +72,7 @@ func (p *Panels) drawFirewall(f ui.C, theme ui.Theme, s domain.State, submit fun
 		v.config, v.result, v.failure, v.pending = c, firewall.Report{}, "", nil
 	}
 	if v.pending != nil {
-		ui.Effect(f, v.pending, 1)
+		ui.Effect(v.pending, 1)
 		if report, err, done := v.pending.Take(); done {
 			v.pending, v.result = nil, report
 			if err != nil {
@@ -88,13 +88,14 @@ func (p *Panels) drawFirewall(f ui.C, theme ui.Theme, s domain.State, submit fun
 			}
 		}
 	}
-	panelSection(f, i18n.T("网络诊断"), "", func() {
+	panelSection(i18n.T("网络诊断"), "", func() {
 		description := i18n.T("检查当前网卡上的 IPv4 发现与连接端口。读取部分系统策略需要管理员授权。")
 		if v.pending != nil {
 			description = i18n.T("正在检查本机规则，请留意系统授权窗口…")
 		}
-		p.settingsRow(f, theme, i18n.T("本机防火墙诊断"), description, func() {
-			if ui.Button(f.Part("inspect-firewall"), i18n.T("开始诊断")).Outline().Disabled(v.pending != nil).Clicked() {
+		p.settingsRow(theme, i18n.T("本机防火墙诊断"), description, func() {
+			ui.Part("inspect-firewall")
+			if ui.Button(i18n.T("开始诊断")).Outline().Disabled(v.pending != nil).Clicked() {
 				v.start(c, false)
 				p.invalidate()
 			}
@@ -104,7 +105,7 @@ func (p *Panels) drawFirewall(f ui.C, theme ui.Theme, s domain.State, submit fun
 			return
 		}
 		if !c.Discovery {
-			ui.Paragraph(f, i18n.T("自动发现当前已关闭或处于隐身状态。"), 3).FillWidth()
+			ui.Paragraph(i18n.T("自动发现当前已关闭或处于隐身状态。"), 3).FillWidth()
 		}
 		if report.Interface != "" {
 			scope := []string{report.Interface, report.Subnet}
@@ -114,13 +115,13 @@ func (p *Panels) drawFirewall(f ui.C, theme ui.Theme, s domain.State, submit fun
 			if report.Zone != "" {
 				scope = append(scope, report.Zone)
 			}
-			ui.Paragraph(f, strings.Join(scope, " · "), 3).FillWidth()
+			ui.Paragraph(strings.Join(scope, " · "), 3).FillWidth()
 		}
 		if report.Message != "" {
-			ui.Paragraph(f, i18n.T(report.Message), 6).FillWidth()
+			ui.Paragraph(i18n.T(report.Message), 6).FillWidth()
 		}
 		if report.Guidance != "" {
-			ui.Paragraph(f, i18n.T(report.Guidance), 4).Muted().FillWidth()
+			ui.Paragraph(i18n.T(report.Guidance), 4).Muted().FillWidth()
 		}
 		for _, rule := range report.Rules {
 			label := fmt.Sprintf("%s · %s %d", i18n.T(rule.Purpose), strings.ToUpper(rule.Protocol), rule.Port)
@@ -132,17 +133,20 @@ func (p *Panels) drawFirewall(f ui.C, theme ui.Theme, s domain.State, submit fun
 			} else if slices.Contains(report.Missing, rule) {
 				label += " · " + i18n.T("缺少显式规则")
 			}
-			ui.Paragraph(f, label, 3).Muted().FillWidth()
+			ui.Paragraph(label, 3).Muted().FillWidth()
 		}
 		if v.failure != "" {
-			ui.Paragraph(f, v.failure, 5).Color(theme.Danger).FillWidth()
+			ui.Paragraph(v.failure, 5).Color(theme.Danger).FillWidth()
 		}
-		if report.CanApply && ui.Button(f.Part("allow-firewall"), i18n.T("授权添加缺少的规则")).Disabled(v.pending != nil).Clicked() {
+		ui.Part("allow-firewall")
+		if report.CanApply && ui.Button(i18n.T("授权添加缺少的规则")).Disabled(v.pending != nil).Clicked() {
 			v.start(c, true)
 			p.invalidate()
 		}
+
+		ui.Part("retry-lan-discovery")
 		if v.pending == nil && c.Discovery && report.Interface != "" &&
-			ui.Button(f.Part("retry-lan-discovery"), i18n.T("重新发现联系人")).Outline().Clicked() {
+			ui.Button(i18n.T("重新发现联系人")).Outline().Clicked() {
 			submit(domain.Command{Kind: domain.RefreshContacts})
 		}
 	})

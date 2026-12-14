@@ -35,19 +35,21 @@ func (v *remoteDesktopView) paintWaiting(canvas *gfx.Canvas, size gfx.Size) {
 	if v.session.Status == domain.RemoteDesktopConnecting {
 		status = i18n.T("正在建立远程协助…")
 	}
-	v.page.Draw(canvas, bounds, func(f ui.C) {
-		ui.Column(f).Fill().Pad(24).Gap(16).Items(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Row(f).Size(54, 54).Radius(16).Background(v.theme.Muted).Center().Children(func() {
-				ui.Spinner(f.Part("progress")).Size(26, 26)
+	v.page.Draw(canvas, bounds, func() {
+		ui.Column().Fill().Pad(24).Gap(16).Items(ui.Center).Justify(ui.Center).Children(func() {
+			ui.Row().Size(54, 54).Radius(16).Background(v.theme.Muted).Center().Children(func() {
+				ui.Part("progress")
+				ui.Spinner().Size(26, 26)
 			})
-			ui.Column(f).FillWidth().Items(ui.Center).Gap(4).Children(func() {
-				ui.Paragraph(f, status, 2).FillWidth().TextCenter().
-					FontSize(textSize(f, 18)).LineHeight(textSize(f, 24)).Weight(gfx.WeightSemibold)
-				ui.Text(f, v.peerName).FillWidth().FontSize(textSize(f, 13)).Muted().TextCenter().Ellipsis()
+			ui.Column().FillWidth().Items(ui.Center).Gap(4).Children(func() {
+				ui.Paragraph(status, 2).FillWidth().TextCenter().
+					FontSize(textSize(18)).LineHeight(textSize(24)).Weight(gfx.WeightSemibold)
+				ui.Text(v.peerName).FillWidth().FontSize(textSize(13)).Muted().TextCenter().Ellipsis()
 			})
-			if namedButton(f, v.stopID, i18n.T("取消")).ButtonRecipe(remoteDesktopCancelLook).
-				Width(236).Height(max(42, textSize(f, 14)*2.5)).Clicked() {
-				f.After(v.stop)
+			if namedButton(v.stopID, i18n.T("取消")).ButtonRecipe(remoteDesktopCancelLook).
+				Width(236).Height(max(42, textSize(14)*2.5)).Clicked() {
+				ui.
+					After(v.stop)
 			}
 		})
 		canvas.SetInitialFocus(v.stopID)

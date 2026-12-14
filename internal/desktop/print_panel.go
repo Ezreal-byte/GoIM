@@ -519,60 +519,62 @@ func (t *printPanel) tabLabel(tab printTab) string {
 	}
 }
 
-func (u *UI) paintPrintAvatar(f ui.C, peerID, name, path string, size float32, online bool) {
+func (u *UI) paintPrintAvatar(peerID, name, path string, size float32, online bool) {
 	_ = peerID
-	u.avatarStatus(f, name, path, size, online)
+	u.avatarStatus(name, path, size, online)
 }
 
-func (p *Panels) drawPrint(f ui.C, theme ui.Theme, bounds ui.Rect, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawPrint(theme ui.Theme, bounds ui.Rect, state domain.State, submit func(domain.Command)) {
 	pad := panelPageInset(bounds.Width)
-	ui.Column(f).Fill().PadSides(panelPageTop, pad, 0, pad).Children(func() {
-		p.drawPrintToolbar(f, theme, bounds.Width-2*pad, state, submit)
-		ui.Row(f).FillWidth().PadSides(18, 0, 0, 0).Children(func() {
-			if ui.Tabs(f.Part("print-filter"), &p.print.tab, printTabs[:], p.print.tabLabel).
-				Line().FontSize(textSize(f, panelTabFontSize)).Changed() {
+	ui.Column().Fill().PadSides(panelPageTop, pad, 0, pad).Children(func() {
+		p.drawPrintToolbar(theme, bounds.Width-2*pad, state, submit)
+		ui.Row().FillWidth().PadSides(18, 0, 0, 0).Children(func() {
+			ui.Part("print-filter")
+			if ui.Tabs(&p.print.tab, printTabs[:], p.print.tabLabel).
+				Line().FontSize(textSize(panelTabFontSize)).Changed() {
 				p.print.shareOpen = false
 			}
 		})
-		ui.Divider(f).FillWidth()
+		ui.Divider().FillWidth()
 		if state.PrintError != "" {
-			panelBanner(f, theme, state.PrintError, true, nil)
+			panelBanner(theme, state.PrintError, true, nil)
 		}
 		if p.print.tab == printTabRecords && len(p.print.records) > 0 {
-			p.drawPrintRecords(f, theme, bounds.Width-2*pad, p.print.records, true, submit)
+			p.drawPrintRecords(theme, bounds.Width-2*pad, p.print.records, true, submit)
 		} else {
-			ui.Scroll(f.KeyInt(700 + int(p.print.tab))).FillWidth().Grow(1).MinHeight(0).AlwaysScrollbars().Children(func() {
-				ui.Column(f).FillWidth().PadY(4).Children(func() {
-					p.drawPrintTab(f, theme, bounds.Width-2*pad, state, submit)
+			ui.KeyInt(700 + int(p.print.tab))
+			ui.Scroll().FillWidth().Grow(1).MinHeight(0).AlwaysScrollbars().Children(func() {
+				ui.Column().FillWidth().PadY(4).Children(func() {
+					p.drawPrintTab(theme, bounds.Width-2*pad, state, submit)
 				})
 			})
 		}
-		p.drawPrinterShareDialog(f, theme, state, submit)
+		p.drawPrinterShareDialog(theme, state, submit)
 	})
 }
 
-func (p *Panels) drawPrintToolbar(f ui.C, theme ui.Theme, width float32, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawPrintToolbar(theme ui.Theme, width float32, state domain.State, submit func(domain.Command)) {
 	compact := width < theme.Metrics.ScaledText(620)
 	var container ui.Box
 	if compact {
-		container = ui.Column(f).FillWidth().Gap(14)
+		container = ui.Column().FillWidth().Gap(14)
 	} else {
-		container = ui.Row(f).FillWidth().Gap(12).Items(ui.Center)
+		container = ui.Row().FillWidth().Gap(12).Items(ui.Center)
 	}
 	container.Children(func() {
-		drawPanelPageHeading(f, width, i18n.T("打印共享"), i18n.T("选择局域网打印机并发送文件。"))
-		ui.Row(f).Gap(10).Items(ui.Center).Children(func() {
-			refresh := panelActionIcon(f, theme, p.print.ids.refresh, RefreshCw, i18n.T("刷新打印机"), false, state.PrintersLoading)
+		drawPanelPageHeading(width, i18n.T("打印共享"), i18n.T("选择局域网打印机并发送文件。"))
+		ui.Row().Gap(10).Items(ui.Center).Children(func() {
+			refresh := panelActionIcon(theme, p.print.ids.refresh, RefreshCw, i18n.T("刷新打印机"), false, state.PrintersLoading)
 			if refresh.Clicked() {
 				submit(domain.Command{Kind: domain.RefreshPrinters})
 			}
-			button := ui.Row(f).MinHeight(40).Gap(8).Pad(12).Items(ui.Center).Radius(radiusControl).
+			button := ui.Row().MinHeight(40).Gap(8).Pad(12).Items(ui.Center).Radius(radiusControl).
 				Background(theme.Primary).Hover(ui.Look{}.Background(theme.Primary.WithAlpha(.87))).
 				HitWith(p.print.ids.openShare, i18n.T("分享打印机"), gfx.HitOptions{Role: gfx.RoleButton})
 			button.Children(func() {
-				ui.Icon(f, Plus).Size(17, 17).Color(theme.PrimaryForeground)
-				ui.Text(f, i18n.T("分享打印机")).Color(theme.PrimaryForeground).
-					FontSize(textSize(f, 14)).Weight(gfx.WeightSemibold)
+				ui.Icon(Plus).Size(17, 17).Color(theme.PrimaryForeground)
+				ui.Text(i18n.T("分享打印机")).Color(theme.PrimaryForeground).
+					FontSize(textSize(14)).Weight(gfx.WeightSemibold)
 			})
 			if button.Clicked() {
 				p.print.openShareDialog(state)
@@ -582,17 +584,17 @@ func (p *Panels) drawPrintToolbar(f ui.C, theme ui.Theme, width float32, state d
 	})
 }
 
-func (p *Panels) drawPrintTab(f ui.C, theme ui.Theme, width float32, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawPrintTab(theme ui.Theme, width float32, state domain.State, submit func(domain.Command)) {
 	switch p.print.tab {
 	case printTabMine:
 		if len(p.print.mineCards) == 0 {
-			panelEmpty(f, theme, i18n.T("尚未共享打印机"),
+			panelEmpty(theme, i18n.T("尚未共享打印机"),
 				i18n.T("点击右上角「分享打印机」，选择本机已安装的打印队列。"))
 			return
 		}
-		p.drawPrinterTable(f, theme, width, p.print.mineCards, true, submit)
+		p.drawPrinterTable(theme, width, p.print.mineCards, true, submit)
 	case printTabRecords:
-		panelEmpty(f, theme, i18n.T("暂无打印记录"),
+		panelEmpty(theme, i18n.T("暂无打印记录"),
 			i18n.T("发出的任务和通过 GoIM 收到的任务都会保留在这里。"))
 	default:
 		if len(p.print.lanCards) == 0 {
@@ -600,20 +602,20 @@ func (p *Panels) drawPrintTab(f ui.C, theme ui.Theme, width float32, state domai
 			if state.PrintersLoading {
 				title, description = i18n.T("正在读取打印机"), i18n.T("正在从本机和局域网成员同步打印机信息。")
 			}
-			panelEmpty(f, theme, title, description)
+			panelEmpty(theme, title, description)
 			return
 		}
-		p.drawPrinterTable(f, theme, width, p.print.lanCards, false, submit)
+		p.drawPrinterTable(theme, width, p.print.lanCards, false, submit)
 		if len(p.print.records) > 0 {
-			ui.Column(f).FillWidth().PadSides(14, 0, 0, 0).Children(func() {
-				ui.Text(f, i18n.T("最近打印")).FontSize(textSize(f, 17)).Weight(gfx.WeightSemibold)
-				p.drawPrintRecords(f, theme, width, p.print.recent, false, submit)
+			ui.Column().FillWidth().PadSides(14, 0, 0, 0).Children(func() {
+				ui.Text(i18n.T("最近打印")).FontSize(textSize(17)).Weight(gfx.WeightSemibold)
+				p.drawPrintRecords(theme, width, p.print.recent, false, submit)
 			})
 		}
 	}
 }
 
-func (p *Panels) drawPrinterTable(f ui.C, theme ui.Theme, width float32, cards []panelPrintCard,
+func (p *Panels) drawPrinterTable(theme ui.Theme, width float32, cards []panelPrintCard,
 	mine bool, submit func(domain.Command)) {
 	scale := theme.Metrics.ScaledText(1)
 	wide := width >= 780*scale
@@ -625,66 +627,67 @@ func (p *Panels) drawPrinterTable(f ui.C, theme ui.Theme, width float32, cards [
 			actions = max(actions, 252*scale)
 		}
 	}
-	ui.Column(f).FillWidth().Children(func() {
-		ui.Row(f).FillWidth().Height(panelTableHeadHeight).PadX(15).Gap(12).Items(ui.Center).Children(func() {
-			p.print.deviceSort.header(f, "打印机", 0, p.print.sortDevices)
+	ui.Column().FillWidth().Children(func() {
+		ui.Row().FillWidth().Height(panelTableHeadHeight).PadX(15).Gap(12).Items(ui.Center).Children(func() {
+			p.print.deviceSort.header("打印机", 0, p.print.sortDevices)
 			if wide {
-				p.print.deviceSort.header(f, "共享人", owner, p.print.sortDevices)
-				p.print.deviceSort.header(f, "打印能力", capability, p.print.sortDevices)
+				p.print.deviceSort.header("共享人", owner, p.print.sortDevices)
+				p.print.deviceSort.header("打印能力", capability, p.print.sortDevices)
 			}
-			p.print.deviceSort.header(f, "状态", status, p.print.sortDevices)
-			ui.Row(f).Width(actions).Shrink(0)
+			p.print.deviceSort.header("状态", status, p.print.sortDevices)
+			ui.Row().Width(actions).Shrink(0)
 		})
 		for _, card := range cards {
-			ui.Row(f.Key(card.printer.ID)).FillWidth().MinHeight(max(panelTableRowHeight, 42*scale)).PadX(15).Gap(12).Items(ui.Center).
+			ui.Key(card.printer.ID)
+			ui.Row().FillWidth().MinHeight(max(panelTableRowHeight, 42*scale)).PadX(15).Gap(12).Items(ui.Center).
 				Hover(ui.Look{}.Background(theme.Hover)).Children(func() {
-				ui.Row(f).Grow(1).MinWidth(0).Gap(10).Items(ui.Center).Children(func() {
-					p.drawPrintAvatar(f, card, theme, 32)
-					ui.Column(f).Grow(1).MinWidth(0).Children(func() {
-						ui.Text(f, card.printer.Name).FontSize(textSize(f, 15)).Weight(gfx.WeightMedium).Ellipsis()
+				ui.Row().Grow(1).MinWidth(0).Gap(10).Items(ui.Center).Children(func() {
+					p.drawPrintAvatar(card, theme, 32)
+					ui.Column().Grow(1).MinWidth(0).Children(func() {
+						ui.Text(card.printer.Name).FontSize(textSize(15)).Weight(gfx.WeightMedium).Ellipsis()
 						if !wide {
-							ui.Text(f, i18n.T("共享人 ")+card.ownerName+" · "+card.capability).FontSize(textSize(f, 12)).Muted().Ellipsis()
+							ui.Text(i18n.T("共享人 ") + card.ownerName + " · " + card.capability).FontSize(textSize(12)).Muted().Ellipsis()
 						}
 					})
 					if card.printer.PasswordRequired {
-						ui.Icon(f, Lock).Size(14, 14).Color(theme.MutedForeground)
+						ui.Icon(Lock).Size(14, 14).Color(theme.MutedForeground)
 					}
 				})
 				if wide {
-					ui.Text(f, card.ownerName).Width(owner).FontSize(textSize(f, 13)).Ellipsis()
-					ui.Text(f, card.capability).Width(capability).FontSize(textSize(f, 13)).Ellipsis()
+					ui.Text(card.ownerName).Width(owner).FontSize(textSize(13)).Ellipsis()
+					ui.Text(card.capability).Width(capability).FontSize(textSize(13)).Ellipsis()
 				}
 				tone, label := theme.Success, i18n.T("可用")
 				if !card.available {
 					tone, label = theme.MutedForeground, i18n.T("离线")
 				}
-				ui.Row(f).Width(status).Gap(6).Items(ui.Center).Children(func() {
-					ui.Row(f).Size(7, 7).Radius(4).Background(tone)
-					ui.Text(f, label).FontSize(textSize(f, 13)).Color(tone).Ellipsis()
+				ui.Row().Width(status).Gap(6).Items(ui.Center).Children(func() {
+					ui.Row().Size(7, 7).Radius(4).Background(tone)
+					ui.Text(label).FontSize(textSize(13)).Color(tone).Ellipsis()
 				})
-				ui.Row(f).Width(actions).Gap(6).Items(ui.Center).Justify(ui.End).Children(func() {
-					p.drawPrinterActions(f, theme, card, !wide, submit)
+				ui.Row().Width(actions).Gap(6).Items(ui.Center).Justify(ui.End).Children(func() {
+					p.drawPrinterActions(theme, card, !wide, submit)
 				})
 			})
-			ui.Divider(f).FillWidth()
+			ui.Divider().FillWidth()
 		}
 	})
 }
 
-func (p *Panels) drawPrinterActions(f ui.C, theme ui.Theme, card panelPrintCard, compact bool, submit func(domain.Command)) {
+func (p *Panels) drawPrinterActions(theme ui.Theme, card panelPrintCard, compact bool, submit func(domain.Command)) {
 	label := i18n.T("置顶打印机")
 	if card.pinned {
 		label = i18n.T("取消置顶")
 	}
-	if panelActionIcon(f, theme, card.pinID, Pin, label, card.pinned, false).Clicked() {
+	if panelActionIcon(theme, card.pinID, Pin, label, card.pinned, false).Clicked() {
 		submit(domain.Command{Kind: domain.SetPrinterPinned, PrinterID: card.printer.ID, Bool: !card.pinned})
 	}
 	if card.own {
 		action := func(id gfx.ID, label string, icon gfx.Icon) ui.Box {
 			if compact {
-				return panelActionIcon(f, theme, id, icon, label, false, false).Tooltip(label)
+				return panelActionIcon(theme, id, icon, label, false, false).Tooltip(label)
 			}
-			return namedButton(f, id, label).Small().MinHeight(printControlHeight(theme)).Outline()
+			return namedButton(id, label).Small().MinHeight(printControlHeight(theme)).Outline()
 		}
 		if action(card.editID, i18n.T("编辑共享"), Pencil).Clicked() {
 			p.print.editShareDialog(card.printer)
@@ -699,7 +702,7 @@ func (p *Panels) drawPrinterActions(f ui.C, theme ui.Theme, card panelPrintCard,
 	if disabled {
 		hint = i18n.T("共享打印机当前不可用")
 	}
-	box := ui.Row(f).MinHeight(34).PadSides(9, 12, 9, 12).Gap(7).Radius(radiusControl).
+	box := ui.Row().MinHeight(34).PadSides(9, 12, 9, 12).Gap(7).Radius(radiusControl).
 		Border(1, theme.Border).Hover(ui.Look{}.Background(theme.Hover)).
 		HitWith(card.printActionID, hint, gfx.HitOptions{
 			Role: gfx.RoleButton, Hint: hint, Disabled: disabled,
@@ -709,8 +712,8 @@ func (p *Panels) drawPrinterActions(f ui.C, theme ui.Theme, card panelPrintCard,
 		color = theme.MutedForeground.WithAlpha(.55)
 	}
 	box.Children(func() {
-		ui.Icon(f, panelPrintIcon).Size(16, 16).Color(color)
-		ui.Text(f, i18n.T("打印")).FontSize(textSize(f, 13)).Weight(gfx.WeightMedium).Color(color)
+		ui.Icon(panelPrintIcon).Size(16, 16).Color(color)
+		ui.Text(i18n.T("打印")).FontSize(textSize(13)).Weight(gfx.WeightMedium).Color(color)
 	})
 	if box.Clicked() && !disabled {
 		if p.presentPrint == nil || !p.presentPrint(card.printer.ID) {
@@ -721,18 +724,18 @@ func (p *Panels) drawPrinterActions(f ui.C, theme ui.Theme, card panelPrintCard,
 	}
 }
 
-func (p *Panels) drawPrintAvatar(f ui.C, card panelPrintCard, theme ui.Theme, size float32) {
+func (p *Panels) drawPrintAvatar(card panelPrintCard, theme ui.Theme, size float32) {
 	if p.printAvatar != nil {
-		p.printAvatar(f, card.printer.OwnerID, card.ownerName, card.ownerAvatar, size, card.ownerOnline)
+		p.printAvatar(card.printer.OwnerID, card.ownerName, card.ownerAvatar, size, card.ownerOnline)
 		return
 	}
-	ui.Row(f).Size(size, size).Shrink(0).Radius(size / 2).Background(theme.Muted).
+	ui.Row().Size(size, size).Shrink(0).Radius(size / 2).Background(theme.Muted).
 		Items(ui.Center).Justify(ui.Center).Children(func() {
-		ui.Text(f, initialOf(card.ownerName)).FontSize(min(theme.Metrics.ScaledText(18), size*.42)).Weight(gfx.WeightSemibold)
+		ui.Text(initialOf(card.ownerName)).FontSize(min(theme.Metrics.ScaledText(18), size*.42)).Weight(gfx.WeightSemibold)
 	})
 }
 
-func (p *Panels) drawPrintRecords(f ui.C, theme ui.Theme, width float32, records []panelPrintRecord, fullHistory bool, submit func(domain.Command)) {
+func (p *Panels) drawPrintRecords(theme ui.Theme, width float32, records []panelPrintRecord, fullHistory bool, submit func(domain.Command)) {
 	compact := width < theme.Metrics.ScaledText(900)
 	directionWidth := float32(88)
 	sourceWidth := float32(190)
@@ -746,30 +749,30 @@ func (p *Panels) drawPrintRecords(f ui.C, theme ui.Theme, width float32, records
 		sort = &p.print.recordSort
 	}
 	apply := func() { sortPrintRecords(records, *sort) }
-	ui.Row(f).FillWidth().Height(panelTableHeadHeight).PadX(15).Gap(12).Items(ui.Center).Children(func() {
-		sort.header(f, "文件名称", 0, apply)
+	ui.Row().FillWidth().Height(panelTableHeadHeight).PadX(15).Gap(12).Items(ui.Center).Children(func() {
+		sort.header("文件名称", 0, apply)
 		if fullHistory && !compact {
-			sort.header(f, "类型", directionWidth, apply)
+			sort.header("类型", directionWidth, apply)
 		}
 		if !compact {
-			sort.header(f, "打印机 / 来源", sourceWidth, apply)
-			sort.header(f, "时间", timeWidth, apply)
+			sort.header("打印机 / 来源", sourceWidth, apply)
+			sort.header("时间", timeWidth, apply)
 		}
-		sort.header(f, "状态", statusWidth, apply)
-		ui.Text(f, i18n.T("操作")).Width(theme.Metrics.ScaledText(76)).Muted()
+		sort.header("状态", statusWidth, apply)
+		ui.Text(i18n.T("操作")).Width(theme.Metrics.ScaledText(76)).Muted()
 	})
 	drawRows := func() {
 		for _, record := range records {
-			row := ui.Row(f).FillWidth().MinHeight(max(panelTableRowHeight, theme.Metrics.ScaledText(42))).PadX(15).Gap(12).Items(ui.Center).
+			row := ui.Row().FillWidth().MinHeight(max(panelTableRowHeight, theme.Metrics.ScaledText(42))).PadX(15).Gap(12).Items(ui.Center).
 				Hover(ui.Look{}.Background(theme.Hover))
 			row.Children(func() {
-				ui.Row(f).Grow(1).MinWidth(0).Gap(10).Items(ui.Center).Children(func() {
-					ui.Row(f).Size(30, 30).Radius(radiusControl).Background(panelTint(theme.Primary, .10, theme.Background)).
+				ui.Row().Grow(1).MinWidth(0).Gap(10).Items(ui.Center).Children(func() {
+					ui.Row().Size(30, 30).Radius(radiusControl).Background(panelTint(theme.Primary, .10, theme.Background)).
 						Items(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Icon(f, printFileIcon(record.job)).Size(17, 17).Color(theme.Primary)
+						ui.Icon(printFileIcon(record.job)).Size(17, 17).Color(theme.Primary)
 					})
-					ui.Column(f).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						ui.Text(f, record.name).FontSize(textSize(f, 14)).Weight(gfx.WeightMedium).Ellipsis()
+					ui.Column().Grow(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Text(record.name).FontSize(textSize(14)).Weight(gfx.WeightMedium).Ellipsis()
 						meta := record.options
 						if compact {
 							meta = record.direction + " · " + record.source
@@ -787,29 +790,31 @@ func (p *Panels) drawPrintRecords(f ui.C, theme ui.Theme, width float32, records
 							meta = i18n.T(record.job.CancelError)
 						}
 						if meta != "" {
-							ui.Text(f, meta).Muted().FontSize(textSize(f, 11)).Ellipsis()
+							ui.Text(meta).Muted().FontSize(textSize(11)).Ellipsis()
 						}
 					})
 				})
 				if fullHistory && !compact {
-					ui.Text(f, record.direction).FontSize(textSize(f, 13)).Width(directionWidth).Ellipsis()
+					ui.Text(record.direction).FontSize(textSize(13)).Width(directionWidth).Ellipsis()
 				}
 				if !compact {
-					ui.Text(f, record.source).FontSize(textSize(f, 13)).Width(sourceWidth).Ellipsis()
+					ui.Text(record.source).FontSize(textSize(13)).Width(sourceWidth).Ellipsis()
 				}
 				if !compact {
-					ui.Text(f, record.date).Muted().FontSize(textSize(f, 12)).Width(timeWidth).Ellipsis()
+					ui.Text(record.date).Muted().FontSize(textSize(12)).Width(timeWidth).Ellipsis()
 				}
-				ui.Row(f).Width(statusWidth).Gap(7).Items(ui.Center).Children(func() {
+				ui.Row().Width(statusWidth).Gap(7).Items(ui.Center).Children(func() {
 					icon, color := printStatusIcon(record.statusKind, theme)
-					ui.Icon(f, icon).Size(16, 16).Color(color)
-					ui.Text(f, record.status).FontSize(textSize(f, 12.5)).Color(color).Ellipsis()
+					ui.Icon(icon).Size(16, 16).Color(color)
+					ui.Text(record.status).FontSize(textSize(12.5)).Color(color).Ellipsis()
 				})
-				ui.Row(f).Width(theme.Metrics.ScaledText(76)).Children(func() {
+				ui.Row().Width(theme.Metrics.ScaledText(76)).Children(func() {
 					if record.job.Terminal() {
 						return
 					}
-					button := ui.Button(f.Key(record.job.ID).Part("cancel-print"), i18n.T("取消打印")).Small().Outline().Disabled(record.cancelReason != "")
+					ui.Key(record.job.ID)
+					ui.Part("cancel-print")
+					button := ui.Button(i18n.T("取消打印")).Small().Outline().Disabled(record.cancelReason != "")
 					if record.cancelReason != "" {
 						button.Tooltip(record.cancelReason)
 					}
@@ -818,11 +823,12 @@ func (p *Panels) drawPrintRecords(f ui.C, theme ui.Theme, width float32, records
 					}
 				})
 			})
-			ui.Divider(f).FillWidth()
+			ui.Divider().FillWidth()
 		}
 	}
 	if fullHistory {
-		ui.Scroll(f.Part("print-records")).FillWidth().Grow(1).MinHeight(0).AlwaysScrollbars().Children(drawRows)
+		ui.Part("print-records")
+		ui.Scroll().FillWidth().Grow(1).MinHeight(0).AlwaysScrollbars().Children(drawRows)
 	} else {
 		drawRows()
 	}
@@ -856,7 +862,7 @@ func printFileIcon(job domain.PrintJob) gfx.Icon {
 	}
 }
 
-func (p *Panels) drawPrinterShareDialog(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawPrinterShareDialog(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	if !p.print.shareOpen {
 		return
 	}
@@ -872,7 +878,7 @@ func (p *Panels) drawPrinterShareDialog(f ui.C, theme ui.Theme, state domain.Sta
 	if p.print.shareEditing {
 		title = i18n.T("编辑共享打印机")
 	}
-	dialog := p.dialog(f, ui.DialogSpec{
+	dialog := p.dialog(ui.DialogSpec{
 		Title: title, Description: i18n.T("设置局域网共享名称和可选的打印密码。"),
 		Width: 480, Scope: p.print.ids.shareDialogScope, DismissID: p.print.ids.shareDismiss,
 		CloseID: p.print.ids.shareClose, InitialFocusID: p.print.ids.shareName,
@@ -883,16 +889,17 @@ func (p *Panels) drawPrinterShareDialog(f ui.C, theme ui.Theme, state domain.Sta
 		queueIDs = append(queueIDs, queue.id)
 	}
 	dialog.Body(func() {
-		ui.Column(f).Fill().Gap(9).Children(func() {
-			ui.Text(f, i18n.T("本机打印机")).FontSize(textSize(f, 12.5)).Weight(gfx.WeightMedium)
+		ui.Column().Fill().Gap(9).Children(func() {
+			ui.Text(i18n.T("本机打印机")).FontSize(textSize(12.5)).Weight(gfx.WeightMedium)
 			if state.PrintersLoading && len(queueIDs) == 0 {
-				ui.Row(f).Height(38).Gap(8).Items(ui.Center).Children(func() {
-					ui.Spinner(f).Size(16, 16)
-					ui.Text(f, i18n.T("正在读取本机打印机…")).Muted().FontSize(textSize(f, 12.5))
+				ui.Row().Height(38).Gap(8).Items(ui.Center).Children(func() {
+					ui.Spinner().Size(16, 16)
+					ui.Text(i18n.T("正在读取本机打印机…")).Muted().FontSize(textSize(12.5))
 				})
 			} else {
 				previous := p.print.shareQueue
-				ui.Select(f.Part("print-printer"), &p.print.shareQueue, queueIDs, p.print.queueLabel).
+				ui.Part("print-printer")
+				ui.Select(&p.print.shareQueue, queueIDs, p.print.queueLabel).
 					Placeholder(i18n.T("选择本机打印机")).FillWidth().MinHeight(printControlHeight(theme)).Disabled(len(queueIDs) == 0 || p.print.shareEditing)
 				if p.print.shareQueue != previous {
 					p.print.shareNameManual = false
@@ -900,35 +907,35 @@ func (p *Panels) drawPrinterShareDialog(f ui.C, theme ui.Theme, state domain.Sta
 					p.print.loadExistingShare(state)
 				}
 			}
-			ui.Text(f, i18n.T("共享名称")).FontSize(textSize(f, 12.5)).Weight(gfx.WeightMedium)
-			field := ui.TextField(f, &p.print.shareName, i18n.T("共享名称"), i18n.T("例如：陈晨-前台 HP"), ui.WithID(p.print.ids.shareName)).
+			ui.Text(i18n.T("共享名称")).FontSize(textSize(12.5)).Weight(gfx.WeightMedium)
+			field := ui.TextField(&p.print.shareName, i18n.T("共享名称"), i18n.T("例如：陈晨-前台 HP"), ui.WithID(p.print.ids.shareName)).
 				FillWidth().MinHeight(printControlHeight(theme))
 			if field.Changed() {
 				p.print.shareNameManual = true
 			}
 			submitted = field.Submitted()
-			ui.Row(f).FillWidth().Gap(12).Items(ui.Center).Children(func() {
-				ui.Text(f, i18n.T("启用打印密码")).Grow(1).FontSize(textSize(f, 13))
-				ui.Switch(f, &p.print.shareProtected, "").Hit(p.print.ids.shareRequirePassword, i18n.T("启用打印密码"))
+			ui.Row().FillWidth().Gap(12).Items(ui.Center).Children(func() {
+				ui.Text(i18n.T("启用打印密码")).Grow(1).FontSize(textSize(13))
+				ui.Switch(&p.print.shareProtected, "").Hit(p.print.ids.shareRequirePassword, i18n.T("启用打印密码"))
 			})
 			if p.print.shareProtected {
 				hint := i18n.T("至少 6 个字符")
 				if p.print.shareWasProtected {
 					hint = i18n.T("留空保留当前密码")
 				}
-				ui.TextField(f, &p.print.sharePassword, i18n.T("打印密码"), hint, ui.WithID(p.print.ids.sharePassword)).FillWidth().MinHeight(printControlHeight(theme))
+				ui.TextField(&p.print.sharePassword, i18n.T("打印密码"), hint, ui.WithID(p.print.ids.sharePassword)).FillWidth().MinHeight(printControlHeight(theme))
 			}
-			ui.Paragraph(f, i18n.T("首次使用时验证一次；修改密码后，成员需要重新验证。"), 3).FillWidth().Muted().FontSize(textSize(f, 12))
+			ui.Paragraph(i18n.T("首次使用时验证一次；修改密码后，成员需要重新验证。"), 3).FillWidth().Muted().FontSize(textSize(12))
 			if p.print.shareError != "" {
-				ui.Text(f, p.print.shareError).FontSize(textSize(f, 12)).Color(theme.Danger)
+				ui.Text(p.print.shareError).FontSize(textSize(12)).Color(theme.Danger)
 			}
 			if state.PrintError != "" {
-				ui.Text(f, state.PrintError).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
+				ui.Text(state.PrintError).FontSize(theme.Metrics.FontSizeS).Color(theme.Danger)
 			}
 		})
 	})
 	dialog.Footer(func() {
-		if dialogActionButton(f, p.print.ids.shareCancel, i18n.T("取消")).MinHeight(printControlHeight(theme)).Outline().Clicked() {
+		if dialogActionButton(p.print.ids.shareCancel, i18n.T("取消")).MinHeight(printControlHeight(theme)).Outline().Clicked() {
 			p.print.closeShareDialog()
 		}
 		disabled := p.print.shareQueue == ""
@@ -936,7 +943,7 @@ func (p *Panels) drawPrinterShareDialog(f ui.C, theme ui.Theme, state domain.Sta
 		if p.print.shareEditing {
 			label = i18n.T("保存")
 		}
-		if dialogActionButton(f, p.print.ids.shareSubmit, label).MinHeight(printControlHeight(theme)).Disabled(disabled).Clicked() {
+		if dialogActionButton(p.print.ids.shareSubmit, label).MinHeight(printControlHeight(theme)).Disabled(disabled).Clicked() {
 			submitted = true
 		}
 	})

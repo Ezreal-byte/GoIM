@@ -13,18 +13,18 @@ func remarkUsername(peer domain.Peer) string {
 	return ""
 }
 
-func (u *UI) peerNameLine(f ui.C, name, username string, size float32) {
-	u.peerNameLineColor(f, name, username, size, u.theme.Foreground)
+func (u *UI) peerNameLine(name, username string, size float32) {
+	u.peerNameLineColor(name, username, size, u.theme.Foreground)
 }
 
-func (u *UI) peerNameLineColor(f ui.C, name, username string, size float32, color ui.Color) {
+func (u *UI) peerNameLineColor(name, username string, size float32, color ui.Color) {
 	if username == "" {
-		ui.Text(f, name).Color(color).FontSize(textSize(f, size)).Weight(gfx.WeightSemibold).Ellipsis()
+		ui.Text(name).Color(color).FontSize(textSize(size)).Weight(gfx.WeightSemibold).Ellipsis()
 		return
 	}
-	ui.Row(f).FillWidth().MinWidth(0).Items(ui.Center).Gap(6).Children(func() {
-		ui.Text(f, name).Color(color).FontSize(textSize(f, size)).Weight(gfx.WeightSemibold).Ellipsis()
-		ui.Text(f, username).FontSize(textSize(f, max(10, size-2))).Muted().MaxWidth(140).Ellipsis()
+	ui.Row().FillWidth().MinWidth(0).Items(ui.Center).Gap(6).Children(func() {
+		ui.Text(name).Color(color).FontSize(textSize(size)).Weight(gfx.WeightSemibold).Ellipsis()
+		ui.Text(username).FontSize(textSize(max(10, size-2))).Muted().MaxWidth(140).Ellipsis()
 	})
 }
 

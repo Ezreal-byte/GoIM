@@ -411,6 +411,7 @@ type UI struct {
 	tree                          gfx.Tree
 	panels                        Panels
 	invalidator                   app.Invalidator
+	delivery                      app.Delivery
 	done                          chan struct{}
 	closeOnce                     sync.Once
 	lanEndpoint                   string
@@ -844,6 +845,7 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 	u.voiceFallbackPage = page("incoming-call")
 	u.surface = u.newChatSurface(page("workspace"))
 	u.panels.Init(&u.tree, &u.invalidator)
+	u.panels.post = func(fn func()) { u.postUI(fn) }
 	u.panels.showIncoming = func() { u.setSection(sectionTransfers) }
 	u.panels.settingsExtra.openProfile = u.openProfile
 	u.panels.openUpdates = u.showUpdates
@@ -894,6 +896,7 @@ func (u *UI) Config() app.Config {
 		TextInput:      u.textInput,
 		TextMenu:       &u.textMenu,
 		Invalidator:    &u.invalidator,
+		Delivery:       &u.delivery,
 		OnWake:         u.onWake,
 		OnActivate:     u.windowActivated,
 		OnDeactivate:   u.windowDeactivated,
@@ -934,6 +937,13 @@ func (u *UI) submit(command domain.Command) {
 	if u.backend != nil {
 		u.backend.Submit(command)
 	}
+}
+
+func (u *UI) postUI(fn func()) bool {
+	return u.delivery.Post(func() {
+		fn()
+		u.invalidator.Invalidate()
+	})
 }
 
 func (u *UI) watchUpdates() {
@@ -1043,9 +1053,10 @@ func (u *UI) requestBackgroundPicker(canvas *gfx.Canvas) {
 	canvas.AfterPaint(func() {
 		paths, err := u.openFilePicker(app.OpenFileOptions{
 			Title: i18n.T("选择聊天背景"),
-			Filters: []app.FileFilter{{
-				Name: i18n.T("图片"), Pattern: "*.png;*.jpg;*.jpeg;*.gif",
-			}},
+			Filters: []app.FileFilter{
+				{Name: i18n.T("图片"), Pattern: "*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp"},
+				{Name: i18n.T("所有文件"), Pattern: "*.*"},
+			},
 		})
 		switch {
 		case err == nil && len(paths) > 0:
@@ -1530,37 +1541,40 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	}
 	canvas.Fill(bounds, u.palette.rail)
 	locked := u.lockConcealsShell()
-	var brand, status, pin ui.Box
+	var status, pin ui.Box
 	var githubClicked bool
-	u.titlePage.Draw(canvas, bounds, func(f ui.C) {
-		ui.Row(f).Fill().MovesWindow().
+	u.titlePage.Draw(canvas, bounds, func() {
+		ui.Row().Fill().MovesWindow().
 			PadSides(0, trailing+14, 0, leading+20).
 			Items(ui.Center).Children(func() {
-			brand = ui.Slot(f).Size(24, 24)
+			ui.Slot().Size(24, 24).Draw(func(d *ui.DrawContext) {
+				paintGoIMMark(d.Canvas, d.Rect, titleMark)
+			})
 			if !locked {
-				ui.Row(f).Width(9).Height(1)
-				ui.Text(f, "GoIM").FontSize(textSize(f, 16)).Weight(gfx.WeightSemibold)
+				ui.Row().Width(9).Height(1)
+				ui.Text("GoIM").FontSize(textSize(16)).Weight(gfx.WeightSemibold)
 			}
-			ui.Spacer(f)
+			ui.Spacer()
 			if !locked {
-				u.drawUpdateTitlebar(f, bounds.Width >= 650)
+				u.drawUpdateTitlebar(bounds.Width >= 650)
 			}
-			status = u.drawLANStatus(f, bounds.Width >= 480)
+			status = u.drawLANStatus(bounds.Width >= 480)
 			pinLabel := i18n.T("窗口置顶")
 			if u.mainPinned {
 				pinLabel = i18n.T("取消窗口置顶")
 			}
-			pin = u.iconButton(f, u.ids.mainPin, u.iconPin, pinLabel, 30)
+			pin = u.iconButton(u.ids.mainPin, u.iconPin, pinLabel, 30)
 			if u.mainPinned {
 				pin = pin.Background(u.palette.selected)
 			}
 			if !u.state.Settings.HideTitleGitHub {
-				githubClicked = u.iconButton(f, u.ids.titleGitHub, AboutGithub, i18n.T("GoIM 项目主页"), 30).Clicked()
+				githubClicked = u.iconButton(u.ids.titleGitHub, AboutGithub, i18n.T("GoIM 项目主页"), 30).Clicked()
 			}
 		})
 	})
-	paintGoIMMark(canvas, brand.Rect(), titleMark)
-	u.lanAnchor = status.Rect()
+	if status.Valid() {
+		u.lanAnchor = status.Rect()
+	}
 	if githubClicked {
 		canvas.AfterPaint(func() {
 			if err := app.OpenURL(buildinfo.RepositoryURL); err != nil {
@@ -1618,36 +1632,36 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 	}
 	selfName := u.selfDisplayName()
 	selfAvatar := u.selfAvatarPath()
-	u.railPage.Draw(canvas, bounds, func(f ui.C) {
-		ui.Column(f).Fill().PadY(railPadding).Items(ui.Center).Gap(itemGap).Children(func() {
-			avatarSlot = ui.Stack(f).Size(avatarSize, avatarSize).HitWith(u.ids.profileAvatar, i18n.T("编辑个人资料"),
+	u.railPage.Draw(canvas, bounds, func() {
+		ui.Column().Fill().PadY(railPadding).Items(ui.Center).Gap(itemGap).Children(func() {
+			avatarSlot = ui.Stack().Size(avatarSize, avatarSize).HitWith(u.ids.profileAvatar, i18n.T("编辑个人资料"),
 				gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("编辑昵称和头像")}).
 				Children(func() {
-					u.avatarPresence(f, selfName, selfAvatar, avatarSize, u.state.Self.Presence, true, u.palette.rail)
+					u.avatarPresence(selfName, selfAvatar, avatarSize, u.state.Self.Presence, true, u.palette.rail)
 				})
-			ui.Row(f).Height(avatarGap)
-			messages = u.railItemBadged(f, u.ids.navMessages, u.iconMessage, i18n.T("消息"),
+			ui.Row().Height(avatarGap)
+			messages = u.railItemBadged(u.ids.navMessages, u.iconMessage, i18n.T("消息"),
 				u.section == sectionMessages, unreadBadge, unreadHint, itemHeight)
-			contacts = u.railItem(f, u.ids.navContacts, u.iconUsers, i18n.T("联系人"), u.section == sectionContacts, itemHeight)
-			transfers = u.railItemBadged(f, u.ids.navTransfers, u.iconTransfers, i18n.T("传输"),
+			contacts = u.railItem(u.ids.navContacts, u.iconUsers, i18n.T("联系人"), u.section == sectionContacts, itemHeight)
+			transfers = u.railItemBadged(u.ids.navTransfers, u.iconTransfers, i18n.T("传输"),
 				u.section == sectionTransfers, transferBadge, transferHint, itemHeight)
-			shares = u.railItem(f, u.ids.navShares, FolderOutput, "文件共享", u.section == sectionShares, itemHeight)
-			printShare = u.railItem(f, u.ids.navPrint, panelPrintIcon, "打印共享", u.section == sectionPrint, itemHeight)
+			shares = u.railItem(u.ids.navShares, FolderOutput, "文件共享", u.section == sectionShares, itemHeight)
+			printShare = u.railItem(u.ids.navPrint, panelPrintIcon, "打印共享", u.section == sectionPrint, itemHeight)
 			if u.state.Settings.LocalSend.Enabled {
 				pendingLocalSend := ""
 				if u.state.LocalSend.Offer.ID != "" {
 					pendingLocalSend = "1"
 				}
-				localSend = u.railItemBadged(f, u.ids.navLocalSend, gfx.Icon{}, "LocalSend", u.section == sectionLocalSend, pendingLocalSend, i18n.T("待接收"), itemHeight)
+				localSend = u.railItemBadged(u.ids.navLocalSend, gfx.Icon{}, "LocalSend", u.section == sectionLocalSend, pendingLocalSend, i18n.T("待接收"), itemHeight)
 			}
-			ui.Spacer(f)
-			lock = u.railItem(f, u.ids.navLock, u.iconLock, i18n.T("锁定应用"), false, itemHeight)
+			ui.Spacer()
+			lock = u.railItem(u.ids.navLock, u.iconLock, i18n.T("锁定应用"), false, itemHeight)
 			themeIcon, themeLabel := u.iconMoon, "切换到暗色外观"
 			if u.isDark() {
 				themeIcon, themeLabel = u.iconSun, "切换到明亮外观"
 			}
-			themeToggle = u.railItem(f, u.ids.navTheme, themeIcon, themeLabel, false, itemHeight)
-			settings = u.railItem(f, u.ids.navSettings, u.iconSettings, i18n.T("设置"), u.section == sectionSettings, itemHeight)
+			themeToggle = u.railItem(u.ids.navTheme, themeIcon, themeLabel, false, itemHeight)
+			settings = u.railItem(u.ids.navSettings, u.iconSettings, i18n.T("设置"), u.section == sectionSettings, itemHeight)
 		})
 	})
 	if messages.Clicked() {
@@ -1682,11 +1696,11 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 	}
 }
 
-func (u *UI) railItem(f ui.C, id gfx.ID, icon gfx.Icon, label string, active bool, height float32) ui.Box {
-	return u.railItemBadged(f, id, icon, label, active, "", "", height)
+func (u *UI) railItem(id gfx.ID, icon gfx.Icon, label string, active bool, height float32) ui.Box {
+	return u.railItemBadged(id, icon, label, active, "", "", height)
 }
 
-func (u *UI) railItemBadged(f ui.C, id gfx.ID, icon gfx.Icon, label string,
+func (u *UI) railItemBadged(id gfx.ID, icon gfx.Icon, label string,
 	active bool, badge, badgeHint string, height float32) ui.Box {
 	background := ui.Color{}
 	foreground := u.palette.icon
@@ -1715,29 +1729,29 @@ func (u *UI) railItemBadged(f ui.C, id gfx.ID, icon gfx.Icon, label string,
 	if badge != "" && badgeHint != "" {
 		accessible += "，" + badgeHint
 	}
-	box := ui.Column(f).Size(u.railExtent()-12, height).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).Gap(4).
+	box := ui.Column().Size(u.railExtent()-12, height).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).Gap(4).
 		Background(background).Hover(ui.Look{}.Background(hover)).
 		HitWith(id, accessible, gfx.HitOptions{Role: gfx.RoleButton, Selected: active, Hint: accessible}).
 		Children(func() {
 			badgeHeight := max(float32(16), u.theme.Metrics.ScaledText(9)+7)
-			ui.Stack(f).Width(max(36, badgeHeight+20)).Height(max(24, badgeHeight)).Children(func() {
-				ui.Stack(f).Size(21, 21).Absolute().Left(7).Top(2).Children(func() {
+			ui.Stack().Width(max(36, badgeHeight+20)).Height(max(24, badgeHeight)).Children(func() {
+				ui.Stack().Size(21, 21).Absolute().Left(7).Top(2).Children(func() {
 					if id == u.ids.navLocalSend {
-						drawLocalSendMark(f, u.theme, 21)
+						drawLocalSendMark(u.theme, 21)
 					} else {
-						ui.Icon(f, icon).Size(21, 21).Color(foreground)
+						ui.Icon(icon).Size(21, 21).Color(foreground)
 					}
 				})
 				if badge != "" {
-					ui.Row(f).MinWidth(badgeHeight).Height(badgeHeight).PadX(4).Radius(badgeHeight / 2).Absolute().Right(0).Top(0).
+					ui.Row().MinWidth(badgeHeight).Height(badgeHeight).PadX(4).Radius(badgeHeight / 2).Absolute().Right(0).Top(0).
 						Background(u.theme.Primary).Items(ui.Center).Justify(ui.Center).
 						Children(func() {
-							ui.Text(f, badge).FontSize(textSize(f, 9)).Weight(gfx.WeightSemibold).
+							ui.Text(badge).FontSize(textSize(9)).Weight(gfx.WeightSemibold).
 								Color(u.theme.PrimaryForeground).TextCenter()
 						})
 				}
 			})
-			ui.Text(f, visual).FontSize(textSize(f, 11)).Weight(gfx.WeightMedium).Color(foreground)
+			ui.Text(visual).FontSize(textSize(11)).Weight(gfx.WeightMedium).Color(foreground)
 		})
 	return box
 }
@@ -1746,38 +1760,41 @@ func (u *UI) drawSidebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	canvas.Fill(bounds, u.palette.sidebar)
 	var connect, create, refresh bool
 	var list ui.Box
-	u.sidebarPage.Draw(canvas, bounds, func(f ui.C) {
-		ui.Column(f).Fill().PadSides(10, 8, 4, 8).Children(func() {
-			ui.TextField(f, &u.sidebarSearch, i18n.T("搜索"), u.searchPlaceholder(), ui.WithID(u.ids.sidebarSearch)).
+	u.sidebarPage.Draw(canvas, bounds, func() {
+		ui.Column().Fill().PadSides(10, 8, 4, 8).Children(func() {
+			ui.TextField(&u.sidebarSearch, i18n.T("搜索"), u.searchPlaceholder(), ui.WithID(u.ids.sidebarSearch)).
 				Icon(u.iconSearch).FillWidth().Height(38)
-			ui.Row(f).Height(6)
+			ui.Row().Height(6)
 			if u.section == sectionContacts {
-				u.drawContactFilters(f)
-				ui.Row(f).Height(4)
+				u.drawContactFilters()
+				ui.Row().Height(4)
 			}
-			list = ui.Scroll(f.Key(u.section)).Grow(1).Gap(4).
+			ui.Key(u.section)
+			list = ui.Scroll().Grow(1).Gap(4).
 				HitWith(u.ids.sidebarSurface, i18n.T("侧栏列表"),
 					gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 				Children(func() {
 					if u.section == sectionContacts {
-						u.drawContacts(f)
+						u.drawContacts()
 					} else {
-						u.drawConversationList(f)
+						u.drawConversationList()
 					}
 				})
-			ui.Divider(f).FillWidth()
-			ui.Row(f).FillWidth().PadSides(max(8, u.theme.Metrics.ScaledText(8)), 0, 4, 0).Items(ui.Center).Gap(4).Children(func() {
-				connect = u.iconButton(f, u.ids.sidebarConnect, u.iconUserPlus, i18n.T("手动连接"), 36).Clicked()
-				create = u.iconButton(f, u.ids.sidebarCreate, u.iconPlus, i18n.T("创建群聊"), 36).Clicked()
+			ui.Divider().FillWidth()
+			ui.Row().FillWidth().PadSides(max(8, u.theme.Metrics.ScaledText(8)), 0, 4, 0).Items(ui.Center).Gap(4).Children(func() {
+				connect = u.iconButton(u.ids.sidebarConnect, u.iconUserPlus, i18n.T("手动连接"), 36).Clicked()
+				create = u.iconButton(u.ids.sidebarCreate, u.iconPlus, i18n.T("创建群聊"), 36).Clicked()
 				if u.section == sectionContacts {
-					ui.Spacer(f)
-					refresh = u.iconButton(f, u.ids.sidebarRefresh, u.iconRefresh, i18n.T("刷新联系人"), 36).Clicked()
+					ui.Spacer()
+					refresh = u.iconButton(u.ids.sidebarRefresh, u.iconRefresh, i18n.T("刷新联系人"), 36).Clicked()
 				}
 			})
 		})
 	})
-	u.contactListBounds = list.Rect()
-	u.scrollDraggedContact(canvas, list)
+	if list.Valid() {
+		u.contactListBounds = list.Rect()
+		u.scrollDraggedContact(canvas, list)
+	}
 	if connect {
 		u.openConnect()
 	}
@@ -1803,24 +1820,24 @@ func (u *UI) searchPlaceholder() string {
 	return i18n.T("搜索会话")
 }
 
-func (u *UI) iconButton(f ui.C, id gfx.ID, icon gfx.Icon, label string, size float32) ui.Box {
-	return u.sizedIconButton(f, id, icon, label, size, 18)
+func (u *UI) iconButton(id gfx.ID, icon gfx.Icon, label string, size float32) ui.Box {
+	return u.sizedIconButton(id, icon, label, size, 18)
 }
 
-func (u *UI) sizedIconButton(f ui.C, id gfx.ID, icon gfx.Icon, label string, size, glyph float32) ui.Box {
-	return u.sizedIconButtonWithHint(f, id, icon, label, label, size, glyph)
+func (u *UI) sizedIconButton(id gfx.ID, icon gfx.Icon, label string, size, glyph float32) ui.Box {
+	return u.sizedIconButtonWithHint(id, icon, label, label, size, glyph)
 }
 
-func (u *UI) sizedIconButtonWithHint(f ui.C, id gfx.ID, icon gfx.Icon, label, hint string, size, glyph float32) ui.Box {
-	return ui.Row(f).Size(size, size).Radius(8).Items(ui.Center).Justify(ui.Center).
+func (u *UI) sizedIconButtonWithHint(id gfx.ID, icon gfx.Icon, label, hint string, size, glyph float32) ui.Box {
+	return ui.Row().Size(size, size).Radius(8).Items(ui.Center).Justify(ui.Center).
 		Hover(ui.Look{}.Background(u.palette.hover)).
 		HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Hint: hint}).
 		Children(func() {
-			ui.Icon(f, icon).Size(glyph, glyph).Color(u.palette.icon)
+			ui.Icon(icon).Size(glyph, glyph).Color(u.palette.icon)
 		})
 }
 
-func (u *UI) drawContactFilters(f ui.C) {
+func (u *UI) drawContactFilters() {
 	peerCount, allOnline := 0, 0
 	if u.state.Self.ID != "" {
 		peerCount, allOnline = 1, 1
@@ -1839,7 +1856,7 @@ func (u *UI) drawContactFilters(f ui.C) {
 		{u.ids.filterOnline, i18n.T("在线"), "online", allOnline},
 		{u.ids.filterHidden, i18n.T("已隐藏"), "hidden", u.hiddenContacts.Total},
 	}
-	ui.Row(f).Height(32).Gap(8).Children(func() {
+	ui.Row().Height(32).Gap(8).Children(func() {
 		for _, item := range labels {
 			if item.value == "hidden" && item.count == 0 {
 				continue
@@ -1852,11 +1869,11 @@ func (u *UI) drawContactFilters(f ui.C) {
 				foreground = u.palette.selectedText
 			}
 			label := item.label + "  " + intString(item.count)
-			box := ui.Row(f).Height(30).PadX(12).Radius(15).Items(ui.Center).Gap(4).
+			box := ui.Row().Height(30).PadX(12).Radius(15).Items(ui.Center).Gap(4).
 				Background(background).Hover(ui.Look{}.Background(u.palette.hover)).
 				HitWith(item.id, item.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active}).
 				Children(func() {
-					ui.Text(f, label).FontSize(textSize(f, 12)).Weight(gfx.WeightMedium).Color(foreground)
+					ui.Text(label).FontSize(textSize(12)).Weight(gfx.WeightMedium).Color(foreground)
 				})
 			if box.Clicked() {
 				u.sidebarFilter = item.value
@@ -1866,15 +1883,15 @@ func (u *UI) drawContactFilters(f ui.C) {
 	})
 }
 
-func (u *UI) drawContacts(f ui.C) {
+func (u *UI) drawContacts() {
 	query := strings.TrimSpace(u.sidebarSearch.Text())
 	if u.sidebarFilter == "hidden" {
-		u.drawHiddenContacts(f, query)
+		u.drawHiddenContacts(query)
 		return
 	}
-	u.selfContactRow(f)
-	u.drawInvitations(f)
-	u.drawGroupChats(f)
+	u.selfContactRow()
+	u.drawInvitations()
+	u.drawGroupChats()
 	otherPeers := 0
 	visible := 0
 	for _, group := range u.contacts {
@@ -1885,26 +1902,26 @@ func (u *UI) drawContacts(f ui.C) {
 		}
 		visible += len(peers)
 		collapsed := u.collapsed[group.Name] && query == ""
-		u.contactGroupHeader(f, group, collapsed)
+		u.contactGroupHeader(group, collapsed)
 		if collapsed {
 			continue
 		}
 		for _, peer := range peers {
-			u.contactRow(f, peer)
+			u.contactRow(peer)
 		}
 	}
 	if otherPeers == 0 {
-		ui.Row(f).Height(8)
-		u.emptyListMessage(f, i18n.T("还没有其他联系人"), i18n.T("联系人上线后会自动出现，也可手动连接。"))
+		ui.Row().Height(8)
+		u.emptyListMessage(i18n.T("还没有其他联系人"), i18n.T("联系人上线后会自动出现，也可手动连接。"))
 		return
 	}
 	if visible == 0 && query != "" && !containsFold(u.selfDisplayName(), query) {
-		u.emptyListMessage(f, i18n.T("没有匹配的联系人"), i18n.T("换一个昵称或分组名称试试。"))
+		u.emptyListMessage(i18n.T("没有匹配的联系人"), i18n.T("换一个昵称或分组名称试试。"))
 		return
 	}
 }
 
-func (u *UI) selfContactRow(f ui.C) {
+func (u *UI) selfContactRow() {
 	self := u.state.Self
 	if self.ID == "" {
 		return
@@ -1916,30 +1933,31 @@ func (u *UI) selfContactRow(f ui.C) {
 		return
 	}
 	selected := u.contactPeer == self.ID
-	row := u.sidebarRow(f, selected).Height(u.textExtent(sidebarSelfHeight, 30)).PadSides(8, 7, 8, 7).
+	row := u.sidebarRow(selected).Height(u.textExtent(sidebarSelfHeight, 30)).PadSides(8, 7, 8, 7).
 		HitWith(u.ids.selfRow, name+i18n.T("，个人资料"),
 			gfx.HitOptions{Role: gfx.RoleButton, Selected: selected, Hint: i18n.T("编辑个人资料")}).
 		Children(func() {
-			u.avatarPresence(f, name, u.selfAvatarPath(), 34, self.Presence, true, u.palette.sidebar)
-			ui.Column(f).Grow(1).Basis(0).MinWidth(0).Gap(2).Justify(ui.Center).Children(func() {
-				ui.Row(f).Items(ui.Center).Gap(6).Children(func() {
-					ui.Text(f, name).FontSize(textSize(f, 14)).Weight(gfx.WeightMedium).Ellipsis()
+			u.avatarPresence(name, u.selfAvatarPath(), 34, self.Presence, true, u.palette.sidebar)
+			ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(2).Justify(ui.Center).Children(func() {
+				ui.Row().Items(ui.Center).Gap(6).Children(func() {
+					ui.Text(name).FontSize(textSize(14)).Weight(gfx.WeightMedium).Ellipsis()
 				})
-				ui.Text(f, i18n.T("个人资料 · 本机")).FontSize(textSize(f, 11)).Muted().Ellipsis()
+				ui.Text(i18n.T("个人资料 · 本机")).FontSize(textSize(11)).Muted().Ellipsis()
 			})
 		})
-	if event, ok := f.Canvas().PointerOn(u.ids.selfRow); ok &&
+	if event, ok := ui.Canvas().PointerOn(u.ids.selfRow); ok &&
 		event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonSecondary {
 		u.openSelfMenu(event.X, event.Y)
-		f.Canvas().Consume()
+		ui.
+			Canvas().Consume()
 	}
 	if row.Clicked() {
 		u.showContact(self.ID)
 	}
-	ui.Row(f).Height(2)
+	ui.Row().Height(2)
 }
 
-func (u *UI) drawInvitations(f ui.C) {
+func (u *UI) drawInvitations() {
 	if len(u.invitations) == 0 {
 		return
 	}
@@ -1954,48 +1972,48 @@ func (u *UI) drawInvitations(f ui.C) {
 	if joinCount == 0 && transferCount == 0 {
 		return
 	}
-	ui.Row(f).Height(8)
+	ui.Row().Height(8)
 	if joinCount > 0 {
-		ui.Row(f).Height(24).Items(ui.Center).Children(func() {
-			ui.Text(f, i18n.T("群聊邀请")).FontSize(textSize(f, 12)).Weight(gfx.WeightSemibold)
-			ui.Row(f).Width(6)
-			u.badgeText(f, intString(joinCount), false)
+		ui.Row().Height(24).Items(ui.Center).Children(func() {
+			ui.Text(i18n.T("群聊邀请")).FontSize(textSize(12)).Weight(gfx.WeightSemibold)
+			ui.Row().Width(6)
+			u.badgeText(intString(joinCount), false)
 		})
 		for _, invitation := range u.invitations {
 			if invitationKind(invitation) != "ownership" {
-				u.invitationCard(f, invitation, false)
+				u.invitationCard(invitation, false)
 			}
 		}
 	}
 	if transferCount > 0 {
 		if joinCount > 0 {
-			ui.Row(f).Height(4)
+			ui.Row().Height(4)
 		}
-		ui.Row(f).Height(24).Items(ui.Center).Children(func() {
-			ui.Text(f, i18n.T("群主转让")).FontSize(textSize(f, 12)).Weight(gfx.WeightSemibold)
-			ui.Row(f).Width(6)
-			u.badgeText(f, intString(transferCount), false)
+		ui.Row().Height(24).Items(ui.Center).Children(func() {
+			ui.Text(i18n.T("群主转让")).FontSize(textSize(12)).Weight(gfx.WeightSemibold)
+			ui.Row().Width(6)
+			u.badgeText(intString(transferCount), false)
 		})
 		for _, invitation := range u.invitations {
 			if invitationKind(invitation) == "ownership" {
-				u.invitationCard(f, invitation, true)
+				u.invitationCard(invitation, true)
 			}
 		}
 	}
-	ui.Row(f).Height(12)
+	ui.Row().Height(12)
 }
 
-func (u *UI) invitationCard(f ui.C, invitation domain.Invitation, ownership bool) {
-	ui.Column(f).FillWidth().Pad(11).Radius(radiusControl).Background(u.palette.invite).
+func (u *UI) invitationCard(invitation domain.Invitation, ownership bool) {
+	ui.Column().FillWidth().Pad(11).Radius(radiusControl).Background(u.palette.invite).
 		Border(1, u.palette.fileBorder).Gap(8).Children(func() {
-		ui.Row(f).Items(ui.Center).Gap(9).Children(func() {
-			u.initialsAvatar(f, invitation.GroupName, 30)
-			ui.Column(f).Grow(1).Gap(2).Children(func() {
+		ui.Row().Items(ui.Center).Gap(9).Children(func() {
+			u.initialsAvatar(invitation.GroupName, 30)
+			ui.Column().Grow(1).Gap(2).Children(func() {
 				name := invitation.GroupName
 				if name == "" {
 					name = i18n.T("群聊")
 				}
-				ui.Text(f, name).FontSize(textSize(f, 13)).Weight(gfx.WeightMedium).Ellipsis()
+				ui.Text(name).FontSize(textSize(13)).Weight(gfx.WeightMedium).Ellipsis()
 				from := invitation.FromName
 				if from == "" {
 					from = u.state.Peer(invitation.FromID).Name
@@ -2004,13 +2022,13 @@ func (u *UI) invitationCard(f ui.C, invitation domain.Invitation, ownership bool
 				if ownership {
 					description = from + i18n.T(" 提议将群主转让给你")
 				}
-				ui.Text(f, description).FontSize(textSize(f, 11)).Muted().Ellipsis()
+				ui.Text(description).FontSize(textSize(11)).Muted().Ellipsis()
 				if !ownership {
-					ui.Text(f, u.invitationMemberLine(invitation)).FontSize(textSize(f, 10.5)).Muted().MaxLines(2)
+					ui.Text(u.invitationMemberLine(invitation)).FontSize(textSize(10.5)).Muted().MaxLines(2)
 				}
 			})
 		})
-		ui.Row(f).Height(28).Justify(ui.End).Gap(8).Children(func() {
+		ui.Row().Height(28).Justify(ui.End).Gap(8).Children(func() {
 			reject := u.inviteRejectIDs[invitation.ID]
 			accept := u.inviteAcceptIDs[invitation.ID]
 			rejectLabel := i18n.T("拒绝")
@@ -2019,10 +2037,10 @@ func (u *UI) invitationCard(f ui.C, invitation domain.Invitation, ownership bool
 				rejectLabel = i18n.T("拒绝转让")
 				acceptLabel = i18n.T("接受转让")
 			}
-			if namedButton(f, reject, rejectLabel).XSmall().Outline().Clicked() {
+			if namedButton(reject, rejectLabel).XSmall().Outline().Clicked() {
 				u.submit(domain.Command{Kind: domain.RejectInvite, InvitationID: invitation.ID})
 			}
-			if namedButton(f, accept, acceptLabel).XSmall().Clicked() {
+			if namedButton(accept, acceptLabel).XSmall().Clicked() {
 				u.submit(domain.Command{Kind: domain.AcceptInvite, InvitationID: invitation.ID})
 			}
 		})
@@ -2062,7 +2080,7 @@ func (u *UI) invitationMemberLine(invitation domain.Invitation) string {
 	return i18n.T("当前成员（") + intString(len(names)) + "）：" + strings.Join(shown, "、")
 }
 
-func (u *UI) contactGroupHeader(f ui.C, group contactGroupView, collapsed bool) {
+func (u *UI) contactGroupHeader(group contactGroupView, collapsed bool) {
 	id := u.groupHeadIDs[group.Name]
 	label := displayContactGroup(group.Name)
 	hidden := u.sidebarFilter == "hidden"
@@ -2074,14 +2092,14 @@ func (u *UI) contactGroupHeader(f ui.C, group contactGroupView, collapsed bool) 
 	if collapsed {
 		icon = u.iconChevronRight
 	}
-	header := ui.Row(f).Height(u.textExtent(32, 10)).Items(ui.Center).Gap(6).Radius(radiusControl).
+	header := ui.Row().Height(u.textExtent(32, 10)).Items(ui.Center).Gap(6).Radius(radiusControl).
 		Hover(ui.Look{}.Background(u.palette.hover)).
 		HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Expanded: !collapsed}).
 		Children(func() {
-			ui.Icon(f, icon).Size(15, 15).Color(u.palette.secondaryText)
-			ui.Text(f, label).FontSize(textSize(f, 13)).Weight(gfx.WeightSemibold).Ellipsis()
-			ui.Spacer(f)
-			ui.Text(f, intString(group.Online)+"/"+intString(group.Total)).FontSize(textSize(f, 11)).Muted()
+			ui.Icon(icon).Size(15, 15).Color(u.palette.secondaryText)
+			ui.Text(label).FontSize(textSize(13)).Weight(gfx.WeightSemibold).Ellipsis()
+			ui.Spacer()
+			ui.Text(intString(group.Online) + "/" + intString(group.Total)).FontSize(textSize(11)).Muted()
 		})
 	if !hidden {
 		u.contactDropTarget(header, id)
@@ -2093,34 +2111,35 @@ func (u *UI) contactGroupHeader(f ui.C, group contactGroupView, collapsed bool) 
 			u.collapsed[group.Name] = !collapsed
 		}
 	}
-	if event, ok := f.Canvas().PointerOn(id); ok && !hidden && group.Name != "未分组" &&
+	if event, ok := ui.Canvas().PointerOn(id); ok && !hidden && group.Name != "未分组" &&
 		event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonSecondary {
 		u.openShellMenu(shellMenuContactGroup, group.Name, event.X, event.Y)
-		f.Canvas().Consume()
+		ui.
+			Canvas().Consume()
 	}
 }
 
-func (u *UI) sidebarRow(f ui.C, selected bool) ui.Box {
-	row := ui.Row(f).FillWidth().Radius(radiusCard).Gap(9)
+func (u *UI) sidebarRow(selected bool) ui.Box {
+	row := ui.Row().FillWidth().Radius(radiusCard).Gap(9)
 	if selected {
 		return row.Background(u.palette.selected).Hover(ui.Look{}.Background(u.palette.selected))
 	}
 	return row.Hover(ui.Look{}.Background(u.palette.hover))
 }
 
-func (u *UI) contactRow(f ui.C, peer domain.Peer) {
+func (u *UI) contactRow(peer domain.Peer) {
 	id := u.peerRowIDs[peer.ID]
 	selected := u.contactPeer == peer.ID
-	row := u.sidebarRow(f, selected).Height(u.textExtent(sidebarContactHeight, 30)).PadSides(8, 7, 8, 7).
+	row := u.sidebarRow(selected).Height(u.textExtent(sidebarContactHeight, 30)).PadSides(8, 7, 8, 7).
 		HitWith(id, peer.DisplayName(), gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
 		Children(func() {
-			u.peerAvatarStatus(f, peer.Name, peer.Avatar, 34, peer, u.palette.sidebar)
-			ui.Column(f).Grow(1).Gap(2).Justify(ui.Center).Children(func() {
+			u.peerAvatarStatus(peer.Name, peer.Avatar, 34, peer, u.palette.sidebar)
+			ui.Column().Grow(1).Gap(2).Justify(ui.Center).Children(func() {
 				color := u.theme.Foreground
 				if !peer.VisibleOnline() {
 					color = u.palette.secondaryText
 				}
-				u.peerNameLineColor(f, peer.DisplayName(), remarkUsername(peer), 14, color)
+				u.peerNameLineColor(peer.DisplayName(), remarkUsername(peer), 14, color)
 				subtitle := peerPresenceLabel(peer)
 				if peer.Transport != domain.TransportGoIM {
 					subtitle += " · " + contactClientLabel(peer)
@@ -2130,13 +2149,14 @@ func (u *UI) contactRow(f ui.C, peer domain.Peer) {
 				} else if peer.VisibleOnline() && peer.Address != "" {
 					subtitle += " · " + peer.Address
 				}
-				ui.Text(f, subtitle).FontSize(textSize(f, 11)).Muted().Ellipsis()
+				ui.Text(subtitle).FontSize(textSize(11)).Muted().Ellipsis()
 			})
 		})
-	if event, ok := f.Canvas().PointerOn(id); ok &&
+	if event, ok := ui.Canvas().PointerOn(id); ok &&
 		event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonSecondary {
 		u.openContactMenu(peer, event.X, event.Y)
-		f.Canvas().Consume()
+		ui.
+			Canvas().Consume()
 	}
 	if !peer.ContactHidden {
 		row.DragSource(&u.contactDrag)
@@ -2154,30 +2174,30 @@ func (u *UI) contactRow(f ui.C, peer domain.Peer) {
 			u.showContact(peer.ID)
 		}
 	}
-	u.drawSidebarDivider(f)
+	u.drawSidebarDivider()
 }
 
-func (u *UI) drawGroupChats(f ui.C) {
+func (u *UI) drawGroupChats() {
 	if len(u.groupChats) == 0 {
 		return
 	}
-	ui.Row(f).Height(6)
-	ui.Row(f).Height(u.textExtent(32, 10)).Items(ui.Center).Gap(6).Children(func() {
-		ui.Icon(f, u.iconChevronDown).Size(15, 15).Color(u.palette.secondaryText)
-		ui.Text(f, i18n.T("我的群聊")).FontSize(textSize(f, 13)).Weight(gfx.WeightSemibold)
-		ui.Spacer(f)
-		ui.Text(f, intString(len(u.groupChats))).FontSize(textSize(f, 11)).Muted()
+	ui.Row().Height(6)
+	ui.Row().Height(u.textExtent(32, 10)).Items(ui.Center).Gap(6).Children(func() {
+		ui.Icon(u.iconChevronDown).Size(15, 15).Color(u.palette.secondaryText)
+		ui.Text(i18n.T("我的群聊")).FontSize(textSize(13)).Weight(gfx.WeightSemibold)
+		ui.Spacer()
+		ui.Text(intString(len(u.groupChats))).FontSize(textSize(11)).Muted()
 	})
 	for _, conversation := range u.groupChats {
 		if q := strings.TrimSpace(u.sidebarSearch.Text()); q == "" || containsFold(u.conversationTitle(conversation), q) {
-			u.contactGroupRow(f, conversation)
+			u.contactGroupRow(conversation)
 		}
 	}
-	ui.Row(f).Height(8)
+	ui.Row().Height(8)
 }
 
-func (u *UI) drawConversationList(f ui.C) {
-	u.drawInvitations(f)
+func (u *UI) drawConversationList() {
+	u.drawInvitations()
 	query := strings.TrimSpace(u.sidebarSearch.Text())
 	shown := 0
 	for _, conversation := range u.conversations {
@@ -2186,30 +2206,31 @@ func (u *UI) drawConversationList(f ui.C) {
 			continue
 		}
 		shown++
-		u.conversationRow(f, conversation)
+		u.conversationRow(conversation)
 	}
 	if len(u.conversations) == 0 {
-		u.emptySidebar(f, i18n.T("还没有会话"), i18n.T("发现联系人后开始聊天，或手动连接一个已知地址。"), true)
+		u.emptySidebar(i18n.T("还没有会话"), i18n.T("发现联系人后开始聊天，或手动连接一个已知地址。"), true)
 		return
 	}
 	if shown == 0 {
-		u.emptyListMessage(f, i18n.T("没有匹配的会话"), i18n.T("换一个昵称或消息内容试试。"))
+		u.emptyListMessage(i18n.T("没有匹配的会话"), i18n.T("换一个昵称或消息内容试试。"))
 	}
 }
 
-func (u *UI) conversationRow(f ui.C, conversation domain.Conversation) {
+func (u *UI) conversationRow(conversation domain.Conversation) {
 	id := u.convRowIDs[conversation.ID]
 	selected := conversation.ID == u.selected
 	card := u.conversationCard(conversation)
-	row := u.sidebarRow(f, selected).Height(u.textExtent(sidebarConversationHeight, 30)).PadSides(8, 7, 8, 7).
+	row := u.sidebarRow(selected).Height(u.textExtent(sidebarConversationHeight, 30)).PadSides(8, 7, 8, 7).
 		HitWith(id, card.title, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
 		Children(func() {
-			u.conversationCardBody(f, card)
+			u.conversationCardBody(card)
 		})
-	if event, ok := f.Canvas().PointerOn(id); ok &&
+	if event, ok := ui.Canvas().PointerOn(id); ok &&
 		event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonSecondary {
 		u.openConversationMenu(conversation, event.X, event.Y)
-		f.Canvas().Consume()
+		ui.
+			Canvas().Consume()
 	}
 	if row.Clicked() {
 		if row.DoubleClicked() || u.detached[conversation.ID] {
@@ -2218,60 +2239,60 @@ func (u *UI) conversationRow(f ui.C, conversation domain.Conversation) {
 		}
 		u.selectConversation(conversation.ID)
 	}
-	u.drawSidebarDivider(f)
+	u.drawSidebarDivider()
 }
 
-func (u *UI) drawSidebarDivider(f ui.C) {
-	ui.Row(f).FillWidth().Height(0.5).PadSides(0, 10, 0, 52).Children(func() {
-		ui.Stack(f).Fill().Background(u.palette.border)
+func (u *UI) drawSidebarDivider() {
+	ui.Row().FillWidth().Height(0.5).PadSides(0, 10, 0, 52).Children(func() {
+		ui.Stack().Fill().Background(u.palette.border)
 	})
 }
 
-func (u *UI) conversationCardBody(f ui.C, card conversationCardData) {
-	u.avatarPresence(f, card.avatarName, card.avatarPath, 38, card.presence, card.personal, u.palette.sidebar)
-	ui.Column(f).Grow(1).Basis(0).MinWidth(0).Gap(3).Justify(ui.Center).Children(func() {
-		ui.Row(f).FillWidth().Items(ui.Center).Gap(5).Children(func() {
-			ui.Column(f).Grow(1).Basis(0).MinWidth(0).Children(func() {
+func (u *UI) conversationCardBody(card conversationCardData) {
+	u.avatarPresence(card.avatarName, card.avatarPath, 38, card.presence, card.personal, u.palette.sidebar)
+	ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(3).Justify(ui.Center).Children(func() {
+		ui.Row().FillWidth().Items(ui.Center).Gap(5).Children(func() {
+			ui.Column().Grow(1).Basis(0).MinWidth(0).Children(func() {
 				color := u.theme.Foreground
 				if card.personal && !card.online {
 					color = u.palette.secondaryText
 				}
-				u.peerNameLineColor(f, card.title, card.username, 14, color)
+				u.peerNameLineColor(card.title, card.username, 14, color)
 			})
 			if card.pinned {
-				ui.Icon(f, u.iconPin).Size(12, 12).Color(u.palette.secondaryText)
+				ui.Icon(u.iconPin).Size(12, 12).Color(u.palette.secondaryText)
 			}
 			if card.muted {
-				ui.Icon(f, u.iconBellOff).Size(12, 12).Color(u.palette.secondaryText)
+				ui.Icon(u.iconBellOff).Size(12, 12).Color(u.palette.secondaryText)
 			}
 			if !card.updatedAt.IsZero() {
-				ui.Text(f, shortTime(card.updatedAt)).FontSize(textSize(f, 10)).Muted()
+				ui.Text(shortTime(card.updatedAt)).FontSize(textSize(10)).Muted()
 			}
 		})
-		ui.Row(f).Items(ui.Center).Gap(6).Children(func() {
-			ui.Text(f, card.preview).FontSize(textSize(f, 11.5)).Muted().Ellipsis()
-			ui.Spacer(f)
+		ui.Row().Items(ui.Center).Gap(6).Children(func() {
+			ui.Text(card.preview).FontSize(textSize(11.5)).Muted().Ellipsis()
+			ui.Spacer()
 			if card.unread > 0 {
-				u.badgeText(f, intString(card.unread), true)
+				u.badgeText(intString(card.unread), true)
 			}
 		})
 	})
 }
 
-func (u *UI) emptySidebar(f ui.C, title, description string, actions bool) {
-	ui.Column(f).Grow(1).PadSides(18, 10, 18, 10).Items(ui.Center).Justify(ui.Center).Gap(8).Children(func() {
-		ui.Row(f).Size(46, 46).Radius(13).Background(u.palette.mutedAvatar).Items(ui.Center).Justify(ui.Center).
+func (u *UI) emptySidebar(title, description string, actions bool) {
+	ui.Column().Grow(1).PadSides(18, 10, 18, 10).Items(ui.Center).Justify(ui.Center).Gap(8).Children(func() {
+		ui.Row().Size(46, 46).Radius(13).Background(u.palette.mutedAvatar).Items(ui.Center).Justify(ui.Center).
 			Children(func() {
-				ui.Icon(f, u.iconUsers).Size(22, 22).Color(u.palette.secondaryText)
+				ui.Icon(u.iconUsers).Size(22, 22).Color(u.palette.secondaryText)
 			})
-		ui.Paragraph(f, title, 3).FillWidth().FontSize(textSize(f, 13)).Weight(gfx.WeightSemibold).TextCenter()
-		ui.Paragraph(f, description, 5).FillWidth().FontSize(textSize(f, 12)).Muted().TextCenter().LineHeight(textSize(f, 18))
+		ui.Paragraph(title, 3).FillWidth().FontSize(textSize(13)).Weight(gfx.WeightSemibold).TextCenter()
+		ui.Paragraph(description, 5).FillWidth().FontSize(textSize(12)).Muted().TextCenter().LineHeight(textSize(18))
 		if actions {
-			ui.Column(f).FillWidth().Gap(8).Children(func() {
-				if namedButton(f, u.ids.emptyConnect, i18n.T("手动连接")).FillWidth().Small().FontSize(textSize(f, 12)).PadX(8).Outline().Clicked() {
+			ui.Column().FillWidth().Gap(8).Children(func() {
+				if namedButton(u.ids.emptyConnect, i18n.T("手动连接")).FillWidth().Small().FontSize(textSize(12)).PadX(8).Outline().Clicked() {
 					u.openConnect()
 				}
-				if namedButton(f, u.ids.emptyCompose, i18n.T("创建群聊")).FillWidth().Small().FontSize(textSize(f, 12)).PadX(8).Clicked() {
+				if namedButton(u.ids.emptyCompose, i18n.T("创建群聊")).FillWidth().Small().FontSize(textSize(12)).PadX(8).Clicked() {
 					u.openCompose("create", "")
 				}
 			})
@@ -2279,30 +2300,30 @@ func (u *UI) emptySidebar(f ui.C, title, description string, actions bool) {
 	})
 }
 
-func (u *UI) emptyListMessage(f ui.C, title, body string) {
-	ui.Column(f).PadSides(24, 22, 18, 22).Gap(5).Children(func() {
-		ui.Text(f, title).FontSize(textSize(f, 13)).Weight(gfx.WeightMedium).TextCenter()
-		ui.Text(f, body).FontSize(textSize(f, 11)).Muted().TextCenter()
+func (u *UI) emptyListMessage(title, body string) {
+	ui.Column().PadSides(24, 22, 18, 22).Gap(5).Children(func() {
+		ui.Text(title).FontSize(textSize(13)).Weight(gfx.WeightMedium).TextCenter()
+		ui.Text(body).FontSize(textSize(11)).Muted().TextCenter()
 	})
 }
 
-func (u *UI) initialsAvatar(f ui.C, name string, size float32) {
-	ui.Row(f).Size(size, size).Radius(size / 2).Background(u.palette.mutedAvatar).
+func (u *UI) initialsAvatar(name string, size float32) {
+	ui.Row().Size(size, size).Radius(size / 2).Background(u.palette.mutedAvatar).
 		Items(ui.Center).Justify(ui.Center).
 		Children(func() {
-			u.avatarInitial(f, name, size)
+			u.avatarInitial(name, size)
 		})
 }
 
-func (u *UI) avatarInitial(f ui.C, name string, size float32) {
-	ui.Text(f, initialOf(name)).
+func (u *UI) avatarInitial(name string, size float32) {
+	ui.Text(initialOf(name)).
 		FontSize(min(u.theme.Metrics.ScaledText(max(11, size*0.36)), size*0.42)).
 		Weight(gfx.WeightSemibold).
 		Color(u.palette.avatarText).
 		TextCenter()
 }
 
-func (u *UI) badgeText(f ui.C, label string, primary bool) {
+func (u *UI) badgeText(label string, primary bool) {
 	background := u.palette.selected
 	foreground := u.palette.selectedText
 	if primary {
@@ -2311,8 +2332,8 @@ func (u *UI) badgeText(f ui.C, label string, primary bool) {
 	}
 	scale := u.theme.Metrics.ScaledText(1)
 	width := max(21, float32(len([]rune(label)))*7*scale+12)
-	ui.Stack(f).Width(width).Height(max(20, 10.5*scale+7)).Radius(radiusControl).Background(background).Children(func() {
-		ui.Text(f, label).FontSize(textSize(f, 10.5)).Weight(gfx.WeightSemibold).Color(foreground).TextCenter()
+	ui.Stack().Width(width).Height(max(20, 10.5*scale+7)).Radius(radiusControl).Background(background).Children(func() {
+		ui.Text(label).FontSize(textSize(10.5)).Weight(gfx.WeightSemibold).Color(foreground).TextCenter()
 	})
 }
 
@@ -2503,17 +2524,17 @@ func (u *UI) rebuildPresentation(oldError string) {
 	}
 }
 
-func (u *UI) initialsAvatarStatus(f ui.C, name string, size float32, online bool) {
-	ui.Row(f).Size(size, size).Radius(size / 2).Background(u.palette.mutedAvatar).
+func (u *UI) initialsAvatarStatus(name string, size float32, online bool) {
+	ui.Row().Size(size, size).Radius(size / 2).Background(u.palette.mutedAvatar).
 		Items(ui.Center).Justify(ui.Center).
 		Children(func() {
-			u.avatarInitial(f, name, size)
+			u.avatarInitial(name, size)
 			dot := max(8, size*0.22)
 			color := u.palette.secondaryText
 			if online {
 				color = u.palette.success
 			}
-			ui.Stack(f).Size(dot, dot).Absolute().Right(0).Bottom(0).Radius(dot/2).
+			ui.Stack().Size(dot, dot).Absolute().Right(0).Bottom(0).Radius(dot/2).
 				Background(color).Border(2, u.palette.chat)
 		})
 }

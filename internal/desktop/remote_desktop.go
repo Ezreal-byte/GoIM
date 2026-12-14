@@ -38,14 +38,14 @@ func remoteDesktopUnavailable(state domain.State, peer domain.Peer) string {
 	}
 }
 
-func (u *UI) drawRemoteDesktopButton(f ui.C, peer domain.Peer) {
+func (u *UI) drawRemoteDesktopButton(peer domain.Peer) {
 	label := i18n.T("远程桌面")
 	reason := remoteDesktopUnavailable(u.state, peer)
 	if reason != "" {
 		u.remoteDesktopMenuOpen = false
 	}
-	ui.Row(f).Items(ui.Center).Gap(0).Children(func() {
-		if u.composerActionButton(f, u.ids.chatRemoteDesktop, remoteDesktopIcon, label, reason).
+	ui.Row().Items(ui.Center).Gap(0).Children(func() {
+		if u.composerActionButton(u.ids.chatRemoteDesktop, remoteDesktopIcon, label, reason).
 			Disabled(reason != "").Tooltip(defaultIfEmpty(reason, label)).Clicked() && reason == "" {
 			u.remoteDesktopMenuOpen = false
 			u.submit(domain.Command{Kind: domain.StartRemoteDesktop, PeerID: peer.ID})
@@ -55,7 +55,7 @@ func (u *UI) drawRemoteDesktopButton(f ui.C, peer domain.Peer) {
 		if u.remoteDesktopMenuOpen {
 			moreBg = u.palette.selected
 		}
-		more := ui.Row(f).Size(20, 34).Radius(radiusControl).Background(moreBg).Center().
+		more := ui.Row().Size(20, 34).Radius(radiusControl).Background(moreBg).Center().
 			Hover(ui.Look{}.Background(u.palette.chat.Mix(u.theme.Foreground, 0.09))).
 			Focus(ui.Look{}.Ring(1.5, u.theme.Ring)).
 			Disabled(reason != "").
@@ -64,7 +64,7 @@ func (u *UI) drawRemoteDesktopButton(f ui.C, peer domain.Peer) {
 			}).
 			Tooltip(defaultIfEmpty(reason, moreLabel)).
 			Children(func() {
-				ui.Icon(f, ChevronDown).Size(14, 14).Color(u.theme.MutedForeground)
+				ui.Icon(ChevronDown).Size(14, 14).Color(u.theme.MutedForeground)
 			})
 		if more.Clicked() && reason == "" {
 			u.remoteDesktopMenuOpen = !u.remoteDesktopMenuOpen
@@ -74,43 +74,45 @@ func (u *UI) drawRemoteDesktopButton(f ui.C, peer domain.Peer) {
 		}
 		spec := ui.PopoverSpec{
 			Side: components.PopoverTop, Align: ui.End,
-			Width:               max(float32(236), textSize(f, 210)),
+			Width:               max(float32(236), textSize(210)),
 			Padding:             8,
 			Offset:              6,
 			Instant:             true,
 			ConsumeOutsidePress: true,
 		}
-		ui.Popover(f, more, &u.remoteDesktopMenuOpen, spec, func() {
-			u.drawRemoteDesktopPopover(f, peer)
+		ui.Popover(more, &u.remoteDesktopMenuOpen, spec, func() {
+			u.drawRemoteDesktopPopover(peer)
 		})
 	})
 }
 
-func (u *UI) drawRemoteDesktopPopover(f ui.C, peer domain.Peer) {
+func (u *UI) drawRemoteDesktopPopover(peer domain.Peer) {
 	assistDisabled := !peer.RemoteDesktopAssistSupported
 	assistHint := i18n.T("允许对方控制当前电脑")
 	if assistDisabled {
 		assistHint = i18n.T("对方客户端版本不支持请求远程协助")
 	}
-	ui.Column(f).FillWidth().Gap(4).Children(func() {
-		if u.remoteDesktopMenuItem(f.Part("control-peer"), remoteDesktopIcon, i18n.T("控制对方电脑"), i18n.T("请求查看并控制对方屏幕"), false) {
+	ui.Column().FillWidth().Gap(4).Children(func() {
+		ui.Part("control-peer")
+		if u.remoteDesktopMenuItem(remoteDesktopIcon, i18n.T("控制对方电脑"), i18n.T("请求查看并控制对方屏幕"), false) {
 			u.remoteDesktopMenuOpen = false
 			u.submit(domain.Command{Kind: domain.StartRemoteDesktop, PeerID: peer.ID})
 		}
-		if u.remoteDesktopMenuItem(f.Part("request-assist"), remoteDesktopIcon, i18n.T("请求对方协助"), assistHint, assistDisabled) {
+		ui.Part("request-assist")
+		if u.remoteDesktopMenuItem(remoteDesktopIcon, i18n.T("请求对方协助"), assistHint, assistDisabled) {
 			u.remoteDesktopMenuOpen = false
 			u.submit(domain.Command{Kind: domain.RequestRemoteAssistance, PeerID: peer.ID})
 		}
 	})
 }
 
-func (u *UI) remoteDesktopMenuItem(f ui.C, icon gfx.Icon, title, subtitle string, disabled bool) bool {
-	item := ui.Button(f, title).Ghost().FillWidth().PadSides(8, 10, 8, 10).Gap(10).
+func (u *UI) remoteDesktopMenuItem(icon gfx.Icon, title, subtitle string, disabled bool) bool {
+	item := ui.Button(title).Ghost().FillWidth().PadSides(8, 10, 8, 10).Gap(10).
 		Items(ui.Center).Justify(ui.Start).Disabled(disabled).Children(func() {
-		ui.Icon(f, icon).Size(16, 16).Color(u.theme.MutedForeground)
-		ui.Column(f).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(f, title).FillWidth().FontSize(textSize(f, 13)).Weight(gfx.WeightMedium).Ellipsis()
-			ui.Text(f, subtitle).FillWidth().FontSize(textSize(f, 11.5)).Muted().Ellipsis()
+		ui.Icon(icon).Size(16, 16).Color(u.theme.MutedForeground)
+		ui.Column().Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(title).FillWidth().FontSize(textSize(13)).Weight(gfx.WeightMedium).Ellipsis()
+			ui.Text(subtitle).FillWidth().FontSize(textSize(11.5)).Muted().Ellipsis()
 		})
 	})
 	return item.Clicked() && !disabled
@@ -244,18 +246,19 @@ func (v *remoteDesktopView) config() app.Config {
 func (v *remoteDesktopView) paintConnecting(canvas *gfx.Canvas, size gfx.Size) {
 	bounds := ui.Rect{Width: size.Width, Height: size.Height}
 	canvas.Fill(bounds, v.theme.Background)
-	v.page.Draw(canvas, bounds, func(f ui.C) {
-		ui.Column(f).Fill().Pad(22).Gap(10).Children(func() {
-			ui.Row(f).FillWidth().Gap(9).Items(ui.Center).Children(func() {
-				ui.Icon(f, remoteDesktopIcon).Size(20, 20).Color(v.theme.Primary)
-				ui.Text(f, i18n.T("远程协助")).Grow(1).Weight(gfx.WeightSemibold).FontSize(textSize(f, 17)).Ellipsis()
+	v.page.Draw(canvas, bounds, func() {
+		ui.Column().Fill().Pad(22).Gap(10).Children(func() {
+			ui.Row().FillWidth().Gap(9).Items(ui.Center).Children(func() {
+				ui.Icon(remoteDesktopIcon).Size(20, 20).Color(v.theme.Primary)
+				ui.Text(i18n.T("远程协助")).Grow(1).Weight(gfx.WeightSemibold).FontSize(textSize(17)).Ellipsis()
 			})
-			ui.Text(f, v.peerName).FillWidth().Weight(gfx.WeightSemibold).Ellipsis()
-			ui.Paragraph(f, i18n.T("正在建立远程协助…"), 2).Muted()
-			ui.Spacer(f)
-			ui.Row(f).FillWidth().Justify(ui.End).Children(func() {
-				if namedButton(f, v.stopID, i18n.T("取消")).Outline().Clicked() {
-					f.After(v.stop)
+			ui.Text(v.peerName).FillWidth().Weight(gfx.WeightSemibold).Ellipsis()
+			ui.Paragraph(i18n.T("正在建立远程协助…"), 2).Muted()
+			ui.Spacer()
+			ui.Row().FillWidth().Justify(ui.End).Children(func() {
+				if namedButton(v.stopID, i18n.T("取消")).Outline().Clicked() {
+					ui.
+						After(v.stop)
 				}
 			})
 		})

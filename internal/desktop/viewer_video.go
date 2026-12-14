@@ -33,7 +33,7 @@ func (u *UI) startViewerVideo(at time.Duration) {
 	generation := u.viewerVideoGen
 	// Opening a decoder can create native resources and callbacks. Do it
 	// in the wake phase, outside the page's paint.
-	u.invalidator.Post(func() {
+	u.postUI(func() {
 		if generation != u.viewerVideoGen || !u.surface.viewer.open {
 			return
 		}
@@ -81,7 +81,7 @@ func (u *UI) drawViewerVideo(c *gfx.Canvas, stage ui.Rect, theme ui.Theme, muted
 			s.videoError = err.Error()
 		}
 		if s.videoError == "" {
-			u.viewerVideoPage.Draw(c, area, func(f ui.C) { video.View(f, i18n.T("播放视频"), s.video).Fill() })
+			u.viewerVideoPage.Draw(c, area, func() { video.View(i18n.T("播放视频"), s.video).Fill() })
 			if s.video.State() != video.Loading && s.video.State() != video.Buffering {
 				return
 			}

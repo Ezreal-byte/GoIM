@@ -64,8 +64,8 @@ func fileTypeIcon(file domain.File) *gfx.Icon {
 	return fileTypeGlyphs[fileicon.Kind(file.Name, file.MIME, file.Folder || file.ShareFolder)]
 }
 
-func drawFileIcon(f ui.C, theme ui.Theme, icon *gfx.Icon, tile, size float32) {
-	ui.Row(f).Size(tile, tile).Radius(radiusControl).Background(theme.Muted).Center().Children(func() {
-		ui.Icon(f, *icon).Size(size, size).Color(theme.MutedForeground)
+func drawFileIcon(theme ui.Theme, icon *gfx.Icon, tile, size float32) {
+	ui.Row().Size(tile, tile).Radius(radiusControl).Background(theme.Muted).Center().Children(func() {
+		ui.Icon(*icon).Size(size, size).Color(theme.MutedForeground)
 	})
 }

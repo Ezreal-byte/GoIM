@@ -30,12 +30,12 @@ func (s *messageTextSelection) selected() string {
 	return s.text[min(a, b):max(a, b)]
 }
 
-func (u *UI) messageParagraph(f ui.C, m domain.Message, limit int, size, height float32) {
+func (u *UI) messageParagraph(m domain.Message, limit int, size, height float32) {
 	id := u.messageTextIDs[m.ID]
-	ui.Paragraph(f, m.Text, limit).FontSize(textSize(f, size)).LineHeight(textSize(f, height)).
+	ui.Paragraph(m.Text, limit).FontSize(textSize(size)).LineHeight(textSize(height)).
 		HitWith(id, m.Text, gfx.HitOptions{Role: gfx.RoleGroup, Cursor: gfx.PointerCursorText, ReadOnly: true, SkipTab: true}).
 		Draw(u.drawTextSelection)
-	u.messageContextPointer(f.Canvas(), id, m)
+	u.messageContextPointer(ui.Canvas(), id, m)
 }
 
 // A wrapped line omits whitespace at a soft break, the newline at a hard

@@ -27,7 +27,7 @@ func TestNativeDetachedWindowKeepsMainWindow(t *testing.T) {
 	defer app.SetFaultHandler(nil)
 	err := app.RunApplication(func(a *app.Application) error {
 		r.application = a
-		r.post = a.Post
+		r.post = func(fn func()) { a.Delivery().Post(fn) }
 		u.presentDetached = r.presentDetachedConversation
 		cfg := u.Config()
 		paint := cfg.Paint
@@ -48,7 +48,7 @@ func TestNativeDetachedWindowKeepsMainWindow(t *testing.T) {
 			if trigger {
 				trigger = false
 				opened = u.requestDetachedConversation("conv-alice")
-				a.Post(func() {
+				a.Delivery().Post(func() {
 					entry := r.conversationWindows["conv-alice"]
 					if !opened || mainClosed || entry == nil {
 						failure = fmt.Errorf("open: opened=%v mainClosed=%v child=%v", opened, mainClosed, entry != nil)
@@ -68,10 +68,10 @@ func TestNativeDetachedWindowKeepsMainWindow(t *testing.T) {
 		}
 		r.window = w
 		u.attachNativeWindow(w)
-		a.Post(func() { trigger = true; u.invalidator.Invalidate() })
+		a.Delivery().Post(func() { trigger = true; u.invalidator.Invalidate() })
 		go func() {
 			time.Sleep(2 * time.Second)
-			a.Post(func() {
+			a.Delivery().Post(func() {
 				_, mainAlive := w.Frame()
 				if mainClosed || !mainAlive || len(r.conversationWindows) != 0 {
 					failure = fmt.Errorf("after child close: mainClosed=%v mainAlive=%v children=%d", mainClosed, mainAlive, len(r.conversationWindows))

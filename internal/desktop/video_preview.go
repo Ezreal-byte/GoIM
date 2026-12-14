@@ -83,7 +83,7 @@ func (u *UI) finishVideoPreviews() {
 		return
 	}
 	c.queued = true
-	if !u.invalidator.Post(func() {
+	if !u.postUI(func() {
 		c.queued = false
 		if c.closed {
 			return
@@ -128,9 +128,10 @@ func (u *UI) finishVideoPreviews() {
 	}
 }
 
-func (u *UI) drawVideoPreview(f ui.C, target gfx.ID, key, path string, width, height float32) {
+func (u *UI) drawVideoPreview(target gfx.ID, key, path string, width, height float32) {
 	p := u.videoPreviews.find(key, path)
-	ui.Stack(f.Key(key)).Size(width, height).Radius(6).Clip().Background(u.palette.mutedAvatar).Draw(func(d *ui.DrawContext) {
+	ui.Key(key)
+	ui.Stack().Size(width, height).Radius(6).Clip().Background(u.palette.mutedAvatar).Draw(func(d *ui.DrawContext) {
 		// Layout declares the whole history. Only the previews intersecting
 		// its actual scroll clips may consume a decoder slot.
 		for _, clip := range d.Canvas.Clips() {
@@ -142,11 +143,11 @@ func (u *UI) drawVideoPreview(f ui.C, target gfx.ID, key, path string, width, he
 		u.videoPreviews.request(key, path)
 	}).Children(func() {
 		if p != nil {
-			video.View(f, "", p).Fill().LabelFor(target)
+			video.View("", p).Fill().LabelFor(target)
 		} else {
-			ui.Row(f).Fill().Items(ui.Center).Justify(ui.Center).Children(func() { ui.Icon(f, Play).Size(20, 20).Color(u.palette.secondaryText) })
+			ui.Row().Fill().Items(ui.Center).Justify(ui.Center).Children(func() { ui.Icon(Play).Size(20, 20).Color(u.palette.secondaryText) })
 		}
-		ui.Stack(f).Size(20, 20).Absolute().Right(3).Bottom(3).Radius(10).
-			Background(ui.RGBA(0, 0, 0, .55)).Items(ui.Center).Justify(ui.Center).Children(func() { ui.Icon(f, Play).Size(12, 12).Color(ui.RGB(255, 255, 255)) })
+		ui.Stack().Size(20, 20).Absolute().Right(3).Bottom(3).Radius(10).
+			Background(ui.RGBA(0, 0, 0, .55)).Items(ui.Center).Justify(ui.Center).Children(func() { ui.Icon(Play).Size(12, 12).Color(ui.RGB(255, 255, 255)) })
 	})
 }

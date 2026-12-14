@@ -45,20 +45,20 @@ func (u *UI) drawVoiceInvitation(canvas *gfx.Canvas, card ui.Rect, id string) {
 	}
 	locked := u.voiceConcealed || u.lockVisible()
 	name, path, body := invitationCaller(u.state, locked)
-	u.voiceFallbackPage.Draw(canvas, card, func(f ui.C) {
+	u.voiceFallbackPage.Draw(canvas, card, func() {
 		canvas.Block(card)
-		row := ui.Row(f).Fill().Background(u.theme.Background).Border(1, u.palette.border).
+		row := ui.Row().Fill().Background(u.theme.Background).Border(1, u.palette.border).
 			Pad(16).Gap(12).Items(ui.Center)
 		if u.voiceInvitation {
 			row.MovesWindow()
 		}
 		row.Children(func() {
-			u.avatarWithPresence(f, name, path, 48, false, false, u.theme.Background)
-			ui.Column(f).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(f, name).FillWidth().Weight(gfx.WeightSemibold).FontSize(textSize(f, 16)).Ellipsis()
-				ui.Text(f, body).FillWidth().Muted().FontSize(textSize(f, 13)).Ellipsis()
+			u.avatarWithPresence(name, path, 48, false, false, u.theme.Background)
+			ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
+				ui.Text(name).FillWidth().Weight(gfx.WeightSemibold).FontSize(textSize(16)).Ellipsis()
+				ui.Text(body).FillWidth().Muted().FontSize(textSize(13)).Ellipsis()
 			})
-			if invitationButton(f, u.ids.voiceReject, i18n.T("拒绝"), ui.RGB(211, 55, 65), 3*math.Pi/4).Clicked() {
+			if invitationButton(u.ids.voiceReject, i18n.T("拒绝"), ui.RGB(211, 55, 65), 3*math.Pi/4).Clicked() {
 				u.respondToInvitation(id, false)
 			}
 			label := i18n.T("接听")
@@ -69,7 +69,7 @@ func (u *UI) drawVoiceInvitation(canvas *gfx.Canvas, card ui.Rect, id string) {
 			if call.Video {
 				acceptIcon = videoCallIcon
 			}
-			if invitationButtonWithIcon(f, u.ids.voiceAccept, label, ui.RGB(20, 144, 83), acceptIcon, 0).Clicked() {
+			if invitationButtonWithIcon(u.ids.voiceAccept, label, ui.RGB(20, 144, 83), acceptIcon, 0).Clicked() {
 				u.respondToInvitation(id, true)
 			}
 		})
@@ -90,23 +90,23 @@ func invitationCaller(state domain.State, locked bool) (name, avatar, body strin
 	return name, avatar, i18n.T("邀请你进行语音通话")
 }
 
-func invitationButton(f ui.C, id gfx.ID, label string, color ui.Color, rotation float32) ui.Box {
-	return invitationButtonWithIcon(f, id, label, color, Phone, rotation)
+func invitationButton(id gfx.ID, label string, color ui.Color, rotation float32) ui.Box {
+	return invitationButtonWithIcon(id, label, color, Phone, rotation)
 }
 
-func invitationButtonWithIcon(f ui.C, id gfx.ID, label string, color ui.Color, icon gfx.Icon, rotation float32) ui.Box {
-	return invitationAction(f, id, label, color).Children(func() {
-		ui.Icon(f, icon).Size(22, 22).Color(ui.RGB(255, 255, 255)).IconTransform(gfx.IconTransform{Rotate: rotation})
+func invitationButtonWithIcon(id gfx.ID, label string, color ui.Color, icon gfx.Icon, rotation float32) ui.Box {
+	return invitationAction(id, label, color).Children(func() {
+		ui.Icon(icon).Size(22, 22).Color(ui.RGB(255, 255, 255)).IconTransform(gfx.IconTransform{Rotate: rotation})
 	})
 }
 
-func invitationAction(f ui.C, id gfx.ID, label string, color ui.Color) ui.Box {
+func invitationAction(id gfx.ID, label string, color ui.Color) ui.Box {
 	const diameter = 44
 	ink := ui.RGB(0, 0, 0)
-	return ui.Row(f).Size(diameter, diameter).Shrink(0).Radius(diameter/2).Background(color).
+	return ui.Row().Size(diameter, diameter).Shrink(0).Radius(diameter/2).Background(color).
 		Items(ui.Center).Justify(ui.Center).
 		Hover(ui.Look{}.Background(color.Mix(ink, .10))).Pressed(ui.Look{}.Background(color.Mix(ink, .20))).
-		Focus(ui.Look{}.Ring(2, f.Theme().Ring)).HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton})
+		Focus(ui.Look{}.Ring(2, ui.PageTheme().Ring)).HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton})
 }
 
 // The tray gives keyboard users the same guarded actions as the non-focusable

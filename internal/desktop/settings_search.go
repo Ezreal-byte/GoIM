@@ -124,7 +124,7 @@ func (s *settingsSearch) update(state domain.State) {
 		add(settingSearchItem{panelSettingsShortcuts, shortcut.Action, shortcut.Keys + " " + i18n.T(shortcut.Scope)})
 	}
 }
-func (p *Panels) selectSettingsTab(f ui.C, tab panelSettingsTab) {
+func (p *Panels) selectSettingsTab(tab panelSettingsTab) {
 	p.search.field.SetText("")
 	p.search.query = ""
 	p.search.target = ""
@@ -137,16 +137,18 @@ func (p *Panels) selectSettingsTab(f ui.C, tab panelSettingsTab) {
 	}
 	p.settingsTab = tab
 	if tab == panelSettingsSecurity && p.refreshSystemUnlock != nil {
-		f.After(p.refreshSystemUnlock)
+		ui.
+			After(p.refreshSystemUnlock)
 	}
 	if tab == panelSettingsVoice && !p.settingsExtra.voiceDevices.known && !p.settingsExtra.voiceDevices.refreshing {
 		p.settingsExtra.voiceDevices.refreshing = true
-		f.After(p.refreshVoiceDevices)
+		ui.
+			After(p.refreshVoiceDevices)
 	}
 }
 
-func (p *Panels) openSettingResult(f ui.C, item settingSearchItem, state domain.State) {
-	p.selectSettingsTab(f, item.tab)
+func (p *Panels) openSettingResult(item settingSearchItem, state domain.State) {
+	p.selectSettingsTab(item.tab)
 	p.aboutLicense = item.title == "开源许可"
 	p.scrollTabSet = false
 	p.settingsScroll[item.tab] = 0
@@ -159,35 +161,39 @@ func (p *Panels) openSettingResult(f ui.C, item settingSearchItem, state domain.
 	case "编辑资料":
 		p.search.target = state.Self.Name
 	}
-	f.Canvas().RequestFrame()
+	ui.
+		Canvas().RequestFrame()
 }
 
-func (p *Panels) drawSettingResults(f ui.C, state domain.State) {
-	panelPageHeader(f, *f.Theme(), i18n.T("搜索结果"), "", nil)
-	area := ui.Scroll(f.Part("setting-results")).Grow(1).FillWidth().AlwaysScrollbars()
+func (p *Panels) drawSettingResults(state domain.State) {
+	panelPageHeader(*ui.PageTheme(), i18n.T("搜索结果"), "", nil)
+	ui.Part("setting-results")
+	area := ui.Scroll().Grow(1).FillWidth().AlwaysScrollbars()
 	if p.search.resetScroll {
 		area.ScrollState().ScrollTo(0)
 		p.search.resetScroll = false
 	}
 	area.Children(func() {
 		if len(p.search.results) == 0 {
-			ui.Text(f, i18n.T("没有匹配的设置")).Muted()
+			ui.Text(i18n.T("没有匹配的设置")).Muted()
 			return
 		}
 		for _, item := range p.search.results {
 			label, category := i18n.T(item.title), i18n.T(panelSettingsLabels[item.tab])
-			id := ui.ID(f.KeyInt(int(item.tab)).Key(item.title))
-			row := ui.Row(f).FillWidth().MinHeight(44).Items(ui.Center).PadX(8).Gap(12).Radius(radiusControl).
-				Hover(ui.Look{}.Background(f.Theme().Hover)).HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Hint: category})
-			if f.Canvas().FocusVisible() == id {
-				row.Stroke(1, f.Theme().Ring)
+			ui.KeyInt(int(item.tab))
+			ui.Key(item.title)
+			id := ui.ID()
+			row := ui.Row().FillWidth().MinHeight(44).Items(ui.Center).PadX(8).Gap(12).Radius(radiusControl).
+				Hover(ui.Look{}.Background(ui.PageTheme().Hover)).HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Hint: category})
+			if ui.Canvas().FocusVisible() == id {
+				row.Stroke(1, ui.PageTheme().Ring)
 			}
 			row.Children(func() {
-				ui.Text(f, label).Grow(1).Ellipsis()
-				ui.Text(f, category).Muted().FontSize(textSize(f, 12))
+				ui.Text(label).Grow(1).Ellipsis()
+				ui.Text(category).Muted().FontSize(textSize(12))
 			})
 			if row.Clicked() {
-				p.openSettingResult(f, item, state)
+				p.openSettingResult(item, state)
 			}
 		}
 	})

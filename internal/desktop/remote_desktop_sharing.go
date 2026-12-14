@@ -50,19 +50,21 @@ func (v *remoteDesktopView) paintSharing(canvas *gfx.Canvas, size gfx.Size) {
 	if v.session.Audio {
 		detail = i18n.T("正在共享系统声音")
 	}
-	v.paintNotification(canvas, size, status, detail, func(f ui.C) {
+	v.paintNotification(canvas, size, status, detail, func() {
 		collapse := i18n.T("折叠浮窗")
 		neutral := v.theme.Muted
-		if invitationAction(f, v.collapseID, collapse, neutral).Tooltip(collapse).Children(func() {
-			ui.Icon(f, ChevronRight).Size(20, 20).Color(v.theme.Foreground)
+		if invitationAction(v.collapseID, collapse, neutral).Tooltip(collapse).Children(func() {
+			ui.Icon(ChevronRight).Size(20, 20).Color(v.theme.Foreground)
 		}).Clicked() {
-			f.After(v.toggleSharingCollapsed)
+			ui.
+				After(v.toggleSharingCollapsed)
 		}
 		stop := i18n.T("停止共享")
-		if invitationAction(f, v.stopID, stop, ui.RGB(211, 55, 65)).Tooltip(stop).Children(func() {
-			ui.Row(f).Size(16, 16).Radius(2).Background(ui.RGB(255, 255, 255))
+		if invitationAction(v.stopID, stop, ui.RGB(211, 55, 65)).Tooltip(stop).Children(func() {
+			ui.Row().Size(16, 16).Radius(2).Background(ui.RGB(255, 255, 255))
 		}).Clicked() {
-			f.After(v.stop)
+			ui.
+				After(v.stop)
 		}
 	})
 }
@@ -75,20 +77,21 @@ func (v *remoteDesktopView) paintSharingCollapsed(canvas *gfx.Canvas, size gfx.S
 		tip = fmt.Sprintf(i18n.T("%s 正在查看你的屏幕 · 点击展开"), v.peerName)
 	}
 	expand := i18n.T("展开远程协助状态")
-	v.page.Draw(canvas, bounds, func(f ui.C) {
+	v.page.Draw(canvas, bounds, func() {
 		canvas.Block(bounds)
-		btn := ui.Row(f).Fill().PadSides(8, 10, 8, 10).Gap(6).Items(ui.Center).Justify(ui.Center).
+		btn := ui.Row().Fill().PadSides(8, 10, 8, 10).Gap(6).Items(ui.Center).Justify(ui.Center).
 			Radius(app.PanelCornerRadius()).
 			Hover(ui.Look{}.Background(v.theme.Muted)).
 			Focus(ui.Look{}.Ring(2, v.theme.Ring)).
 			HitWith(v.collapseID, expand, gfx.HitOptions{Role: gfx.RoleButton}).
 			Tooltip(tip).
 			Children(func() {
-				ui.Icon(f, chevronLeftIcon).Size(16, 16).Color(v.theme.Foreground)
-				ui.Row(f).Size(10, 10).Radius(5).Background(ui.RGB(211, 55, 65))
+				ui.Icon(chevronLeftIcon).Size(16, 16).Color(v.theme.Foreground)
+				ui.Row().Size(10, 10).Radius(5).Background(ui.RGB(211, 55, 65))
 			})
 		if btn.Clicked() {
-			f.After(v.toggleSharingCollapsed)
+			ui.
+				After(v.toggleSharingCollapsed)
 		}
 	})
 }

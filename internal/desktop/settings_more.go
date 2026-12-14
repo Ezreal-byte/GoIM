@@ -202,30 +202,30 @@ func (s *panelSettingsExtra) isPasswordField(id gfx.ID) bool {
 	return !id.IsZero() && (id == s.passwordOld || id == s.passwordNew || id == s.passwordRepeat)
 }
 
-func (p *Panels) drawBackgroundSettings(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawBackgroundSettings(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	s := &p.settingsExtra
 	settings := state.Settings
-	p.settingsRow(f, theme, i18n.T("自定义背景"), i18n.T("用于聊天区域，图片仅保存在本机"), func() {
-		p.settingsControl(f, 240, func() {
-			ui.Row(f).Gap(8).Items(ui.Center).Children(func() {
-				if namedButton(f, s.background, i18n.T("选择图片")).Small().Outline().Clicked() {
+	p.settingsRow(theme, i18n.T("自定义背景"), i18n.T("用于聊天区域，图片仅保存在本机"), func() {
+		p.settingsControl(240, func() {
+			ui.Row().Gap(8).Items(ui.Center).Children(func() {
+				if namedButton(s.background, i18n.T("选择图片")).Small().Outline().Clicked() {
 					if s.chooseBackground != nil {
-						s.chooseBackground(f.Canvas())
+						s.chooseBackground(ui.Canvas())
 					}
 				}
-				if settings.Background != "" && namedButton(f, s.clearBackground, i18n.T("恢复默认")).Small().Ghost().Clicked() {
+				if settings.Background != "" && namedButton(s.clearBackground, i18n.T("恢复默认")).Small().Ghost().Clicked() {
 					submit(domain.Command{Kind: domain.SetSetting, Setting: "background", Value: ""})
 				}
 			})
 		})
 	})
-	p.settingsRow(f, theme, i18n.T("背景透明度"), i18n.T("数值越高，聊天背景图越淡。"), func() {
-		p.settingsControl(f, 240, func() {
+	p.settingsRow(theme, i18n.T("背景透明度"), i18n.T("数值越高，聊天背景图越淡。"), func() {
+		p.settingsControl(240, func() {
 			if !s.transparency.Dragging() && !s.transparencyDirty && (p.pending == nil || p.pending.setting != "background_transparency") {
 				s.transparency.Value = float32(settings.BackgroundTransparency)
 			}
-			ui.Row(f).FillWidth().Gap(8).Items(ui.Center).Children(func() {
-				slider := ui.Slider(f, &s.transparency).Step(1).Grow(1).
+			ui.Row().FillWidth().Gap(8).Items(ui.Center).Children(func() {
+				slider := ui.Slider(&s.transparency).Step(1).Grow(1).
 					Label(i18n.T("背景透明度")).Disabled(settings.Background == "")
 				if slider.Changed() {
 					s.transparencyDirty = true
@@ -234,25 +234,25 @@ func (p *Panels) drawBackgroundSettings(f ui.C, theme ui.Theme, state domain.Sta
 					p.submitString(submit, state, "background_transparency", strconv.Itoa(int(s.transparency.Value)))
 					s.transparencyDirty = false
 				}
-				ui.Text(f, strconv.Itoa(int(s.transparency.Value))+"%").FontSize(textSize(f, 12)).Muted().Width(40)
+				ui.Text(strconv.Itoa(int(s.transparency.Value)) + "%").FontSize(textSize(12)).Muted().Width(40)
 			})
 		})
 	})
 }
 
-func (p *Panels) drawSettingsProfile(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawSettingsProfile(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	s := &p.settingsExtra
-	panelSection(f, i18n.T("个人资料"), "", func() {
-		p.settingsRow(f, theme, state.Self.Name, i18n.T("本机昵称和头像"), func() {
-			if namedButton(f, s.profile, i18n.T("编辑资料")).Small().Outline().Clicked() && s.openProfile != nil {
+	panelSection(i18n.T("个人资料"), "", func() {
+		p.settingsRow(theme, state.Self.Name, i18n.T("本机昵称和头像"), func() {
+			if namedButton(s.profile, i18n.T("编辑资料")).Small().Outline().Clicked() && s.openProfile != nil {
 				s.openProfile()
 			}
 		})
-		p.settingsRow(f, theme, i18n.T("隐藏离线联系人"), i18n.T("联系人列表仅显示自己和在线联系人"), func() {
-			p.settingsControl(f, 80, func() {
-				hidden := ui.State[bool](f, "hide-offline")
+		p.settingsRow(theme, i18n.T("隐藏离线联系人"), i18n.T("联系人列表仅显示自己和在线联系人"), func() {
+			p.settingsControl(80, func() {
+				hidden := ui.State[bool]("hide-offline")
 				*hidden = state.Settings.HideOfflineContacts
-				if ui.Switch(f, hidden, "").Hit(s.offline, i18n.T("隐藏离线联系人")).Changed() {
+				if ui.Switch(hidden, "").Hit(s.offline, i18n.T("隐藏离线联系人")).Changed() {
 					p.submitBool(submit, state, "hide_offline_contacts", *hidden)
 				}
 			})
@@ -260,24 +260,24 @@ func (p *Panels) drawSettingsProfile(f ui.C, theme ui.Theme, state domain.State,
 	})
 }
 
-func (p *Panels) drawDiscoverySettings(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawDiscoverySettings(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	s := &p.settingsExtra
-	p.settingsRow(f, theme, i18n.T("自动发现联系人"), i18n.T("搜索同一局域网内运行 GoIM 的设备"), func() {
-		p.settingsControl(f, 80, func() {
-			discovery := ui.State[bool](f, "auto-discovery")
+	p.settingsRow(theme, i18n.T("自动发现联系人"), i18n.T("搜索同一局域网内运行 GoIM 的设备"), func() {
+		p.settingsControl(80, func() {
+			discovery := ui.State[bool]("auto-discovery")
 			*discovery = !state.Settings.DisableAutoDiscovery
-			if ui.Switch(f, discovery, "").Hit(s.discovery, i18n.T("自动发现联系人")).Changed() {
+			if ui.Switch(discovery, "").Hit(s.discovery, i18n.T("自动发现联系人")).Changed() {
 				p.submitBool(submit, state, "disable_auto_discovery", !*discovery)
 			}
 		})
 	})
-	p.settingsRow(f, theme, i18n.T("手动连接"), i18n.T("先选择连接方式，再输入对方设备地址。"), func() {
-		p.settingsControl(f, 300, func() {
-			submitted := connectionFields(f, state, panelConnectionFields{
+	p.settingsRow(theme, i18n.T("手动连接"), i18n.T("先选择连接方式，再输入对方设备地址。"), func() {
+		p.settingsControl(300, func() {
+			submitted := connectionFields(state, panelConnectionFields{
 				route:   &s.connectRoute,
 				address: &s.address, addressID: s.connectAddress, connectID: s.connect,
 			})
-			connectionFeedbackText(f, theme, state)
+			connectionFeedbackText(theme, state)
 			if !submitted || state.ConnectionFeedback.Pending {
 				return
 			}
@@ -295,15 +295,15 @@ func (p *Panels) drawDiscoverySettings(f ui.C, theme ui.Theme, state domain.Stat
 	})
 }
 
-func (p *Panels) drawSettingsSecurity(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawSettingsSecurity(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	s := &p.settingsExtra
 	settings := state.Settings
-	panelSection(f, i18n.T("应用锁定"), i18n.T("锁定后需要输入密码才能查看会话。消息与文件仍在后台接收。"), func() {
-		p.settingsRow(f, theme, i18n.T("启动时锁定"), i18n.T("下次启动 GoIM 时先验证密码"), func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "lock-on-startup")
+	panelSection(i18n.T("应用锁定"), i18n.T("锁定后需要输入密码才能查看会话。消息与文件仍在后台接收。"), func() {
+		p.settingsRow(theme, i18n.T("启动时锁定"), i18n.T("下次启动 GoIM 时先验证密码"), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("lock-on-startup")
 				*enabled = settings.LockOnStartup
-				if ui.Switch(f, enabled, "").Hit(s.lockStartup, i18n.T("启动时锁定")).Disabled(!settings.HasLockPassword).Changed() {
+				if ui.Switch(enabled, "").Hit(s.lockStartup, i18n.T("启动时锁定")).Disabled(!settings.HasLockPassword).Changed() {
 					p.submitBool(submit, state, "lock_on_startup", *enabled)
 				}
 			})
@@ -312,11 +312,11 @@ func (p *Panels) drawSettingsSecurity(f ui.C, theme ui.Theme, state domain.State
 		if !s.systemUnlockAvailable {
 			description = "系统验证当前不可用，请使用 GoIM 锁定密码。"
 		}
-		p.settingsRow(f, theme, i18n.T("使用系统验证解锁"), i18n.T(description), func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "system-unlock")
+		p.settingsRow(theme, i18n.T("使用系统验证解锁"), i18n.T(description), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("system-unlock")
 				*enabled = settings.SystemUnlock
-				if ui.Switch(f, enabled, "").Hit(s.lockSystem, i18n.T("使用系统验证解锁")).Disabled(!settings.HasLockPassword || !s.systemUnlockAvailable && !settings.SystemUnlock).Changed() {
+				if ui.Switch(enabled, "").Hit(s.lockSystem, i18n.T("使用系统验证解锁")).Disabled(!settings.HasLockPassword || !s.systemUnlockAvailable && !settings.SystemUnlock).Changed() {
 					if *enabled {
 						s.resetSecrets()
 						s.passwordOpen, s.passwordSystem = true, true
@@ -326,8 +326,8 @@ func (p *Panels) drawSettingsSecurity(f ui.C, theme ui.Theme, state domain.State
 				}
 			})
 		})
-		p.settingsRow(f, theme, i18n.T("锁定密码"), i18n.T("用于验证 GoIM 的应用锁定。"), func() {
-			if namedButton(f, s.passwordTrigger, lockPasswordAction(settings.HasLockPassword)).Small().Outline().Clicked() {
+		p.settingsRow(theme, i18n.T("锁定密码"), i18n.T("用于验证 GoIM 的应用锁定。"), func() {
+			if namedButton(s.passwordTrigger, lockPasswordAction(settings.HasLockPassword)).Small().Outline().Clicked() {
 				s.resetSecrets()
 				s.passwordOpen = true
 			}
@@ -342,7 +342,7 @@ func lockPasswordAction(hasPassword bool) string {
 	return i18n.T("设置密码")
 }
 
-func (p *Panels) drawPasswordDialog(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawPasswordDialog(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	s := &p.settingsExtra
 	if !s.passwordOpen {
 		return
@@ -356,23 +356,24 @@ func (p *Panels) drawPasswordDialog(f ui.C, theme ui.Theme, state domain.State, 
 	if s.passwordSystem {
 		title, saveLabel = i18n.T("启用系统验证解锁"), i18n.T("确认开启")
 	}
-	dialog := p.dialog(f, ui.DialogSpec{
+	dialog := p.dialog(ui.DialogSpec{
 		Title: title, Width: 420,
 		Scope: s.passwordScope, DismissID: s.passwordDismiss, CloseID: s.passwordClose,
 		InitialFocusID: focus, NoClose: s.passwordPending,
 	})
 	if s.passwordRefocus {
-		f.Canvas().RequestFocus(focus)
+		ui.
+			Canvas().RequestFocus(focus)
 		s.passwordRefocus = false
 	}
 	var save, cancel bool
 	dialog.Body(func() {
-		ui.Column(f).FillWidth().Gap(10).Children(func() {
+		ui.Column().FillWidth().Gap(10).Children(func() {
 			field := func(id gfx.ID, editor *ui.Field, label, hint string) ui.Box {
 				var result ui.Box
-				ui.Column(f).FillWidth().Gap(4).Children(func() {
-					ui.Text(f, i18n.T(label)).FontSize(textSize(f, 13))
-					result = ui.TextField(f, editor, i18n.T(label), i18n.T(hint), ui.WithID(id)).FillWidth().Disabled(s.passwordPending)
+				ui.Column().FillWidth().Gap(4).Children(func() {
+					ui.Text(i18n.T(label)).FontSize(textSize(13))
+					result = ui.TextField(editor, i18n.T(label), i18n.T(hint), ui.WithID(id)).FillWidth().Disabled(s.passwordPending)
 				})
 				return result
 			}
@@ -387,23 +388,24 @@ func (p *Panels) drawPasswordDialog(f ui.C, theme ui.Theme, state domain.State, 
 				save = field(s.passwordRepeat, &s.repeat, "确认新密码", "再输入一次新密码").Submitted()
 			}
 			if s.passwordSystem {
-				ui.Paragraph(f, i18n.T("输入当前锁定密码以确认开启。"), 2).Muted().FontSize(textSize(f, 12))
+				ui.Paragraph(i18n.T("输入当前锁定密码以确认开启。"), 2).Muted().FontSize(textSize(12))
 			}
 			if s.passwordError != "" {
-				ui.Paragraph(f, s.passwordError, 2).Color(theme.Danger).FontSize(textSize(f, 12))
+				ui.Paragraph(s.passwordError, 2).Color(theme.Danger).FontSize(textSize(12))
 			}
 		})
 	})
 	dialog.Footer(func() {
-		cancel = dialogActionButton(f, s.passwordCancel, i18n.T("取消")).Outline().Disabled(s.passwordPending).Clicked()
-		save = dialogActionButton(f, s.passwordSave, saveLabel).Disabled(s.passwordPending).Clicked() || save
+		cancel = dialogActionButton(s.passwordCancel, i18n.T("取消")).Outline().Disabled(s.passwordPending).Clicked()
+		save = dialogActionButton(s.passwordSave, saveLabel).Disabled(s.passwordPending).Clicked() || save
 	})
 	if s.passwordPending {
 		return
 	}
 	if cancel || dialog.Dismissed() {
 		s.resetSecrets()
-		f.Canvas().RequestFocus(s.passwordTrigger)
+		ui.
+			Canvas().RequestFocus(s.passwordTrigger)
 		return
 	}
 	if save {
@@ -448,13 +450,13 @@ func (s *panelSettingsExtra) observePassword(state domain.State) {
 	s.old.SetText("")
 }
 
-func (p *Panels) drawAutoAcceptImages(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawAutoAcceptImages(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	settings := state.Settings
-	p.settingsRow(f, theme, i18n.T("自动接收聊天图片"), i18n.T("接收后可直接在聊天中预览"), func() {
-		p.settingsControl(f, 80, func() {
-			enabled := ui.State[bool](f, "accept-images")
+	p.settingsRow(theme, i18n.T("自动接收聊天图片"), i18n.T("接收后可直接在聊天中预览"), func() {
+		p.settingsControl(80, func() {
+			enabled := ui.State[bool]("accept-images")
 			*enabled = settings.AutoAcceptImages || settings.AutoAccept
-			if ui.Switch(f, enabled, "").Hit(p.settingsExtra.acceptImages, i18n.T("自动接收聊天图片")).Disabled(settings.AutoAccept).Changed() {
+			if ui.Switch(enabled, "").Hit(p.settingsExtra.acceptImages, i18n.T("自动接收聊天图片")).Disabled(settings.AutoAccept).Changed() {
 				p.submitBool(submit, state, "auto_accept_images", *enabled)
 			}
 		})

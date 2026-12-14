@@ -167,23 +167,23 @@ func (u *UI) drawLocked(canvas *gfx.Canvas, bounds ui.Rect) {
 	mark := ui.Rect{X: bounds.X + (bounds.Width-markSize)/2, Y: bounds.Y + top, Width: markSize, Height: markSize}
 	canvas.Shadow(mark, 36*scale, gfx.ShadowStyle{Blur: 98 * scale, Spread: 41 * scale},
 		s.theme.Primary.WithAlpha(.16))
-	s.page.Draw(canvas, bounds, func(f ui.C) {
-		ui.Column(f).Fill().PadTop(top).Items(ui.Center).Children(func() {
-			ui.Column(f).Width(width).Items(ui.Center).Children(func() {
-				ui.Slot(f).Size(markSize, markSize)
-				ui.Row(f).Height(31 * scale)
-				ui.Row(f).FillWidth().Height(max(64, 61*zoom) * scale).Center().Children(func() {
-					ui.Text(f, title).FontSize(min(50*zoom, 65) * scale).Weight(gfx.WeightSemibold)
+	s.page.Draw(canvas, bounds, func() {
+		ui.Column().Fill().PadTop(top).Items(ui.Center).Children(func() {
+			ui.Column().Width(width).Items(ui.Center).Children(func() {
+				ui.Slot().Size(markSize, markSize)
+				ui.Row().Height(31 * scale)
+				ui.Row().FillWidth().Height(max(64, 61*zoom) * scale).Center().Children(func() {
+					ui.Text(title).FontSize(min(50*zoom, 65) * scale).Weight(gfx.WeightSemibold)
 				})
-				ui.Row(f).Height(12 * scale)
-				ui.Paragraph(f, description, 2).FillWidth().TextCenter().FontSize(24 * scale * zoom).Muted()
-				ui.Row(f).Height(48 * scale)
-				u.drawLockForm(f, scale, zoom, busy)
+				ui.Row().Height(12 * scale)
+				ui.Paragraph(description, 2).FillWidth().TextCenter().FontSize(24 * scale * zoom).Muted()
+				ui.Row().Height(48 * scale)
+				u.drawLockForm(scale, zoom, busy)
 			})
 			if !s.setup {
-				ui.Row(f).Absolute().Left(0).Right(0).Bottom(65 * scale).Height(42 * scale).Gap(14 * scale).Center().Children(func() {
-					ui.Row(f).Size(15*scale, 15*scale).Radius(8 * scale).Background(s.theme.Primary)
-					ui.Text(f, i18n.T("锁定期间仍可接收消息和文件")).FontSize(21 * scale * zoom).Muted()
+				ui.Row().Absolute().Left(0).Right(0).Bottom(65 * scale).Height(42 * scale).Gap(14 * scale).Center().Children(func() {
+					ui.Row().Size(15*scale, 15*scale).Radius(8 * scale).Background(s.theme.Primary)
+					ui.Text(i18n.T("锁定期间仍可接收消息和文件")).FontSize(21 * scale * zoom).Muted()
 				})
 			}
 		})
@@ -198,7 +198,7 @@ func (u *UI) drawLocked(canvas *gfx.Canvas, bounds ui.Rect) {
 	}
 }
 
-func (u *UI) drawLockForm(f ui.C, scale, zoom float32, busy bool) {
+func (u *UI) drawLockForm(scale, zoom float32, busy bool) {
 	s := &u.lockUI
 	label, placeholder, action := i18n.T("锁定密码"), i18n.T("请输入锁定密码"), i18n.T("使用密码解锁")
 	if s.setup {
@@ -209,14 +209,14 @@ func (u *UI) drawLockForm(f ui.C, scale, zoom float32, busy bool) {
 	}
 	hasSystem := !s.setup && u.state.Settings.SystemUnlock && s.method != systemauth.VerificationUnavailable
 	if hasSystem {
-		u.drawLockSystemAction(f, scale, zoom, busy)
-		ui.Row(f).FillWidth().Height(96 * scale).Gap(26 * scale).Items(ui.Center).Children(func() {
-			ui.Row(f).Grow(1).Height(1).Background(u.palette.border)
-			ui.Text(f, i18n.T("或使用锁定密码")).FontSize(21 * scale * zoom).Muted()
-			ui.Row(f).Grow(1).Height(1).Background(u.palette.border)
+		u.drawLockSystemAction(scale, zoom, busy)
+		ui.Row().FillWidth().Height(96 * scale).Gap(26 * scale).Items(ui.Center).Children(func() {
+			ui.Row().Grow(1).Height(1).Background(u.palette.border)
+			ui.Text(i18n.T("或使用锁定密码")).FontSize(21 * scale * zoom).Muted()
+			ui.Row().Grow(1).Height(1).Background(u.palette.border)
 		})
 	}
-	field := drawLockField(f, s.focus, &s.field, label, placeholder, scale, zoom, busy)
+	field := drawLockField(s.focus, &s.field, label, placeholder, scale, zoom, busy)
 	submitted := field.Submitted()
 	if !s.setup {
 		icon, reveal := Eye, i18n.T("显示密码")
@@ -234,21 +234,23 @@ func (u *UI) drawLockForm(f ui.C, scale, zoom float32, busy bool) {
 			u.invalidator.Invalidate()
 		}
 	} else {
-		ui.Row(f).Height(16 * scale)
-		submitted = drawLockField(f, s.confirmID, &s.confirmation, i18n.T("确认新密码"),
+		ui.Row().Height(16 * scale)
+		submitted = drawLockField(s.confirmID, &s.confirmation, i18n.T("确认新密码"),
 			i18n.T("再输入一次新密码"), scale, zoom, busy).Submitted() || submitted
 	}
-	ui.Row(f).Height(24 * scale)
-	ui.Row(f).FillWidth().Gap(12 * scale).Children(func() {
+	ui.Row().Height(24 * scale)
+	ui.Row().FillWidth().Gap(12 * scale).Children(func() {
 		height := 65 * scale
-		if s.setup && namedButton(f, s.cancel, i18n.T("取消")).Outline().Height(height).
-			FontSize(23*scale*zoom).Radius(13*scale).ButtonRecipe(lockButtonLook).Disabled(busy).Clicked() {
+		if s.setup && namedButton(s.cancel, i18n.T("取消")).Outline().Height(height).
+			FontSize(23*scale*zoom).Radius(13*scale).ButtonRecipe(lockOutlineButtonLook).Disabled(busy).Clicked() {
 			u.cancelLockSetup()
 		}
-		button := namedButton(f, s.submit, action).Grow(1).Height(height).FontSize(24 * scale * zoom).
-			Weight(gfx.WeightSemibold).Radius(13 * scale).ButtonRecipe(lockButtonLook).Disabled(busy)
+		button := namedButton(s.submit, action).Grow(1).Height(height).FontSize(24 * scale * zoom).
+			Weight(gfx.WeightSemibold).Radius(13 * scale).Disabled(busy)
 		if hasSystem {
-			button = button.Outline()
+			button = button.Outline().ButtonRecipe(lockOutlineButtonLook)
+		} else {
+			button = button.ButtonRecipe(lockButtonLook)
 		}
 		if !busy && (button.Clicked() || submitted) {
 			u.submitLock()
@@ -256,18 +258,18 @@ func (u *UI) drawLockForm(f ui.C, scale, zoom float32, busy bool) {
 	})
 	for _, errorText := range [...]string{s.err, s.systemErr} {
 		if errorText != "" {
-			ui.Row(f).Height(10 * scale)
-			ui.Paragraph(f, errorText, 2).FillWidth().FontSize(18 * scale * zoom).Color(s.theme.Danger)
+			ui.Row().Height(10 * scale)
+			ui.Paragraph(errorText, 2).FillWidth().FontSize(18 * scale * zoom).Color(s.theme.Danger)
 		}
 	}
 }
 
-func drawLockField(f ui.C, id gfx.ID, field *ui.Field, label, placeholder string, scale, zoom float32, disabled bool) ui.Box {
-	ui.Row(f).FillWidth().Height(max(37, 32*zoom) * scale).Items(ui.Start).Children(func() {
-		ui.Text(f, label).FontSize(22 * scale * zoom).Weight(gfx.WeightSemibold)
+func drawLockField(id gfx.ID, field *ui.Field, label, placeholder string, scale, zoom float32, disabled bool) ui.Box {
+	ui.Row().FillWidth().Height(max(37, 32*zoom) * scale).Items(ui.Start).Children(func() {
+		ui.Text(label).FontSize(22 * scale * zoom).Weight(gfx.WeightSemibold)
 	})
-	theme := f.Theme()
-	return ui.TextField(f, field, label, placeholder, ui.WithID(id)).FillWidth().Height(66*scale).
+	theme := ui.PageTheme()
+	return ui.TextField(field, label, placeholder, ui.WithID(id)).FillWidth().Height(66*scale).
 		FontSize(23*scale*zoom).Radius(13*scale).Background(theme.Card).
 		Border(1.5*scale, theme.Border).Disabled(disabled)
 }
@@ -285,22 +287,22 @@ func lockSystemAction(method systemauth.VerificationMethod) (string, gfx.Icon) {
 	}
 }
 
-func (u *UI) drawLockSystemAction(f ui.C, scale, zoom float32, busy bool) {
+func (u *UI) drawLockSystemAction(scale, zoom float32, busy bool) {
 	s := &u.lockUI
 	action, icon := lockSystemAction(s.method)
 	if s.systemBusy {
 		action = i18n.T("正在等待系统验证…")
 	}
-	button := namedButton(f, s.systemButton, action).FillWidth().Height(75 * scale).Radius(14 * scale).
+	button := namedButton(s.systemButton, action).FillWidth().Height(75 * scale).Radius(14 * scale).
 		ButtonRecipe(lockButtonLook).Disabled(busy)
 	button.Center().Children(func() {
-		ui.Row(f).Gap(23 * scale).Center().Children(func() {
+		ui.Row().Gap(23 * scale).Center().Children(func() {
 			ink := s.theme.PrimaryForeground
 			if busy {
 				ink = ink.WithAlpha(.5)
 			}
-			ui.Icon(f, icon).Size(39*scale, 39*scale).Color(ink)
-			ui.Text(f, action).FontSize(28 * scale * zoom).Weight(gfx.WeightSemibold).Color(ink)
+			ui.Icon(icon).Size(39*scale, 39*scale).Color(ink)
+			ui.Text(action).FontSize(28 * scale * zoom).Weight(gfx.WeightSemibold).Color(ink)
 		})
 	})
 	if button.Clicked() {
@@ -311,16 +313,20 @@ func (u *UI) drawLockSystemAction(f ui.C, scale, zoom float32, busy bool) {
 func lockButtonLook(theme gfx.Theme, variant components.ButtonVariant, state gfx.State) components.ButtonLook {
 	look := components.ButtonRecipe(theme, variant, state)
 	look.Shadow = gfx.ShadowNone
-	if variant == components.ButtonOutline {
-		look.Background, look.Filled = theme.Background, true
-		if !state.FocusVisible {
-			look.Border = theme.Border
-		}
-		if state.Disabled {
-			look.Border = look.Border.WithAlpha(.5)
-		} else if state.Hovered || state.Pressed {
-			look.Background = theme.Hover
-		}
+	return look
+}
+
+func lockOutlineButtonLook(theme gfx.Theme, variant components.ButtonVariant, state gfx.State) components.ButtonLook {
+	look := components.ButtonRecipeOutlined(theme, variant, state)
+	look.Shadow = gfx.ShadowNone
+	look.Background, look.Filled = theme.Background, true
+	if !state.FocusVisible {
+		look.Border = theme.Border
+	}
+	if state.Disabled {
+		look.Border = look.Border.WithAlpha(.5)
+	} else if state.Hovered || state.Pressed {
+		look.Background = theme.Hover
 	}
 	return look
 }

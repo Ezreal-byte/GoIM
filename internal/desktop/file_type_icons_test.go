@@ -39,11 +39,11 @@ func TestFileTypeIconsRenderWithOriginalColorsAndThemeFallback(t *testing.T) {
 		theme.MutedForeground = ui.RGB(40, 144, 200)
 		page := ui.NewPage(ui.PageConfig{Theme: &theme})
 		cfg := app.Config{Width: 144, Height: 48, WindowMode: app.WindowFrameless, Paint: func(c *gfx.Canvas, size gfx.Size) {
-			page.Draw(c, gfx.Rect{Width: size.Width, Height: size.Height}, func(f ui.C) {
-				ui.Row(f).Fill().Children(func() {
-					drawFileIcon(f, theme, fileTypeGlyphs["folder"], 48, 24)
-					drawFileIcon(f, theme, fileTypeGlyphs["file"], 48, 24)
-					drawFileIcon(f, theme, fileTypeGlyphs["go"], 48, 24)
+			page.Draw(c, gfx.Rect{Width: size.Width, Height: size.Height}, func() {
+				ui.Row().Fill().Children(func() {
+					drawFileIcon(theme, fileTypeGlyphs["folder"], 48, 24)
+					drawFileIcon(theme, fileTypeGlyphs["file"], 48, 24)
+					drawFileIcon(theme, fileTypeGlyphs["go"], 48, 24)
 				})
 			})
 		}}

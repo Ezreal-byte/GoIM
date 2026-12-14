@@ -16,7 +16,7 @@ type dnsSettingsEditor struct {
 	ready                      bool
 }
 
-func (p *Panels) drawDNSDiscovery(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawDNSDiscovery(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	editor := &p.settingsExtra.dns
 	cfg := state.Settings.DNSDiscovery
 	if !editor.ready || cfg != editor.source {
@@ -35,23 +35,23 @@ func (p *Panels) drawDNSDiscovery(f ui.C, theme ui.Theme, state domain.State, su
 	case status == "":
 		status = "正在查询 DNS 服务记录"
 	}
-	panelSection(f, i18n.T("跨网段发现"), i18n.T("各网段需能互访。在入口和每台客户端开启「自动发现联系人」，填写内网 DNS 和相同的发现域名，再点击「保存」。"), func() {
+	panelSection(i18n.T("跨网段发现"), i18n.T("各网段需能互访。在入口和每台客户端开启「自动发现联系人」，填写内网 DNS 和相同的发现域名，再点击「保存」。"), func() {
 		var save bool
-		p.settingsRow(f, theme, i18n.T("DNS 服务器"), i18n.T("仅供 GoIM 使用，清空并保存可关闭。"), func() {
-			p.settingsControl(f, 260, func() {
-				save = ui.TextField(f, &editor.server, i18n.T("DNS 服务器"), "10.0.0.53", ui.WithID(editor.serverID)).FillWidth().Submitted()
+		p.settingsRow(theme, i18n.T("DNS 服务器"), i18n.T("仅供 GoIM 使用，清空并保存可关闭。"), func() {
+			p.settingsControl(260, func() {
+				save = ui.TextField(&editor.server, i18n.T("DNS 服务器"), "10.0.0.53", ui.WithID(editor.serverID)).FillWidth().Submitted()
 			})
 		})
-		p.settingsRow(f, theme, i18n.T("发现域名"), i18n.T("请管理员将该域的 _goim._tcp SRV 记录指向一台常在线的 GoIM，作为发现入口。"), func() {
-			p.settingsControl(f, 260, func() {
-				if ui.TextField(f, &editor.zone, i18n.T("发现域名"), domain.DefaultDiscoveryDomain, ui.WithID(editor.domainID)).FillWidth().Submitted() {
+		p.settingsRow(theme, i18n.T("发现域名"), i18n.T("请管理员将该域的 _goim._tcp SRV 记录指向一台常在线的 GoIM，作为发现入口。"), func() {
+			p.settingsControl(260, func() {
+				if ui.TextField(&editor.zone, i18n.T("发现域名"), domain.DefaultDiscoveryDomain, ui.WithID(editor.domainID)).FillWidth().Submitted() {
 					save = true
 				}
 			})
 		})
-		p.settingsRow(f, theme, i18n.T("发现状态"), i18n.T(status), func() {
-			p.settingsControl(f, 100, func() {
-				if namedButton(f, editor.saveID, i18n.T("保存")).Small().Outline().Clicked() {
+		p.settingsRow(theme, i18n.T("发现状态"), i18n.T(status), func() {
+			p.settingsControl(100, func() {
+				if namedButton(editor.saveID, i18n.T("保存")).Small().Outline().Clicked() {
 					save = true
 				}
 			})

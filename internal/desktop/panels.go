@@ -374,7 +374,7 @@ type Panels struct {
 	shareQRCache  map[shareQRKey]shareQRResult
 
 	print        printPanel
-	printAvatar  func(f ui.C, peerID, name, path string, size float32, online bool)
+	printAvatar  func(peerID, name, path string, size float32, online bool)
 	presentPrint func(shareID string) bool
 
 	listRevision uint64
@@ -402,7 +402,6 @@ func (p *Panels) Init(tree *gfx.Tree, wake *app.Invalidator) {
 	p.page = ui.NewPage(ui.PageConfig{Root: "panels", Tree: tree, Theme: &p.theme, Invalidator: wake, EditMenu: &p.textMenu})
 	if wake != nil {
 		p.invalidate = wake.Invalidate
-		p.post = func(fn func()) { wake.Post(fn) }
 	}
 	p.shortcutEdit = -1
 	p.localActions = make(map[uint64]panelLocalAction)
@@ -573,22 +572,22 @@ func (p *Panels) Draw(canvas *gfx.Canvas, theme ui.Theme, bounds ui.Rect, module
 		p.theme = theme.WithControlHeight(panelSettingsControlH)
 	}
 	var settingsScroll ui.Box
-	p.page.Draw(canvas, bounds, func(f ui.C) {
+	p.page.Draw(canvas, bounds, func() {
 		// Clip the panel's content, not the canvas hosting its floating dialogs.
 		// Viva paints popups outside this subtree after its clip has been restored.
-		ui.Stack(f).Fill().Clip().Children(func() {
+		ui.Stack().Fill().Clip().Children(func() {
 			switch module {
 			case panelModuleSettings:
-				settingsScroll = p.drawSettings(f, theme, colors.sidebar, state, submit)
+				settingsScroll = p.drawSettings(theme, colors.sidebar, state, submit)
 			case panelModuleTransfers:
-				p.drawTransfers(f, theme, bounds, state, submit)
+				p.drawTransfers(theme, bounds, state, submit)
 			case panelModuleShares:
-				p.drawShares(f, theme, bounds, state, submit)
+				p.drawShares(theme, bounds, state, submit)
 			case panelModulePrint:
-				p.drawPrint(f, theme, bounds, state, submit)
+				p.drawPrint(theme, bounds, state, submit)
 			case panelModuleLocalSend:
-				p.drawLocalSend(f, theme, bounds.Width, state, submit)
-				p.drawLocalSendDialog(f, theme, state, submit)
+				p.drawLocalSend(theme, bounds.Width, state, submit)
+				p.drawLocalSendDialog(theme, state, submit)
 			}
 		})
 	})
@@ -600,7 +599,7 @@ func (p *Panels) Draw(canvas *gfx.Canvas, theme ui.Theme, bounds ui.Rect, module
 		p.drawTransferMenu(canvas, theme, bounds, submit)
 	}
 	if settingsScroll.Valid() {
-		if p.search.anchor.Valid() {
+		if p.search.anchor.Valid() && settingsScroll.Valid() {
 			off := settingsScroll.ScrollState().Offset + p.search.anchor.Rect().Y - settingsScroll.Rect().Y
 			settingsScroll.ScrollState().ScrollTo(max(0, off))
 			canvas.RequestFrame()
@@ -613,9 +612,9 @@ func (p *Panels) Draw(canvas *gfx.Canvas, theme ui.Theme, bounds ui.Rect, module
 
 // Panel content has a smaller layout region than the window. Every modal uses
 // the shell's full viewport so its scrim also blocks the rail and title bar.
-func (p *Panels) dialog(f ui.C, spec ui.DialogSpec) ui.Box {
+func (p *Panels) dialog(spec ui.DialogSpec) ui.Box {
 	spec.Layer = 70
-	dialog := ui.Dialog(f, spec)
+	dialog := ui.Dialog(spec)
 	if p.dialogViewport.Width > 0 && p.dialogViewport.Height > 0 {
 		dialog = dialog.Within(p.dialogViewport)
 	}
@@ -1626,12 +1625,12 @@ func panelStatusColor(theme ui.Theme, status string) ui.Color {
 	}
 }
 
-func panelPageHeader(f ui.C, theme ui.Theme, title, description string, trailing func()) {
-	ui.Row(f).FillWidth().Items(ui.Center).Gap(20).Children(func() {
-		ui.Column(f).Grow(1).Gap(3).Children(func() {
-			ui.Text(f, title).FontSize(textSize(f, 25)).Weight(gfx.WeightSemibold)
+func panelPageHeader(theme ui.Theme, title, description string, trailing func()) {
+	ui.Row().FillWidth().Items(ui.Center).Gap(20).Children(func() {
+		ui.Column().Grow(1).Gap(3).Children(func() {
+			ui.Text(title).FontSize(textSize(25)).Weight(gfx.WeightSemibold)
 			if description != "" {
-				ui.Paragraph(f, description, 2).Muted().FontSize(theme.Metrics.FontSizeS + 1)
+				ui.Paragraph(description, 2).Muted().FontSize(theme.Metrics.FontSizeS + 1)
 			}
 		})
 		if trailing != nil {
@@ -1640,46 +1639,46 @@ func panelPageHeader(f ui.C, theme ui.Theme, title, description string, trailing
 	})
 }
 
-func panelSection(f ui.C, title, description string, body func()) {
-	ui.Column(f).FillWidth().Gap(2).PadSides(0, 0, 2, 0).Children(func() {
-		ui.Row(f).FillWidth().PadY(8).Children(func() {
-			ui.Text(f, title).FontSize(textSize(f, 16)).Weight(gfx.WeightSemibold)
+func panelSection(title, description string, body func()) {
+	ui.Column().FillWidth().Gap(2).PadSides(0, 0, 2, 0).Children(func() {
+		ui.Row().FillWidth().PadY(8).Children(func() {
+			ui.Text(title).FontSize(textSize(16)).Weight(gfx.WeightSemibold)
 		})
 		if description != "" {
-			ui.Paragraph(f, description, 2).Muted().FontSize(textSize(f, 12))
+			ui.Paragraph(description, 2).Muted().FontSize(textSize(12))
 		}
 		body()
 	})
 }
 
-func panelSettingRow(f ui.C, theme ui.Theme, title, description string, control func()) {
-	ui.Row(f).FillWidth().Gap(24).PadY(13).Items(ui.Center).Children(func() {
-		ui.Column(f).Grow(1).Gap(3).Children(func() {
-			ui.Text(f, title).FontSize(theme.Metrics.FontSizeM + 1).Weight(gfx.WeightMedium)
+func panelSettingRow(theme ui.Theme, title, description string, control func()) {
+	ui.Row().FillWidth().Gap(24).PadY(13).Items(ui.Center).Children(func() {
+		ui.Column().Grow(1).Gap(3).Children(func() {
+			ui.Text(title).FontSize(theme.Metrics.FontSizeM + 1).Weight(gfx.WeightMedium)
 			if description != "" {
-				ui.Paragraph(f, description, 3).Muted().FontSize(theme.Metrics.FontSizeS)
+				ui.Paragraph(description, 3).Muted().FontSize(theme.Metrics.FontSizeS)
 			}
 		})
 		if control != nil {
 			control()
 		}
 	})
-	ui.Divider(f).FillWidth()
+	ui.Divider().FillWidth()
 }
 
-func panelControlColumn(f ui.C, width float32, body func()) {
-	ui.Column(f).Width(width).Shrink(0).Items(ui.End).Justify(ui.Center).Children(body)
+func panelControlColumn(width float32, body func()) {
+	ui.Column().Width(width).Shrink(0).Items(ui.End).Justify(ui.Center).Children(body)
 }
 
-func panelPill(f ui.C, theme ui.Theme, text string, tone ui.Color) {
+func panelPill(theme ui.Theme, text string, tone ui.Color) {
 	background := panelTint(tone, 0.10, theme.Background)
-	ui.Row(f).PadSides(4, 9, 4, 9).Radius(gfx.RadiusFull).Background(background).
+	ui.Row().PadSides(4, 9, 4, 9).Radius(gfx.RadiusFull).Background(background).
 		Border(1, panelTint(tone, 0.22, theme.Background)).Children(func() {
-		ui.Text(f, text).FontSize(theme.Metrics.FontSizeS).Weight(gfx.WeightMedium).Color(tone)
+		ui.Text(text).FontSize(theme.Metrics.FontSizeS).Weight(gfx.WeightMedium).Color(tone)
 	})
 }
 
-func panelBanner(f ui.C, theme ui.Theme, text string, danger bool, dismiss func()) {
+func panelBanner(theme ui.Theme, text string, danger bool, dismiss func()) {
 	if text == "" {
 		return
 	}
@@ -1687,78 +1686,78 @@ func panelBanner(f ui.C, theme ui.Theme, text string, danger bool, dismiss func(
 	if danger {
 		tone = theme.Danger
 	}
-	ui.Row(f).FillWidth().PadSides(9, 12, 9, 12).Gap(12).Items(ui.Center).
+	ui.Row().FillWidth().PadSides(9, 12, 9, 12).Gap(12).Items(ui.Center).
 		Background(panelTint(tone, 0.08, theme.Background)).
 		Border(1, panelTint(tone, 0.24, theme.Background)).Radius(8).Children(func() {
-		ui.Paragraph(f, text, 3).FontSize(theme.Metrics.FontSizeS + 1).Grow(1).Color(tone)
+		ui.Paragraph(text, 3).FontSize(theme.Metrics.FontSizeS + 1).Grow(1).Color(tone)
 		if dismiss != nil {
-			if namedButton(f, gfx.ID{}, i18n.T("关闭")).Small().Ghost().Clicked() {
+			if namedButton(gfx.ID{}, i18n.T("关闭")).Small().Ghost().Clicked() {
 				dismiss()
 			}
 		}
 	})
 }
 
-func panelScrollFooter(f ui.C, theme ui.Theme, left, right string) {
-	ui.Divider(f).FillWidth()
-	ui.Row(f).FillWidth().PadY(10).Items(ui.Center).Children(func() {
-		ui.Text(f, left).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1)
+func panelScrollFooter(theme ui.Theme, left, right string) {
+	ui.Divider().FillWidth()
+	ui.Row().FillWidth().PadY(10).Items(ui.Center).Children(func() {
+		ui.Text(left).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1)
 		if right != "" {
-			ui.Text(f, right).Muted().FontSize(theme.Metrics.FontSizeS)
+			ui.Text(right).Muted().FontSize(theme.Metrics.FontSizeS)
 		}
 	})
 }
 
-func (p *Panels) panelFeedback(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command), dismissLocal, clearError gfx.ID) {
+func (p *Panels) panelFeedback(theme ui.Theme, state domain.State, submit func(domain.Command), dismissLocal, clearError gfx.ID) {
 	if p.localError != "" {
 		id := dismissLocal
 		if id.IsZero() {
 			id = clearError
 		}
-		panelBannerWithAction(f, theme, p.localError, true, id, func() {
+		panelBannerWithAction(theme, p.localError, true, id, func() {
 			p.localError = ""
 		})
 	}
 	if state.Error != "" {
-		panelBannerWithAction(f, theme, i18n.T(state.Error), true, clearError, func() {
+		panelBannerWithAction(theme, i18n.T(state.Error), true, clearError, func() {
 			submit(domain.Command{Kind: domain.ClearError})
 		})
 	}
 }
 
-func panelBannerWithAction(f ui.C, theme ui.Theme, text string, danger bool, id gfx.ID, dismiss func()) {
+func panelBannerWithAction(theme ui.Theme, text string, danger bool, id gfx.ID, dismiss func()) {
 	tone := theme.Primary
 	if danger {
 		tone = theme.Danger
 	}
-	ui.Row(f).FillWidth().PadSides(9, 12, 9, 12).Gap(12).Items(ui.Center).
+	ui.Row().FillWidth().PadSides(9, 12, 9, 12).Gap(12).Items(ui.Center).
 		Background(panelTint(tone, 0.08, theme.Background)).
 		Border(1, panelTint(tone, 0.24, theme.Background)).Radius(8).Children(func() {
-		ui.Paragraph(f, text, 3).FontSize(theme.Metrics.FontSizeS + 1).Grow(1).Color(tone)
+		ui.Paragraph(text, 3).FontSize(theme.Metrics.FontSizeS + 1).Grow(1).Color(tone)
 		if dismiss != nil {
-			if namedButton(f, id, i18n.T("关闭")).Small().Ghost().Clicked() {
+			if namedButton(id, i18n.T("关闭")).Small().Ghost().Clicked() {
 				dismiss()
 			}
 		}
 	})
 }
 
-func panelEmpty(f ui.C, theme ui.Theme, title, description string) {
-	ui.Column(f).FillWidth().PadY(64).Gap(6).Items(ui.Center).Children(func() {
-		ui.Text(f, title).FontSize(textSize(f, 16)).Weight(gfx.WeightMedium)
-		ui.Paragraph(f, description, 2).Muted().FontSize(theme.Metrics.FontSizeS + 1).MaxWidth(420).TextCenter()
+func panelEmpty(theme ui.Theme, title, description string) {
+	ui.Column().FillWidth().PadY(64).Gap(6).Items(ui.Center).Children(func() {
+		ui.Text(title).FontSize(textSize(16)).Weight(gfx.WeightMedium)
+		ui.Paragraph(description, 2).Muted().FontSize(theme.Metrics.FontSizeS + 1).MaxWidth(420).TextCenter()
 	})
 }
 
-func panelSectionGap(f ui.C) {
-	ui.Spacer(f).Height(18)
+func panelSectionGap() {
+	ui.Spacer().Height(18)
 }
 
-func panelPathText(f ui.C, theme ui.Theme, path string) {
-	ui.Row(f).FillWidth().Height(theme.Metrics.ControlHeight).PadX(10).
+func panelPathText(theme ui.Theme, path string) {
+	ui.Row().FillWidth().Height(theme.Metrics.ControlHeight).PadX(10).
 		Background(theme.Muted).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
 		Clip().Items(ui.Center).Children(func() {
-		ui.Text(f, path).FontSize(theme.Metrics.FontSizeS + 1).Ellipsis().Grow(1)
+		ui.Text(path).FontSize(theme.Metrics.FontSizeS + 1).Ellipsis().Grow(1)
 	})
 }
 

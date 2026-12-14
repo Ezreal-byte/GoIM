@@ -15,12 +15,12 @@ const (
 )
 
 // namedButton keeps the ID shared with a focus request or a shell action.
-func namedButton(c ui.C, id gfx.ID, label string) ui.Box {
-	return ui.Button(c, label).Hit(id, label)
+func namedButton(id gfx.ID, label string) ui.Box {
+	return ui.Button(label).Hit(id, label)
 }
 
-func textSize(c ui.C, designSize float32) float32 {
-	return c.Theme().Metrics.ScaledText(designSize)
+func textSize(designSize float32) float32 {
+	return ui.PageTheme().Metrics.ScaledText(designSize)
 }
 
 func (u *UI) railExtent() float32 {
@@ -32,8 +32,8 @@ func (u *UI) textExtent(base, extra float32) float32 {
 	return base + extra*max(u.theme.Metrics.ScaledText(1)-1, 0)
 }
 
-func dialogActionButton(c ui.C, id gfx.ID, label string) ui.Box {
-	return namedButton(c, id, label).Height(dialogActionHeight).MinWidth(dialogActionMinWidth)
+func dialogActionButton(id gfx.ID, label string) ui.Box {
+	return namedButton(id, label).Height(dialogActionHeight).MinWidth(dialogActionMinWidth)
 }
 
 // paintDialogActions gives every modal the same comfortable target size. Viva's
@@ -64,19 +64,23 @@ func paintDialogActions(canvas *gfx.Canvas, theme gfx.Theme, footer gfx.Rect, ac
 		if action.Disabled {
 			button = button.Disabled()
 		}
+		if action.Outline {
+			button = button.Outline()
+		}
+		if action.Text {
+			button = button.Text()
+		}
 		switch action.Variant {
-		case components.ButtonDestructive:
-			button.Destructive(action.Label)
-		case components.ButtonOutline:
-			button.Outline(action.Label)
+		case components.ButtonDanger:
+			button.Danger(action.Label)
+		case components.ButtonPrimary:
+			button.Primary(action.Label)
 		case components.ButtonSecondary:
 			button.Secondary(action.Label)
 		case components.ButtonGhost:
 			button.Ghost(action.Label)
 		case components.ButtonLink:
 			button.Link(action.Label)
-		case components.ButtonDestructiveOutline:
-			button.DestructiveOutline(action.Label)
 		default:
 			button.Default(action.Label)
 		}

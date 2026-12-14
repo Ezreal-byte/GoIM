@@ -56,112 +56,114 @@ const (
 	panelSettingsControlH   = float32(38)
 )
 
-func (p *Panels) drawSettings(f ui.C, theme ui.Theme, sidebar ui.Color, state domain.State, submit func(domain.Command)) ui.Box {
-	available := f.Bounds().Width - panelSettingsWidth - 1 - 32 - 32
+func (p *Panels) drawSettings(theme ui.Theme, sidebar ui.Color, state domain.State, submit func(domain.Command)) ui.Box {
+	available := ui.PageBounds().Width - panelSettingsWidth - 1 - 32 - 32
 	p.settingsWidth = min(max(available, 0), panelSettingsContentMax)
 	p.settingsNarrow = p.settingsWidth > 0 && p.settingsWidth < panelSettingsNarrowAt
 	contentTheme := theme.WithControlHeight(panelSettingsControlH)
 	var scroll ui.Box
-	ui.Row(f).Fill().Children(func() {
-		p.drawSettingsCategories(f, theme, sidebar, state)
-		ui.Divider(f).FillHeight()
-		ui.Column(f).Grow(1).FillHeight().PadSides(24, 32, 10, 32).
+	ui.Row().Fill().Children(func() {
+		p.drawSettingsCategories(theme, sidebar, state)
+		ui.Divider().FillHeight()
+		ui.Column().Grow(1).FillHeight().PadSides(24, 32, 10, 32).
 			Items(ui.Center).Children(func() {
-			ui.Column(f).FillWidth().MaxWidth(panelSettingsContentMax).FillHeight().Gap(14).Children(func() {
+			ui.Column().FillWidth().MaxWidth(panelSettingsContentMax).FillHeight().Gap(14).Children(func() {
 				if p.search.query != "" {
-					p.drawSettingResults(f, state)
+					p.drawSettingResults(state)
 					return
 				}
-				p.drawSettingsHeader(f, contentTheme)
-				p.panelFeedback(f, contentTheme, state, submit, p.ids.settingsDismissLocal, p.ids.settingsClearError)
-				scroll = ui.Scroll(f.KeyInt(int(p.settingsTab)))
+				p.drawSettingsHeader(contentTheme)
+				p.panelFeedback(contentTheme, state, submit, p.ids.settingsDismissLocal, p.ids.settingsClearError)
+				ui.KeyInt(int(p.settingsTab))
+				scroll = ui.Scroll()
 				if !p.scrollTabSet || p.scrollTab != p.settingsTab {
 					scroll.ScrollState().ScrollTo(p.settingsScroll[p.settingsTab])
 					p.scrollTab, p.scrollTabSet = p.settingsTab, true
 				}
 				scroll.Grow(1).FillWidth().Scrollbars().Children(func() {
-					ui.Column(f).FillWidth().PadSides(0, 8, 22, 0).Children(func() {
+					ui.Column().FillWidth().PadSides(0, 8, 22, 0).Children(func() {
 						switch p.settingsTab {
 						case panelSettingsGeneral:
-							p.drawSettingsGeneral(f, contentTheme, state, submit)
+							p.drawSettingsGeneral(contentTheme, state, submit)
 						case panelSettingsShortcuts:
-							p.drawSettingsShortcuts(f, contentTheme, state, submit)
+							p.drawSettingsShortcuts(contentTheme, state, submit)
 						case panelSettingsAbout:
-							p.drawSettingsAbout(f, theme, state, submit)
+							p.drawSettingsAbout(theme, state, submit)
 						case panelSettingsProfile:
-							p.drawSettingsProfile(f, contentTheme, state, submit)
+							p.drawSettingsProfile(contentTheme, state, submit)
 						case panelSettingsNotifications:
-							p.drawSettingsNotifications(f, contentTheme, state, submit)
+							p.drawSettingsNotifications(contentTheme, state, submit)
 						case panelSettingsVoice:
-							p.drawSettingsVoice(f, contentTheme, state, submit)
+							p.drawSettingsVoice(contentTheme, state, submit)
 						case panelSettingsNetwork:
-							p.drawSettingsNetwork(f, contentTheme, state, submit)
+							p.drawSettingsNetwork(contentTheme, state, submit)
 						case panelSettingsTransfers:
-							p.drawSettingsTransfers(f, contentTheme, state, submit)
+							p.drawSettingsTransfers(contentTheme, state, submit)
 						case panelSettingsShares:
-							p.drawSettingsShares(f, contentTheme, state, submit)
+							p.drawSettingsShares(contentTheme, state, submit)
 						case panelSettingsSecurity:
-							p.drawSettingsSecurity(f, contentTheme, state, submit)
+							p.drawSettingsSecurity(contentTheme, state, submit)
 						}
 					})
 				})
-				panelScrollFooter(f, contentTheme, "", p.settingsFooterText())
+				panelScrollFooter(contentTheme, "", p.settingsFooterText())
 			})
 		})
 	})
 	if p.settingsTab == panelSettingsSecurity {
-		p.drawPasswordDialog(f, contentTheme, state, submit)
+		p.drawPasswordDialog(contentTheme, state, submit)
 	}
-	p.drawInterfaceFontPicker(f, contentTheme, state, submit)
-	p.drawResetDataDialog(f, state, submit)
+	p.drawInterfaceFontPicker(contentTheme, state, submit)
+	p.drawResetDataDialog(state, submit)
 	return scroll
 }
 
-func (p *Panels) settingsRow(f ui.C, theme ui.Theme, title, description string, control func()) {
+func (p *Panels) settingsRow(theme ui.Theme, title, description string, control func()) {
 	labels := func() {
-		ui.Column(f).Gap(3).Children(func() {
-			ui.Text(f, title).FontSize(theme.Metrics.FontSizeM + 1).Weight(gfx.WeightMedium)
+		ui.Column().Gap(3).Children(func() {
+			ui.Text(title).FontSize(theme.Metrics.FontSizeM + 1).Weight(gfx.WeightMedium)
 			if description != "" {
-				ui.Paragraph(f, description, 3).Muted().FontSize(theme.Metrics.FontSizeS)
+				ui.Paragraph(description, 3).Muted().FontSize(theme.Metrics.FontSizeS)
 			}
 		})
 	}
 	var row ui.Box
 	if p.settingsNarrow {
-		row = ui.Column(f).FillWidth().Gap(9).PadY(13).Children(func() {
-			ui.Column(f).FillWidth().Children(labels)
+		row = ui.Column().FillWidth().Gap(9).PadY(13).Children(func() {
+			ui.Column().FillWidth().Children(labels)
 			if control != nil {
-				ui.Row(f).FillWidth().Justify(ui.End).Children(control)
+				ui.Row().FillWidth().Justify(ui.End).Children(control)
 			}
 		})
 	} else {
-		row = ui.Row(f).FillWidth().Gap(24).PadY(13).Items(ui.Center).Children(func() {
-			ui.Column(f).Grow(1).Children(labels)
+		row = ui.Row().FillWidth().Gap(24).PadY(13).Items(ui.Center).Children(func() {
+			ui.Column().Grow(1).Children(labels)
 			if control != nil {
 				control()
 			}
 		})
 	}
 	p.settingAnchor(title, row)
-	ui.Divider(f).FillWidth()
+	ui.Divider().FillWidth()
 }
 
-func (p *Panels) settingsControl(f ui.C, width float32, body func()) {
+func (p *Panels) settingsControl(width float32, body func()) {
 	if p.settingsWidth > 0 {
 		width = min(width, p.settingsWidth)
 	}
-	ui.Column(f).Width(width).Shrink(0).Items(ui.End).Justify(ui.Center).Children(body)
+	ui.Column().Width(width).Shrink(0).Items(ui.End).Justify(ui.Center).Children(body)
 }
 
-func (p *Panels) drawSettingsCategories(f ui.C, theme ui.Theme, sidebar ui.Color, state domain.State) {
-	ui.Column(f).Width(panelSettingsWidth).FillHeight().Background(sidebar).PadSides(22, 20, 14, 20).Gap(3).Children(func() {
-		ui.Text(f, i18n.T("设置")).FontSize(textSize(f, 26)).Weight(gfx.WeightSemibold)
-		field := ui.TextField(f, &p.search.field, i18n.T("搜索设置"), i18n.T("搜索设置"), ui.WithID(p.ids.settingsSearch)).FillWidth().Height(34).Icon(Search)
+func (p *Panels) drawSettingsCategories(theme ui.Theme, sidebar ui.Color, state domain.State) {
+	ui.Column().Width(panelSettingsWidth).FillHeight().Background(sidebar).PadSides(22, 20, 14, 20).Gap(3).Children(func() {
+		ui.Text(i18n.T("设置")).FontSize(textSize(26)).Weight(gfx.WeightSemibold)
+		field := ui.TextField(&p.search.field, i18n.T("搜索设置"), i18n.T("搜索设置"), ui.WithID(p.ids.settingsSearch)).FillWidth().Height(34).Icon(Search)
 		p.search.update(state)
 		if field.Submitted() && len(p.search.results) > 0 && p.search.query != "" {
-			p.openSettingResult(f, p.search.results[0], state)
+			p.openSettingResult(p.search.results[0], state)
 		}
-		ui.Scroll(f.Part("settings-sections")).FillWidth().Grow(1).Scrollbars().Gap(3).Children(func() {
+		ui.Part("settings-sections")
+		ui.Scroll().FillWidth().Grow(1).Scrollbars().Gap(3).Children(func() {
 			for _, tab := range panelSettingsOrder {
 				label := i18n.T(panelSettingsLabels[tab])
 				id := p.ids.settingsCategories.At(int(tab))
@@ -191,7 +193,7 @@ func (p *Panels) drawSettingsCategories(f ui.C, theme ui.Theme, sidebar ui.Color
 				if active {
 					foreground = panelAccentText(theme)
 				}
-				row := ui.Row(f).FillWidth().Height(44).PadX(12).Gap(12).Radius(theme.Metrics.RadiusControl).
+				row := ui.Row().FillWidth().Height(44).PadX(12).Gap(12).Radius(theme.Metrics.RadiusControl).
 					Items(ui.Center).HitWith(id, label, gfx.HitOptions{Role: gfx.RoleTab, Selected: active})
 				if active {
 					row = row.Background(panelAccentSurface(theme)).
@@ -199,21 +201,21 @@ func (p *Panels) drawSettingsCategories(f ui.C, theme ui.Theme, sidebar ui.Color
 				} else {
 					row = row.Hover(ui.Look{}.Background(theme.Hover))
 				}
-				if f.Canvas().FocusVisible() == id {
+				if ui.Canvas().FocusVisible() == id {
 					row = row.Stroke(1.5, theme.Ring)
 				}
 				if row.Children(func() {
-					ui.Icon(f, icon).Size(18, 18).Color(foreground)
-					ui.Text(f, label).FontSize(textSize(f, 15)).Weight(gfx.WeightMedium).Color(foreground)
+					ui.Icon(icon).Size(18, 18).Color(foreground)
+					ui.Text(label).FontSize(textSize(15)).Weight(gfx.WeightMedium).Color(foreground)
 				}).Clicked() {
-					p.selectSettingsTab(f, tab)
+					p.selectSettingsTab(tab)
 				}
 			}
 		})
 	})
 }
 
-func (p *Panels) drawSettingsHeader(f ui.C, theme ui.Theme) {
+func (p *Panels) drawSettingsHeader(theme ui.Theme) {
 	title, description := i18n.T(panelSettingsLabels[p.settingsTab]), i18n.T("管理外观、消息发送与窗口行为")
 	switch p.settingsTab {
 	case panelSettingsShortcuts:
@@ -235,9 +237,9 @@ func (p *Panels) drawSettingsHeader(f ui.C, theme ui.Theme) {
 	case panelSettingsSecurity:
 		description = i18n.T("设置锁定密码与启动保护")
 	}
-	panelPageHeader(f, theme, title, description, func() {
+	panelPageHeader(theme, title, description, func() {
 		if p.saveFailed {
-			ui.Text(f, i18n.T("保存失败")).FontSize(theme.Metrics.FontSizeS + 1).Color(theme.Danger)
+			ui.Text(i18n.T("保存失败")).FontSize(theme.Metrics.FontSizeS + 1).Color(theme.Danger)
 		}
 	})
 }
@@ -255,101 +257,105 @@ func (p *Panels) settingsFooterText() string {
 	}
 }
 
-func (p *Panels) drawSettingsGeneral(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawSettingsGeneral(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	settings := state.Settings
-	panelSection(f, i18n.T("外观"), "", func() {
-		p.settingsRow(f, theme, i18n.T("主题"), i18n.T("切换明暗时保留当前配色"), func() {
-			p.settingsControl(f, 260, func() {
+	panelSection(i18n.T("外观"), "", func() {
+		p.settingsRow(theme, i18n.T("主题"), i18n.T("切换明暗时保留当前配色"), func() {
+			p.settingsControl(260, func() {
 				theme := settings.Theme
-				if ui.Choice(f.Part("theme"), &theme, panelThemes[:], panelThemeLabel).FillWidth().Changed() {
+				ui.Part("theme")
+				if ui.Choice(&theme, panelThemes[:], panelThemeLabel).FillWidth().Changed() {
 					p.submitString(submit, state, "theme", theme)
 				}
 			})
 		})
-		p.settingsRow(f, theme, i18n.T("主题配色"), "", func() {
-			p.settingsControl(f, 260, func() {
+		p.settingsRow(theme, i18n.T("主题配色"), "", func() {
+			p.settingsControl(260, func() {
 				scheme := settings.ColorScheme
 				if scheme == "" {
 					scheme = "classic"
 				}
 				options := domain.ColorSchemes()
-				if ui.Select(f.Part("color-scheme"), &scheme, options[:], schemeLabel).FillWidth().Label(i18n.T("主题配色")).Changed() {
+				ui.Part("color-scheme")
+				if ui.Select(&scheme, options[:], schemeLabel).FillWidth().Label(i18n.T("主题配色")).Changed() {
 					p.submitString(submit, state, "color_scheme", scheme)
 				}
 			})
 		})
 	})
-	p.settingsRow(f, theme, i18n.T("显示 GitHub 图标"), i18n.T("在主窗口顶栏显示 GoIM 项目主页入口"), func() {
-		p.settingsControl(f, 84, func() {
-			visible := ui.State[bool](f, "show-title-github")
+	p.settingsRow(theme, i18n.T("显示 GitHub 图标"), i18n.T("在主窗口顶栏显示 GoIM 项目主页入口"), func() {
+		p.settingsControl(84, func() {
+			visible := ui.State[bool]("show-title-github")
 			*visible = !settings.HideTitleGitHub
-			if ui.Switch(f, visible, "").Hit(p.ids.settingsShowGitHub, i18n.T("显示 GitHub 图标")).Changed() {
+			if ui.Switch(visible, "").Hit(p.ids.settingsShowGitHub, i18n.T("显示 GitHub 图标")).Changed() {
 				p.submitBool(submit, state, "show_title_github", *visible)
 			}
 		})
 	})
-	p.settingsRow(f, theme, i18n.T("界面语言"), i18n.T("立即切换 GoIM 的界面语言"), func() {
-		p.settingsControl(f, 260, func() {
+	p.settingsRow(theme, i18n.T("界面语言"), i18n.T("立即切换 GoIM 的界面语言"), func() {
+		p.settingsControl(260, func() {
 			language := i18n.Normalize(settings.Language)
-			if ui.Choice(f.Part("language"), &language, panelLanguages[:], panelLanguageLabel).FillWidth().Changed() {
+			ui.Part("language")
+			if ui.Choice(&language, panelLanguages[:], panelLanguageLabel).FillWidth().Changed() {
 				p.submitString(submit, state, "language", language)
 			}
 		})
 	})
-	p.settingsRow(f, theme, i18n.T("界面字号"), i18n.T("调整 GoIM 全窗口文字大小"), func() {
-		p.settingsControl(f, 190, func() {
+	p.settingsRow(theme, i18n.T("界面字号"), i18n.T("调整 GoIM 全窗口文字大小"), func() {
+		p.settingsControl(190, func() {
 			size := domain.NormalizeInterfaceFontSize(settings.InterfaceFontSize)
-			ui.Row(f).Gap(6).Items(ui.Center).Children(func() {
-				if namedButton(f, p.settingsExtra.interfaceFontSizeDown, "−").Small().Outline().
+			ui.Row().Gap(6).Items(ui.Center).Children(func() {
+				if namedButton(p.settingsExtra.interfaceFontSizeDown, "−").Small().Outline().
 					Disabled(size <= domain.InterfaceFontSizeMinimum).Clicked() {
 					p.submitString(submit, state, "interface_font_size", strconv.Itoa(size-1))
 				}
-				if namedButton(f, p.settingsExtra.interfaceFontSizeReset, strconv.Itoa(size)+" pt").Small().Outline().Clicked() {
+				if namedButton(p.settingsExtra.interfaceFontSizeReset, strconv.Itoa(size)+" pt").Small().Outline().Clicked() {
 					p.submitString(submit, state, "interface_font_size", strconv.Itoa(domain.InterfaceFontSizeDefault))
 				}
-				if namedButton(f, p.settingsExtra.interfaceFontSizeUp, "+").Small().Outline().
+				if namedButton(p.settingsExtra.interfaceFontSizeUp, "+").Small().Outline().
 					Disabled(size >= domain.InterfaceFontSizeMaximum).Clicked() {
 					p.submitString(submit, state, "interface_font_size", strconv.Itoa(size+1))
 				}
 			})
 		})
 	})
-	p.settingsRow(f, theme, i18n.T("界面字体"), p.interfaceFontDescription(settings), func() {
-		if namedButton(f, p.settingsExtra.interfaceFont.trigger, i18n.T("选择字体")).Small().Outline().Clicked() {
+	p.settingsRow(theme, i18n.T("界面字体"), p.interfaceFontDescription(settings), func() {
+		if namedButton(p.settingsExtra.interfaceFont.trigger, i18n.T("选择字体")).Small().Outline().Clicked() {
 			p.openInterfaceFontPicker()
 		}
 	})
-	p.drawBackgroundSettings(f, theme, state, submit)
-	panelSectionGap(f)
-	panelSection(f, i18n.T("发送"), "", func() {
-		p.settingsRow(f, theme, i18n.T("点击截图按钮时保留当前窗口"), i18n.T("关闭后，截图按钮与快捷键会临时隐藏 GoIM 窗口。下拉菜单可选择相反操作。"), func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "keep-window-on-screenshot")
+	p.drawBackgroundSettings(theme, state, submit)
+	panelSectionGap()
+	panelSection(i18n.T("发送"), "", func() {
+		p.settingsRow(theme, i18n.T("点击截图按钮时保留当前窗口"), i18n.T("关闭后，截图按钮与快捷键会临时隐藏 GoIM 窗口。下拉菜单可选择相反操作。"), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("keep-window-on-screenshot")
 				*enabled = settings.KeepWindowOnScreenshot
-				if ui.Switch(f, enabled, "").Hit(p.ids.settingsScreenshot, i18n.T("点击截图按钮时保留当前窗口")).Changed() {
+				if ui.Switch(enabled, "").Hit(p.ids.settingsScreenshot, i18n.T("点击截图按钮时保留当前窗口")).Changed() {
 					p.submitBool(submit, state, "keep_window_on_screenshot", *enabled)
 				}
 			})
 		})
-		p.settingsRow(f, theme, i18n.T("发送消息"), i18n.T("Shift+Enter 始终换行"), func() {
-			p.settingsControl(f, 250, func() {
+		p.settingsRow(theme, i18n.T("发送消息"), i18n.T("Shift+Enter 始终换行"), func() {
+			p.settingsControl(250, func() {
 				key := settings.SendKey
-				if ui.Choice(f.Part("send-key"), &key, panelSendKeys[:], panelSendKeyLabel).FillWidth().Changed() {
+				ui.Part("send-key")
+				if ui.Choice(&key, panelSendKeys[:], panelSendKeyLabel).FillWidth().Changed() {
 					p.submitString(submit, state, "send_key", key)
 				}
 			})
 		})
 	})
-	panelSectionGap(f)
-	panelSection(f, i18n.T("启动与关闭"), "", func() {
-		p.settingsRow(f, theme, i18n.T("开机自启"), p.autostartDescription(), func() {
-			p.settingsControl(f, 80, func() {
+	panelSectionGap()
+	panelSection(i18n.T("启动与关闭"), "", func() {
+		p.settingsRow(theme, i18n.T("开机自启"), p.autostartDescription(), func() {
+			p.settingsControl(80, func() {
 				a := &p.settingsExtra.autostart
-				enabled := ui.State[bool](f, "launch-at-login")
+				enabled := ui.State[bool]("launch-at-login")
 				*enabled = a.on
-				if ui.Switch(f, enabled, "").Hit(p.ids.settingsLaunchAtLogin, i18n.T("开机自启")).
+				if ui.Switch(enabled, "").Hit(p.ids.settingsLaunchAtLogin, i18n.T("开机自启")).
 					Disabled(!a.known || !a.available || a.pending).Changed() {
-					p.changeAutostart(f.Canvas(), *enabled)
+					p.changeAutostart(ui.Canvas(), *enabled)
 				}
 			})
 		})
@@ -357,21 +363,22 @@ func (p *Panels) drawSettingsGeneral(f ui.C, theme ui.Theme, state domain.State,
 		if settings.CloseToTray {
 			description = i18n.T("关闭主窗口后继续在托盘接收消息")
 		}
-		p.settingsRow(f, theme, i18n.T("关闭主窗口"), description, func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "close-to-tray")
+		p.settingsRow(theme, i18n.T("关闭主窗口"), description, func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("close-to-tray")
 				*enabled = settings.CloseToTray
-				if ui.Switch(f, enabled, "").Hit(p.ids.settingsCloseToTray, i18n.T("关闭主窗口时最小化到托盘")).Changed() {
+				if ui.Switch(enabled, "").Hit(p.ids.settingsCloseToTray, i18n.T("关闭主窗口时最小化到托盘")).Changed() {
 					p.submitBool(submit, state, "close_to_tray", *enabled)
 				}
 			})
 		})
 		hwLabel := i18n.T("硬件加速")
-		p.settingsRow(f, theme, hwLabel, hardwareAccelerationDescription(settings.DisableHardwareAcceleration), func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "hardware-acceleration")
+		p.settingsRow(theme, hwLabel, hardwareAccelerationDescription(settings.DisableHardwareAcceleration), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("hardware-acceleration")
 				*enabled = !settings.DisableHardwareAcceleration
-				if ui.Switch(f, enabled, "").Hit(ui.ID(f.Part("hardware-acceleration")), hwLabel).Changed() {
+				ui.Part("hardware-acceleration")
+				if ui.Switch(enabled, "").Hit(ui.ID(), hwLabel).Changed() {
 					p.submitBool(submit, state, "hardware_acceleration", *enabled)
 				}
 			})
@@ -393,43 +400,43 @@ func hardwareAccelerationDescription(disabled bool) string {
 	}
 }
 
-func (p *Panels) drawSettingsNotifications(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawSettingsNotifications(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	settings := state.Settings
-	panelSection(f, i18n.T("消息通知"), "", func() {
-		p.settingsRow(f, theme, i18n.T("桌面通知"), i18n.T("收到新消息时提醒"), func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "desktop-notifications")
+	panelSection(i18n.T("消息通知"), "", func() {
+		p.settingsRow(theme, i18n.T("桌面通知"), i18n.T("收到新消息时提醒"), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("desktop-notifications")
 				*enabled = settings.DesktopNotifications
-				if ui.Switch(f, enabled, "").Hit(p.ids.settingsNotification, i18n.T("桌面通知")).Changed() {
+				if ui.Switch(enabled, "").Hit(p.ids.settingsNotification, i18n.T("桌面通知")).Changed() {
 					p.submitBool(submit, state, "desktop_notifications", *enabled)
 				}
 			})
 		})
-		p.settingsRow(f, theme, i18n.T("提示音"), i18n.T("消息免打扰的会话不播放提示音"), func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "sound")
+		p.settingsRow(theme, i18n.T("提示音"), i18n.T("消息免打扰的会话不播放提示音"), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("sound")
 				*enabled = settings.Sound
-				if ui.Switch(f, enabled, "").Hit(p.ids.settingsSound, i18n.T("提示音")).Changed() {
+				if ui.Switch(enabled, "").Hit(p.ids.settingsSound, i18n.T("提示音")).Changed() {
 					p.submitBool(submit, state, "sound", *enabled)
 				}
 			})
 		})
 		if taskbarFlashSupported() {
-			p.settingsRow(f, theme, i18n.T("任务栏闪动"), i18n.T("收到新消息时闪动任务栏图标"), func() {
-				p.settingsControl(f, 80, func() {
-					enabled := ui.State[bool](f, "taskbar-flash")
+			p.settingsRow(theme, i18n.T("任务栏闪动"), i18n.T("收到新消息时闪动任务栏图标"), func() {
+				p.settingsControl(80, func() {
+					enabled := ui.State[bool]("taskbar-flash")
 					*enabled = !settings.DisableTaskbarFlash
-					if ui.Switch(f, enabled, "").Hit(p.settingsExtra.taskbarFlash, i18n.T("任务栏闪动")).Changed() {
+					if ui.Switch(enabled, "").Hit(p.settingsExtra.taskbarFlash, i18n.T("任务栏闪动")).Changed() {
 						p.submitBool(submit, state, "disable_taskbar_flash", !*enabled)
 					}
 				})
 			})
 		}
-		p.settingsRow(f, theme, i18n.T("打开消息预览"), i18n.T("在通知和托盘中显示发件人与消息内容"), func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "notification-preview")
+		p.settingsRow(theme, i18n.T("打开消息预览"), i18n.T("在通知和托盘中显示发件人与消息内容"), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("notification-preview")
 				*enabled = !settings.HideNotificationText
-				if ui.Switch(f, enabled, "").Hit(p.settingsExtra.notificationPrivacy, i18n.T("打开消息预览")).Changed() {
+				if ui.Switch(enabled, "").Hit(p.settingsExtra.notificationPrivacy, i18n.T("打开消息预览")).Changed() {
 					p.submitBool(submit, state, "hide_notification_text", !*enabled)
 				}
 			})
@@ -437,76 +444,81 @@ func (p *Panels) drawSettingsNotifications(f ui.C, theme ui.Theme, state domain.
 	})
 }
 
-func (p *Panels) drawSettingsTransfers(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawSettingsTransfers(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	settings := state.Settings
-	panelSection(f, i18n.T("文件传输"), "", func() {
+	panelSection(i18n.T("文件传输"), "", func() {
 		description := i18n.T("仅影响之后接收的文件；正在进行的传输继续使用原目录")
-		p.settingsRow(f, theme, i18n.T("默认保存位置"), description, func() {
-			p.settingsControl(f, 420, func() {
+		p.settingsRow(theme, i18n.T("默认保存位置"), description, func() {
+			p.settingsControl(420, func() {
 				path := settings.DownloadDir
-				ui.Row(f).FillWidth().Gap(8).Children(func() {
+				ui.Row().FillWidth().Gap(8).Children(func() {
 					display := path
 					if strings.TrimSpace(display) == "" {
 						display = i18n.T("尚未选择保存位置")
 					}
-					ui.Row(f).Grow(1).Height(theme.Metrics.ControlHeight).PadX(10).
+					ui.Row().Grow(1).Height(theme.Metrics.ControlHeight).PadX(10).
 						Background(theme.Muted).Border(1, theme.Border).Radius(theme.Metrics.RadiusControl).
 						Clip().Items(ui.Center).Children(func() {
-						ui.Text(f, display).FontSize(theme.Metrics.FontSizeS + 1).PadX(4).Grow(1).Ellipsis()
+						ui.Text(display).FontSize(theme.Metrics.FontSizeS + 1).PadX(4).Grow(1).Ellipsis()
 					})
-					if namedButton(f, p.ids.settingsChooseDir, i18n.T("更改…")).Small().Outline().Clicked() {
-						p.chooseDownloadDirectory(f.Canvas(), submit, state)
+					if namedButton(p.ids.settingsChooseDir, i18n.T("更改…")).Small().Outline().Clicked() {
+						p.chooseDownloadDirectory(ui.Canvas(), submit, state)
 					}
 				})
-				open := namedButton(f, p.ids.settingsOpenDir, i18n.T("打开文件夹")).Small().Link().
+				open := namedButton(p.ids.settingsOpenDir, i18n.T("打开文件夹")).Small().Link().
 					Disabled(strings.TrimSpace(path) == "")
 				if open.Clicked() {
-					panelOpenLocal(f.Canvas(), p, path, true)
+					panelOpenLocal(ui.Canvas(), p, path, true)
 				}
 			})
 		})
-		p.settingsRow(f, theme, i18n.T("同名文件"), i18n.T("不覆盖已有文件"), func() {
-			p.settingsControl(f, 250, func() {
+		p.settingsRow(theme, i18n.T("同名文件"), i18n.T("不覆盖已有文件"), func() {
+			p.settingsControl(250, func() {
 				policy := settings.DuplicatePolicy
-				if ui.Select(f.Part("duplicate-policy"), &policy, panelDuplicatePolicies[:], panelDuplicateLabel).
+				ui.Part("duplicate-policy")
+				if ui.Select(&policy, panelDuplicatePolicies[:], panelDuplicateLabel).
 					FillWidth().Label(i18n.T("同名文件")).Changed() {
 					p.submitString(submit, state, "duplicate_policy", policy)
 				}
 			})
 		})
-		p.settingsRow(f, theme, i18n.T("允许接收方重复下载"), i18n.T("仅限 GoIM 聊天文件。停止提供下载、撤回消息或源文件失效后不可再下载。"), func() {
-			enabled := ui.State[bool](f, "allow-file-redownload")
+		p.settingsRow(theme, i18n.T("允许接收方重复下载"), i18n.T("仅限 GoIM 聊天文件。停止提供下载、撤回消息或源文件失效后不可再下载。"), func() {
+			enabled := ui.State[bool]("allow-file-redownload")
 			*enabled = !settings.DisableFileRedownload
-			if ui.Switch(f.Part("allow-file-redownload"), enabled, i18n.T("允许接收方重复下载")).Changed() {
+			ui.Part("allow-file-redownload")
+			if ui.Switch(enabled, i18n.T("允许接收方重复下载")).Changed() {
 				p.submitBool(submit, state, "allow_file_redownload", *enabled)
 			}
 		})
-		p.settingsRow(f, theme, i18n.T("网页上传需要确认"), i18n.T("在传入列表逐个确认。临时关闭 10 分钟后自动恢复。"), func() {
-			enabled := ui.State[bool](f, "web-upload-approval")
+		p.settingsRow(theme, i18n.T("网页上传需要确认"), i18n.T("在传入列表逐个确认。临时关闭 10 分钟后自动恢复。"), func() {
+			enabled := ui.State[bool]("web-upload-approval")
 			*enabled = state.DeviceShare.AutoAcceptUntil.IsZero()
-			if ui.Switch(f.Part("web-upload-approval"), enabled, i18n.T("网页上传需要确认")).Disabled(state.DeviceShare.URL == "").Changed() {
+			ui.Part("web-upload-approval")
+			if ui.Switch(enabled, i18n.T("网页上传需要确认")).Disabled(state.DeviceShare.URL == "").Changed() {
 				submit(domain.Command{Kind: domain.SetWebUploadApproval, Bool: *enabled})
 			}
 		})
-		p.settingsRow(f, theme, i18n.T("自动接收聊天视频"), i18n.T("小于 500 MiB 的视频自动保存，较大的视频需手动接收"), func() {
-			enabled := ui.State[bool](f, "auto-receive-videos")
+		p.settingsRow(theme, i18n.T("自动接收聊天视频"), i18n.T("小于 500 MiB 的视频自动保存，较大的视频需手动接收"), func() {
+			enabled := ui.State[bool]("auto-receive-videos")
 			*enabled = !settings.ManualVideoReceive
-			if ui.Switch(f.Part("auto-receive-videos"), enabled, i18n.T("自动接收聊天视频")).Changed() {
+			ui.Part("auto-receive-videos")
+			if ui.Switch(enabled, i18n.T("自动接收聊天视频")).Changed() {
 				p.submitBool(submit, state, "auto_receive_videos", *enabled)
 			}
 		})
 	})
 }
 
-func (p *Panels) drawSettingsShares(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
-	panelSection(f, i18n.T("下载统计"), "", func() {
+func (p *Panels) drawSettingsShares(theme ui.Theme, state domain.State, submit func(domain.Command)) {
+	panelSection(i18n.T("下载统计"), "", func() {
 		label := i18n.T("统计共享文件下载次数")
 		description := i18n.T("开启后，在「我的分享」显示已完成的下载次数。关闭时暂停计数，保留已有记录。")
-		p.settingsRow(f, theme, label, description, func() {
-			p.settingsControl(f, 80, func() {
-				enabled := ui.State[bool](f, "share-download-stats")
+		p.settingsRow(theme, label, description, func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("share-download-stats")
 				*enabled = state.Settings.ShareDownloadStats
-				if ui.Switch(f, enabled, "").Hit(ui.ID(f.Part("share-download-stats")), label).Changed() {
+				ui.Part("share-download-stats")
+				if ui.Switch(enabled, "").Hit(ui.ID(), label).Changed() {
 					p.submitBool(submit, state, "share_download_stats", *enabled)
 				}
 			})
@@ -514,9 +526,9 @@ func (p *Panels) drawSettingsShares(f ui.C, theme ui.Theme, state domain.State, 
 	})
 }
 
-func (p *Panels) drawSettingsNetwork(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawSettingsNetwork(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	settings := state.Settings
-	panelSection(f, i18n.T("局域网"), "", func() {
+	panelSection(i18n.T("局域网"), "", func() {
 		description := i18n.T("进行中的传输不会因网络切换而中断")
 		if settings.PendingNetwork != "" {
 			description = i18n.T("传输结束后将切换至 ") + p.networkName(settings.PendingNetwork)
@@ -525,47 +537,49 @@ func (p *Panels) drawSettingsNetwork(f ui.C, theme ui.Theme, state domain.State,
 			description += i18n.T("；无法读取网络接口：") + p.networkReadError
 		}
 		options, selected := p.networkChoicesFor(settings.Network)
-		p.settingsRow(f, theme, i18n.T("使用的网络"), description, func() {
-			p.settingsControl(f, 280, func() {
-				if ui.Select(f.Part("network"), &selected, options, panelNetworkOption.title).
+		p.settingsRow(theme, i18n.T("使用的网络"), description, func() {
+			p.settingsControl(280, func() {
+				ui.Part("network")
+				if ui.Select(&selected, options, panelNetworkOption.title).
 					FillWidth().Label(i18n.T("使用的网络")).Changed() {
 					p.chooseNetwork(submit, state, selected.value, selected.label)
 				}
-				if namedButton(f, p.ids.settingsRefreshNet, i18n.T("刷新网络适配器")).Small().Ghost().Clicked() {
+				if namedButton(p.ids.settingsRefreshNet, i18n.T("刷新网络适配器")).Small().Ghost().Clicked() {
 					p.networkChange = panelNetworkChange{}
-					f.After(p.refreshNetworks)
+					ui.
+						After(p.refreshNetworks)
 				}
 			})
 		})
 		if p.networkChange.value != "" {
-			p.drawNetworkChangeConfirmation(f, theme, submit, state)
+			p.drawNetworkChangeConfirmation(theme, submit, state)
 		}
-		p.drawDiscoverySettings(f, theme, state, submit)
+		p.drawDiscoverySettings(theme, state, submit)
 	})
-	p.drawFirewall(f, theme, state, submit)
-	p.drawCompatibility(f, theme, state, submit)
-	ui.Collapsible(f, &p.settingsExtra.dns.advanced, i18n.T("高级网络设置"), func() {
-		p.drawDNSDiscovery(f, theme, state, submit)
+	p.drawFirewall(theme, state, submit)
+	p.drawCompatibility(theme, state, submit)
+	ui.Collapsible(&p.settingsExtra.dns.advanced, i18n.T("高级网络设置"), func() {
+		p.drawDNSDiscovery(theme, state, submit)
 	})
 }
 
-func (p *Panels) drawNetworkChangeConfirmation(f ui.C, theme ui.Theme, submit func(domain.Command), state domain.State) {
+func (p *Panels) drawNetworkChangeConfirmation(theme ui.Theme, submit func(domain.Command), state domain.State) {
 	change := p.networkChange
 	text := fmt.Sprintf(
 		i18n.T("有 %d 个传输正在进行。切换到“%s”将等待这些传输结束后生效；首期不中断当前任务，如需立即切换请先取消相关传输。"),
 		change.active, change.label,
 	)
 	if p.settingsNarrow {
-		ui.Column(f).FillWidth().PadSides(10, 12, 10, 12).Gap(10).
+		ui.Column().FillWidth().PadSides(10, 12, 10, 12).Gap(10).
 			Background(panelTint(theme.Primary, 0.06, theme.Background)).
 			Border(1, panelTint(theme.Primary, 0.20, theme.Background)).Radius(8).Children(func() {
-			ui.Paragraph(f, text, 6).FontSize(theme.Metrics.FontSizeS + 1).
+			ui.Paragraph(text, 6).FontSize(theme.Metrics.FontSizeS + 1).
 				Width(max(p.settingsWidth-24, 160))
-			ui.Row(f).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-				if namedButton(f, p.ids.networkCancel, i18n.T("取消更改")).Small().Ghost().Clicked() {
+			ui.Row().FillWidth().Gap(8).Justify(ui.End).Children(func() {
+				if namedButton(p.ids.networkCancel, i18n.T("取消更改")).Small().Ghost().Clicked() {
 					p.networkChange = panelNetworkChange{}
 				}
-				if namedButton(f, p.ids.networkDefer, i18n.T("传输结束后切换")).Small().Clicked() {
+				if namedButton(p.ids.networkDefer, i18n.T("传输结束后切换")).Small().Clicked() {
 					value := change.value
 					p.networkChange = panelNetworkChange{}
 					p.submitString(submit, state, "network", value)
@@ -574,14 +588,14 @@ func (p *Panels) drawNetworkChangeConfirmation(f ui.C, theme ui.Theme, submit fu
 		})
 		return
 	}
-	ui.Row(f).FillWidth().PadSides(10, 12, 10, 12).Gap(12).Items(ui.Center).
+	ui.Row().FillWidth().PadSides(10, 12, 10, 12).Gap(12).Items(ui.Center).
 		Background(panelTint(theme.Primary, 0.06, theme.Background)).
 		Border(1, panelTint(theme.Primary, 0.20, theme.Background)).Radius(8).Children(func() {
-		ui.Paragraph(f, text, 3).FontSize(theme.Metrics.FontSizeS + 1).Grow(1)
-		if namedButton(f, p.ids.networkCancel, i18n.T("取消更改")).Small().Ghost().Clicked() {
+		ui.Paragraph(text, 3).FontSize(theme.Metrics.FontSizeS + 1).Grow(1)
+		if namedButton(p.ids.networkCancel, i18n.T("取消更改")).Small().Ghost().Clicked() {
 			p.networkChange = panelNetworkChange{}
 		}
-		if namedButton(f, p.ids.networkDefer, i18n.T("传输结束后切换")).Small().Clicked() {
+		if namedButton(p.ids.networkDefer, i18n.T("传输结束后切换")).Small().Clicked() {
 			value := change.value
 			p.networkChange = panelNetworkChange{}
 			p.submitString(submit, state, "network", value)
@@ -589,17 +603,17 @@ func (p *Panels) drawNetworkChangeConfirmation(f ui.C, theme ui.Theme, submit fu
 	})
 }
 
-func (p *Panels) drawSettingsShortcuts(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
-	ui.Row(f).FillWidth().PadY(8).Items(ui.Center).Gap(12).Children(func() {
-		ui.Text(f, i18n.T("应用内快捷键会在当前窗口生效；全局快捷键只有注册成功后才会生效。")).Muted().
+func (p *Panels) drawSettingsShortcuts(theme ui.Theme, state domain.State, submit func(domain.Command)) {
+	ui.Row().FillWidth().PadY(8).Items(ui.Center).Gap(12).Children(func() {
+		ui.Text(i18n.T("应用内快捷键会在当前窗口生效；全局快捷键只有注册成功后才会生效。")).Muted().
 			FontSize(theme.Metrics.FontSizeS).Grow(1)
-		if namedButton(f, p.ids.shortcutReset, i18n.T("恢复默认")).Small().Outline().Clicked() {
+		if namedButton(p.ids.shortcutReset, i18n.T("恢复默认")).Small().Outline().Clicked() {
 			p.cancelShortcutEdit()
 			p.resetShortcuts = true
 		}
 	})
 	if p.resetShortcuts {
-		panelKeyboardConfirm(f, theme, i18n.T("恢复默认只会重置快捷键，不影响其他设置。"),
+		panelKeyboardConfirm(theme, i18n.T("恢复默认只会重置快捷键，不影响其他设置。"),
 			p.ids.shortcutCancelReset, p.ids.shortcutConfirmReset,
 			func() { p.resetShortcuts = false },
 			func() {
@@ -608,7 +622,7 @@ func (p *Panels) drawSettingsShortcuts(f ui.C, theme ui.Theme, state domain.Stat
 				p.cancelShortcutEdit()
 			})
 	}
-	ui.Divider(f).FillWidth()
+	ui.Divider().FillWidth()
 	groups := [...]struct {
 		title, description, scope string
 	}{
@@ -632,50 +646,50 @@ func (p *Panels) drawSettingsShortcuts(f ui.C, theme ui.Theme, state domain.Stat
 		if count == 0 {
 			continue
 		}
-		ui.Column(f).FillWidth().PadY(10).Gap(2).Children(func() {
-			ui.Text(f, i18n.T(group.title)).FontSize(theme.Metrics.FontSizeM + 1).Weight(gfx.WeightSemibold)
-			ui.Text(f, i18n.T(group.description)).Muted().FontSize(theme.Metrics.FontSizeS)
+		ui.Column().FillWidth().PadY(10).Gap(2).Children(func() {
+			ui.Text(i18n.T(group.title)).FontSize(theme.Metrics.FontSizeM + 1).Weight(gfx.WeightSemibold)
+			ui.Text(i18n.T(group.description)).Muted().FontSize(theme.Metrics.FontSizeS)
 		})
 		if !p.settingsNarrow {
-			ui.Row(f).FillWidth().PadY(6).Gap(12).Items(ui.Center).Children(func() {
-				ui.Text(f, i18n.T("操作")).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1)
-				ui.Text(f, i18n.T("点击键帽录制")).Muted().FontSize(theme.Metrics.FontSizeS).Width(220)
+			ui.Row().FillWidth().PadY(6).Gap(12).Items(ui.Center).Children(func() {
+				ui.Text(i18n.T("操作")).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1)
+				ui.Text(i18n.T("点击键帽录制")).Muted().FontSize(theme.Metrics.FontSizeS).Width(220)
 			})
 		}
 		for index, shortcut := range state.Settings.Shortcuts {
 			if !inGroup(shortcut, groupIndex) {
 				continue
 			}
-			row := ui.Column(f).FillWidth().PadY(11).Gap(7).Children(func() {
+			row := ui.Column().FillWidth().PadY(11).Gap(7).Children(func() {
 				if p.settingsNarrow {
-					ui.Column(f).FillWidth().Gap(2).Children(func() {
-						ui.Text(f, i18n.T(shortcut.Action)).FontSize(theme.Metrics.FontSizeM).Weight(gfx.WeightMedium)
-						ui.Text(f, i18n.T("点击键帽录制组合键")).Muted().FontSize(theme.Metrics.FontSizeS)
+					ui.Column().FillWidth().Gap(2).Children(func() {
+						ui.Text(i18n.T(shortcut.Action)).FontSize(theme.Metrics.FontSizeM).Weight(gfx.WeightMedium)
+						ui.Text(i18n.T("点击键帽录制组合键")).Muted().FontSize(theme.Metrics.FontSizeS)
 					})
-					ui.Row(f).FillWidth().Justify(ui.End).Children(func() {
-						if panelShortcutKeycap(f, p.ids.shortcutRecord.At(index), shortcut.Keys, min(240, p.settingsWidth)) {
+					ui.Row().FillWidth().Justify(ui.End).Children(func() {
+						if panelShortcutKeycap(p.ids.shortcutRecord.At(index), shortcut.Keys, min(240, p.settingsWidth)) {
 							p.beginShortcutEdit(index)
 						}
 					})
 				} else {
-					ui.Row(f).FillWidth().Gap(12).Items(ui.Center).Children(func() {
-						ui.Column(f).Grow(1).Gap(2).Children(func() {
-							ui.Text(f, i18n.T(shortcut.Action)).FontSize(theme.Metrics.FontSizeM).Weight(gfx.WeightMedium)
-							ui.Text(f, i18n.T("点击键帽录制组合键")).Muted().FontSize(theme.Metrics.FontSizeS)
+					ui.Row().FillWidth().Gap(12).Items(ui.Center).Children(func() {
+						ui.Column().Grow(1).Gap(2).Children(func() {
+							ui.Text(i18n.T(shortcut.Action)).FontSize(theme.Metrics.FontSizeM).Weight(gfx.WeightMedium)
+							ui.Text(i18n.T("点击键帽录制组合键")).Muted().FontSize(theme.Metrics.FontSizeS)
 						})
-						if panelShortcutKeycap(f, p.ids.shortcutRecord.At(index), shortcut.Keys, 220) {
+						if panelShortcutKeycap(p.ids.shortcutRecord.At(index), shortcut.Keys, 220) {
 							p.beginShortcutEdit(index)
 						}
 					})
 				}
 			})
 			p.settingAnchor(i18n.T(shortcut.Action), row)
-			ui.Divider(f).FillWidth()
+			ui.Divider().FillWidth()
 		}
 	}
-	ui.Text(f, i18n.T("发送消息使用 Enter 或 Ctrl+Enter，可在“常规”中修改。")).Muted().
+	ui.Text(i18n.T("发送消息使用 Enter 或 Ctrl+Enter，可在“常规”中修改。")).Muted().
 		FontSize(theme.Metrics.FontSizeS).PadY(12)
-	p.drawShortcutDialog(f, theme, state, submit)
+	p.drawShortcutDialog(theme, state, submit)
 }
 
 func (p *Panels) beginShortcutEdit(index int) {
@@ -685,7 +699,7 @@ func (p *Panels) beginShortcutEdit(index int) {
 	p.shortcutError = ""
 }
 
-func (p *Panels) drawShortcutDialog(f ui.C, theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawShortcutDialog(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	index := p.shortcutEdit
 	if index < 0 || index >= len(state.Settings.Shortcuts) {
 		if index >= 0 {
@@ -695,7 +709,7 @@ func (p *Panels) drawShortcutDialog(f ui.C, theme ui.Theme, state domain.State, 
 	}
 	shortcut := state.Settings.Shortcuts[index]
 	problem := panelShortcutProblem(state.Settings.Shortcuts, index, p.shortcutKeys, p.shortcutError)
-	dialog := p.dialog(f, ui.DialogSpec{
+	dialog := p.dialog(ui.DialogSpec{
 		Title:       i18n.T("录制快捷键"),
 		Description: fmt.Sprintf(i18n.T("为“%s”按下组合键。Tab 在弹窗内移动焦点，Esc 取消。"), i18n.T(shortcut.Action)),
 		Width:       460, Scope: p.ids.shortcutDialog,
@@ -703,33 +717,33 @@ func (p *Panels) drawShortcutDialog(f ui.C, theme ui.Theme, state domain.State, 
 		InitialFocusID: p.ids.shortcutDialogSave.At(index),
 	})
 	dialog.Body(func() {
-		ui.Column(f).Fill().Gap(10).Children(func() {
-			ui.Text(f, i18n.T(shortcut.Action)).FontSize(theme.Metrics.FontSizeM).Weight(gfx.WeightMedium)
-			panelShortcutChord(f, theme, p.shortcutKeys)
+		ui.Column().Fill().Gap(10).Children(func() {
+			ui.Text(i18n.T(shortcut.Action)).FontSize(theme.Metrics.FontSizeM).Weight(gfx.WeightMedium)
+			panelShortcutChord(theme, p.shortcutKeys)
 			message := problem
 			tone := theme.Danger
 			if message == "" && strings.TrimSpace(p.shortcutKeys) == "" {
 				message, tone = i18n.T("请按下组合键…"), theme.MutedForeground
 			}
 			if message != "" {
-				ui.Text(f, message).FontSize(theme.Metrics.FontSizeS).Color(tone)
+				ui.Text(message).FontSize(theme.Metrics.FontSizeS).Color(tone)
 			}
 		})
 	})
 	dialog.Footer(func() {
-		if dialogActionButton(f, p.ids.shortcutDialogReset.At(index), i18n.T("使用默认")).Outline().Clicked() {
+		if dialogActionButton(p.ids.shortcutDialogReset.At(index), i18n.T("使用默认")).Outline().Clicked() {
 			p.shortcutKeys = panelShortcutDefaultKeys(state.Settings, shortcut.Action)
 			p.shortcutError = ""
 		}
-		if dialogActionButton(f, p.ids.shortcutDialogClear.At(index), i18n.T("清除")).Ghost().Clicked() {
+		if dialogActionButton(p.ids.shortcutDialogClear.At(index), i18n.T("清除")).Ghost().Clicked() {
 			p.shortcutKeys = ""
 			p.shortcutError = ""
 		}
-		if dialogActionButton(f, p.ids.shortcutDialogCancel.At(index), i18n.T("取消")).Ghost().Clicked() {
+		if dialogActionButton(p.ids.shortcutDialogCancel.At(index), i18n.T("取消")).Ghost().Clicked() {
 			p.cancelShortcutEdit()
 			return
 		}
-		save := dialogActionButton(f, p.ids.shortcutDialogSave.At(index), i18n.T("保存"))
+		save := dialogActionButton(p.ids.shortcutDialogSave.At(index), i18n.T("保存"))
 		if problem != "" {
 			save = save.Disabled(true)
 		}
@@ -765,35 +779,35 @@ func panelShortcutDefaultKeys(settings domain.Settings, action string) string {
 	return ""
 }
 
-func panelShortcutKeycap(f ui.C, id gfx.ID, keys string, width float32) bool {
+func panelShortcutKeycap(id gfx.ID, keys string, width float32) bool {
 	display := keys
 	if strings.TrimSpace(display) == "" {
 		display = i18n.T("未设置")
 	}
-	return namedButton(f, id, display).Small().Outline().Width(width).Clicked()
+	return namedButton(id, display).Small().Outline().Width(width).Clicked()
 }
 
-func panelShortcutChord(f ui.C, theme ui.Theme, keys string) {
+func panelShortcutChord(theme ui.Theme, keys string) {
 	display := keys
 	if strings.TrimSpace(display) == "" {
 		display = i18n.T("请按下组合键…")
 	}
-	ui.Row(f).FillWidth().Height(38).PadX(12).Border(1, panelAccentText(theme)).
+	ui.Row().FillWidth().Height(38).PadX(12).Border(1, panelAccentText(theme)).
 		Background(panelAccentSurface(theme)).
 		Radius(theme.Metrics.RadiusControl).Items(ui.Center).Children(func() {
-		ui.Text(f, display).Grow(1).FontSize(theme.Metrics.FontSizeM).Weight(gfx.WeightMedium).Ellipsis()
+		ui.Text(display).Grow(1).FontSize(theme.Metrics.FontSizeM).Weight(gfx.WeightMedium).Ellipsis()
 	})
 }
 
-func panelKeyboardConfirm(f ui.C, theme ui.Theme, text string, cancelID, confirmID gfx.ID, cancel, confirm func()) {
-	ui.Row(f).FillWidth().PadSides(10, 12, 10, 12).Gap(12).Items(ui.Center).
+func panelKeyboardConfirm(theme ui.Theme, text string, cancelID, confirmID gfx.ID, cancel, confirm func()) {
+	ui.Row().FillWidth().PadSides(10, 12, 10, 12).Gap(12).Items(ui.Center).
 		Background(panelTint(theme.Primary, 0.06, theme.Background)).
 		Border(1, panelTint(theme.Primary, 0.20, theme.Background)).Radius(8).Children(func() {
-		ui.Text(f, text).FontSize(theme.Metrics.FontSizeS + 1).Grow(1)
-		if namedButton(f, cancelID, i18n.T("取消")).Small().Ghost().Clicked() {
+		ui.Text(text).FontSize(theme.Metrics.FontSizeS + 1).Grow(1)
+		if namedButton(cancelID, i18n.T("取消")).Small().Ghost().Clicked() {
 			cancel()
 		}
-		if namedButton(f, confirmID, i18n.T("恢复默认")).Small().DestructiveOutline().Clicked() {
+		if namedButton(confirmID, i18n.T("恢复默认")).Small().DangerOutline().Clicked() {
 			confirm()
 		}
 	})

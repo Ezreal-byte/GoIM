@@ -32,7 +32,7 @@ var localSendReceiveAtlases = sync.OnceValue(func() [2]gfx.Bitmap {
 	}
 })
 
-func (p *Panels) drawLocalSendReceiveLogo(f ui.C, theme ui.Theme) {
+func (p *Panels) drawLocalSendReceiveLogo(theme ui.Theme) {
 	v := &p.localSend
 	const size = 38
 	index := 0
@@ -41,13 +41,14 @@ func (p *Panels) drawLocalSendReceiveLogo(f ui.C, theme ui.Theme) {
 	}
 	atlas := v.logoAtlases[index]
 	if atlas.Width == 0 {
-		drawLocalSendMark(f, theme, size)
+		drawLocalSendMark(theme, size)
 		return
 	}
 	id := p.tree.ID(v.scope, "receive-logo-motion")
-	animating := v.animateLogo && v.modal == localSendNoModal && !f.Canvas().ReduceMotion()
+	animating := v.animateLogo && v.modal == localSendNoModal && !ui.Canvas().ReduceMotion()
 	cell := atlas.Width / localSendLogoColumns
-	ui.Row(f.Part("receive-logo")).Size(size, size).Draw(func(d *ui.DrawContext) {
+	ui.Part("receive-logo")
+	ui.Row().Size(size, size).Draw(func(d *ui.DrawContext) {
 		frame := 0
 		if animating {
 			if progress, playing := d.Canvas.PlayOnce(id, 0, true, localSendLogoTurn); playing {

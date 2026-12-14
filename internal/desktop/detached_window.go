@@ -131,10 +131,10 @@ func (u *UI) drawDetachedTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	if strings.TrimSpace(title) == "" {
 		title = "GoIM"
 	}
-	u.titlePage.Draw(canvas, bounds, func(f ui.C) {
-		ui.Row(f).Fill().MovesWindow().
+	u.titlePage.Draw(canvas, bounds, func() {
+		ui.Row().Fill().MovesWindow().
 			PadSides(4, trailing+12, 4, leading+8).Items(ui.Center).Gap(8).Children(func() {
-			pin := ui.Row(f).Size(30, 30).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
+			pin := ui.Row().Size(30, 30).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
 				Background(func() ui.Color {
 					if u.detachedPinned {
 						return u.palette.selected
@@ -149,15 +149,15 @@ func (u *UI) drawDetachedTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 				if u.detachedPinned {
 					color = u.palette.selectedText
 				}
-				ui.Icon(f, u.iconPin).Size(16, 16).Color(color)
+				ui.Icon(u.iconPin).Size(16, 16).Color(color)
 			})
-			if f.Canvas().FocusVisible() == u.ids.detachedPin {
+			if ui.Canvas().FocusVisible() == u.ids.detachedPin {
 				pin.Stroke(1.5, u.theme.Ring)
 			}
 			if pin.Clicked() {
 				u.toggleDetachedPinned()
 			}
-			ui.Text(f, title).FontSize(textSize(f, 14)).Weight(gfx.WeightSemibold).Grow(1).Ellipsis()
+			ui.Text(title).FontSize(textSize(14)).Weight(gfx.WeightSemibold).Grow(1).Ellipsis()
 		})
 	})
 }
@@ -299,9 +299,9 @@ func (u *UI) paintConversationDragCard(canvas *gfx.Canvas, card ui.Rect, data co
 	}
 	canvas.Rounded(card, radiusCard, fill)
 	canvas.RoundedOutline(card, radiusCard, 1, u.palette.border)
-	u.previewPage.Draw(canvas, card, func(f ui.C) {
-		ui.Row(f).Fill().PadSides(8, 7, 8, 7).Items(ui.Center).Gap(9).Children(func() {
-			u.conversationCardBody(f, data)
+	u.previewPage.Draw(canvas, card, func() {
+		ui.Row().Fill().PadSides(8, 7, 8, 7).Items(ui.Center).Gap(9).Children(func() {
+			u.conversationCardBody(data)
 		})
 	})
 }

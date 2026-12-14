@@ -35,41 +35,43 @@ func (v *remoteDesktopView) paintIncoming(canvas *gfx.Canvas, size gfx.Size) {
 		status = i18n.T("请求你协助控制 TA 的电脑")
 		accept = i18n.T("同意协助")
 	}
-	v.paintNotification(canvas, size, status, "", func(f ui.C) {
+	v.paintNotification(canvas, size, status, "", func() {
 		reject := i18n.T("拒绝")
-		if invitationAction(f, v.stopID, reject, ui.RGB(211, 55, 65)).Tooltip(reject).
+		if invitationAction(v.stopID, reject, ui.RGB(211, 55, 65)).Tooltip(reject).
 			Children(func() {
-				ui.Icon(f, X).Size(22, 22).Color(ui.RGB(255, 255, 255))
+				ui.Icon(X).Size(22, 22).Color(ui.RGB(255, 255, 255))
 			}).Clicked() {
-			f.After(v.stop)
+			ui.
+				After(v.stop)
 		}
-		if invitationAction(f, v.acceptID, accept, ui.RGB(20, 144, 83)).Tooltip(accept).
+		if invitationAction(v.acceptID, accept, ui.RGB(20, 144, 83)).Tooltip(accept).
 			Disabled(v.decisionSent).Children(func() {
-			ui.Icon(f, Check).Size(22, 22).Color(ui.RGB(255, 255, 255))
+			ui.Icon(Check).Size(22, 22).Color(ui.RGB(255, 255, 255))
 		}).Clicked() && !v.decisionSent && v.accept != nil {
 			v.decisionSent = true
-			f.After(v.accept)
+			ui.
+				After(v.accept)
 		}
 	})
 }
 
-func (v *remoteDesktopView) paintNotification(canvas *gfx.Canvas, size gfx.Size, status, detail string, actions func(ui.C)) {
+func (v *remoteDesktopView) paintNotification(canvas *gfx.Canvas, size gfx.Size, status, detail string, actions func()) {
 	bounds := ui.Rect{Width: size.Width, Height: size.Height}
 	canvas.RoundedBorder(bounds, app.PanelCornerRadius(), 1, v.theme.Border, v.theme.Background)
-	v.page.Draw(canvas, bounds, func(f ui.C) {
+	v.page.Draw(canvas, bounds, func() {
 		canvas.Block(bounds)
-		ui.Row(f).Fill().Pad(16).Gap(12).Items(ui.Center).MovesWindow().Children(func() {
+		ui.Row().Fill().Pad(16).Gap(12).Items(ui.Center).MovesWindow().Children(func() {
 			if v.avatarShell != nil {
-				v.avatarShell.avatarWithPresence(f, v.peerName, v.peerAvatar, 48, false, false, v.theme.Background)
+				v.avatarShell.avatarWithPresence(v.peerName, v.peerAvatar, 48, false, false, v.theme.Background)
 			}
-			ui.Column(f).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(f, v.peerName).FillWidth().Weight(gfx.WeightSemibold).FontSize(textSize(f, 16)).Ellipsis()
-				ui.Paragraph(f, status, 2).FillWidth().Muted().FontSize(textSize(f, 13))
+			ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
+				ui.Text(v.peerName).FillWidth().Weight(gfx.WeightSemibold).FontSize(textSize(16)).Ellipsis()
+				ui.Paragraph(status, 2).FillWidth().Muted().FontSize(textSize(13))
 				if detail != "" {
-					ui.Text(f, detail).FillWidth().Muted().FontSize(textSize(f, 12)).Ellipsis()
+					ui.Text(detail).FillWidth().Muted().FontSize(textSize(12)).Ellipsis()
 				}
 			})
-			actions(f)
+			actions()
 		})
 	})
 }

@@ -50,7 +50,7 @@ func (r *desktopRuntime) syncSystemInvitation(state domain.State, locked bool) b
 		if ctx.Err() != nil {
 			return
 		}
-		r.application.Post(func() {
+		r.application.Delivery().Post(func() {
 			if r.systemInvitation != n {
 				return
 			}

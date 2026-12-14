@@ -39,7 +39,7 @@ func (u *UI) sendNudge(conversationID, peerID string) {
 		PeerID:         peerID,
 		OnResult: func(err error) {
 			if err != nil {
-				u.invalidator.Post(func() {
+				u.postUI(func() {
 					u.showToast(i18n.T("窗口抖动"), i18n.T(err.Error()), components.ToastWarning)
 				})
 			}

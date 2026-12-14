@@ -156,21 +156,23 @@ func (v *unreadTrayPanel) paint(canvas *gfx.Canvas, size gfx.Size) {
 	u := v.shell
 	bounds := ui.Rect{Width: size.Width, Height: size.Height}
 	canvas.Fill(bounds, u.theme.Card)
-	v.page.Draw(canvas, bounds, func(f ui.C) {
-		ui.Column(f).Fill().Radius(9).Border(1, u.palette.border).Children(func() {
-			list := ui.Scroll(f.Part("conversations")).Grow(1).MinHeight(0).FillWidth().Pad(trayPanelListPadding)
+	v.page.Draw(canvas, bounds, func() {
+		ui.Column().Fill().Radius(9).Border(1, u.palette.border).Children(func() {
+			ui.Part("conversations")
+			list := ui.Scroll().Grow(1).MinHeight(0).FillWidth().Pad(trayPanelListPadding)
 			if len(v.entries) > trayPanelVisibleRows {
 				list = list.Scrollbars()
 			}
 			list.Children(func() {
 				for _, entry := range v.entries {
-					v.row(f, entry)
+					v.row(entry)
 				}
 			})
-			ui.Divider(f)
-			ui.Row(f).FillWidth().Height(v.footerHeight()).PadX(6).Items(ui.Center).Justify(ui.End).Children(func() {
+			ui.Divider()
+			ui.Row().FillWidth().Height(v.footerHeight()).PadX(6).Items(ui.Center).Justify(ui.End).Children(func() {
 				label := i18n.T("暂不处理")
-				if ui.Button(f.Part("dismiss"), label).Small().Ghost().FontSize(textSize(f, 11)).
+				ui.Part("dismiss")
+				if ui.Button(label).Small().Ghost().FontSize(textSize(11)).
 					Height(v.footerHeight() - 2).Clicked() {
 					canvas.AfterPaint(v.dismiss)
 				}
@@ -179,46 +181,48 @@ func (v *unreadTrayPanel) paint(canvas *gfx.Canvas, size gfx.Size) {
 	})
 }
 
-func (v *unreadTrayPanel) row(f ui.C, entry unreadTrayChat) {
+func (v *unreadTrayPanel) row(entry unreadTrayChat) {
 	u := v.shell
 	// Also mask an already-open panel before its cached entries are refreshed.
 	if u.lockVisible() || u.state.Settings.HideNotificationText {
 		entry.title, entry.label, entry.sender, entry.avatar = i18n.T("新消息"), i18n.T("新消息"), "", ""
 	}
-	row := ui.Row(f.Key(entry.id)).FillWidth().Height(v.rowHeight()).Radius(6).PadX(6).Gap(7).Items(ui.Center).
+	ui.Key(entry.id)
+	row := ui.Row().FillWidth().Height(v.rowHeight()).Radius(6).PadX(6).Gap(7).Items(ui.Center).
 		Hover(ui.Look{}.Background(u.palette.hover)).Pressed(ui.Look{}.Background(u.palette.selected)).
 		HitWith(v.tree.ID(v.rows, entry.id), entry.label, gfx.HitOptions{Role: gfx.RoleButton})
 	if row.Children(func() {
-		v.avatar(f, entry)
-		ui.Column(f).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Text(f, entry.title).FillWidth().FontSize(textSize(f, 13)).Weight(gfx.WeightSemibold).Ellipsis()
+		v.avatar(entry)
+		ui.Column().Grow(1).MinWidth(0).Gap(1).Children(func() {
+			ui.Text(entry.title).FillWidth().FontSize(textSize(13)).Weight(gfx.WeightSemibold).Ellipsis()
 			if entry.sender != "" {
-				ui.Text(f, entry.sender).FillWidth().FontSize(textSize(f, 10.5)).Muted().Ellipsis()
+				ui.Text(entry.sender).FillWidth().FontSize(textSize(10.5)).Muted().Ellipsis()
 			}
 		})
 	}).Clicked() {
-		f.Canvas().AfterPaint(func() { v.onChat(entry.id) })
+		ui.
+			Canvas().AfterPaint(func() { v.onChat(entry.id) })
 	}
 }
 
-func (v *unreadTrayPanel) avatar(f ui.C, entry unreadTrayChat) {
+func (v *unreadTrayPanel) avatar(entry unreadTrayChat) {
 	const size = 26
 	u := v.shell
 	badgeWidth := max(14, float32(len(entry.count))*5+6)
-	ui.Stack(f).Size(size+badgeWidth-5, size+4).Shrink(0).Children(func() {
-		ui.Stack(f).Size(size, size).Absolute().Left(0).Bottom(0).Radius(6).Clip().Background(u.palette.mutedAvatar).
+	ui.Stack().Size(size+badgeWidth-5, size+4).Shrink(0).Children(func() {
+		ui.Stack().Size(size, size).Absolute().Left(0).Bottom(0).Radius(6).Clip().Background(u.palette.mutedAvatar).
 			Children(func() {
 				if bitmap := u.avatarBitmap(entry.avatar); bitmapReady(bitmap) {
-					ui.Image(f, bitmap).Fill()
+					ui.Image(bitmap).Fill()
 					return
 				}
-				ui.Row(f).Fill().Items(ui.Center).Justify(ui.Center).Children(func() {
-					u.avatarInitial(f, entry.title, size)
+				ui.Row().Fill().Items(ui.Center).Justify(ui.Center).Children(func() {
+					u.avatarInitial(entry.title, size)
 				})
 			})
-		ui.Stack(f).Size(badgeWidth, 14).Absolute().Right(0).Top(0).Radius(7).
+		ui.Stack().Size(badgeWidth, 14).Absolute().Right(0).Top(0).Radius(7).
 			Background(ui.RGB(215, 52, 67)).Border(1, u.theme.Card).Children(func() {
-			ui.Text(f, entry.count).FontSize(9).Weight(gfx.WeightSemibold).
+			ui.Text(entry.count).FontSize(9).Weight(gfx.WeightSemibold).
 				Color(ui.RGB(255, 255, 255)).TextCenter()
 		})
 	})

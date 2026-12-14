@@ -72,38 +72,39 @@ func (u *UI) drawVoiceCall(canvas *gfx.Canvas, viewport ui.Rect) {
 	avatarSize := min(128, max(64, height-220-u.theme.Metrics.ScaledText(100)))
 	var muteButton, speakerButton, hangupButton ui.Box
 
-	u.dialogPage.Draw(canvas, viewport, func(f ui.C) {
-		f.Canvas().Block(viewport)
-		ui.Row(f).Fill().Items(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Column(f).Width(width).Height(height).PadSides(30, 32, 26, 32).Gap(0).Radius(radiusCard).
+	u.dialogPage.Draw(canvas, viewport, func() {
+		ui.
+			Canvas().Block(viewport)
+		ui.Row().Fill().Items(ui.Center).Justify(ui.Center).Children(func() {
+			ui.Column().Width(width).Height(height).PadSides(30, 32, 26, 32).Gap(0).Radius(radiusCard).
 				Background(surface).Border(1, u.palette.border).Shadow(gfx.ShadowLG).
 				Children(func() {
-					ui.Row(f).FillWidth().Justify(ui.Center).Children(func() {
-						ui.Stack(f).Size(avatarSize, avatarSize).Pad(8).Radius(avatarSize / 2).Background(subtle).
+					ui.Row().FillWidth().Justify(ui.Center).Children(func() {
+						ui.Stack().Size(avatarSize, avatarSize).Pad(8).Radius(avatarSize / 2).Background(subtle).
 							Children(func() {
-								u.avatarWithPresence(f, name, path, avatarSize-16, false, false, surface)
+								u.avatarWithPresence(name, path, avatarSize-16, false, false, surface)
 							})
 					})
-					ui.Slot(f).Height(20)
-					ui.Text(f, name).FillWidth().
-						FontSize(textSize(f, 24)).Weight(gfx.WeightSemibold).TextCenter().Ellipsis()
-					ui.Slot(f).Height(8)
-					ui.Text(f, status).FillWidth().FontSize(textSize(f, 13.5)).Muted().TextCenter()
+					ui.Slot().Height(20)
+					ui.Text(name).FillWidth().
+						FontSize(textSize(24)).Weight(gfx.WeightSemibold).TextCenter().Ellipsis()
+					ui.Slot().Height(8)
+					ui.Text(status).FillWidth().FontSize(textSize(13.5)).Muted().TextCenter()
 					if call.Status == domain.VoiceCallActive {
-						ui.Slot(f).Height(5)
-						ui.Text(f, voiceCallElapsed(call.ConnectedAt)).FillWidth().FontSize(textSize(f, 12)).
+						ui.Slot().Height(5)
+						ui.Text(voiceCallElapsed(call.ConnectedAt)).FillWidth().FontSize(textSize(12)).
 							Muted().TextCenter()
 						if audioBanner != "" {
-							ui.Slot(f).Height(8)
-							ui.Row(f).FillWidth().Justify(ui.Center).Children(func() {
-								ui.Row(f).PadSides(5, 12, 5, 12).Radius(14).Background(subtle).Children(func() {
-									ui.Text(f, audioBanner).FontSize(textSize(f, 11.5)).Color(u.theme.Warning).TextCenter()
+							ui.Slot().Height(8)
+							ui.Row().FillWidth().Justify(ui.Center).Children(func() {
+								ui.Row().PadSides(5, 12, 5, 12).Radius(14).Background(subtle).Children(func() {
+									ui.Text(audioBanner).FontSize(textSize(11.5)).Color(u.theme.Warning).TextCenter()
 								})
 							})
 						}
 					}
-					ui.Spacer(f)
-					ui.Row(f).FillWidth().Justify(ui.Center).Gap(20).Children(func() {
+					ui.Spacer()
+					ui.Row().FillWidth().Justify(ui.Center).Gap(20).Children(func() {
 						muteLabel := i18n.T("麦克风已开")
 						muteIcon := u.iconMic
 						muteSelected := call.Muted
@@ -112,13 +113,13 @@ func (u *UI) drawVoiceCall(canvas *gfx.Canvas, viewport ui.Rect) {
 						} else if call.Muted {
 							muteLabel, muteIcon = i18n.T("麦克风已关闭"), u.iconMicOff
 						}
-						muteButton = u.voiceControl(f, u.ids.voiceMute, muteIcon, muteLabel,
+						muteButton = u.voiceControl(u.ids.voiceMute, muteIcon, muteLabel,
 							subtle, surfaceContrast(surface), muteSelected, false)
 						hangupLabel := i18n.T("挂断")
 						if call.Status == domain.VoiceCallRinging {
 							hangupLabel = i18n.T("取消")
 						}
-						hangupButton = u.voiceControl(f, u.ids.voiceHangup, u.iconPhoneOff, hangupLabel,
+						hangupButton = u.voiceControl(u.ids.voiceHangup, u.iconPhoneOff, hangupLabel,
 							ui.RGB(230, 63, 72), ui.RGB(255, 255, 255), false, true)
 						speakerLabel := i18n.T("扬声器已开")
 						speakerIcon := u.iconVolume
@@ -128,7 +129,7 @@ func (u *UI) drawVoiceCall(canvas *gfx.Canvas, viewport ui.Rect) {
 						} else if call.SpeakerMuted {
 							speakerLabel, speakerIcon = i18n.T("扬声器已关闭"), u.iconVolumeX
 						}
-						speakerButton = u.voiceControl(f, u.ids.voiceSpeaker, speakerIcon, speakerLabel,
+						speakerButton = u.voiceControl(u.ids.voiceSpeaker, speakerIcon, speakerLabel,
 							subtle, surfaceContrast(surface), speakerSelected, false)
 					})
 				})
@@ -217,7 +218,7 @@ func voiceClicked(box ui.Box) bool {
 	return box.Valid() && box.Clicked()
 }
 
-func (u *UI) voiceControl(f ui.C, id gfx.ID, icon gfx.Icon, label string, background, foreground ui.Color, selected, primary bool) ui.Box {
+func (u *UI) voiceControl(id gfx.ID, icon gfx.Icon, label string, background, foreground ui.Color, selected, primary bool) ui.Box {
 	diameter := float32(62)
 	if primary {
 		diameter = 68
@@ -226,17 +227,17 @@ func (u *UI) voiceControl(f ui.C, id gfx.ID, icon gfx.Icon, label string, backgr
 	if id == u.ids.voiceMute || id == u.ids.voiceSpeaker {
 		options.Hint = i18n.T("右键或按 Shift+F10 调整设备和音量")
 	}
-	button := ui.Column(f).Width(88).Gap(8).Items(ui.Center).HitWith(id, label, options)
+	button := ui.Column().Width(88).Gap(8).Items(ui.Center).HitWith(id, label, options)
 	button.Children(func() {
-		circle := ui.Row(f).Size(diameter, diameter).Radius(diameter / 2).Background(background).
+		circle := ui.Row().Size(diameter, diameter).Radius(diameter / 2).Background(background).
 			Shadow(gfx.ShadowMD).Items(ui.Center).Justify(ui.Center)
-		if f.Canvas().FocusVisible() == id || f.Canvas().Hovered() == id {
+		if ui.Canvas().FocusVisible() == id || ui.Canvas().Hovered() == id {
 			circle = circle.Stroke(2, u.theme.Ring)
 		}
 		circle.Children(func() {
-			ui.Icon(f, icon).Size(24, 24).Color(foreground)
+			ui.Icon(icon).Size(24, 24).Color(foreground)
 		})
-		ui.Text(f, label).FillWidth().FontSize(textSize(f, 11.5)).Weight(gfx.WeightMedium).Muted().TextCenter().MaxLines(2)
+		ui.Text(label).FillWidth().FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Muted().TextCenter().MaxLines(2)
 	})
 	return button
 }

@@ -18,16 +18,17 @@ type panelTableSort struct {
 	descending bool
 }
 
-func (s *panelTableSort) header(f ui.C, label string, width float32, apply func()) {
-	id := ui.ID(f.Key(label))
-	theme := f.Theme()
+func (s *panelTableSort) header(label string, width float32, apply func()) {
+	ui.Key(label)
+	id := ui.ID()
+	theme := ui.PageTheme()
 	active := s.column == label
 	hint := i18n.T("点击升序排列")
 	if active && !s.descending {
 		hint = i18n.T("点击降序排列")
 	}
 	title := i18n.T(label)
-	box := ui.Row(f).Height(panelTableHeadHeight-4).Gap(3).MinWidth(0).Radius(radiusControl).
+	box := ui.Row().Height(panelTableHeadHeight-4).Gap(3).MinWidth(0).Radius(radiusControl).
 		Items(ui.Center).Hover(ui.Look{}.Background(theme.Hover)).
 		HitWith(id, title, gfx.HitOptions{Role: gfx.RoleButton, Hint: hint}).Tooltip(hint)
 	if width == 0 {
@@ -35,19 +36,19 @@ func (s *panelTableSort) header(f ui.C, label string, width float32, apply func(
 	} else {
 		box.Width(width)
 	}
-	if f.Canvas().FocusVisible() == id {
+	if ui.Canvas().FocusVisible() == id {
 		box.Stroke(1, theme.Ring)
 	}
 	box.Children(func() {
-		ui.Text(f, title).FontSize(textSize(f, 13)).Muted().MinWidth(0).Ellipsis()
+		ui.Text(title).FontSize(textSize(13)).Muted().MinWidth(0).Ellipsis()
 		if active {
 			arrow := "↑"
 			if s.descending {
 				arrow = "↓"
 			}
-			ui.Text(f, arrow).FontSize(textSize(f, 12)).Color(theme.Primary)
+			ui.Text(arrow).FontSize(textSize(12)).Color(theme.Primary)
 		} else {
-			ui.Text(f, "↕").FontSize(textSize(f, 11)).Color(theme.MutedForeground)
+			ui.Text("↕").FontSize(textSize(11)).Color(theme.MutedForeground)
 		}
 	})
 	if box.Clicked() {

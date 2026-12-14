@@ -450,18 +450,18 @@ func (u *UI) drawOrganizeDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 	layout := dialog.Begin(title, description)
 	var submitted bool
-	u.dialogPage.Draw(canvas, layout.Body, func(f ui.C) {
-		ui.Column(f).Fill().Gap(10).Children(func() {
+	u.dialogPage.Draw(canvas, layout.Body, func() {
+		ui.Column().Fill().Gap(10).Children(func() {
 			if mode == "" {
-				ui.Row(f).Items(ui.Center).Gap(9).Children(func() {
-					u.avatarStatus(f, peer.Name, peer.Avatar, 28, peer.Online)
-					ui.Column(f).Grow(1).Gap(2).Children(func() {
-						ui.Text(f, peer.Name).FontSize(textSize(f, 12.5)).Weight(gfx.WeightMedium).Ellipsis()
+				ui.Row().Items(ui.Center).Gap(9).Children(func() {
+					u.avatarStatus(peer.Name, peer.Avatar, 28, peer.Online)
+					ui.Column().Grow(1).Gap(2).Children(func() {
+						ui.Text(peer.Name).FontSize(textSize(12.5)).Weight(gfx.WeightMedium).Ellipsis()
 						current := strings.TrimSpace(peer.ContactGroup)
 						if current == "" {
 							current = "未分组"
 						}
-						ui.Text(f, i18n.T("当前：")+current).FontSize(textSize(f, 10.5)).Muted().Ellipsis()
+						ui.Text(i18n.T("当前：") + current).FontSize(textSize(10.5)).Muted().Ellipsis()
 					})
 				})
 			}
@@ -473,17 +473,17 @@ func (u *UI) drawOrganizeDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 			if mode == domain.SetContactRemark {
 				label, placeholder = i18n.T("备注"), i18n.T("输入备注，最多 40 个字符")
 			}
-			field := ui.TextField(f, &u.organize.field, label, placeholder, ui.WithID(u.ids.organizeField)).Height(38).FillWidth()
+			field := ui.TextField(&u.organize.field, label, placeholder, ui.WithID(u.ids.organizeField)).Height(38).FillWidth()
 			submitted = field.Submitted()
 			if u.organize.errText != "" {
-				ui.Text(f, u.organize.errText).FontSize(textSize(f, 10.5)).Color(u.palette.danger)
+				ui.Text(u.organize.errText).FontSize(textSize(10.5)).Color(u.palette.danger)
 			} else if mode == "" {
-				ui.Text(f, i18n.T("输入现有分组名称可直接归档，也可新建分组。")).FontSize(textSize(f, 10.5)).Muted()
+				ui.Text(i18n.T("输入现有分组名称可直接归档，也可新建分组。")).FontSize(textSize(10.5)).Muted()
 			}
 		})
 	})
 	paintDialogActions(canvas, u.theme, layout.Footer,
-		components.ButtonAction{ID: u.ids.organizeCancel, Label: i18n.T("取消"), Variant: components.ButtonOutline},
+		components.ButtonAction{ID: u.ids.organizeCancel, Label: i18n.T("取消"), Outline: true},
 		components.ButtonAction{ID: u.ids.organizeSave, Label: i18n.T("保存")},
 	)
 	dialog.End()

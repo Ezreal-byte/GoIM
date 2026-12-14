@@ -29,17 +29,17 @@ func displayLANEndpoint(state domain.State) string {
 	return net.JoinHostPort(ip.Unmap().String(), port)
 }
 
-func (u *UI) drawLANStatus(f ui.C, wide bool) ui.Box {
+func (u *UI) drawLANStatus(wide bool) ui.Box {
 	label, dot := i18n.T("等待网络"), u.palette.secondaryText
 	if u.lanEndpoint != "" {
 		label, dot = i18n.T("局域网在线"), u.palette.success
 	}
-	return ui.Row(f).Height(max(24, u.theme.Metrics.ScaledText(11)+7)).PadX(3).Gap(7).Items(ui.Center).
+	return ui.Row().Height(max(24, u.theme.Metrics.ScaledText(11)+7)).PadX(3).Gap(7).Items(ui.Center).
 		HitWith(u.ids.titleLAN, label, gfx.HitOptions{Role: gfx.RoleGroup, Hint: u.lanEndpoint}).
 		Children(func() {
-			ui.Stack(f).Size(7, 7).Radius(4).Background(dot)
+			ui.Stack().Size(7, 7).Radius(4).Background(dot)
 			if wide {
-				ui.Text(f, label).FontSize(textSize(f, 11)).Muted()
+				ui.Text(label).FontSize(textSize(11)).Muted()
 			}
 		})
 }
