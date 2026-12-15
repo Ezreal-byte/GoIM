@@ -13,6 +13,7 @@ import (
 	"image/png"
 	"net"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,6 +26,7 @@ const (
 	feiqImageSendMaxEdge  = 1280
 	feiqImageChunkBytes   = 512
 	feiqImageMaxPending   = 16
+	feiqImagePendingBytes = 32 << 20 // all pending images together
 	feiqImageTTL          = 30 * time.Second
 )
 
@@ -48,12 +50,14 @@ type feiqImageBuffer struct {
 	compressed  bool
 	chunks      map[int][]byte
 	received    int
+	buffered    int // bytes held in chunks, never more than totalSize
 	updatedAt   time.Time
 }
 
 type feiqImageAssembler struct {
-	mu      sync.Mutex
-	pending map[string]*feiqImageBuffer
+	mu       sync.Mutex
+	pending  map[string]*feiqImageBuffer
+	buffered int // bytes held across all pending images
 }
 
 func newFeiQImageAssembler() *feiqImageAssembler {
@@ -122,7 +126,8 @@ func parseFeiQImagePayload(raw []byte) (feiqImageChunkHeader, []byte, error) {
 		return feiqImageChunkHeader{}, nil, errors.New("malformed FeiQ image numbers")
 	}
 	if totalSize <= 0 || totalSize > feiqImageMaxBytes ||
-		offset < 0 || chunkLen <= 0 || offset+chunkLen > totalSize ||
+		// Compare without adding so a huge offset cannot wrap past the check.
+		offset < 0 || chunkLen <= 0 || chunkLen > totalSize || offset > totalSize-chunkLen ||
 		totalChunks <= 0 || totalChunks > 65535 || chunkNo < 1 || chunkNo > totalChunks {
 		return feiqImageChunkHeader{}, nil, errors.New("out-of-range FeiQ image chunk")
 	}
@@ -158,12 +163,15 @@ func (a *feiqImageAssembler) add(peerID string, h feiqImageChunkHeader, chunk []
 	a.mu.Lock()
 	for k, v := range a.pending {
 		if now.Sub(v.updatedAt) > feiqImageTTL {
-			delete(a.pending, k)
+			a.drop(k)
 		}
 	}
 	key := peerID + ":" + h.ImageID
 	buf := a.pending[key]
 	if buf == nil || buf.totalSize != h.TotalSize || buf.totalChunks != h.TotalChunks {
+		if buf != nil {
+			a.drop(key)
+		}
 		if len(a.pending) >= feiqImageMaxPending {
 			// Evict oldest entry.
 			var oldestKey string
@@ -173,7 +181,7 @@ func (a *feiqImageAssembler) add(peerID string, h feiqImageChunkHeader, chunk []
 					oldestKey, oldestTime = k, v.updatedAt
 				}
 			}
-			delete(a.pending, oldestKey)
+			a.drop(oldestKey)
 		}
 		buf = &feiqImageBuffer{
 			peerID:      peerID,
@@ -186,24 +194,47 @@ func (a *feiqImageAssembler) add(peerID string, h feiqImageChunkHeader, chunk []
 		}
 		a.pending[key] = buf
 	}
-	buf.updatedAt = now
 	if _, exists := buf.chunks[h.Offset]; !exists {
+		// Chunks of one image add up to its size, so overlapping offsets
+		// cannot buffer more than totalSize. The pool across images is capped
+		// too; a chunk past either limit is dropped.
+		if buf.buffered+len(chunk) > buf.totalSize || a.buffered+len(chunk) > feiqImagePendingBytes {
+			a.mu.Unlock()
+			return InlineImage{}, false, errors.New("FeiQ image chunk exceeds buffer limit")
+		}
 		buf.chunks[h.Offset] = chunk
 		buf.received++
+		buf.buffered += len(chunk)
+		a.buffered += len(chunk)
 	}
+	buf.updatedAt = now
 	if buf.received < buf.totalChunks {
 		a.mu.Unlock()
 		return InlineImage{}, false, nil
 	}
-	delete(a.pending, key)
+	a.drop(key)
 	a.mu.Unlock()
 
+	// Every byte must have arrived: a few chunks claiming a large size
+	// would otherwise make a mostly zero image that is costly to decode.
+	if buf.buffered != buf.totalSize {
+		return InlineImage{}, false, errors.New("incomplete FeiQ image data")
+	}
 	assembled := make([]byte, buf.totalSize)
-	for off, data := range buf.chunks {
-		if off < 0 || off+len(data) > len(assembled) {
+	offsets := make([]int, 0, len(buf.chunks))
+	for off := range buf.chunks {
+		offsets = append(offsets, off)
+	}
+	slices.Sort(offsets)
+	next := 0
+	for _, off := range offsets {
+		data := buf.chunks[off]
+		// With buffered == totalSize, contiguous chunks leave no gap.
+		if off != next || off > len(assembled)-len(data) {
 			return InlineImage{}, false, errors.New("corrupt FeiQ image offsets")
 		}
 		copy(assembled[off:], data)
+		next = off + len(data)
 	}
 	if buf.compressed || (len(assembled) > 12 && string(assembled[:4]) == "LZW!") {
 		var err error
@@ -223,6 +254,14 @@ func (a *feiqImageAssembler) add(peerID string, h feiqImageChunkHeader, chunk []
 		Data:    pngData,
 		QunID:   buf.qunID,
 	}, true, nil
+}
+
+// drop removes a pending image and releases its bytes. Callers hold a.mu.
+func (a *feiqImageAssembler) drop(key string) {
+	if buf := a.pending[key]; buf != nil {
+		a.buffered -= buf.buffered
+		delete(a.pending, key)
+	}
 }
 
 // decompressFeiQLZW decompresses FeiQ 2013's "LZW!" stream format:
@@ -504,11 +543,15 @@ func (s *Service) handleFeiQImage(message packet, raw []byte, from *net.UDPAddr)
 		return
 	}
 	id := peerID(message.Host, message.Sender)
-	// Send FeiQ image chunk acknowledgement (command 193 = 0xC1).
-	if state := s.peer(id); state != nil {
-		ackExtra := fmt.Sprintf("%s|%d#", header.ImageID, header.ChunkNo)
-		_ = s.sendPacket(state, s.buildPacket(state, s.nextPacket(), commandFeiQImageAck, ackExtra))
+	// Only an online FeiQ contact sends inline images, from its own address;
+	// chunks from anyone else would just fill the reassembly buffers.
+	state := s.peer(id)
+	if state == nil || from == nil || !state.addr.IP.Equal(from.IP) {
+		return
 	}
+	// Send FeiQ image chunk acknowledgement (command 193 = 0xC1).
+	ackExtra := fmt.Sprintf("%s|%d#", header.ImageID, header.ChunkNo)
+	_ = s.sendPacket(state, s.buildPacket(state, s.nextPacket(), commandFeiQImageAck, ackExtra))
 	img, ready, err := s.images.add(id, header, chunk)
 	if err != nil || !ready {
 		return
