@@ -137,12 +137,30 @@ pwsh -File scripts/test-neiwangtong.ps1 -Mode Sandbox -DirectoryResend
 
 中途取消用例在第一块文件数据发出后暂停发送，等待原版取消，再验证 GoIM 的状态和原版落盘结果。原版可能保留部分文件，报告会记录保留了多少字节。
 
-在新机器上只需准备一次：使用 x64 WSL 2 导入一个专用的 Debian 12 发行版，命名为 `GoIM-Neiwangtong-Lab`。在该发行版以 root 安装依赖和创建普通用户：
+在新机器上只需准备一次：使用 x64 WSL 2 导入一个专用的 Debian 12 发行版，命名为 `GoIM-Neiwangtong-Lab`。必须是 Debian 12：它的 Wine 8.0 下原版聊天窗口是夹具要求的 874×600；Debian 13 的 Wine 10.0 下窗口是 874×593，凡是要操作原版聊天窗口的检查都会失败。
+
+WSL 应用商店目前只提供 Debian 13，可以借它构建 Debian 12 的根文件系统。先临时装一个 Debian 13，在里面以 root 执行：
 
 ```sh
+apt-get update
+apt-get install debootstrap
+debootstrap --variant=minbase --include=ca-certificates bookworm /srv/bookworm http://deb.debian.org/debian
+tar -C /srv/bookworm --numeric-owner -cf /srv/bookworm.tar .
+```
+
+在 Windows 上把 `\\wsl.localhost\<临时发行版>\srv\bookworm.tar` 复制出来，导入为专用发行版，然后注销临时发行版：
+
+```powershell
+wsl --import GoIM-Neiwangtong-Lab E:\WSL\GoIM-Neiwangtong-Lab E:\WSL\images\bookworm.tar --version 2
+```
+
+在专用发行版以 root 写入软件源，安装依赖并创建普通用户。`iptables` 用于原版拒绝群文件连接的场景：
+
+```sh
+printf 'deb http://deb.debian.org/debian bookworm main\ndeb http://deb.debian.org/debian bookworm-updates main\ndeb http://security.debian.org/debian-security bookworm-security main\n' > /etc/apt/sources.list
 dpkg --add-architecture i386
 apt-get update
-apt-get install wine wine32:i386 wine64 xvfb xauth openbox fonts-noto-cjk iproute2 gcc-mingw-w64-i686-posix
+apt-get install --no-install-recommends wine wine32:i386 wine64 xvfb xauth openbox fonts-noto-cjk iproute2 iptables gcc-mingw-w64-i686-posix ca-certificates
 useradd --create-home nwtlab
 ```
 
@@ -160,7 +178,7 @@ appendWindowsPath=false
 default=nwtlab
 ```
 
-将原版 3.4.3055 的完整程序目录复制到发行版的 `/opt/goim-lab/original`，确保 `nwtlab` 可以读取；只需程序文件，无需复制 Windows 用户档案。可以通过 `\\wsl.localhost\GoIM-Neiwangtong-Lab` 访问发行版文件。目录不同时，用 `-SandboxOriginalDir` 传入 Linux 路径。夹具使用该版本在 96 dpi 的默认布局；版本或布局不符会让检查失败。沙箱使用空白头像，原版头像验证使用下方参考实例模式。
+将原版 3.4.3055 的完整程序目录复制到发行版的 `/opt/goim-lab/original`，确保 `nwtlab` 可以读取；只需程序文件，无需复制 Windows 用户档案。没有现成目录时，从官网下载页取 `nwt_setup_3.4.3055.exe`。它是 NSIS 安装包，可以不运行，用 7-Zip 解出程序目录，再删掉其中的 `$PLUGINSDIR` 和 `$EXEDIR`。`ShiYeLine.exe` 不带版本信息，版本以沙箱报告里原版回报的 `reference_version` 为准。可以通过 `\\wsl.localhost\GoIM-Neiwangtong-Lab` 访问发行版文件。目录不同时，用 `-SandboxOriginalDir` 传入 Linux 路径。夹具使用该版本在 96 dpi 的默认布局；版本或布局不符会让检查失败。沙箱使用空白头像，原版头像验证使用下方参考实例模式。
 
 ## 现有原版参考实例
 
