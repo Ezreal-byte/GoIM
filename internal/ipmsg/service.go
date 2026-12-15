@@ -22,18 +22,28 @@ import (
 )
 
 type Peer struct {
-	ID          string
-	Name        string
-	Host        string
-	Address     string
-	Online      bool
-	Away        bool
-	Neiwangtong bool
+	ID            string
+	Name          string
+	Host          string
+	Address       string
+	Online        bool
+	Away          bool
+	Busy          bool
+	Neiwangtong   bool
+	FeiQ          bool
+	Group         string
+	Signature     string
+	MAC           string
+	ClientVersion string
 }
 
 type Callbacks struct {
 	Peer          func(Peer)
 	Message       func(peerID string, packetNumber uint64, text string, files []Attachment) error
+	InlineImage   func(InlineImage)
+	Nudge         func(peerID string)
+	FileReleased  func(peerID string, packetNumber uint64)
+	QunMessage    func(QunMessage)
 	FileRequested func(transferID string)
 	FileProgress  func(packetNumber uint64, fileID uint32, done, total int64, complete bool, err error)
 	AllowFile     func(transferID string) bool
@@ -44,11 +54,15 @@ type Config struct {
 	Host             string
 	User             string // stable logon identity; Name is the display nickname
 	Name             string
+	Group            string // optional FeiQ group/department name
+	Signature        string // optional FeiQ absence/signature text
+	MAC              string // optional 12-hex MAC for FeiQ extended header
 	Version          string
 	Port             int
 	BindIP           netip.Addr // optional explicit IPv4 address
 	Hidden           bool
 	Away             bool
+	Busy             bool
 	DisableBroadcast bool
 	RequireFiles     bool
 	Callbacks        Callbacks
@@ -59,16 +73,20 @@ type peerState struct {
 	addr    *net.UDPAddr
 	seen    time.Time
 	classic bool
+	feiq    bool
+	probed  bool
 }
 
 type servingFile struct {
 	path       string
+	name       string
 	size       int64
 	source     os.FileInfo
 	digest     string
 	recipient  net.IP
 	peerID     string
 	transferID string
+	directory  bool
 }
 
 type fileKey struct {
@@ -77,22 +95,24 @@ type fileKey struct {
 }
 
 type localProfile struct {
-	name         string
-	hidden, away bool
+	name, group, signature string
+	hidden, away, busy     bool
 }
 
 const goIMDiscoveryMarker = "\nGOIM:1"
 
 type Service struct {
-	ctx        context.Context
-	cancel     context.CancelFunc
-	cfg        Config
-	udp        *net.UDPConn
-	tcp        net.Listener
-	packet     atomic.Uint64
-	profile    atomic.Pointer[localProfile]
-	broadcast  atomic.Bool
-	presenceMu sync.Mutex // orders native preference changes with presence writes
+	ctx         context.Context
+	cancel      context.CancelFunc
+	cfg         Config
+	feiqVersion string
+	udp         *net.UDPConn
+	tcp         net.Listener
+	packet      atomic.Uint64
+	profile     atomic.Pointer[localProfile]
+	broadcast   atomic.Bool
+	presenceMu  sync.Mutex // orders native preference changes with presence writes
+	images      *feiqImageAssembler
 
 	mu          sync.Mutex
 	peers       map[string]*peerState
@@ -131,15 +151,23 @@ func Start(cfg Config) (*Service, error) {
 		return nil, fmt.Errorf("IPMSG UDP %d: %w", cfg.Port, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	mac := cfg.MAC
+	if mac == "" {
+		mac = deriveFeiQMAC(cfg.User + ":" + cfg.Host)
+	}
 	service := &Service{
-		ctx: ctx, cancel: cancel, cfg: cfg, udp: packet,
+		ctx: ctx, cancel: cancel, cfg: cfg, feiqVersion: feiqVersionHeader(mac),
+		udp: packet, images: newFeiQImageAssembler(),
 		peers: make(map[string]*peerState), files: make(map[fileKey]servingFile),
 		probes:   make(map[netip.AddrPort][]chan Peer),
 		receipts: make(map[messageReceiptKey]messageReceipt),
 		slots:    make(chan struct{}, 16),
 	}
 	service.packet.Store(uint64(time.Now().Unix()))
-	service.profile.Store(&localProfile{name: cfg.Name, hidden: cfg.Hidden, away: cfg.Away})
+	service.profile.Store(&localProfile{
+		name: cfg.Name, group: strings.TrimSpace(cfg.Group), signature: strings.TrimSpace(cfg.Signature),
+		hidden: cfg.Hidden, away: cfg.Away, busy: cfg.Busy,
+	})
 	service.broadcast.Store(!cfg.DisableBroadcast)
 	service.tcp, err = net.Listen("tcp4", endpoint)
 	if err != nil && cfg.RequireFiles {
@@ -171,14 +199,27 @@ func (s *Service) SetBroadcastEnabled(enabled bool) {
 }
 
 func (s *Service) UpdateProfile(name string, hidden, away bool) {
-	old := s.profile.Swap(&localProfile{name: displayNickname(name), hidden: hidden, away: away})
+	old := s.profile.Load()
+	s.UpdateProfileFull(name, old.group, old.signature, hidden, away, false)
+}
+
+func (s *Service) UpdateProfileFull(name, group, signature string, hidden, away, busy bool) {
+	next := &localProfile{
+		name:      displayNickname(name),
+		group:     strings.TrimSpace(strings.ReplaceAll(group, "\x00", "")),
+		signature: strings.TrimSpace(strings.ReplaceAll(signature, "\x00", "")),
+		hidden:    hidden,
+		away:      away,
+		busy:      busy,
+	}
+	old := s.profile.Swap(next)
 	if hidden {
 		if !old.hidden {
 			s.announce(commandExit)
 		}
 		return
 	}
-	if !old.hidden && old.away != away {
+	if !old.hidden && (old.away != away || old.busy != busy) {
 		s.announce(commandAbsence)
 		return
 	}
@@ -289,7 +330,7 @@ func (s *Service) DownloadFile(ctx context.Context, peerID string, packetNumber 
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
-	request := packetString(s.nextPacket(), s.wireUser(state.classic), s.cfg.Host, commandGetFile,
+	request := s.buildPacket(state, s.nextPacket(), commandGetFile,
 		fmt.Sprintf("%x:%x:%x:", packetNumber, fileID, offset))
 	_ = conn.SetWriteDeadline(time.Now().Add(8 * time.Second))
 	if _, err := conn.Write(request); err != nil {
@@ -359,23 +400,140 @@ func (s *Service) sendToLogin(state *peerState, data []byte) error {
 	return s.sendPacket(state, data)
 }
 
+func (s *Service) buildPacket(state *peerState, number uint64, command uint32, extra string) []byte {
+	version := "1"
+	classic := false
+	if state != nil {
+		classic = state.classic
+		if state.feiq {
+			version = s.feiqVersion
+		}
+	}
+	return packetStringWithVersion(version, number, s.wireUser(classic), s.cfg.Host, command, extra)
+}
+
 func (s *Service) messagePacket(state *peerState, number uint64, text, attachments string) ([]byte, error) {
-	extra := text
+	wireText := text
+	if state.feiq {
+		wireText = UnicodeToFeiQEmoticons(wireText)
+	}
+	extra := wireText
 	command := uint32(commandSend) | optionUTF8 | optionSendCheck
 	if attachments != "" {
 		extra += "\x00" + attachments
 		command |= optionFile
 	}
 	if state.classic {
-		// Older Chinese clients do not advertise UTF-8, or explicitly use GBK.
-		var err error
-		extra, err = simplifiedchinese.GBK.NewEncoder().String(extra)
-		if err != nil {
-			return nil, errors.New("旧版兼容编码不支持此消息中的部分字符")
+		// Older Chinese clients do not advertise UTF-8, or explicitly use GBK/GB18030.
+		if state.feiq {
+			extra = encodeGBKBestEffort(extra)
+		} else {
+			var err error
+			extra, err = simplifiedchinese.GBK.NewEncoder().String(extra)
+			if err != nil {
+				return nil, errors.New("旧版兼容编码不支持此消息中的部分字符")
+			}
 		}
 		command &^= optionUTF8
 	}
-	return packetString(number, s.wireUser(state.classic), s.cfg.Host, command, extra), nil
+	return s.buildPacket(state, number, command, extra), nil
+}
+
+// SendNudge sends a FeiQ window shake (command 209 = 0xD1) to an online FeiQ peer.
+func (s *Service) SendNudge(peerID string) error {
+	state := s.peer(peerID)
+	if state == nil {
+		return ErrPeerOffline
+	}
+	if !state.feiq {
+		return errors.New("对方客户端不支持飞秋窗口抖动")
+	}
+	return s.sendToLogin(state, s.buildPacket(state, s.nextPacket(), commandFeiQKnock, ""))
+}
+
+// ReleaseFiles notifies the sender that an offered file or folder was rejected/cancelled.
+func (s *Service) ReleaseFiles(peerID string, packetNumber uint64) error {
+	state := s.peer(peerID)
+	if state == nil {
+		return ErrPeerOffline
+	}
+	return s.sendToLogin(state, s.buildPacket(state, s.nextPacket(), commandReleaseFiles, strconv.FormatUint(packetNumber, 10)))
+}
+
+// SendInlineImage delivers an inline chat image to a FeiQ peer via text token
+// "/~#><id><B~" followed by 512-byte 0x2000C0 DIB chunks.
+func (s *Service) SendInlineImage(ctx context.Context, peerID string, packetNumber uint64, caption string, imgBytes []byte) error {
+	state := s.peer(peerID)
+	if state == nil {
+		return ErrPeerOffline
+	}
+	if !state.feiq {
+		return errors.New("对方客户端不支持飞秋内联图片")
+	}
+	dib, err := encodeImageToFeiQDIB(imgBytes)
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256(dib)
+	imgID := fmt.Sprintf("%08x", uint32(sum[0])<<24|uint32(sum[1])<<16|uint32(sum[2])<<8|uint32(sum[3]))
+	if imgID == "00000000" {
+		imgID = "00000001"
+	}
+	token := fmt.Sprintf("/~#>%s<B~", imgID)
+	text := token
+	if strings.TrimSpace(caption) != "" {
+		text = caption + "\r\n" + token
+	}
+	if err := s.sendConfirmed(ctx, peerID, packetNumber, text, "", ""); err != nil {
+		return err
+	}
+	total := len(dib)
+	totalChunks := (total + feiqImageChunkBytes - 1) / feiqImageChunkBytes
+	for i := 0; i < totalChunks; i++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		off := i * feiqImageChunkBytes
+		end := min(off+feiqImageChunkBytes, total)
+		chunk := dib[off:end]
+		header := fmt.Sprintf("%s|%d|%d|%d|%d|%d|1|0|0|00000000#\x00",
+			imgID, total, off, totalChunks, i+1, len(chunk))
+		payload := make([]byte, len(header)+len(chunk))
+		copy(payload, header)
+		copy(payload[len(header):], chunk)
+		wire := packetBytesWithVersion(s.feiqVersion, s.nextPacket(), s.wireUser(true), s.cfg.Host,
+			commandFeiQImage|optionFile, payload)
+		if err := s.sendToLogin(state, wire); err != nil {
+			return err
+		}
+		if i+1 < totalChunks && (i+1)%8 == 0 {
+			time.Sleep(2 * time.Millisecond)
+		}
+	}
+	return nil
+}
+
+// SendQunMessage broadcasts a basic FeiQ QUNMSGMARK message to target online FeiQ peers.
+func (s *Service) SendQunMessage(peerIDs []string, qunID, text string) error {
+	extra, err := encodeFeiQQunPayload(qunID, text)
+	if err != nil {
+		return err
+	}
+	sent := 0
+	for _, peerID := range peerIDs {
+		state := s.peer(peerID)
+		if state == nil || !state.feiq {
+			continue
+		}
+		pkt := packetStringWithVersion(s.feiqVersion, s.nextPacket(), s.wireUser(true), s.cfg.Host, commandFeiQQunMsg, extra)
+		if err := s.sendToLogin(state, pkt); err == nil {
+			sent++
+		}
+	}
+	if sent == 0 {
+		return ErrPeerOffline
+	}
+	return nil
 }
 
 func (s *Service) wireUser(classic bool) string {
@@ -424,20 +582,57 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 		s.receiveMessageReceipt(message, from)
 		return
 	}
-	switch base {
-	case commandEntry, commandAnswer, commandAbsence, commandExit, commandSend:
+	if base == commandGetAbsenceInfo {
+		s.handleGetAbsenceInfo(message, from)
+		return
+	}
+	if base == commandSendAbsence {
+		s.handleSendAbsenceInfo(message, from)
+		return
+	}
+	if base == commandFeiQImage {
+		s.handleFeiQImage(message, data, from)
+		return
+	}
+	if base == commandFeiQImageAck || base == commandFeiQAnsKnock ||
+		base == commandFeiQTypingStart || base == commandFeiQTypingStop ||
+		base == commandNoop || message.Command == commandFeiQUserInfo {
+		s.touchPeer(peerID(message.Host, message.Sender), from)
+		return
+	}
+	if base == commandReadMsg {
+		s.handleReadReceipt(message, from)
+		return
+	}
+	if base == commandReleaseFiles {
+		s.handleReleaseFiles(message, from)
+		return
+	}
+	isQunCmd := message.Command == commandFeiQQunMsg || base == commandFeiQQunMsgAlt
+	switch {
+	case base == commandEntry || base == commandAnswer || base == commandAbsence || base == commandExit || base == commandSend:
+	case base == commandFeiQKnock:
+	case isQunCmd:
 	default:
 		return
 	}
 	id := peerID(message.Host, message.Sender)
-	peer := Peer{ID: id, Name: message.Sender, Host: message.Host,
-		Address: from.String(),
-		Online:  true, Away: message.has(optionAbsence), Neiwangtong: message.isNeiwangtong()}
+	peer := Peer{
+		ID: id, Name: message.Sender, Host: message.Host,
+		Address: from.String(), Online: true,
+		Away: message.has(optionAbsence), Neiwangtong: message.isNeiwangtong(),
+		FeiQ: message.isFeiQ(), MAC: message.feiq.MAC, ClientVersion: message.feiq.Version,
+	}
 	presence := base == commandEntry || base == commandAnswer || base == commandAbsence
 	if presence {
-		if nickname, _ := decodeMessage(message.Extra, message.has(optionUTF8)); strings.TrimSpace(nickname) != "" {
+		nickname, group, away, busy := parsePresenceExtra(message.Extra, message.has(optionUTF8), message.has(optionAbsence))
+		if strings.TrimSpace(nickname) != "" {
 			peer.Name = nickname
 		}
+		if group != "" {
+			peer.Group = group
+		}
+		peer.Away, peer.Busy = away, busy
 		if _, _, extra := strings.Cut(message.Extra, "\x00"); extra && message.has(optionCapUTF8) {
 			for line := range strings.SplitSeq(message.Extra, "\n") {
 				if name, ok := strings.CutPrefix(line, "NN:"); ok && utf8.ValidString(name) && strings.TrimSpace(name) != "" {
@@ -465,10 +660,25 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 	if state == nil {
 		state = &peerState{addr: new(net.UDPAddr)}
 		s.peers[id] = state
-	} else if !presence {
-		// A text packet names the login, not necessarily the display nickname.
-		peer.Name, peer.Away = state.peer.Name, state.peer.Away
-		peer.Neiwangtong = peer.Neiwangtong || state.peer.Neiwangtong
+	} else {
+		if !presence {
+			// A text/knock/qun packet names the login, not necessarily the display nickname.
+			peer.Name, peer.Away, peer.Busy = state.peer.Name, state.peer.Away, state.peer.Busy
+			peer.Group, peer.Signature = state.peer.Group, state.peer.Signature
+			peer.Neiwangtong = peer.Neiwangtong || state.peer.Neiwangtong
+			peer.FeiQ = peer.FeiQ || state.peer.FeiQ
+		} else {
+			if peer.Group == "" {
+				peer.Group = state.peer.Group
+			}
+			peer.Signature = state.peer.Signature
+		}
+		if peer.MAC == "" {
+			peer.MAC = state.peer.MAC
+		}
+		if peer.ClientVersion == "" {
+			peer.ClientVersion = state.peer.ClientVersion
+		}
 	}
 	if base == commandExit {
 		peer.Online = false
@@ -477,10 +687,14 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 	state.addr.IP = append(net.IP(nil), from.IP...)
 	state.addr.Port = from.Port
 	state.seen = time.Now()
+	if probing {
+		state.probed = true
+	}
 	if base == commandEntry || base == commandAnswer || base == commandAbsence {
 		state.classic = !message.has(optionCapUTF8) && !message.has(optionUTF8)
 	}
-	state.classic = state.classic || strings.HasPrefix(message.rawVersion, "1_lbt") || message.isNeiwangtong()
+	state.feiq = state.feiq || message.isFeiQ()
+	state.classic = state.classic || state.feiq || message.isNeiwangtong()
 	s.mu.Unlock()
 	if s.cfg.Callbacks.Peer != nil {
 		for _, peer := range previous {
@@ -498,20 +712,62 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 		s.notifyProbes(address, peer)
 	}
 
-	switch message.baseCommand() {
+	if isQunCmd {
+		if qunID, body, ok := parseFeiQQunPayload(message.Extra, message.has(optionUTF8)); ok && body != "" {
+			if cb := s.cfg.Callbacks.QunMessage; cb != nil {
+				cb(QunMessage{QunID: qunID, SenderPeerID: id, SenderName: peer.Name, Packet: message.Number, Text: body})
+			}
+		}
+		return
+	}
+
+	switch base {
+	case commandFeiQKnock:
+		if st := s.peer(id); st != nil {
+			_ = s.sendPacket(st, s.buildPacket(st, s.nextPacket(), commandFeiQAnsKnock, ""))
+		}
+		if cb := s.cfg.Callbacks.Nudge; cb != nil {
+			cb(id)
+		}
 	case commandSend:
+		if qunID, body, ok := parseFeiQQunPayload(message.Extra, message.has(optionUTF8)); ok {
+			if body != "" && s.cfg.Callbacks.QunMessage != nil {
+				s.cfg.Callbacks.QunMessage(QunMessage{QunID: qunID, SenderPeerID: id, SenderName: peer.Name, Packet: message.Number, Text: body})
+			}
+			if message.has(optionSendCheck) {
+				if st := s.peer(id); st != nil {
+					_ = s.sendPacket(st, s.buildPacket(st, s.nextPacket(), commandReceived, strconv.FormatUint(message.Number, 10)))
+				}
+			}
+			return
+		}
 		if s.cfg.Callbacks.Message == nil {
 			return
 		}
 		text, files := decodeMessage(message.Extra, message.has(optionUTF8))
+		var imageTokens []string
+		if peer.FeiQ || message.isFeiQ() {
+			text = stripFeiQFont(text)
+			text, imageTokens = extractFeiQImageTokens(text)
+			text = FeiQEmoticonsToUnicode(text)
+		}
 		var attachments []Attachment
 		if files != "" && message.has(optionFile) {
 			attachments = decodeAttachments(files)
-			if len(attachments) == 0 {
+			if len(attachments) == 0 && text == "" && len(imageTokens) == 0 {
 				return
 			}
 		}
-		if text == "" && len(attachments) == 0 || s.cfg.Callbacks.Message(id, message.Number, text, attachments) != nil {
+		if text == "" && len(attachments) == 0 {
+			// Image-only message: still acknowledge receipt so FeiQ knows delivery succeeded.
+			if len(imageTokens) > 0 && message.has(optionSendCheck) {
+				if st := s.peer(id); st != nil {
+					_ = s.sendPacket(st, s.buildPacket(st, s.nextPacket(), commandReceived, strconv.FormatUint(message.Number, 10)))
+				}
+			}
+			return
+		}
+		if s.cfg.Callbacks.Message(id, message.Number, text, attachments) != nil {
 			return
 		}
 		if message.has(optionSendCheck) {
@@ -519,9 +775,103 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 			if state == nil {
 				return
 			}
-			_ = s.sendPacket(state, packetString(s.nextPacket(), s.wireUser(state.classic), s.cfg.Host,
-				commandReceived, strconv.FormatUint(uint64(message.Number), 10)))
+			_ = s.sendPacket(state, s.buildPacket(state, s.nextPacket(),
+				commandReceived, strconv.FormatUint(message.Number, 10)))
 		}
+	}
+}
+
+func (s *Service) touchPeer(id string, from *net.UDPAddr) {
+	s.mu.Lock()
+	if state := s.peers[id]; state != nil && state.peer.Online && state.addr.IP.Equal(from.IP) {
+		state.seen = time.Now()
+	}
+	s.mu.Unlock()
+}
+
+func (s *Service) handleGetAbsenceInfo(message packet, from *net.UDPAddr) {
+	profile := s.profile.Load()
+	if profile.hidden {
+		return
+	}
+	text := profile.signature
+	if text == "" {
+		if profile.busy {
+			text = "忙碌中"
+		} else if profile.away {
+			text = "暂时离开"
+		} else {
+			text = "在线"
+		}
+	}
+	id := peerID(message.Host, message.Sender)
+	state := s.peer(id)
+	version := "1"
+	if message.isFeiQ() || (state != nil && state.feiq) {
+		version = s.feiqVersion
+		text = encodeGBKBestEffort(text)
+	}
+	pkt := packetStringWithVersion(version, s.nextPacket(), s.wireUser(true), s.cfg.Host, commandSendAbsence, text)
+	_, _ = s.udp.WriteToUDP(pkt, from)
+}
+
+func (s *Service) handleSendAbsenceInfo(message packet, from *net.UDPAddr) {
+	text, _ := decodeMessage(message.Extra, message.has(optionUTF8))
+	text = strings.TrimSpace(text)
+	if text == "" || text == "无离开模式" || len(text) > 512 {
+		return
+	}
+	id := peerID(message.Host, message.Sender)
+	s.mu.Lock()
+	state := s.peers[id]
+	if state == nil || !state.peer.Online || !state.addr.IP.Equal(from.IP) || state.peer.Signature == text {
+		s.mu.Unlock()
+		return
+	}
+	state.peer.Signature = text
+	state.seen = time.Now()
+	updated := state.peer
+	s.mu.Unlock()
+	if s.cfg.Callbacks.Peer != nil {
+		s.cfg.Callbacks.Peer(updated)
+	}
+}
+
+func (s *Service) handleReadReceipt(message packet, from *net.UDPAddr) {
+	id := peerID(message.Host, message.Sender)
+	s.touchPeer(id, from)
+	if message.has(optionSendCheck) || message.has(optionSecret) {
+		if st := s.peer(id); st != nil {
+			_ = s.sendPacket(st, s.buildPacket(st, s.nextPacket(), commandAnsReadMsg, strconv.FormatUint(message.Number, 10)))
+		}
+	}
+}
+
+func (s *Service) handleReleaseFiles(message packet, from *net.UDPAddr) {
+	value, _, _ := strings.Cut(message.Extra, "\x00")
+	value = strings.TrimSpace(value)
+	pktNum, err := strconv.ParseUint(value, 10, 64)
+	if err != nil {
+		pktNum, err = strconv.ParseUint(value, 16, 64)
+		if err != nil || pktNum == 0 {
+			return
+		}
+	}
+	id := peerID(message.Host, message.Sender)
+	s.mu.Lock()
+	if state := s.peers[id]; state != nil && state.addr.IP.Equal(from.IP) {
+		state.seen = time.Now()
+	}
+	removed := false
+	for key, entry := range s.files {
+		if key.packet == pktNum && entry.peerID == id && entry.recipient.Equal(from.IP) {
+			delete(s.files, key)
+			removed = true
+		}
+	}
+	s.mu.Unlock()
+	if removed && s.cfg.Callbacks.FileReleased != nil {
+		s.cfg.Callbacks.FileReleased(id, pktNum)
 	}
 }
 
@@ -534,6 +884,10 @@ func (s *Service) answer(state *peerState) {
 	}
 	if state.peer.Neiwangtong && s.prefersNative(state.addr.AddrPort().Addr()) {
 		_ = s.sendPacket(state, s.presencePacket(profile, commandExit))
+		return
+	}
+	if state.feiq {
+		_ = s.sendPacket(state, s.feiqPresencePacket(profile, s.feiqStatusCommand(commandAnswer, profile)))
 		return
 	}
 	_ = s.sendPacket(state, s.presencePacket(profile, s.statusCommand(commandAnswer, profile)))
@@ -562,15 +916,27 @@ func (s *Service) announcePresence(command uint32) {
 	if command&0xff == commandAbsence || command == commandExit || selective {
 		// A known peer can be on another subnet or a non-default port.
 		s.mu.Lock()
-		var targets []netip.AddrPort
+		type targetPeer struct {
+			addr netip.AddrPort
+			feiq bool
+		}
+		var targets []targetPeer
 		for _, state := range s.peers {
 			if state.peer.Online && (command == commandExit || !state.peer.Neiwangtong || !s.nativePeers[state.addr.AddrPort().Addr().Unmap()]) {
-				targets = append(targets, state.addr.AddrPort())
+				targets = append(targets, targetPeer{addr: state.addr.AddrPort(), feiq: state.feiq})
 			}
 		}
 		s.mu.Unlock()
 		for _, target := range targets {
-			_, _ = s.udp.WriteToUDPAddrPort(packet, target)
+			pkt := packet
+			if target.feiq {
+				feiqCmd := command & 0xff
+				if feiqCmd != commandExit {
+					feiqCmd = s.feiqStatusCommand(feiqCmd, profile)
+				}
+				pkt = s.feiqPresencePacket(profile, feiqCmd)
+			}
+			_, _ = s.udp.WriteToUDPAddrPort(pkt, target.addr)
 		}
 	}
 	if !s.broadcast.Load() {
@@ -594,10 +960,34 @@ func (s *Service) statusCommand(command uint32, profile *localProfile) uint32 {
 	if s.FilesAvailable() {
 		command |= optionFile
 	}
-	if profile.away {
+	if profile.away || profile.busy {
 		command |= optionAbsence
 	}
 	return command
+}
+
+func (s *Service) feiqStatusCommand(command uint32, profile *localProfile) uint32 {
+	// Advertise file attachment capability without ENCRYPTOPT (0x400000) so FeiQ
+	// sends plaintext/images/knocks directly without requiring RSA key exchange.
+	if s.FilesAvailable() {
+		command |= optionFile
+	}
+	if profile.away || profile.busy {
+		command |= optionAbsence
+	}
+	return command
+}
+
+func (s *Service) feiqPresencePacket(profile *localProfile, command uint32) []byte {
+	display := profile.name
+	if profile.busy {
+		display += "[忙碌]"
+	} else if profile.away {
+		display += "[暂离]"
+	}
+	name := encodeGBKBestEffort(display)
+	group := encodeGBKBestEffort(profile.group)
+	return packetStringWithVersion(s.feiqVersion, s.nextPacket(), s.wireUser(true), s.cfg.Host, command, name+"\x00"+group+"\x00")
 }
 
 func (s *Service) presencePacket(profile *localProfile, command uint32) []byte {
@@ -605,10 +995,14 @@ func (s *Service) presencePacket(profile *localProfile, command uint32) []byte {
 	if err != nil {
 		name = "GoIM"
 	}
-	// Empty legacy group, followed by the UTF-8 nickname extension. The
+	// Optional legacy group, followed by the UTF-8 nickname extension. The
 	// marker keeps native GoIM peers out of the legacy contact list.
+	group := ""
+	if profile.group != "" {
+		group = encodeGBKBestEffort(profile.group)
+	}
 	user := s.wireUser(true)
-	return packetString(s.nextPacket(), user, s.cfg.Host, command, name+"\x00\x00\nNN:"+profile.name+goIMDiscoveryMarker)
+	return packetString(s.nextPacket(), user, s.cfg.Host, command, name+"\x00"+group+"\x00\nNN:"+profile.name+goIMDiscoveryMarker)
 }
 
 // Probe sends a unicast entry from the actual legacy service port. Some
@@ -687,10 +1081,52 @@ func (s *Service) heartbeat() {
 		select {
 		case <-ticker.C:
 			s.announce(commandEntry)
+			s.keepaliveCrossSubnetPeers()
 			s.markStalePeersOffline()
 		case <-s.ctx.Done():
 			return
 		}
+	}
+}
+
+// keepaliveCrossSubnetPeers sends unicast keepalive probes to manually-connected
+// or non-broadcast peers so cross-subnet FeiQ/IPMSG contacts stay online past 3m.
+func (s *Service) keepaliveCrossSubnetPeers() {
+	s.presenceMu.Lock()
+	defer s.presenceMu.Unlock()
+	profile := s.profile.Load()
+	if profile.hidden {
+		return
+	}
+	broadcastOff := !s.broadcast.Load()
+	s.mu.Lock()
+	type target struct {
+		addr netip.AddrPort
+		feiq bool
+	}
+	var targets []target
+	for _, state := range s.peers {
+		if !state.peer.Online {
+			continue
+		}
+		addr := state.addr.AddrPort()
+		addr = netip.AddrPortFrom(addr.Addr().Unmap(), addr.Port())
+		if state.peer.Neiwangtong && s.nativePeers[addr.Addr()] {
+			continue
+		}
+		if state.probed || broadcastOff || addr.Port() != uint16(s.cfg.Port) {
+			targets = append(targets, target{addr: addr, feiq: state.feiq})
+		}
+	}
+	s.mu.Unlock()
+	for _, t := range targets {
+		var pkt []byte
+		if t.feiq {
+			pkt = s.feiqPresencePacket(profile, s.feiqStatusCommand(commandEntry, profile))
+		} else {
+			pkt = s.presencePacket(profile, commandEntry)
+		}
+		_, _ = s.udp.WriteToUDPAddrPort(pkt, t.addr)
 	}
 }
 
@@ -719,7 +1155,7 @@ func (s *Service) peer(id string) *peerState {
 	if state == nil || !state.peer.Online {
 		return nil
 	}
-	return &peerState{peer: state.peer, classic: state.classic, addr: &net.UDPAddr{
+	return &peerState{peer: state.peer, classic: state.classic, feiq: state.feiq, probed: state.probed, addr: &net.UDPAddr{
 		IP: append(net.IP(nil), state.addr.IP...), Port: state.addr.Port,
 	}}
 }
@@ -773,10 +1209,21 @@ func (s *Service) serveFile(conn net.Conn) {
 		return
 	}
 	packet, err := parsePacket(request)
-	if err != nil || packet.baseCommand() != commandGetFile {
+	if err != nil {
 		return
 	}
-	number, fileID, offset, err := parseFileRequest(packet.Extra)
+	base := packet.baseCommand()
+	if base != commandGetFile && base != commandGetDirFiles {
+		return
+	}
+	var number uint64
+	var fileID uint32
+	var offset int64
+	if base == commandGetDirFiles {
+		number, fileID, err = parseDirRequest(packet.Extra)
+	} else {
+		number, fileID, offset, err = parseFileRequest(packet.Extra)
+	}
 	if err != nil {
 		return
 	}
@@ -784,10 +1231,20 @@ func (s *Service) serveFile(conn net.Conn) {
 	entry, ok := s.files[fileKey{packet: number, file: fileID}]
 	s.mu.Unlock()
 	address, isTCP := conn.RemoteAddr().(*net.TCPAddr)
-	if !ok || offset > entry.size || !isTCP || !entry.recipient.Equal(address.IP) || !s.fileRecipientOnline(entry) {
+	if !ok || !isTCP || !entry.recipient.Equal(address.IP) || !s.fileRecipientOnline(entry) {
 		return
 	}
 	if s.cfg.Callbacks.AllowFile != nil && !s.cfg.Callbacks.AllowFile(entry.transferID) {
+		return
+	}
+	if base == commandGetDirFiles {
+		if !entry.directory {
+			return
+		}
+		s.serveDirectory(conn, number, fileID, entry)
+		return
+	}
+	if entry.directory || offset > entry.size {
 		return
 	}
 	progress := s.cfg.Callbacks.FileProgress
@@ -856,12 +1313,19 @@ func readRequest(conn net.Conn) ([]byte, error) {
 			if i := bytes.IndexAny(buffer, "\x00\n\r"); i >= 0 {
 				return buffer[:i], nil
 			}
-			// Some legacy clients (including Neiwangtong 3.4) omit the NUL
-			// after the trailing colon and leave the socket open for the data.
-			if buffer[len(buffer)-1] == ':' {
-				if p, err := parsePacket(buffer); err == nil && p.baseCommand() == commandGetFile {
-					if _, _, _, err := parseFileRequest(p.Extra); err == nil {
-						return buffer, nil
+			// Some legacy clients (including FeiQ 2013 and Neiwangtong 3.4) omit
+			// the NUL after the trailing colon and leave the socket open for the data.
+			if buffer[len(buffer)-1] == ':' || buffer[len(buffer)-1] == '<' {
+				if p, err := parsePacket(buffer); err == nil {
+					switch p.baseCommand() {
+					case commandGetFile:
+						if _, _, _, err := parseFileRequest(p.Extra); err == nil {
+							return buffer, nil
+						}
+					case commandGetDirFiles:
+						if _, _, err := parseDirRequest(p.Extra); err == nil {
+							return buffer, nil
+						}
 					}
 				}
 			}

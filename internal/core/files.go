@@ -100,6 +100,10 @@ func (n *Node) sendFileWithLink(convID, path string, shared bool, target string,
 	}
 	if !info.Mode().IsRegular() {
 		if info.IsDir() && !shared {
+			s := n.snapshot(false)
+			if c := s.Conversation(convID); c.Kind == "direct" && s.Peer(c.PeerID).Transport == legacyIPMSG {
+				return n.sendLegacyDirectory(convID, path, target, draft)
+			}
 			return n.sendNeiwangtongDirectory(convID, path, target, draft)
 		}
 		return errors.New("首期仅支持文件，请先将文件夹打包")
@@ -165,12 +169,13 @@ func (n *Node) sendFileWithLink(convID, path string, shared bool, target string,
 			}
 			nativeGroup := p.NativeGroups[c.GroupID].WireID != ""
 			for _, id := range targets {
-				transport := s.Peer(id).Transport
+				peer := s.Peer(id)
+				transport := peer.Transport
 				if c.Kind == "group" && (transport == legacyIPMSG || transport == transportNWT && !nativeGroup) {
 					denied = errors.New("内网通兼容联系人仅支持单聊发送")
 					return nil
 				}
-				if transport == legacyIPMSG {
+				if transport == legacyIPMSG && peer.ClientType != domain.ClientFeiQ {
 					f.InlineImage = false
 				}
 			}

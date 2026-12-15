@@ -80,6 +80,7 @@ var en = map[string]string{
 	"图片尺寸太大：最长边不超过 8192 像素，总像素不超过 1600 万（GIF 为 800 万）。": "Image dimensions are too large. Maximum: 8192 pixels per side and 16 megapixels (8 for GIF).",
 	"互通设置修改后请点击保存":                                      "Select Save to apply compatibility changes.",
 	"内网通":                                               "Neiwangtong",
+	"飞秋":                                                "FeiQ",
 	"飞鸽／飞秋":                                             "IP Messenger / FeiQ",
 	"内网通原生":                                             "Neiwangtong native",
 	"飞鸽／飞秋兼容":                                           "IP Messenger / FeiQ compatibility",

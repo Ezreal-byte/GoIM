@@ -15,6 +15,9 @@ func contactClientLabel(peer domain.Peer) string {
 	if peer.ClientType == domain.ClientNeiwangtong || peer.Transport == domain.TransportNeiwangtong {
 		return i18n.T("内网通")
 	}
+	if peer.ClientType == domain.ClientFeiQ {
+		return i18n.T("飞秋")
+	}
 	if peer.Transport == domain.TransportIPMSG {
 		return i18n.T("飞鸽／飞秋")
 	}

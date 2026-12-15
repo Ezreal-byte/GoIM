@@ -140,7 +140,8 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 	n.mu.Unlock()
 	if known && previous.Online == value.Online && previous.Presence == value.Presence &&
 		previous.Name == value.Name && previous.Address == value.Address && previous.ClientType == value.ClientType &&
-		previous.Signature == value.Signature && previous.Details == value.Details && previous.Version == value.Version {
+		previous.Signature == value.Signature && previous.Details == value.Details && previous.Version == value.Version &&
+		previous.ContactGroup == value.ContactGroup && previous.NudgeSupported == value.NudgeSupported {
 		return
 	}
 	if value.IsLegacyNeiwangtong() {
@@ -227,8 +228,12 @@ func (n *Node) refreshCompatibilityContactLocked(data *persisted, id string) []s
 		p.Online, p.Address, p.Presence, p.LastSeen = true, route.Address, route.Presence, time.Now()
 		data.restoreDeletedContact(p.ID)
 		p.Name, p.ClientType = route.Name, route.ClientType
-		if p.Transport == transportNWT {
+		if p.Transport == transportNWT || p.Transport == legacyIPMSG {
 			p.Signature, p.Details, p.Version = route.Signature, route.Details, route.Version
+			p.NudgeSupported = route.NudgeSupported
+			if p.Transport == legacyIPMSG && route.ContactGroup != "" && p.ContactGroup == "" {
+				p.ContactGroup = route.ContactGroup
+			}
 		}
 		replay = append(replay, contactID)
 	}

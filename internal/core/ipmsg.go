@@ -69,11 +69,14 @@ func (n *Node) newIPMSG(port int, live *atomic.Bool) (*ipmsgproto.Service, error
 		}
 	}
 	return ipmsgproto.Start(ipmsgproto.Config{
-		Host: host, User: "GoIM-" + s.Self.ID, Name: name, Version: n.version, Port: port, RequireFiles: true,
+		Host: host, User: "GoIM-" + s.Self.ID, Name: name,
+		Group: s.Self.Details.Department, Signature: s.Self.Signature,
+		Version: n.version, Port: port, RequireFiles: true,
 		BindIP:           bind,
 		DisableBroadcast: true,
 		Hidden:           s.Settings.Presence == domain.PresenceInvisible,
-		Away:             s.Settings.Presence == domain.PresenceAway || s.Settings.Presence == domain.PresenceBusy,
+		Away:             s.Settings.Presence == domain.PresenceAway,
+		Busy:             s.Settings.Presence == domain.PresenceBusy,
 		Callbacks: ipmsgproto.Callbacks{
 			Peer: func(p ipmsgproto.Peer) {
 				if live.Load() {
@@ -85,6 +88,26 @@ func (n *Node) newIPMSG(port int, live *atomic.Bool) (*ipmsgproto.Service, error
 					return context.Canceled
 				}
 				return n.receiveLegacyMessage(id, packet, text, files)
+			},
+			InlineImage: func(img ipmsgproto.InlineImage) {
+				if live.Load() {
+					n.receiveLegacyInlineImage(img)
+				}
+			},
+			Nudge: func(id string) {
+				if live.Load() {
+					n.receiveLegacyNudge(id)
+				}
+			},
+			FileReleased: func(id string, packet uint64) {
+				if live.Load() {
+					n.receiveLegacyFileReleased(id, packet)
+				}
+			},
+			QunMessage: func(msg ipmsgproto.QunMessage) {
+				if live.Load() {
+					n.receiveLegacyQunMessage(msg)
+				}
 			},
 			FileRequested: func(id string) {
 				if live.Load() {
@@ -121,16 +144,30 @@ func (n *Node) receiveLegacyPeer(peer ipmsgproto.Peer) {
 		return
 	}
 	presence := domain.PresenceOnline
-	if peer.Away {
+	if peer.Busy {
+		presence = domain.PresenceBusy
+	} else if peer.Away {
 		presence = domain.PresenceAway
 	}
 	client := domain.ClientIPMSG
 	if peer.Neiwangtong {
 		client = domain.ClientNeiwangtong
+	} else if peer.FeiQ {
+		client = domain.ClientFeiQ
+	}
+	var details domain.ProfileDetails
+	if group := strings.TrimSpace(peer.Group); group != "" && utf8.ValidString(group) && len(group) <= 160 {
+		details.Department = group
+	}
+	sig := strings.TrimSpace(peer.Signature)
+	if !utf8.ValidString(sig) || len(sig) > 512 {
+		sig = ""
 	}
 	n.observeCompatibilityPeer(domain.Peer{
 		ID: peer.ID, Name: name, Address: peer.Address, Online: peer.Online,
 		Presence: presence, Transport: legacyIPMSG, ClientType: client,
+		ContactGroup: details.Department, Details: details, Signature: sig,
+		Version: peer.ClientVersion, NudgeSupported: peer.FeiQ,
 	})
 }
 
@@ -214,17 +251,21 @@ func (n *Node) receiveLegacyMessage(peerID string, packetNumber uint64, message 
 			if fileIndex(s, fileID) >= 0 || transferIndex(s, transferID) >= 0 {
 				continue
 			}
-			mediaType := mime.TypeByExtension(strings.ToLower(filepath.Ext(attachment.Name)))
+			isDir := attachment.IsDir()
+			mediaType := ""
+			if !isDir {
+				mediaType = mime.TypeByExtension(strings.ToLower(filepath.Ext(attachment.Name)))
+			}
 			file := domain.File{
 				ID: fileID, Name: attachment.Name, Size: attachment.Size,
-				Hash: strings.Repeat("0", 64), MIME: mediaType, SenderID: peer.ID,
+				Hash: strings.Repeat("0", 64), MIME: mediaType, Folder: isDir, SenderID: peer.ID,
 				// The source modification time is unrelated to chat order.
 				ConversationID: conversationID, CreatedAt: receivedAt,
 			}
 			// IPMSG attachments are unverified files; a filename alone cannot
 			// opt them into the native chat-image download path.
 			status, kind := "offered", "file"
-			if file.AutoReceiveVideo(s.Settings) {
+			if !isDir && file.AutoReceiveVideo(s.Settings) {
 				status = "waiting"
 				downloads = append(downloads, transferID)
 			}
@@ -238,7 +279,11 @@ func (n *Node) receiveLegacyMessage(peerID string, packetNumber uint64, message 
 			})
 			text := message
 			if strings.TrimSpace(text) == "" {
-				text = file.Name
+				if isDir {
+					text = attachmentPreview(file)
+				} else {
+					text = file.Name
+				}
 			}
 			addMessageState(s, domain.Message{
 				ID: fileID, ConversationID: conversationID, SenderID: peer.ID,
@@ -324,12 +369,25 @@ func (n *Node) legacyPending(wireID string, value pending) error {
 	e := value.Envelope
 	switch e.Type {
 	case "message":
+		if qunID, ok := strings.CutPrefix(e.Message.ConversationID, "group:feiq-"); ok && qunID != "" {
+			return service.SendQunMessage([]string{wireID}, qunID, e.Message.Text)
+		}
 		// Outbox sequence numbers survive restarts; a lost receipt must not
 		// turn the next attempt into a different message on the remote client.
 		packet := uint64(max(uint32(value.Sequence), 1))
 		return service.SendTextConfirmed(n.ctx, wireID, packet, e.Message.Text)
 	case "file_offer":
 		return n.sendLegacyOffer(service, wireID, value)
+	case "file_status":
+		if e.Status == "rejected" || e.Status == "cancelled" {
+			s := n.snapshot(false)
+			if i := transferIndex(&s, e.TransferID); i >= 0 && s.Transfers[i].Direction == "receive" && s.Transfers[i].LegacyTransport == legacyIPMSG {
+				if pkt, _, err := legacyOfferIDs(s.Transfers[i]); err == nil {
+					_ = service.ReleaseFiles(wireID, pkt)
+				}
+			}
+		}
+		return nil
 	case "file_retry":
 		// Older data may contain a native-style request from an inbound task.
 		s := n.snapshot(false)
@@ -377,6 +435,9 @@ func (n *Node) downloadLegacy(ctx context.Context, transfer domain.Transfer, fil
 	remoteFile, err := parseHexUint32(transfer.RemoteFile)
 	if err != nil {
 		return errors.New("兼容文件标识无效")
+	}
+	if file.Folder {
+		return n.downloadLegacyDirectory(ctx, service, wireID, transfer, file, packet, remoteFile, destination)
 	}
 	s := n.snapshot(false)
 	if destination == "" {

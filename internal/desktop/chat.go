@@ -1300,8 +1300,11 @@ func (u *UI) setChatEditorText(value string) {
 }
 
 func (u *UI) chatFolderAvailable(c domain.Conversation) bool {
-	return c.Kind == "direct" && u.state.Peer(c.PeerID).Transport == domain.TransportNeiwangtong ||
-		c.Kind == "group" && u.state.Group(c.GroupID).Transport == domain.TransportNeiwangtong
+	if c.Kind == "direct" {
+		t := u.state.Peer(c.PeerID).Transport
+		return t == domain.TransportNeiwangtong || t == domain.TransportIPMSG
+	}
+	return c.Kind == "group" && u.state.Group(c.GroupID).Transport == domain.TransportNeiwangtong
 }
 
 func (u *UI) chooseChatFolder(canvas *gfx.Canvas, conversationID string) {

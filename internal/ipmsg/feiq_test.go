@@ -1,0 +1,407 @@
+package ipmsg
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"fmt"
+	"hash/crc32"
+	"image"
+	"image/color"
+	"image/png"
+	"net"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/text/encoding/simplifiedchinese"
+)
+
+func TestFeiQHeaderFontStatusAndEmoticons(t *testing.T) {
+	hdr := parseFeiQHeader("1_lbt6_0#128#35B6E7B15BEE#0#0#0#4001#9")
+	if !hdr.IsFeiQ || hdr.MAC != "35B6E7B15BEE" || hdr.Version != "4001" {
+		t.Fatalf("unexpected FeiQ header: %+v", hdr)
+	}
+	if got := stripFeiQFont("你好 /:) 测试{/font;-18 0 0 0 400 0 0 0 134 0 0 2 32 宋体 8404992;}"); got != "你好 /:) 测试" {
+		t.Fatalf("stripFeiQFont = %q", got)
+	}
+	if got := FeiQEmoticonsToUnicode("你好 /:) /:strong /:bye"); got != "你好 😊 👍 👋" {
+		t.Fatalf("FeiQEmoticonsToUnicode = %q", got)
+	}
+	if got := UnicodeToFeiQEmoticons("你好 😊 👍 👋"); got != "你好 /:) /:strong /:bye" {
+		t.Fatalf("UnicodeToFeiQEmoticons = %q", got)
+	}
+	name, group, away, busy := parsePresenceExtra(encodeGBKBestEffort("张三[忙碌]")+"\x00"+encodeGBKBestEffort("研发部")+"\x00", false, true)
+	if name != "张三" || group != "研发部" || away || !busy {
+		t.Fatalf("busy parsePresenceExtra = %q %q away=%v busy=%v", name, group, away, busy)
+	}
+	name, group, away, busy = parsePresenceExtra(encodeGBKBestEffort("李四[暂离]")+"\x00"+encodeGBKBestEffort("测试组")+"\x00", false, true)
+	if name != "李四" || group != "测试组" || !away || busy {
+		t.Fatalf("away parsePresenceExtra = %q %q away=%v busy=%v", name, group, away, busy)
+	}
+}
+
+func TestFeiQNudgeReleaseFilesAndQunMessage(t *testing.T) {
+	remote, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remote.Close()
+
+	nudges := make(chan string, 2)
+	released := make(chan uint64, 2)
+	qunCh := make(chan QunMessage, 2)
+	msgCh := make(chan string, 2)
+	peers := make(chan Peer, 4)
+
+	port := freeIPMSGPort(t)
+	svc, err := Start(Config{
+		Host: "goim-host", User: "GoIM-test", Name: "小高", Group: "研发部",
+		Port: port, BindIP: netip.MustParseAddr("127.0.0.1"),
+		DisableBroadcast: true, RequireFiles: true,
+		Callbacks: Callbacks{
+			Peer: func(p Peer) { peers <- p },
+			Message: func(_ string, _ uint64, text string, _ []Attachment) error {
+				msgCh <- text
+				return nil
+			},
+			Nudge:        func(peerID string) { nudges <- peerID },
+			FileReleased: func(_ string, pkt uint64) { released <- pkt },
+			QunMessage:   func(m QunMessage) { qunCh <- m },
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	svcAddr := net.UDPAddrFromAddrPort(netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(port)))
+	feiqHdr := "1_lbt6_0#128#AABBCCDDEEFF#0#0#0#4001#9"
+	sendRaw := func(pkt string) {
+		t.Helper()
+		if _, err := remote.WriteToUDP([]byte(pkt), svcAddr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readPkt := func() packet {
+		t.Helper()
+		_ = remote.SetReadDeadline(time.Now().Add(2 * time.Second))
+		var buf [8192]byte
+		n, _, err := remote.ReadFromUDP(buf[:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := parsePacket(buf[:n])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	// 1) FeiQ peer announces presence with group.
+	sendRaw(feiqHdr + ":100:feiquser:feiqhost:6291457:" + encodeGBKBestEffort("飞秋同事") + "\x00" + encodeGBKBestEffort("产品部") + "\x00")
+	p := <-peers
+	if !p.FeiQ || p.Name != "飞秋同事" || p.Group != "产品部" || p.MAC != "AABBCCDDEEFF" || p.ClientVersion != "4001" {
+		t.Fatalf("discovered FeiQ peer = %+v", p)
+	}
+	ans := readPkt()
+	if !ans.isFeiQ() || ans.baseCommand() != commandAnswer || !ans.has(optionFile) {
+		t.Fatalf("expected FeiQ ANSENTRY reply, got %+v", ans)
+	}
+
+	// 2) FeiQ sends styled text with emoticon.
+	sendRaw(feiqHdr + ":101:feiquser:feiqhost:288:" + encodeGBKBestEffort("收到 /:) 测试{/font;-18 0 0 宋体 8404992;}") + "\x00\x00")
+	if got := <-msgCh; got != "收到 😊 测试" {
+		t.Fatalf("received text = %q", got)
+	}
+	receipt := readPkt()
+	if receipt.baseCommand() != commandReceived || receipt.Extra != "101" {
+		t.Fatalf("expected RECVMSG 101, got %+v", receipt)
+	}
+
+	// 3) Bidirectional window nudge (209 / 210).
+	sendRaw(feiqHdr + ":102:feiquser:feiqhost:209:\x00")
+	if gotPeer := <-nudges; gotPeer != p.ID {
+		t.Fatalf("nudge peer = %q, want %q", gotPeer, p.ID)
+	}
+	if ack := readPkt(); ack.baseCommand() != commandFeiQAnsKnock {
+		t.Fatalf("expected knock ack 210, got %+v", ack)
+	}
+	if err := svc.SendNudge(p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if knock := readPkt(); !knock.isFeiQ() || knock.baseCommand() != commandFeiQKnock {
+		t.Fatalf("expected outgoing knock 209, got %+v", knock)
+	}
+
+	// 4) Bidirectional RELEASEFILES (97).
+	tmp := filepath.Join(t.TempDir(), "sample.txt")
+	if err := os.WriteFile(tmp, []byte("hello"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, _ := os.Stat(tmp)
+	if err := svc.RememberFile(p.ID, FileOffer{Packet: 777, ID: 0, TransferID: "tx-1", Path: tmp, Name: "sample.txt", Size: 5, Source: info}); err != nil {
+		t.Fatal(err)
+	}
+	sendRaw(feiqHdr + ":103:feiquser:feiqhost:97:777\x00")
+	if pktNum := <-released; pktNum != 777 {
+		t.Fatalf("released packet = %d, want 777", pktNum)
+	}
+	if err := svc.ReleaseFiles(p.ID, 888); err != nil {
+		t.Fatal(err)
+	}
+	if rel := readPkt(); rel.baseCommand() != commandReleaseFiles || rel.Extra != "888" {
+		t.Fatalf("expected outgoing RELEASEFILES 888, got %+v", rel)
+	}
+
+	// 5) Basic QUNMSGMARK group message receive & send.
+	sendRaw(feiqHdr + ":104:feiquser:feiqhost:616:" + encodeGBKBestEffort("QUNMSGMARK#1a2b3c4d#群聊测试 /:) {/font;-18 宋体;}") + "\x00")
+	qm := <-qunCh
+	if qm.QunID != "1a2b3c4d" || qm.SenderPeerID != p.ID || strings.TrimSpace(qm.Text) != "群聊测试 😊" {
+		t.Fatalf("received qun msg = %+v", qm)
+	}
+	if err := svc.SendQunMessage([]string{p.ID}, "1a2b3c4d", "回复群消息 👍"); err != nil {
+		t.Fatal(err)
+	}
+	outQun := readPkt()
+	decodedQun, _ := decodeMessage(outQun.Extra, false)
+	if outQun.Command != commandFeiQQunMsg || decodedQun != "QUNMSGMARK#1a2b3c4d#回复群消息 /:strong" {
+		t.Fatalf("outgoing qun packet = %+v decoded=%q", outQun, decodedQun)
+	}
+}
+
+func TestFeiQDirectoryTransferRoundTrip(t *testing.T) {
+	srcRoot := filepath.Join(t.TempDir(), "项目交接目录")
+	if err := os.MkdirAll(filepath.Join(srcRoot, "子目录", "空目录"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcRoot, "说明.txt"), []byte("顶层文件内容"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcRoot, "子目录", "数据.bin"), []byte("nested payload 12345"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcRoot, "子目录", "empty.txt"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := InspectDirectory(srcRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	senderPort := freeIPMSGPort(t)
+	receiverPort := freeIPMSGPort(t)
+
+	offers := make(chan struct {
+		peer   string
+		packet uint64
+		files  []Attachment
+	}, 1)
+
+	sender, err := Start(Config{
+		Host: "sender-host", User: "sender", Name: "发送方",
+		Port: senderPort, BindIP: netip.MustParseAddr("127.0.0.1"),
+		DisableBroadcast: true, RequireFiles: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sender.Close()
+
+	receiver, err := Start(Config{
+		Host: "receiver-host", User: "receiver", Name: "接收方",
+		Port: receiverPort, BindIP: netip.MustParseAddr("127.0.0.1"),
+		DisableBroadcast: true, RequireFiles: true,
+		Callbacks: Callbacks{
+			Message: func(peerID string, packetNumber uint64, _ string, files []Attachment) error {
+				if len(files) > 0 {
+					offers <- struct {
+						peer   string
+						packet uint64
+						files  []Attachment
+					}{peerID, packetNumber, files}
+				}
+				return nil
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer receiver.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	// Register each side as a FeiQ peer (two GoIM services intentionally ignore each other's GOIM:1 marker).
+	senderAddr := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: senderPort}
+	receiverAddr := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: receiverPort}
+	sender.handleDatagram([]byte("1_lbt6_0#128#223344556677#0#0#0#4001#9:1:receiver:receiver-host:6291457:Receiver\x00\x00"), receiverAddr)
+	receiver.handleDatagram([]byte("1_lbt6_0#128#112233445566#0#0#0#4001#9:2:sender:sender-host:6291457:Sender\x00\x00"), senderAddr)
+	peerOnSenderID := peerID("receiver-host", "receiver")
+	srcInfo, _ := os.Stat(srcRoot)
+	if err := sender.SendDirOffer(ctx, peerOnSenderID, FileOffer{
+		Packet: 5001, ID: 0, TransferID: "dir-tx-1",
+		Name: snap.Name, Path: snap.Path, Size: snap.Size, Source: srcInfo, Digest: snap.Stamp,
+	}, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	offer := <-offers
+	if len(offer.files) != 1 || !offer.files[0].IsDir() || offer.files[0].Name != "项目交接目录" {
+		t.Fatalf("unexpected folder offer: %+v", offer.files)
+	}
+
+	destRoot := filepath.Join(t.TempDir(), "received-folder")
+	gotBytes, gotFiles, err := receiver.DownloadDirectory(ctx, offer.peer, offer.packet, offer.files[0].ID, destRoot, nil)
+	if err != nil {
+		t.Fatalf("DownloadDirectory failed: %v", err)
+	}
+	if gotBytes != snap.Size || gotFiles != 3 {
+		t.Fatalf("downloaded %d bytes / %d files, want %d / 3", gotBytes, gotFiles, snap.Size)
+	}
+	if b, err := os.ReadFile(filepath.Join(destRoot, "说明.txt")); err != nil || string(b) != "顶层文件内容" {
+		t.Fatalf("top file = %q, %v", b, err)
+	}
+	if b, err := os.ReadFile(filepath.Join(destRoot, "子目录", "数据.bin")); err != nil || string(b) != "nested payload 12345" {
+		t.Fatalf("nested file = %q, %v", b, err)
+	}
+	if st, err := os.Stat(filepath.Join(destRoot, "子目录", "空目录")); err != nil || !st.IsDir() {
+		t.Fatalf("empty subdir missing: %v", err)
+	}
+	if st, err := os.Stat(filepath.Join(destRoot, "子目录", "empty.txt")); err != nil || st.Size() != 0 {
+		t.Fatalf("empty file = %v", err)
+	}
+}
+
+func TestFeiQInlineImageRoundTripAndLZW(t *testing.T) {
+	// Create a 16x12 PNG and round-trip through DIB encoding & 0x2000C0 chunk reassembly.
+	srcImg := image.NewNRGBA(image.Rect(0, 0, 16, 12))
+	for y := 0; y < 12; y++ {
+		for x := 0; x < 16; x++ {
+			srcImg.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 15), G: uint8(y * 20), B: 180, A: 255})
+		}
+	}
+	var pngBuf bytes.Buffer
+	if err := png.Encode(&pngBuf, srcImg); err != nil {
+		t.Fatal(err)
+	}
+
+	remote, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remote.Close()
+
+	receivedImg := make(chan InlineImage, 1)
+	peers := make(chan Peer, 2)
+	port := freeIPMSGPort(t)
+	svc, err := Start(Config{
+		Host: "goim-host", User: "GoIM-img", Name: "图图",
+		Port: port, BindIP: netip.MustParseAddr("127.0.0.1"),
+		DisableBroadcast: true, RequireFiles: true,
+		Callbacks: Callbacks{
+			Peer:        func(p Peer) { peers <- p },
+			InlineImage: func(img InlineImage) { receivedImg <- img },
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	svcAddr := net.UDPAddrFromAddrPort(netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(port)))
+	feiqHdr := "1_lbt6_0#128#112233445566#0#0#0#4001#9"
+	_, _ = remote.WriteToUDP([]byte(feiqHdr+":10:fuser:fhost:6291457:FeiQ\x00\x00"), svcAddr)
+	p := <-peers
+	// Drain ANSENTRY
+	var drain [2048]byte
+	_ = remote.SetReadDeadline(time.Now().Add(time.Second))
+	_, _, _ = remote.ReadFromUDP(drain[:])
+
+	// 1) FeiQ -> GoIM multi-chunk DIB
+	dib, err := encodeImageToFeiQDIB(pngBuf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	totalChunks := (len(dib) + 255) / 256
+	for i := 0; i < totalChunks; i++ {
+		off := i * 256
+		end := min(off+256, len(dib))
+		chunk := dib[off:end]
+		meta := fmt.Sprintf("abcd1234|%d|%d|%d|%d|%d|1|0|0|00000000#\x00", len(dib), off, totalChunks, i+1, len(chunk))
+		pkt := packetBytesWithVersion(feiqHdr, uint64(20+i), "fuser", "fhost", commandFeiQImage|optionFile, append([]byte(meta), chunk...))
+		if _, err := remote.WriteToUDP(pkt, svcAddr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gotImg := <-receivedImg
+	if gotImg.PeerID != p.ID || gotImg.ImageID != "abcd1234" || gotImg.MIME != "image/png" {
+		t.Fatalf("unexpected inline image: peer=%q id=%q mime=%q", gotImg.PeerID, gotImg.ImageID, gotImg.MIME)
+	}
+	decoded, err := png.Decode(bytes.NewReader(gotImg.Data))
+	if err != nil || decoded.Bounds().Dx() != 16 || decoded.Bounds().Dy() != 12 {
+		t.Fatalf("decoded image bounds=%v err=%v", decoded.Bounds(), err)
+	}
+
+	// 2) Verify LZW! header validation & CRC check.
+	badLZW := make([]byte, 20)
+	copy(badLZW[:4], "LZW!")
+	binary.LittleEndian.PutUint32(badLZW[4:8], 4)
+	binary.LittleEndian.PutUint32(badLZW[8:12], crc32.ChecksumIEEE([]byte("xxxx")))
+	if _, err := decompressFeiQLZW(badLZW); err == nil {
+		t.Fatal("accepted corrupt LZW payload")
+	}
+}
+
+func TestCrossSubnetKeepaliveSendsUnicastToProbedPeer(t *testing.T) {
+	remote, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remote.Close()
+	port := freeIPMSGPort(t)
+	svc, err := Start(Config{
+		Host: "goim-host", User: "goim", Name: "跨网段",
+		Port: port, BindIP: netip.MustParseAddr("127.0.0.1"),
+		DisableBroadcast: true, RequireFiles: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := svc.Probe(ctx, remote.LocalAddr().(*net.UDPAddr).AddrPort())
+		done <- err
+	}()
+	var buf [4096]byte
+	_ = remote.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, from, err := remote.ReadFromUDP(buf[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	gbkName, _ := simplifiedchinese.GBK.NewEncoder().String("远端飞秋")
+	_, _ = remote.WriteToUDP([]byte("1_lbt6_0#128#001122334455#0#0#0#4001#9:1:u:h:3:"+gbkName+"\x00\x00"), from)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	// Drain ANSENTRY
+	_, _, _ = remote.ReadFromUDP(buf[:])
+	// Trigger cross-subnet keepalive directly.
+	svc.keepaliveCrossSubnetPeers()
+	_ = remote.SetReadDeadline(time.Now().Add(2 * time.Second))
+	n, _, err := remote.ReadFromUDP(buf[:])
+	if err != nil {
+		t.Fatalf("expected unicast keepalive to probed cross-subnet peer: %v", err)
+	}
+	pkt, err := parsePacket(buf[:n])
+	if err != nil || !pkt.isFeiQ() || pkt.baseCommand() != commandEntry {
+		t.Fatalf("unexpected keepalive packet: %+v, %v", pkt, err)
+	}
+}
