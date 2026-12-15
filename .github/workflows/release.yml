@@ -323,7 +323,7 @@ jobs:
           PACKAGE_ARCH: ${{ matrix.arch }}
         run: |
           helper="dist/GoIM_${PACKAGE_VERSION#v}_linux_${PACKAGE_ARCH}/lib/goim/shotlet/shotlet-capture"
-          source=.runtime/shotlet/shotlet-7841fc750b8828321a3d854df9046404146bd560
+          source=.runtime/shotlet/shotlet-2fa20c7e4930f5c36a98b0132668862334f5614b
           xvfb-run -a -s '-screen 0 1280x800x24 -noreset' python3 packaging/shotlet/test-sdk.py \
             --helper "$helper" --source "$source" --artifacts artifacts/shotlet-sdk
           VK_DRIVER_FILES=/nonexistent-goim-icd.json VK_ICD_FILENAMES=/nonexistent-goim-icd.json \
