@@ -348,7 +348,9 @@ func readDirectoryStream(ctx context.Context, conn net.Conn, stageRoot string, p
 		switch kind {
 		case fileRetParent:
 			if len(stack) == 0 {
-				return totalBytes, fileCount, nil
+				// A parent entry before the root folder is a malformed stream,
+				// not an empty folder.
+				return totalBytes, fileCount, errors.New("无效的文件夹传输顺序")
 			}
 			stack = stack[:len(stack)-1]
 			if len(stack) == 0 {
@@ -366,7 +368,7 @@ func readDirectoryStream(ctx context.Context, conn net.Conn, stageRoot string, p
 				stack = append(stack, "")
 				continue
 			}
-			safe := safeLegacyName(name)
+			safe := safeDirEntryName(name)
 			if len(stack) >= maxDirDepth {
 				return totalBytes, fileCount, errors.New("接收文件夹层级过深")
 			}
@@ -379,14 +381,13 @@ func readDirectoryStream(ctx context.Context, conn net.Conn, stageRoot string, p
 			if size < 0 {
 				return totalBytes, fileCount, errors.New("无效的子文件大小")
 			}
-			safe := safeLegacyName(name)
+			safe := safeDirEntryName(name)
 			relDir := joinDirStack(stack)
 			dir := filepath.Join(stageRoot, relDir)
 			if err := os.MkdirAll(dir, 0700); err != nil {
 				return totalBytes, fileCount, err
 			}
-			target := filepath.Join(dir, safe)
-			f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
+			f, err := createUniqueFile(dir, safe)
 			if err != nil {
 				return totalBytes, fileCount, err
 			}
@@ -436,6 +437,34 @@ func readDirectoryStream(ctx context.Context, conn net.Conn, stageRoot string, p
 		progress(totalBytes)
 	}
 	return totalBytes, fileCount, nil
+}
+
+// safeDirEntryName also avoids Windows device names (CON, NUL, COM1, ...),
+// which would otherwise be written to the device instead of a file.
+func safeDirEntryName(name string) string {
+	safe := safeLegacyName(name)
+	stem := strings.ToUpper(strings.TrimRight(strings.SplitN(safe, ".", 2)[0], " "))
+	switch {
+	case stem == "CON" || stem == "PRN" || stem == "AUX" || stem == "NUL",
+		len(stem) == 4 && (strings.HasPrefix(stem, "COM") || strings.HasPrefix(stem, "LPT")) && stem[3] >= '0' && stem[3] <= '9':
+		return "_" + safe
+	}
+	return safe
+}
+
+// createUniqueFile never replaces an earlier entry: two names that clean to
+// the same file get "name (2).ext" and so on.
+func createUniqueFile(dir, name string) (*os.File, error) {
+	ext := filepath.Ext(name)
+	base := strings.TrimSuffix(name, ext)
+	candidate := name
+	for i := 2; ; i++ {
+		f, err := os.OpenFile(filepath.Join(dir, candidate), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if !errors.Is(err, os.ErrExist) || i > maxDirEntries {
+			return f, err
+		}
+		candidate = fmt.Sprintf("%s (%d)%s", base, i, ext)
+	}
 }
 
 func joinDirStack(stack []string) string {

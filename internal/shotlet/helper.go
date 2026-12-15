@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -77,7 +78,11 @@ func Capture(ctx context.Context, path, language, theme string) (*image.NRGBA, e
 	// A broken driver can crash Shotlet's Vulkan setup before its own CPU
 	// fallback runs (issue #26). Retry once on the CPU renderer.
 	if chooseRenderer && !software && crashed(err) {
+		gpuErr := err
 		result, err = captureFrame(ctx, path, true, args...)
+		if err != nil && !isExitCode(err, 2, 3, 4) {
+			err = errors.Join(err, fmt.Errorf("GPU renderer: %w", gpuErr))
+		}
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
@@ -157,10 +162,36 @@ func helperCommand(ctx context.Context, path string, args ...string) *exec.Cmd {
 	return command
 }
 
-// crashed reports a helper killed by a signal, such as a driver segfault.
+// crashed reports a helper that died of a fault signal, such as a driver
+// segfault. SIGTERM, SIGKILL (including the OOM killer) and other signals
+// mean the helper was stopped on purpose, so they never trigger a retry.
 func crashed(err error) bool {
 	var exit *exec.ExitError
-	return errors.As(err, &exit) && exit.ExitCode() == -1
+	if !errors.As(err, &exit) {
+		return false
+	}
+	status, ok := exit.Sys().(syscall.WaitStatus)
+	if !ok || !status.Signaled() {
+		return false
+	}
+	switch status.Signal() {
+	case syscall.SIGSEGV, syscall.SIGBUS, syscall.SIGILL, syscall.SIGABRT, syscall.SIGFPE:
+		return true
+	}
+	return false
+}
+
+func isExitCode(err error, codes ...int) bool {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return false
+	}
+	for _, code := range codes {
+		if exit.ExitCode() == code {
+			return true
+		}
+	}
+	return false
 }
 
 func captureFrame(ctx context.Context, path string, software bool, args ...string) (*image.NRGBA, error) {

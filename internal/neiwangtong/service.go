@@ -1111,8 +1111,12 @@ func (s *Service) isStaleQuit(id string, remote netip.AddrPort) bool {
 		return false
 	}
 	// A second verified session of the same instance (stock 3.4.3055 keeps
-	// its own outbound session beside our 9012 one) may carry the X_QUIT.
-	if p.peer.Online && p.control.IsValid() && p.control != remote && s.verified[remote] != id {
+	// its own outbound session beside our 9012 one) may carry the X_QUIT, but
+	// only from the current control host: a session verified on another IP
+	// (an old address or a host claiming the ID) must not take the contact
+	// offline.
+	if p.peer.Online && p.control.IsValid() && p.control != remote &&
+		(s.verified[remote] != id || remote.Addr().Unmap() != p.control.Addr().Unmap()) {
 		return true
 	}
 	if sess != nil && p.instanceTag != ([16]byte{}) {

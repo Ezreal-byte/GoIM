@@ -108,6 +108,9 @@ func TestENetSessionIDAsymmetricVerifyHandshake(t *testing.T) {
 		defer client.Close()
 		go client.readLoop()
 
+		// Values as libenet 1.3 sends them: verifyConnect.incomingSessionID is
+		// the server's outgoing ID and verifyConnect.outgoingSessionID its
+		// incoming ID. Checked against real libenet 1.3.17.
 		const (
 			serverIncoming byte   = 2 // client must stamp 2 in outgoing headers
 			serverOutgoing byte   = 1 // server stamps 1 in its outgoing headers
@@ -129,14 +132,15 @@ func TestENetSessionIDAsymmetricVerifyHandshake(t *testing.T) {
 			clientSlot := binary.BigEndian.Uint16(buf[8:10])
 			cookie := buf[44:48]
 
-			// Send ENet 1.3 VERIFY with incomingSessionID=2 (c[6]) and outgoingSessionID=1 (c[7]).
+			// Send ENet 1.3 VERIFY: incomingSessionID (c[6]) = server outgoing 1,
+			// outgoingSessionID (c[7]) = server incoming 2.
 			verify := make([]byte, 48)
 			timedHeader(verify, clientSlot|uint16(serverOutgoing)<<12)
 			copy(verify[4:], buf[4:48])
 			verify[4] = enetAckFlag | enetVerify
 			binary.BigEndian.PutUint16(verify[6:], 1)
 			binary.BigEndian.PutUint16(verify[8:], serverSlot)
-			verify[10], verify[11] = serverIncoming, serverOutgoing
+			verify[10], verify[11] = serverOutgoing, serverIncoming
 			binary.BigEndian.PutUint32(verify[12:], 1400)
 			binary.BigEndian.PutUint32(verify[20:], 1)
 			copy(verify[44:], cookie)
@@ -241,18 +245,21 @@ func TestENetSessionIDAsymmetricVerifyHandshake(t *testing.T) {
 		}
 		verifyHdr := binary.BigEndian.Uint16(buf[:2])
 		serverSlot := binary.BigEndian.Uint16(buf[8:10])
-		verifyIncoming := buf[10] // ENet 1.3: server's incomingSessionID (client's outgoing)
-		verifyOutgoing := buf[11] // ENet 1.3: server's outgoingSessionID (client's incoming)
-		if verifyIncoming != 1 || verifyOutgoing != 2 {
-			t.Fatalf("VERIFY session IDs = (in=%d, out=%d), want (in=1, out=2)", verifyIncoming, verifyOutgoing)
+		// ENet 1.3: byte 6 is the server's new outgoing ID (connect.incoming+1)
+		// and byte 7 its new incoming ID (connect.outgoing+1).
+		serverOutgoing := buf[10]
+		serverIncoming := buf[11]
+		if serverOutgoing != 2 || serverIncoming != 1 {
+			t.Fatalf("VERIFY session IDs = (byte6=%d, byte7=%d), want (2, 1)", serverOutgoing, serverIncoming)
 		}
-		if gotHdrSess := byte(verifyHdr>>12) & 3; gotHdrSess != verifyOutgoing {
-			t.Fatalf("VERIFY header session = %d, want server outgoing %d", gotHdrSess, verifyOutgoing)
+		if gotHdrSess := byte(verifyHdr>>12) & 3; gotHdrSess != serverOutgoing {
+			t.Fatalf("VERIFY header session = %d, want server outgoing %d", gotHdrSess, serverOutgoing)
 		}
 
-		// Standard ENet 1.3 client stamps verifyIncoming (1) in ACK header.
+		// A libenet client adopts byte 7 as its outgoing ID and stamps it on
+		// the ACK; the server accepts it because it equals its incoming ID.
 		var ack [10]byte
-		binary.BigEndian.PutUint16(ack[:2], serverSlot|uint16(verifyIncoming)<<12)
+		binary.BigEndian.PutUint16(ack[:2], serverSlot|uint16(serverIncoming)<<12)
 		ack[2], ack[3] = enetAck, 255
 		binary.BigEndian.PutUint16(ack[4:6], 1)
 		binary.BigEndian.PutUint16(ack[6:8], 1)

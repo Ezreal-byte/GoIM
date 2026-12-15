@@ -1,0 +1,90 @@
+package ipmsg
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"testing"
+)
+
+func testPNG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, 16, 12))
+	for i := range img.Pix {
+		img.Pix[i] = byte(i)
+	}
+	img.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+func feiqChunk(t *testing.T, total, offset, chunks, no int, data []byte) (feiqImageChunkHeader, []byte) {
+	t.Helper()
+	raw := fmt.Appendf(nil, "abcd|%d|%d|%d|%d|%d|1|0|0|00000000#\x00", total, offset, chunks, no, len(data))
+	h, body, err := parseFeiQImagePayload(append(raw, data...))
+	if err != nil {
+		t.Fatalf("parse chunk at %d: %v", offset, err)
+	}
+	return h, body
+}
+
+// An offset near MaxInt used to wrap past the range check and panic in copy.
+func TestFeiQImageRejectsOverflowingOffset(t *testing.T) {
+	raw := []byte("abcd|100|9223372036854775807|1|1|1|1|0|0|00000000#\x00X")
+	if _, _, err := parseFeiQImagePayload(raw); err == nil {
+		t.Fatal("accepted an offset that overflows offset+chunkLen")
+	}
+}
+
+// Overlapping offsets must not let one image buffer more than its size.
+func TestFeiQImageCapsBufferedBytes(t *testing.T) {
+	a := newFeiQImageAssembler()
+	data := bytes.Repeat([]byte{1}, 60)
+	for off := 0; off < 40; off++ {
+		h, body := feiqChunk(t, 100, off, 1000, 1, data)
+		_, _, _ = a.add("peer", h, body)
+	}
+	buf := a.pending["peer:abcd"]
+	if buf == nil || buf.buffered > 100 || a.buffered != buf.buffered {
+		t.Fatalf("buffered = %+v, pool %d; want at most the 100-byte image size", buf, a.buffered)
+	}
+	a.mu.Lock()
+	a.drop("peer:abcd")
+	a.mu.Unlock()
+	if a.buffered != 0 {
+		t.Fatalf("pool = %d after drop, want 0", a.buffered)
+	}
+}
+
+// One chunk that claims a large image is not decoded as a zero-filled bitmap.
+func TestFeiQImageRequiresEveryByte(t *testing.T) {
+	a := newFeiQImageAssembler()
+	h, body := feiqChunk(t, 1<<20, 0, 1, 1, bytes.Repeat([]byte{1}, 79))
+	if _, ready, err := a.add("peer", h, body); ready || err == nil {
+		t.Fatalf("partial image = ready %v, err %v", ready, err)
+	}
+}
+
+// Chunks that cover the image exactly still reassemble.
+func TestFeiQImageReassemblesContiguousChunks(t *testing.T) {
+	dib, err := encodeImageToFeiQDIB(testPNG(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := newFeiQImageAssembler()
+	chunks := (len(dib) + 99) / 100
+	var ready bool
+	for i := chunks - 1; i >= 0; i-- { // out of order
+		end := min((i+1)*100, len(dib))
+		h, body := feiqChunk(t, len(dib), i*100, chunks, i+1, dib[i*100:end])
+		_, ready, err = a.add("peer", h, body)
+	}
+	if !ready || err != nil || a.buffered != 0 {
+		t.Fatalf("ready %v, err %v, pool %d", ready, err, a.buffered)
+	}
+}
