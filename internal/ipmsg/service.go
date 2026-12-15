@@ -608,9 +608,10 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 		s.handleReleaseFiles(message, from)
 		return
 	}
-	// FeiQ's 616 (0x268) uses the low word; option flags in the high word,
-	// such as UTF-8, must not hide a group message.
-	isQunCmd := message.Command&0xffff == commandFeiQQunMsg || base == commandFeiQQunMsgAlt
+	// FeiQ's 616 (0x268) uses base 0x68 with bit 0x200 set; option flags in
+	// either word (e.g. optionSendCheck 0x100, optionUTF8 0x800000) must not
+	// hide a group message.
+	isQunCmd := (base == commandFeiQQunMsg&0xff && message.Command&0x200 != 0) || base == commandFeiQQunMsgAlt
 	switch {
 	case base == commandEntry || base == commandAnswer || base == commandAbsence || base == commandExit || base == commandSend:
 	case base == commandFeiQKnock:
@@ -715,9 +716,14 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 	}
 
 	if isQunCmd {
-		if qunID, body, ok := parseFeiQQunPayload(message.Extra, message.has(optionUTF8)); ok && body != "" {
-			if cb := s.cfg.Callbacks.QunMessage; cb != nil {
-				cb(QunMessage{QunID: qunID, SenderPeerID: id, SenderName: peer.Name, Packet: message.Number, Text: body})
+		if qunID, body, ok := parseFeiQQunPayload(message.Extra, message.has(optionUTF8)); ok {
+			if body != "" && s.cfg.Callbacks.QunMessage != nil {
+				s.cfg.Callbacks.QunMessage(QunMessage{QunID: qunID, SenderPeerID: id, SenderName: peer.Name, Packet: message.Number, Text: body})
+			}
+			if message.has(optionSendCheck) {
+				if st := s.peer(id); st != nil {
+					_ = s.sendPacket(st, s.buildPacket(st, s.nextPacket(), commandReceived, strconv.FormatUint(message.Number, 10)))
+				}
 			}
 		}
 		return
@@ -815,6 +821,7 @@ func (s *Service) handleGetAbsenceInfo(message packet, from *net.UDPAddr) {
 	}
 	version := "1"
 	command := uint32(commandSendAbsence)
+	classic := true
 	switch {
 	case message.isFeiQ() || state.feiq:
 		version = s.feiqVersion
@@ -822,9 +829,10 @@ func (s *Service) handleGetAbsenceInfo(message packet, from *net.UDPAddr) {
 	case state.classic:
 		text = encodeGBKBestEffort(text)
 	default:
+		classic = false
 		command |= optionUTF8
 	}
-	pkt := packetStringWithVersion(version, s.nextPacket(), s.wireUser(true), s.cfg.Host, command, text)
+	pkt := packetStringWithVersion(version, s.nextPacket(), s.wireUser(classic), s.cfg.Host, command, text)
 	_, _ = s.udp.WriteToUDP(pkt, from)
 }
 

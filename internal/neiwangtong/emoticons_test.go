@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestStockEmoticonsPreserveMixedChatText(t *testing.T) {
@@ -91,5 +92,35 @@ func TestManyEmoticonsKeepWholeMessageWithinPartLimit(t *testing.T) {
 	m, err := ParseDirectMessage(packet)
 	if err != nil || m.Text() != text || len(m.Parts) > 64 {
 		t.Fatalf("long mixed-emoji text was truncated: %d parts, %v", len(m.Parts), err)
+	}
+}
+
+func TestPickerAliasEmoticonsEncodeAsNativeTokensForStockPeers(t *testing.T) {
+	packet, err := formatMessage(52, "", nativeTextPartsForPeer("😀😘😱🙏🤣", true), time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"1253", "2014.gif", "2006.gif", "2016.gif", "1267"} {
+		if !bytes.Contains(packet, []byte("&quot;"+want+"&quot;")) {
+			t.Fatalf("expected native token %q in stock packet: %s", want, string(packet))
+		}
+	}
+	// Lossless path for GoIM peers keeps unmapped Unicode emoji intact.
+	lossless, err := FormatSendMsg(53, "😀❤️🌹")
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg, err := ParseDirectMessage(lossless)
+	if err != nil || msg.Text() != "😀❤️🌹" {
+		t.Fatalf("lossless round-trip = %q (err=%v), want 😀❤️🌹", msg.Text(), err)
+	}
+	// Stock fallback labels avoid tofu boxes for picker emojis without stock GIFs.
+	fbPkt, err := formatMessage(54, "", nativeTextPartsForPeer("送你❤️和🌹💣", true), time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fbMsg, err := ParseDirectMessage(fbPkt)
+	if err != nil || fbMsg.Text() != "送你[爱心]和[玫瑰][炸弹]" {
+		t.Fatalf("stock fallback text = %q (err=%v), want 送你[爱心]和[玫瑰][炸弹]", fbMsg.Text(), err)
 	}
 }

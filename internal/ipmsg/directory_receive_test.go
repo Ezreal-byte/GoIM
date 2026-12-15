@@ -57,3 +57,14 @@ func TestDirectoryReceiveRejectsParentBeforeRoot(t *testing.T) {
 		t.Fatal("a stream starting with a parent entry was accepted as an empty folder")
 	}
 }
+
+func TestDirectoryReceiveRejectsFileBeforeRoot(t *testing.T) {
+	var stream bytes.Buffer
+	stream.Write(formatDirEntryHeader("stray.txt", 2, fileRegular, 0, false))
+	stream.WriteString("hi")
+	stream.Write(formatDirEntryHeader("root", 0, fileDir, 0, false))
+	stream.Write(formatDirEntryHeader(".", 0, fileRetParent, 0, false))
+	if _, _, err := receiveDirStream(t, stream.Bytes()); err == nil {
+		t.Fatal("a stream with a file entry before the root folder was accepted")
+	}
+}

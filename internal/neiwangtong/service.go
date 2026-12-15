@@ -1375,6 +1375,13 @@ func (s *Service) SendTextWithID(peerID string, packetID uint64, text string) er
 	return s.enet.SendAppCommand(control, CmdSendMsg, payload)
 }
 
+func (s *Service) isStockPeer(peerID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := s.peers[peerID]
+	return p != nil && !p.peer.GoIM
+}
+
 // SendTextConfirmed uses the same application identifiers on every delivery
 // attempt. The caller can retain its outbox entry on an uncertain receipt.
 func (s *Service) SendTextConfirmed(ctx context.Context, peerID string, packetID uint64, id, text string, queuedAt time.Time) error {
@@ -1382,7 +1389,7 @@ func (s *Service) SendTextConfirmed(ctx context.Context, peerID string, packetID
 	if err != nil {
 		return err
 	}
-	payload, err := formatMessage(packetID, id, nativeTextParts(text), queuedAt)
+	payload, err := formatMessage(packetID, id, nativeTextPartsForPeer(text, s.isStockPeer(peerID)), queuedAt)
 	if err != nil {
 		return err
 	}

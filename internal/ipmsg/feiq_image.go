@@ -423,6 +423,9 @@ func decodeWindowsDIB(dib []byte) (image.Image, error) {
 	if width < 1 || height < 1 || width > feiqImageMaxDimension || height > feiqImageMaxDimension || planes != 1 {
 		return nil, errors.New("invalid DIB dimensions")
 	}
+	if bpp != 8 && bpp != 24 && bpp != 32 {
+		return nil, fmt.Errorf("unsupported DIB bit depth %d", bpp)
+	}
 	if compression != 0 && !(compression == 3 && bpp == 32) {
 		return nil, fmt.Errorf("unsupported DIB compression %d", compression)
 	}
@@ -446,7 +449,7 @@ func decodeWindowsDIB(dib []byte) (image.Image, error) {
 		pixelOff += 12 // BI_BITFIELDS masks
 	}
 	rowStride := ((width*int(bpp) + 31) / 32) * 4
-	if pixelOff+rowStride*height > len(dib) {
+	if pixelOff > len(dib) || rowStride*height > len(dib)-pixelOff {
 		return nil, errors.New("truncated DIB pixel data")
 	}
 	pixels := dib[pixelOff:]
@@ -520,12 +523,11 @@ func encodeImageToFeiQDIB(srcBytes []byte) ([]byte, error) {
 		for x := 0; x < dstW; x++ {
 			srcX := bounds.Min.X + x*w/dstW
 			r, g, b, a := img.At(srcX, srcY).RGBA()
-			// Composite against white background for transparent PNGs.
-			alpha := uint32(a >> 8)
-			inv := 255 - alpha
-			rb := byte((r>>8)*alpha/255 + 255*inv/255)
-			gb := byte((g>>8)*alpha/255 + 255*inv/255)
-			bb := byte((b>>8)*alpha/255 + 255*inv/255)
+			// RGBA() returns alpha-premultiplied 16-bit channels; composite over white.
+			inv := 255 - uint32(a>>8)
+			rb := byte(min(255, uint32(r>>8)+inv))
+			gb := byte(min(255, uint32(g>>8)+inv))
+			bb := byte(min(255, uint32(b>>8)+inv))
 			o := dstRow + x*3
 			pix[o] = bb
 			pix[o+1] = gb

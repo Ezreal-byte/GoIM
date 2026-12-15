@@ -519,7 +519,7 @@ func (s *Service) SendGroupText(peerID, groupID string, packet uint64, id, text 
 	if text == "" {
 		return errors.New("invalid native group message")
 	}
-	body, err := formatChatPayload(id, nativeTextParts(text))
+	body, err := formatChatPayload(id, nativeTextPartsForPeer(text, s.isStockPeer(peerID)))
 	if err != nil {
 		return err
 	}

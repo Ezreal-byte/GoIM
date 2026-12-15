@@ -378,6 +378,9 @@ func readDirectoryStream(ctx context.Context, conn net.Conn, stageRoot string, p
 				return totalBytes, fileCount, err
 			}
 		case fileRegular, fileClipboard:
+			if !rootEntered {
+				return totalBytes, fileCount, errors.New("无效的文件夹传输顺序")
+			}
 			if size < 0 {
 				return totalBytes, fileCount, errors.New("无效的子文件大小")
 			}

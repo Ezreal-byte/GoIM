@@ -88,3 +88,36 @@ func TestFeiQImageReassemblesContiguousChunks(t *testing.T) {
 		t.Fatalf("ready %v, err %v, pool %d", ready, err, a.buffered)
 	}
 }
+
+func TestDecodeWindowsDIBRejectsUnsupportedBitDepthEarly(t *testing.T) {
+	dib := make([]byte, 40)
+	dib[0] = 40
+	dib[4], dib[8] = 16, 16 // 16x16
+	dib[12] = 1             // planes = 1
+	// bpp = 0 (unsupported)
+	if _, err := decodeWindowsDIB(dib); err == nil {
+		t.Fatal("accepted unsupported 0-bpp DIB")
+	}
+}
+
+func TestEncodeImageToFeiQDIBCompositesPremultipliedAlpha(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	src.SetNRGBA(0, 0, color.NRGBA{R: 255, G: 0, B: 0, A: 128})
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, src); err != nil {
+		t.Fatal(err)
+	}
+	dib, err := encodeImageToFeiQDIB(encoded.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := decodeWindowsDIB(dib)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := color.NRGBAModel.Convert(decoded.At(0, 0)).(color.NRGBA)
+	// 50% red over white should be ~ (255, 127, 127), not double-premultiplied (191, 127, 127).
+	if got.R < 250 || got.G < 120 || got.G > 135 || got.B < 120 || got.B > 135 {
+		t.Fatalf("composited pixel = %+v, want near (255,127,127)", got)
+	}
+}
