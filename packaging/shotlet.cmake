@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 # Build the capture SDK helper from immutable source revisions. The standalone
 # Shotlet release archives do not contain this host protocol executable.
-set(shotlet_revision 7841fc750b8828321a3d854df9046404146bd560)
+set(shotlet_revision 2fa20c7e4930f5c36a98b0132668862334f5614b)
 set(sdl_revision 829a65d769d935c4852f8159e964312c0957260a) # release-3.4.18
 set(imgui_revision e05bd9deb9a73b67acb5c04b8a581e06a2d42657)
 
