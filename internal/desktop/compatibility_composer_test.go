@@ -75,7 +75,7 @@ func TestNeiwangtongFolderPickerAndGroupAvatarCapabilities(t *testing.T) {
 	h.ui.closeDrawer()
 	h.ui.selectConversation("conv-alice")
 	h.wake()
-	if h.hasHit(h.ui.ids.chatFolder) {
-		t.Fatal("IPMSG offers unsupported folder send")
+	if !h.hasHit(h.ui.ids.chatFolder) {
+		t.Fatal("IPMSG/FeiQ direct chat should offer folder send")
 	}
 }

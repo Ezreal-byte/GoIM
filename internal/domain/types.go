@@ -61,6 +61,7 @@ const (
 	ClientGoIM        ClientType = "goim"
 	ClientNeiwangtong ClientType = "neiwangtong"
 	ClientIPMSG       ClientType = "ipmsg"
+	ClientFeiQ        ClientType = "feiq"
 )
 
 const (

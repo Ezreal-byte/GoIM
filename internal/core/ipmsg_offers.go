@@ -85,7 +85,14 @@ func (n *Node) sendLegacyOffer(service *ipmsg.Service, wire string, value pendin
 			return err
 		}
 	}
-	offer, err := verifiedLegacyOffer(n.ctx, service, wire, t, s.File(t.FileID))
+	file := s.File(t.FileID)
+	if file.Folder {
+		return n.sendLegacyDirOffer(service, wire, t, file)
+	}
+	if file.InlineImage && s.Peer(t.PeerID).ClientType == domain.ClientFeiQ {
+		return n.sendLegacyInlineImage(service, wire, t, file)
+	}
+	offer, err := verifiedLegacyOffer(n.ctx, service, wire, t, file)
 	if err != nil {
 		return err
 	}
@@ -119,9 +126,19 @@ func (n *Node) restoreIPMSGOffers(peer string) {
 	n.mu.Unlock()
 	for _, item := range tasks {
 		t := item.task
-		offer, err := verifiedLegacyOffer(n.ctx, service, wire, t, item.file)
-		if err == nil {
-			err = service.RememberFile(wire, offer)
+		var err error
+		if item.file.Folder {
+			var offer ipmsg.FileOffer
+			offer, err = verifiedLegacyDirOffer(n.ctx, item.task, item.file)
+			if err == nil {
+				err = service.RememberDir(wire, offer)
+			}
+		} else {
+			var offer ipmsg.FileOffer
+			offer, err = verifiedLegacyOffer(n.ctx, service, wire, t, item.file)
+			if err == nil {
+				err = service.RememberFile(wire, offer)
+			}
 		}
 		if err != nil && !errors.Is(err, ipmsg.ErrPeerOffline) && !errors.Is(err, context.Canceled) {
 			n.setTransfer(t.ID, "failed", t.Done, 0, err.Error())
