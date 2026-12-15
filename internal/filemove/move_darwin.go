@@ -25,13 +25,17 @@ func Exclusive(source, destination string) error {
 	return exclusiveFallback(source, destination)
 }
 
+// Darwin's ENOTSUP (45) and EOPNOTSUPP (102) are distinct errors; file
+// systems report either one for an unsupported operation.
 func unsupportedNoReplace(err error) bool {
-	return errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EINVAL) || errors.Is(err, unix.ENOSYS)
+	return errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EOPNOTSUPP) || errors.Is(err, unix.EINVAL) ||
+		errors.Is(err, unix.ENOSYS)
 }
 
 func unsupportedLink(err error) bool {
-	return errors.Is(err, unix.EPERM) || errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EINVAL) ||
-		errors.Is(err, unix.ENOSYS) || errors.Is(err, unix.EMLINK) || errors.Is(err, unix.EACCES)
+	return errors.Is(err, unix.EPERM) || errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EOPNOTSUPP) ||
+		errors.Is(err, unix.EINVAL) || errors.Is(err, unix.ENOSYS) || errors.Is(err, unix.EMLINK) ||
+		errors.Is(err, unix.EACCES)
 }
 
 func exclusiveFallback(source, destination string) error {
@@ -42,9 +46,10 @@ func exclusiveFallback(source, destination string) error {
 	if !info.IsDir() {
 		err = linkFile(source, destination)
 		if err == nil {
-			if removeErr := os.Remove(source); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-				return removeErr
-			}
+			// The destination is published once the link exists. A source
+			// that cannot be removed is only a leftover stage entry; an error
+			// here would make the caller treat a published file as failed.
+			_ = os.Remove(source)
 			return nil
 		}
 		if !unsupportedLink(err) {

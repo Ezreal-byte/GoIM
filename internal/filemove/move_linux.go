@@ -42,9 +42,10 @@ func exclusiveFallback(source, destination string) error {
 	if !info.IsDir() {
 		err = linkFile(source, destination)
 		if err == nil {
-			if removeErr := os.Remove(source); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-				return removeErr
-			}
+			// The destination is published once the link exists. A source
+			// that cannot be removed is only a leftover stage entry; an error
+			// here would make the caller treat a published file as failed.
+			_ = os.Remove(source)
 			return nil
 		}
 		if !unsupportedLink(err) {
