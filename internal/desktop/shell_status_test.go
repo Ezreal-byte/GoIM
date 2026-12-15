@@ -31,6 +31,31 @@ func TestTitlebarShowsLANEndpointOnlyOnHover(t *testing.T) {
 	}
 }
 
+func TestSelfProfileResolvesUnspecifiedListenAddress(t *testing.T) {
+	state := shellMinimalState(t)
+	state.ListenAddress, state.LocalIP = "[::]:47842", "192.168.1.8"
+	state.Self.Address = "[::]:47842"
+	if got := displayPeerAddress(state, state.Self); got != "192.168.1.8:47842" {
+		t.Fatalf("displayPeerAddress(self) = %q, want 192.168.1.8:47842", got)
+	}
+	h := newShellTestHarness(t, state)
+	h.clickID(h.ui.ids.navContacts)
+	h.settle()
+	h.clickID(h.ui.ids.selfRow)
+	h.settle()
+	if !h.hasText("192.168.1.8:47842") || h.hasText("[::]:47842") {
+		t.Fatalf("self profile displayed unspecified address instead of LAN endpoint")
+	}
+	state.LocalIP = "127.0.0.1"
+	if got := displayPeerAddress(state, state.Self); got != "" {
+		t.Fatalf("displayPeerAddress(self, loopback) = %q, want empty", got)
+	}
+	remote := domain.Peer{ID: "peer-1", Address: "192.168.1.20:9012"}
+	if got := displayPeerAddress(state, remote); got != remote.Address {
+		t.Fatalf("displayPeerAddress(remote) = %q, want %q", got, remote.Address)
+	}
+}
+
 func TestMainWindowBorderFollowsTheActiveTheme(t *testing.T) {
 	h := newShellTestHarness(t, shellMinimalState(t))
 	config := h.ui.Config()

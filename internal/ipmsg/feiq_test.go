@@ -171,6 +171,16 @@ func TestFeiQNudgeReleaseFilesAndQunMessage(t *testing.T) {
 	if outQun.Command != commandFeiQQunMsg || decodedQun != "QUNMSGMARK#1a2b3c4d#回复群消息 /:strong" {
 		t.Fatalf("outgoing qun packet = %+v decoded=%q", outQun, decodedQun)
 	}
+	// Qun message carrying both low-word optionSendCheck (0x100) and high-word optionUTF8 (0x800000).
+	cmdWithFlags := commandFeiQQunMsg | optionSendCheck | optionUTF8
+	sendRaw(fmt.Sprintf("%s:105:feiquser:feiqhost:%d:QUNMSGMARK#1a2b3c4d#带标志群消息\x00", feiqHdr, cmdWithFlags))
+	qm2 := <-qunCh
+	if qm2.QunID != "1a2b3c4d" || qm2.Text != "带标志群消息" {
+		t.Fatalf("flagged qun msg = %+v", qm2)
+	}
+	if ack := readPkt(); ack.baseCommand() != commandReceived || ack.Extra != "105" {
+		t.Fatalf("expected ANS_MSG receipt for flagged qun msg, got %+v", ack)
+	}
 }
 
 func TestFeiQDirectoryTransferRoundTrip(t *testing.T) {

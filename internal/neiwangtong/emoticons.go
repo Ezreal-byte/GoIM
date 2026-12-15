@@ -65,6 +65,76 @@ var stockExtendedEmoticons = [...]stockExtendedEmoticon{
 	{file: "2017.gif", text: "🎉[儿童节]"},
 }
 
+// Outgoing-only aliases mapping common GoIM picker emojis to the closest
+// stock 3.4.3055 built-in emoticon so Windows stock clients render native
+// graphics instead of missing-glyph tofu boxes.
+type stockSendAlias struct {
+	emoji string
+	wire  string
+}
+
+var stockSendAliases = [...]stockSendAlias{
+	// Direct bare matches for extended built-in emoticons.
+	{"🤭", "2002.gif"},
+	{"😜", "2004.gif"},
+	{"😱", "2006.gif"},
+	{"😘", "2014.gif"},
+	{"🙏", "2016.gif"},
+	// Closest stock built-in equivalents for common GoIM picker emojis.
+	{"😀", "1253"},     // 😄
+	{"😃", "1253"},     // 😄
+	{"😅", "1259"},     // 😓
+	{"😉", "1251"},     // 🙂
+	{"🤩", "1288"},     // 😍
+	{"😐", "1281"},     // 😒
+	{"🤯", "1279"},     // 😮
+	{"🥳", "1333"},     // 🎉
+	{"🥴", "1265"},     // 😵
+	{"😕", "1264"},     // ❓
+	{"😟", "1273"},     // 😞
+	{"😔", "1273"},     // 😞
+	{"😳", "1257"},     // 😊
+	{"😰", "1259"},     // 😓
+	{"😩", "1258"},     // 😫
+	{"🥱", "1261"},     // 😴
+	{"🤫", "1280"},     // 🤐
+	{"🙄", "1281"},     // 😒
+	{"🤨", "1290"},     // 🤔
+	{"🤓", "1292"},     // 🧐
+	{"🤬", "1276"},     // 😡
+	{"😋", "1254"},     // 😛
+	{"🤪", "2004.gif"}, // 😜[鬼脸]
+	{"😇", "1257"},     // 😊
+	{"🤗", "1257"},     // 😊
+	{"🥰", "1288"},     // 😍
+	{"🥲", "1256"},     // 😢
+	{"🤣", "1267"},     // 😂
+}
+
+// Text fallbacks for GoIM picker emojis that have no built-in graphic in stock
+// 3.4.3055. Used only when sending to a non-GoIM stock client so Windows renders
+// readable Chinese labels instead of missing-glyph tofu boxes.
+type stockTextFallback struct {
+	emoji string
+	label string
+}
+
+var stockTextFallbacks = [...]stockTextFallback{
+	{"🥵", "[好热]"},
+	{"😷", "[戴口罩]"},
+	{"🤕", "[受伤]"},
+	{"🤧", "[打喷嚏]"},
+	{"🫡", "[敬礼]"},
+	{"😺", "[猫猫]"},
+	{"❤️", "[爱心]"},
+	{"🌹", "[玫瑰]"},
+	{"✨", "[闪闪发光]"},
+	{"🤦", "[捂脸]"},
+	{"😹", "[猫猫笑哭]"},
+	{"💀", "[骷髅]"},
+	{"💣", "[炸弹]"},
+}
+
 var stockFileToText = buildStockFileToText()
 
 func buildStockFileToText() map[string]string {
@@ -97,8 +167,18 @@ func parseStockEmoticon(value string) (string, bool) {
 }
 
 func nativeTextParts(text string) []MsgDataTxt {
+	return nativeTextPartsForPeer(text, false)
+}
+
+func nativeTextPartsForPeer(text string, mapStockAliases bool) []MsgDataTxt {
 	parts := make([]MsgDataTxt, 0, 4)
-	start := 0
+	var plain strings.Builder
+	flushPlain := func() {
+		if plain.Len() > 0 {
+			parts = append(parts, MsgDataTxt{Txt: &MsgTxt{T: "normal", V: plain.String()}})
+			plain.Reset()
+		}
+	}
 	for at := 0; at < len(text); {
 		wireValue := ""
 		length := 0
@@ -112,24 +192,45 @@ func nativeTextParts(text string) []MsgDataTxt {
 				wireValue, length = strconv.Itoa(1251+i), len(value)
 			}
 		}
+		if length == 0 && mapStockAliases {
+			for _, alias := range stockSendAliases {
+				if len(alias.emoji) > length && strings.HasPrefix(text[at:], alias.emoji) {
+					wireValue, length = alias.wire, len(alias.emoji)
+				}
+			}
+		}
 		if length == 0 {
-			_, size := utf8.DecodeRuneInString(text[at:])
+			if mapStockAliases {
+				matched := false
+				for _, fb := range stockTextFallbacks {
+					if strings.HasPrefix(text[at:], fb.emoji) {
+						plain.WriteString(fb.label)
+						at += len(fb.emoji)
+						matched = true
+						break
+					}
+				}
+				if matched {
+					continue
+				}
+			}
+			r, size := utf8.DecodeRuneInString(text[at:])
+			plain.WriteRune(r)
 			at += size
 			continue
 		}
-		if at > start {
-			parts = append(parts, MsgDataTxt{Txt: &MsgTxt{T: "normal", V: text[start:at]}})
-		}
+		flushPlain()
 		parts = append(parts, MsgDataTxt{Img: &MsgTxt{T: "feihu", V: wireValue}})
 		at += length
-		start = at
 		if len(parts) >= 62 {
 			// Preserve the complete text even for messages with many emoji.
+			plain.WriteString(text[at:])
 			break
 		}
 	}
-	if start < len(text) || len(parts) == 0 {
-		parts = append(parts, MsgDataTxt{Txt: &MsgTxt{T: "normal", V: text[start:]}})
+	flushPlain()
+	if len(parts) == 0 {
+		parts = append(parts, MsgDataTxt{Txt: &MsgTxt{T: "normal", V: ""}})
 	}
 	return parts
 }

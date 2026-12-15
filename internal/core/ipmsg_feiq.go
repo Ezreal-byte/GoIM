@@ -189,10 +189,15 @@ func (n *Node) receiveLegacyInlineImage(img ipmsgproto.InlineImage) {
 	if err := os.MkdirAll(filepath.Dir(dest), 0700); err != nil {
 		return
 	}
-	if err := os.WriteFile(dest, img.Data, 0600); err != nil {
-		return
+	var created bool
+	if _, statErr := os.Stat(dest); errors.Is(statErr, os.ErrNotExist) {
+		if err := os.WriteFile(dest, img.Data, 0600); err != nil {
+			return
+		}
+		created = true
 	}
 	now := time.Now()
+	stored := false
 	_ = n.durableFromReader(func(p *persisted) []pending {
 		s := &p.State
 		peer := n.compatibilitySenderLocked(legacyIPMSG, img.PeerID)
@@ -227,8 +232,12 @@ func (n *Node) receiveLegacyInlineImage(img ipmsgproto.InlineImage) {
 			Kind: "image", FileID: fileID, Text: attachmentPreview(file),
 			CreatedAt: now, Status: "delivered",
 		})
+		stored = true
 		return nil
 	})
+	if created && !stored {
+		_ = os.Remove(dest)
+	}
 }
 
 func (n *Node) receiveLegacyFileReleased(wireID string, packet uint64) {

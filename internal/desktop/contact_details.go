@@ -1,6 +1,8 @@
 package desktop
 
 import (
+	"net"
+	"net/netip"
 	"slices"
 
 	"github.com/vivaui/viva/components"
@@ -260,7 +262,8 @@ func (u *UI) contactProfileFacts(peer domain.Peer, group domain.Group, allowRefr
 		})
 	}
 	refresh := allowRefresh && peer.Transport == domain.TransportNeiwangtong && peer.VisibleOnline()
-	if peer.Address != "" || peer.Version != "" || refresh {
+	address := displayPeerAddress(u.state, peer)
+	if address != "" || peer.Version != "" || refresh {
 		ui.Divider()
 		ui.Column().FillWidth().Gap(8).Children(func() {
 			ui.Row().FillWidth().MinHeight(26).Gap(8).Items(ui.Center).Children(func() {
@@ -269,9 +272,27 @@ func (u *UI) contactProfileFacts(peer domain.Peer, group domain.Group, allowRefr
 					u.submit(domain.Command{Kind: domain.RefreshPeerAvatar, PeerID: peer.ID})
 				}
 			})
-			u.contactValues([]contactValue{{"设备地址", peer.Address}, {"版本", peer.Version}}, wide)
+			u.contactValues([]contactValue{{"设备地址", address}, {"版本", peer.Version}}, wide)
 		})
 	}
+}
+
+func displayPeerAddress(state domain.State, peer domain.Peer) string {
+	if peer.ID != state.Self.ID {
+		return peer.Address
+	}
+	if endpoint := displayLANEndpoint(state); endpoint != "" {
+		return endpoint
+	}
+	host, port, err := net.SplitHostPort(peer.Address)
+	if err != nil || port == "" || port == "0" {
+		return ""
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil || ip.IsUnspecified() {
+		return ""
+	}
+	return net.JoinHostPort(ip.Unmap().String(), port)
 }
 
 func (u *UI) drawContactGroupProfile(group domain.Group, compact bool) {
