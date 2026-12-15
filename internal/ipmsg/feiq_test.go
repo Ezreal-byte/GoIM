@@ -54,8 +54,8 @@ func TestFeiQNudgeReleaseFilesAndQunMessage(t *testing.T) {
 	nudges := make(chan string, 2)
 	released := make(chan uint64, 2)
 	qunCh := make(chan QunMessage, 2)
-	msgCh := make(chan string, 2)
-	peers := make(chan Peer, 4)
+	msgCh := make(chan string, 4)
+	peers := make(chan Peer, 16)
 
 	port := freeIPMSGPort(t)
 	svc, err := Start(Config{
@@ -180,6 +180,11 @@ func TestFeiQNudgeReleaseFilesAndQunMessage(t *testing.T) {
 	}
 	if ack := readPkt(); ack.baseCommand() != commandReceived || ack.Extra != "105" {
 		t.Fatalf("expected ANS_MSG receipt for flagged qun msg, got %+v", ack)
+	}
+	// Windows FeiQ CRLF / bare CR / RichEdit soft-break VT (\v) must normalize to LF.
+	sendRaw(feiqHdr + ":106:feiquser:feiqhost:288:" + encodeGBKBestEffort("123123\r\n第二行\r第三行\v\v{/font;-18 宋体;}") + "\x00")
+	if got := <-msgCh; got != "123123\n第二行\n第三行\n\n" {
+		t.Fatalf("normalized multiline msg = %q, want %q", got, "123123\n第二行\n第三行\n\n")
 	}
 }
 

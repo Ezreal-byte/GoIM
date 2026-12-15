@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -175,10 +176,17 @@ func (n *Node) downloadLegacyDirectory(ctx context.Context, service *ipmsgproto.
 }
 
 func (n *Node) receiveLegacyInlineImage(img ipmsgproto.InlineImage) {
+	trace := strings.TrimSpace(os.Getenv("GOIM_IPMSG_TRACE")) == "1"
 	if len(img.Data) == 0 || len(img.Data) > maxInlineImageBytes || imageSuffix(img.MIME) == "" {
+		if trace {
+			log.Printf("ipmsg: receiveLegacyInlineImage dropped size/mime len=%d mime=%q", len(img.Data), img.MIME)
+		}
 		return
 	}
 	if detected := inspectInlineImage(bytes.NewReader(img.Data)); detected == "" || detected != img.MIME {
+		if trace {
+			log.Printf("ipmsg: receiveLegacyInlineImage dropped inspect detected=%q want=%q", detected, img.MIME)
+		}
 		return
 	}
 	sum := sha256.Sum256(img.Data)
