@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"mime"
 	"net"
 	"net/netip"
@@ -68,6 +69,12 @@ func (n *Node) newIPMSG(port int, live *atomic.Bool) (*ipmsgproto.Service, error
 			bind = ip
 		}
 	}
+	var trace func(string)
+	if strings.TrimSpace(os.Getenv("GOIM_IPMSG_TRACE")) == "1" {
+		trace = func(line string) {
+			log.Printf("ipmsg: %s", line)
+		}
+	}
 	return ipmsgproto.Start(ipmsgproto.Config{
 		Host: host, User: "GoIM-" + s.Self.ID, Name: name,
 		Group: s.Self.Details.Department, Signature: s.Self.Signature,
@@ -77,6 +84,7 @@ func (n *Node) newIPMSG(port int, live *atomic.Bool) (*ipmsgproto.Service, error
 		Hidden:           s.Settings.Presence == domain.PresenceInvisible,
 		Away:             s.Settings.Presence == domain.PresenceAway,
 		Busy:             s.Settings.Presence == domain.PresenceBusy,
+		Trace:            trace,
 		Callbacks: ipmsgproto.Callbacks{
 			Peer: func(p ipmsgproto.Peer) {
 				if live.Load() {

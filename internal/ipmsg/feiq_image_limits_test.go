@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"testing"
 )
@@ -119,5 +120,29 @@ func TestEncodeImageToFeiQDIBCompositesPremultipliedAlpha(t *testing.T) {
 	// 50% red over white should be ~ (255, 127, 127), not double-premultiplied (191, 127, 127).
 	if got.R < 250 || got.G < 120 || got.G > 135 || got.B < 120 || got.B > 135 {
 		t.Fatalf("composited pixel = %+v, want near (255,127,127)", got)
+	}
+}
+
+func TestFeiQImageAcceptsRawJPEGWithFormatFlagTwo(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 8, 8))
+	img.SetNRGBA(0, 0, color.NRGBA{R: 200, G: 100, B: 50, A: 255})
+	var jpegBuf bytes.Buffer
+	if err := jpeg.Encode(&jpegBuf, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	rawJPEG := jpegBuf.Bytes()
+	// Stock FeiQ sends raw JPEG with rawFlag=0, lzwFlag/format=2 (not an "LZW!" stream).
+	payload := fmt.Appendf(nil, "a5262559|%d|0|1|1|%d|0|2|0|00000000#\x00", len(rawJPEG), len(rawJPEG))
+	h, body, err := parseFeiQImagePayload(append(payload, rawJPEG...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := newFeiQImageAssembler()
+	got, ready, err := a.add("peer", h, body)
+	if err != nil || !ready {
+		t.Fatalf("add raw JPEG = ready %v, err %v", ready, err)
+	}
+	if got.MIME != "image/jpeg" || !bytes.Equal(got.Data, rawJPEG) {
+		t.Fatalf("got MIME=%q len=%d, want image/jpeg len=%d", got.MIME, len(got.Data), len(rawJPEG))
 	}
 }

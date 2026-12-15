@@ -47,7 +47,6 @@ type feiqImageBuffer struct {
 	qunID       string
 	totalSize   int
 	totalChunks int
-	compressed  bool
 	chunks      map[int][]byte
 	received    int
 	buffered    int // bytes held in chunks, never more than totalSize
@@ -189,7 +188,6 @@ func (a *feiqImageAssembler) add(peerID string, h feiqImageChunkHeader, chunk []
 			qunID:       h.QunID,
 			totalSize:   h.TotalSize,
 			totalChunks: h.TotalChunks,
-			compressed:  h.LZWFlag != 0,
 			chunks:      make(map[int][]byte, h.TotalChunks),
 		}
 		a.pending[key] = buf
@@ -236,7 +234,10 @@ func (a *feiqImageAssembler) add(peerID string, h feiqImageChunkHeader, chunk []
 		copy(assembled[off:], data)
 		next = off + len(data)
 	}
-	if buf.compressed || (len(assembled) > 12 && string(assembled[:4]) == "LZW!") {
+	// FeiQ 0x2000C0 uses fields[6]/fields[7] to indicate payload encoding
+	// (e.g. 1|1 for LZW-compressed DIB, 0|2 for raw JPEG). Only decompress
+	// when the assembled stream actually starts with the "LZW!" magic header.
+	if len(assembled) > 12 && string(assembled[:4]) == "LZW!" {
 		var err error
 		assembled, err = decompressFeiQLZW(assembled)
 		if err != nil {
@@ -542,6 +543,13 @@ func (s *Service) handleFeiQImage(message packet, raw []byte, from *net.UDPAddr)
 	rawExtra := rawPacketExtra(raw)
 	header, chunk, err := parseFeiQImagePayload(rawExtra)
 	if err != nil {
+		if s.cfg.Trace != nil {
+			head := rawExtra
+			if len(head) > 120 {
+				head = head[:120]
+			}
+			s.cfg.Trace(fmt.Sprintf("feiq-image parse err from=%v: %v head=%q", from, err, head))
+		}
 		return
 	}
 	id := peerID(message.Host, message.Sender)
@@ -549,14 +557,28 @@ func (s *Service) handleFeiQImage(message packet, raw []byte, from *net.UDPAddr)
 	// chunks from anyone else would just fill the reassembly buffers.
 	state := s.peer(id)
 	if state == nil || from == nil || !state.addr.IP.Equal(from.IP) {
+		if s.cfg.Trace != nil {
+			s.cfg.Trace(fmt.Sprintf("feiq-image dropped from=%v id=%s online=%v", from, id, state != nil))
+		}
 		return
 	}
 	// Send FeiQ image chunk acknowledgement (command 193 = 0xC1).
 	ackExtra := fmt.Sprintf("%s|%d#", header.ImageID, header.ChunkNo)
 	_ = s.sendPacket(state, s.buildPacket(state, s.nextPacket(), commandFeiQImageAck, ackExtra))
 	img, ready, err := s.images.add(id, header, chunk)
-	if err != nil || !ready {
+	if err != nil {
+		if s.cfg.Trace != nil {
+			s.cfg.Trace(fmt.Sprintf("feiq-image add err id=%s img=%s chunk=%d/%d off=%d len=%d total=%d lzw=%d: %v",
+				id, header.ImageID, header.ChunkNo, header.TotalChunks, header.Offset, header.ChunkLen, header.TotalSize, header.LZWFlag, err))
+		}
 		return
+	}
+	if !ready {
+		return
+	}
+	if s.cfg.Trace != nil {
+		s.cfg.Trace(fmt.Sprintf("feiq-image ready id=%s img=%s mime=%s bytes=%d qun=%q",
+			id, img.ImageID, img.MIME, len(img.Data), img.QunID))
 	}
 	if cb := s.cfg.Callbacks.InlineImage; cb != nil {
 		cb(img)

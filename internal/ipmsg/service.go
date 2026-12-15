@@ -66,6 +66,7 @@ type Config struct {
 	DisableBroadcast bool
 	RequireFiles     bool
 	Callbacks        Callbacks
+	Trace            func(string)
 }
 
 type peerState struct {
@@ -564,10 +565,21 @@ func (s *Service) readUDP() {
 func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 	message, err := parsePacket(data)
 	if err != nil {
+		if s.cfg.Trace != nil {
+			s.cfg.Trace(fmt.Sprintf("rx invalid from=%v len=%d err=%v", from, len(data), err))
+		}
 		return
 	}
 	if strings.EqualFold(message.Host, s.cfg.Host) && message.Sender == s.cfg.User {
 		return
+	}
+	if s.cfg.Trace != nil {
+		extraPreview := message.Extra
+		if len(extraPreview) > 120 {
+			extraPreview = extraPreview[:120]
+		}
+		s.cfg.Trace(fmt.Sprintf("rx from=%v ver=%q num=%d sender=%q host=%q cmd=0x%x base=0x%x len=%d extra=%q",
+			from, message.rawVersion, message.Number, message.Sender, message.Host, message.Command, message.baseCommand(), len(data), extraPreview))
 	}
 	if strings.Contains(message.Extra, goIMDiscoveryMarker) &&
 		(message.baseCommand() == commandEntry || message.baseCommand() == commandAnswer || message.baseCommand() == commandExit || message.baseCommand() == commandAbsence || message.baseCommand() == commandGetInfo || message.baseCommand() == commandSendInfo) {
@@ -759,6 +771,7 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 			text, imageTokens = extractFeiQImageTokens(text)
 			text = FeiQEmoticonsToUnicode(text)
 		}
+		text = normalizeLegacyLineEndings(text)
 		var attachments []Attachment
 		if files != "" && message.has(optionFile) {
 			attachments = decodeAttachments(files)

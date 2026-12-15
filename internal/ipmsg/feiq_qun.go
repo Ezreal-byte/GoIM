@@ -30,6 +30,7 @@ func parseFeiQQunPayload(raw string, utf8Flag bool) (qunID, text string, ok bool
 	}
 	body = stripFeiQFont(body)
 	body = FeiQEmoticonsToUnicode(body)
+	body = normalizeLegacyLineEndings(body)
 	return id, body, true
 }
 
