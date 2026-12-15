@@ -16,6 +16,9 @@ type Attachment struct {
 	Kind    uint32
 }
 
+func (a Attachment) IsDir() bool       { return a.Kind&0xff == fileDir }
+func (a Attachment) IsClipboard() bool { return a.Kind&0xff == fileClipboard }
+
 func encodeAttachments(files []Attachment) string {
 	encoded := make([]string, 0, len(files))
 	for _, file := range files {
@@ -41,14 +44,16 @@ func decodeAttachments(value string) []Attachment {
 		if len(fields) < 5 {
 			continue
 		}
-		// Offer IDs are decimal; GETFILEDATA encodes the same ID in hex.
+		// Offer IDs are decimal; GETFILEDATA/GETDIRFILES encode the same ID in hex.
 		id, errID := strconv.ParseUint(fields[0], 10, 32)
 		size, errSize := strconv.ParseInt(fields[2], 16, 64)
 		mtime, _ := strconv.ParseInt(fields[3], 16, 64)
 		kind, errKind := strconv.ParseUint(fields[4], 16, 32)
 		name := decodeLegacyString([]byte(strings.ReplaceAll(fields[1], "\x01", ":")))
 		fileType := kind & 0xff
-		if errID != nil || errSize != nil || errKind != nil || fileType != fileRegular && fileType != fileClipboard || size < 0 || name == "" {
+		if errID != nil || errSize != nil || errKind != nil ||
+			(fileType != fileRegular && fileType != fileDir && fileType != fileClipboard) ||
+			size < 0 || name == "" {
 			continue
 		}
 		files = append(files, Attachment{
@@ -85,8 +90,10 @@ func safeLegacyName(name string) string {
 
 func parseFileRequest(extra string) (packetNumber uint64, fileID uint32, offset int64, err error) {
 	// Neiwangtong 3.4 ends its request with a colon, after the hexadecimal offset.
-	fields := strings.Split(strings.TrimSuffix(extra, ":"), ":")
-	if len(fields) != 3 {
+	// FeiQ 2013 may also append ":<flags><" for extended requests.
+	trimmed := strings.TrimSuffix(extra, "<")
+	fields := strings.Split(strings.TrimSuffix(trimmed, ":"), ":")
+	if len(fields) != 3 && !(len(fields) == 4 && strings.HasSuffix(extra, "<")) {
 		return 0, 0, 0, errors.New("invalid IPMSG file request")
 	}
 	packetNumber64, err := strconv.ParseUint(fields[0], 16, 64)
@@ -102,4 +109,21 @@ func parseFileRequest(extra string) (packetNumber uint64, fileID uint32, offset 
 		return 0, 0, 0, errors.New("invalid IPMSG file offset")
 	}
 	return packetNumber64, uint32(fileID64), offset64, nil
+}
+
+func parseDirRequest(extra string) (packetNumber uint64, fileID uint32, err error) {
+	trimmed := strings.TrimSuffix(extra, "<")
+	fields := strings.Split(strings.TrimSuffix(trimmed, ":"), ":")
+	if len(fields) != 2 && !(len(fields) == 3 && strings.HasSuffix(extra, "<")) {
+		return 0, 0, errors.New("invalid IPMSG directory request")
+	}
+	packetNumber64, err := strconv.ParseUint(fields[0], 16, 64)
+	if err != nil {
+		return 0, 0, err
+	}
+	fileID64, err := strconv.ParseUint(fields[1], 16, 32)
+	if err != nil {
+		return 0, 0, err
+	}
+	return packetNumber64, uint32(fileID64), nil
 }

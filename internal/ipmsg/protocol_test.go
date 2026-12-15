@@ -129,7 +129,8 @@ func TestIPMSGAttachmentUsesDecimalOfferIDAndHexRequestID(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := decodeAttachments("10:" + filename + ":f:1:1:\a0:first.bin:0:1:1:\a1:directory:0:1:2:\a11:clipboard.png:3:1:20:8=0:\a")
-	if len(files) != 3 || files[0].ID != 10 || files[0].Name != "报告.txt" || files[0].Size != 15 || files[1].ID != 0 || files[2].Kind != fileClipboard {
+	if len(files) != 4 || files[0].ID != 10 || files[0].Name != "报告.txt" || files[0].Size != 15 ||
+		files[1].ID != 0 || !files[2].IsDir() || files[2].Name != "directory" || files[3].Kind != fileClipboard {
 		t.Fatalf("decoded attachment list: %+v", files)
 	}
 	if offer := encodeAttachments(files[:1]); !strings.HasPrefix(offer, "10:") || !strings.HasSuffix(offer, ":\a") {

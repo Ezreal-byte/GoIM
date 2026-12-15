@@ -541,9 +541,10 @@ func (n *Node) sendTextWithDraft(convID, text string, draft chatDraftStep) error
 		}
 		if conv.Kind == "group" {
 			native := p.NativeGroups[conv.GroupID].WireID != ""
+			feiqGroup := s.Group(conv.GroupID).Transport == legacyIPMSG && strings.HasPrefix(conv.GroupID, "feiq-")
 			for _, id := range targets {
 				transport := s.Peer(id).Transport
-				if transport == legacyIPMSG || transport == transportNWT && !native {
+				if (transport == legacyIPMSG && !feiqGroup) || (transport == transportNWT && !native) {
 					denied = errors.New("此群无法通过对端的兼容协议发送消息")
 					return nil
 				}

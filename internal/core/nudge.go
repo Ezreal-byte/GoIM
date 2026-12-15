@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"goim/internal/domain"
+	ipmsgproto "goim/internal/ipmsg"
 	"goim/internal/neiwangtong"
 )
 
@@ -48,11 +49,15 @@ func (n *Node) sendNudge(conversationID, peerID string) error {
 	var pc *peerConn
 	var wireID string
 	var nwt *neiwangtong.Service
+	var legacy *ipmsgproto.Service
 	if peer.Transport == domain.TransportGoIM {
 		pc = n.connections[peer.ID]
 	} else if peer.Transport == transportNWT {
 		nwt = n.neiwangtong
 		wireID = wireCompatibilityID(&n.data, peer.ID, transportNWT)
+	} else if peer.Transport == legacyIPMSG {
+		legacy = n.legacy
+		wireID = wireCompatibilityID(&n.data, peer.ID, legacyIPMSG)
 	}
 	n.mu.Unlock()
 
@@ -73,6 +78,13 @@ func (n *Node) sendNudge(conversationID, peerID string) error {
 			return errors.New("内网通互通服务未连接")
 		}
 		if err := nwt.SendFlashScreen(wireID); err != nil {
+			return err
+		}
+	case legacyIPMSG:
+		if legacy == nil || wireID == "" {
+			return errors.New("飞鸽／飞秋互通服务尚未就绪")
+		}
+		if err := legacy.SendNudge(wireID); err != nil {
 			return err
 		}
 	default:
@@ -105,6 +117,16 @@ func (n *Node) receiveGoIMNudge(peerID string) error {
 func (n *Node) receiveNeiwangtongNudge(wirePeerID string) {
 	n.mu.Lock()
 	peer := n.compatibilitySenderLocked(transportNWT, wirePeerID)
+	n.mu.Unlock()
+	if peer.ID == "" {
+		return
+	}
+	_ = n.recordIncomingNudge(peer.ID)
+}
+
+func (n *Node) receiveLegacyNudge(wirePeerID string) {
+	n.mu.Lock()
+	peer := n.compatibilitySenderLocked(legacyIPMSG, wirePeerID)
 	n.mu.Unlock()
 	if peer.ID == "" {
 		return
