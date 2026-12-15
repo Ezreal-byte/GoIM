@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -52,6 +53,57 @@ func TestCaptureUsesCPUWhenGoIMRendersInSoftware(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(runs); string(got) != "software\n" {
 		t.Fatalf("renderer attempts = %q, want CPU only", got)
+	}
+}
+
+// A helper stopped on purpose (SIGTERM, the OOM killer's SIGKILL) or one that
+// exits with an error is not a driver crash and must not reopen the overlay.
+func TestCaptureDoesNotRetryAfterNonCrashExit(t *testing.T) {
+	for name, ending := range map[string]string{
+		"sigterm": "kill -TERM $$",
+		"sigkill": "kill -KILL $$",
+		"error":   "exit 1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			helper, runs := filepath.Join(dir, "shotlet-capture"), filepath.Join(dir, "runs")
+			script := `#!/bin/sh
+[ "$1" = --self-test ] && { printf 'ZMSHOT1\n\001\000\000\000\001\000\000\000\377\000\000\377'; exit 0; }
+echo "${SHOTLET_RENDERER:-auto}" >> "` + runs + `"
+` + ending + "\n"
+			if err := os.WriteFile(helper, []byte(script), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("SHOTLET_RENDERER", "")
+			t.Setenv("VIVA_SOFTWARE_RENDERING", "")
+			if _, err := Capture(context.Background(), helper, "zh-CN", "light"); err == nil {
+				t.Fatal("a failed capture reported success")
+			}
+			if got, _ := os.ReadFile(runs); string(got) != "auto\n" {
+				t.Fatalf("renderer attempts = %q, want a single try", got)
+			}
+		})
+	}
+}
+
+// When the CPU retry fails too, the GPU crash is still reported.
+func TestCaptureKeepsGPUCrashWhenRetryFails(t *testing.T) {
+	dir := t.TempDir()
+	helper := filepath.Join(dir, "shotlet-capture")
+	script := `#!/bin/sh
+[ "$1" = --self-test ] && { printf 'ZMSHOT1\n\001\000\000\000\001\000\000\000\377\000\000\377'; exit 0; }
+[ "$SHOTLET_RENDERER" = software ] && { echo 'no cpu renderer' >&2; exit 1; }
+echo 'vulkan died' >&2
+kill -SEGV $$
+`
+	if err := os.WriteFile(helper, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SHOTLET_RENDERER", "")
+	t.Setenv("VIVA_SOFTWARE_RENDERING", "")
+	_, err := Capture(context.Background(), helper, "zh-CN", "light")
+	if err == nil || !strings.Contains(err.Error(), "no cpu renderer") || !strings.Contains(err.Error(), "vulkan died") {
+		t.Fatalf("error = %v, want both the CPU and GPU failures", err)
 	}
 }
 

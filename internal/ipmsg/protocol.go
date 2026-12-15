@@ -291,12 +291,11 @@ func parseFeiQStatusSuffix(name string) (clean string, away, busy bool) {
 	return name, false, false
 }
 
-// encodeGBKBestEffort encodes UTF-8 text to GB18030/GBK for classic/FeiQ peers,
-// replacing any unrepresentable runes rather than failing the whole message.
+// encodeGBKBestEffort encodes UTF-8 text to GBK (CP936) for classic/FeiQ peers,
+// replacing any unrepresentable runes with '?' rather than failing the whole
+// message. GB18030 is not used: it encodes every rune, and its 4-byte
+// sequences (emoji, rare CJK) show as garbage in CP936-only clients.
 func encodeGBKBestEffort(text string) string {
-	if encoded, err := simplifiedchinese.GB18030.NewEncoder().String(text); err == nil {
-		return encoded
-	}
 	if encoded, err := simplifiedchinese.GBK.NewEncoder().String(text); err == nil {
 		return encoded
 	}

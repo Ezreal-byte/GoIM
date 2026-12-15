@@ -301,9 +301,10 @@ func (t *ENetTransport) handlePacket(remote netip.AddrPort, packet []byte) {
 			bytes.Equal(c[40:44], s.cookie[:]) && binary.BigEndian.Uint16(c[4:]) < enetNoPeer &&
 			binary.BigEndian.Uint32(c[16:]) >= 1 && binary.BigEndian.Uint32(c[16:]) <= 255:
 			s.remoteSlot = binary.BigEndian.Uint16(c[4:])
-			// ENet 1.3 verifyConnect: c[6] is the sender's incomingSessionID
-			// (our outgoing) and c[7] is the sender's outgoingSessionID (our incoming).
-			s.outgoing, s.incoming = c[6], c[7]
+			// ENet 1.3 (protocol.c, handle_verify_connect): the client takes
+			// verifyConnect.incomingSessionID (c[6]) as its incoming ID and
+			// verifyConnect.outgoingSessionID (c[7]) as its outgoing ID.
+			s.incoming, s.outgoing = c[6], c[7]
 			s.mtu = int(min(max(binary.BigEndian.Uint32(c[8:]), 576), 1400))
 			s.connecting = false
 			activated = s.activateLocked()
@@ -521,9 +522,11 @@ func (t *ENetTransport) acceptConnect(remote netip.AddrPort, c []byte) {
 	packet[4] = enetAckFlag | enetVerify
 	binary.BigEndian.PutUint16(packet[6:], 1)
 	binary.BigEndian.PutUint16(packet[8:], s.localSlot)
-	// ENet 1.3 verifyConnect: byte 6 carries our incomingSessionID (peer's
-	// outgoing) and byte 7 carries our outgoingSessionID (peer's incoming).
-	packet[10], packet[11] = s.incoming, s.outgoing
+	// ENet 1.3 (protocol.c, handle_connect): verifyConnect.incomingSessionID
+	// is the server's new outgoingSessionID and verifyConnect.outgoingSessionID
+	// is its new incomingSessionID; the client adopts them as its own
+	// incoming and outgoing IDs.
+	packet[10], packet[11] = s.outgoing, s.incoming
 	binary.BigEndian.PutUint32(packet[12:], uint32(s.mtu))
 	binary.BigEndian.PutUint32(packet[20:], 1)
 	s.verify = packet

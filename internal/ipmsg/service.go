@@ -608,7 +608,9 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 		s.handleReleaseFiles(message, from)
 		return
 	}
-	isQunCmd := message.Command == commandFeiQQunMsg || base == commandFeiQQunMsgAlt
+	// FeiQ's 616 (0x268) uses the low word; option flags in the high word,
+	// such as UTF-8, must not hide a group message.
+	isQunCmd := message.Command&0xffff == commandFeiQQunMsg || base == commandFeiQQunMsgAlt
 	switch {
 	case base == commandEntry || base == commandAnswer || base == commandAbsence || base == commandExit || base == commandSend:
 	case base == commandFeiQKnock:
@@ -806,12 +808,23 @@ func (s *Service) handleGetAbsenceInfo(message packet, from *net.UDPAddr) {
 	}
 	id := peerID(message.Host, message.Sender)
 	state := s.peer(id)
+	// Answer only known contacts at their own address, so a forged request
+	// cannot reflect replies at a third host.
+	if state == nil || from == nil || !state.addr.IP.Equal(from.IP) {
+		return
+	}
 	version := "1"
-	if message.isFeiQ() || (state != nil && state.feiq) {
+	command := uint32(commandSendAbsence)
+	switch {
+	case message.isFeiQ() || state.feiq:
 		version = s.feiqVersion
 		text = encodeGBKBestEffort(text)
+	case state.classic:
+		text = encodeGBKBestEffort(text)
+	default:
+		command |= optionUTF8
 	}
-	pkt := packetStringWithVersion(version, s.nextPacket(), s.wireUser(true), s.cfg.Host, commandSendAbsence, text)
+	pkt := packetStringWithVersion(version, s.nextPacket(), s.wireUser(true), s.cfg.Host, command, text)
 	_, _ = s.udp.WriteToUDP(pkt, from)
 }
 

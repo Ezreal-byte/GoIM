@@ -106,4 +106,18 @@ func TestStaleQuitIsolatedByProfileTagAndControlEndpoint(t *testing.T) {
 	if !s.isStaleQuit(peerID, ep1) {
 		t.Fatal("X_QUIT from superseded control endpoint was not ignored")
 	}
+
+	// A second verified session on the same host may carry the X_QUIT.
+	s.sessionTags = make(map[*enetSession][16]byte)
+	s.verified = map[netip.AddrPort]string{ep1: peerID}
+	if s.isStaleQuit(peerID, ep1) {
+		t.Fatal("X_QUIT from a verified same-host session was ignored")
+	}
+
+	// A verified session on another IP must not take the contact offline.
+	other := netip.MustParseAddrPort("127.0.0.2:9012")
+	s.verified[other] = peerID
+	if !s.isStaleQuit(peerID, other) {
+		t.Fatal("X_QUIT from a verified session on another IP was not ignored")
+	}
 }
