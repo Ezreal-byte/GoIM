@@ -69,7 +69,16 @@ func Capture(ctx context.Context, path, language, theme string) (*image.NRGBA, e
 		}
 		args = append(args, "--screen-recording", "1")
 	}
-	result, err := captureFrame(ctx, path, args...)
+	// An explicit SHOTLET_RENDERER is the user's choice; otherwise GoIM's own
+	// software mode means this desktop's GPU driver is unusable for Shotlet too.
+	chooseRenderer := runtime.GOOS == "linux" && os.Getenv("SHOTLET_RENDERER") == ""
+	software := chooseRenderer && os.Getenv("VIVA_SOFTWARE_RENDERING") == "1"
+	result, err := captureFrame(ctx, path, software, args...)
+	// A broken driver can crash Shotlet's Vulkan setup before its own CPU
+	// fallback runs (issue #26). Retry once on the CPU renderer.
+	if chooseRenderer && !software && crashed(err) {
+		result, err = captureFrame(ctx, path, true, args...)
+	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		switch exit.ExitCode() {
@@ -91,7 +100,7 @@ func SelfTest(path string) error {
 func checkHelper(ctx context.Context, path string) error {
 	probe, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	result, err := captureFrame(probe, path, "--self-test")
+	result, err := captureFrame(probe, path, false, "--self-test")
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -148,8 +157,17 @@ func helperCommand(ctx context.Context, path string, args ...string) *exec.Cmd {
 	return command
 }
 
-func captureFrame(ctx context.Context, path string, args ...string) (*image.NRGBA, error) {
+// crashed reports a helper killed by a signal, such as a driver segfault.
+func crashed(err error) bool {
+	var exit *exec.ExitError
+	return errors.As(err, &exit) && exit.ExitCode() == -1
+}
+
+func captureFrame(ctx context.Context, path string, software bool, args ...string) (*image.NRGBA, error) {
 	command := helperCommand(ctx, path, args...)
+	if software {
+		command.Env = append(os.Environ(), "SHOTLET_RENDERER=software")
+	}
 	stdout, err := command.StdoutPipe()
 	if err != nil {
 		return nil, err
