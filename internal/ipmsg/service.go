@@ -1123,6 +1123,33 @@ func (s *Service) heartbeat() {
 	}
 }
 
+// ProbeUnicast sends a single non-blocking unicast BR_ENTRY packet to a
+// persisted cross-subnet peer so it can reply with ANSENTRY and come back
+// online after a restart without waiting for local-subnet broadcasts.
+func (s *Service) ProbeUnicast(address netip.AddrPort, feiq bool) {
+	if s.ctx.Err() != nil || !address.IsValid() || !address.Addr().Unmap().Is4() || address.Port() == 0 {
+		return
+	}
+	ip := address.Addr().Unmap()
+	if ip.IsUnspecified() || ip.IsMulticast() {
+		return
+	}
+	s.presenceMu.Lock()
+	defer s.presenceMu.Unlock()
+	profile := s.profile.Load()
+	if profile.hidden {
+		return
+	}
+	target := netip.AddrPortFrom(ip, address.Port())
+	var pkt []byte
+	if feiq {
+		pkt = s.feiqPresencePacket(profile, s.feiqStatusCommand(commandEntry, profile))
+	} else {
+		pkt = s.presencePacket(profile, commandEntry)
+	}
+	_, _ = s.udp.WriteToUDPAddrPort(pkt, target)
+}
+
 // keepaliveCrossSubnetPeers sends unicast keepalive probes to manually-connected
 // or non-broadcast peers so cross-subnet FeiQ/IPMSG contacts stay online past 3m.
 func (s *Service) keepaliveCrossSubnetPeers() {

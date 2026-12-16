@@ -75,10 +75,10 @@ func (r *desktopRuntime) launchScreenshot(keepWindows bool, origin *app.Window, 
 						if pasted {
 							body = i18n.T("截图已粘贴到输入框并复制到剪贴板。")
 						}
-						_ = app.SendNotification(app.Notification{
+						r.sendNotification(app.Notification{
 							Title: i18n.T("GoIM 截图"),
 							Body:  body,
-						})
+						}, false)
 					}
 					cancel()
 				})

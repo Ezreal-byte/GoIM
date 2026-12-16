@@ -238,6 +238,7 @@ func (n *Node) discoveryLoop() {
 				n.dialTo(p.Address, p.ID, true)
 			}
 		}
+		n.probePersistedCompatibility(force)
 	}
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
