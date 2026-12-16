@@ -42,6 +42,7 @@ type persisted struct {
 	TransferTombstones      map[string]string
 	ReceivePublications     map[string]receivePublication `json:",omitempty"`
 	PeerBridges             map[string]peerBridge
+	CompatDiscoveryPorts    map[string]uint16 `json:",omitempty"`
 	NativeGroups            map[string]nativeGroup
 	NativeGroupInvites      map[string]nativeGroupInvite `json:",omitempty"`
 	Version                 int

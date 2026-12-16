@@ -83,6 +83,15 @@ func (n *Node) connectNeiwangtong(address string) error {
 	if peer.GoIM || knownGoIM {
 		return errNeedsGoIMConnection
 	}
+	if peer.ID != "" && target.Port() != 0 {
+		_ = n.durable(func(p *persisted) []pending {
+			if p.CompatDiscoveryPorts == nil {
+				p.CompatDiscoveryPorts = make(map[string]uint16)
+			}
+			p.CompatDiscoveryPorts[peer.ID] = target.Port()
+			return nil
+		})
+	}
 	return nil
 }
 

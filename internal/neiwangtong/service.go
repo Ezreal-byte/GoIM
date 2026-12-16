@@ -141,8 +141,9 @@ type Service struct {
 	sessionTags map[*enetSession][16]byte
 	// cardSources maps a non-control ENet session to the identity named by
 	// the type-4 card it carried.
-	cardSources map[netip.AddrPort]string
-	files       map[uint64]fileOffer
+	cardSources    map[netip.AddrPort]string
+	reverseProbeAt map[netip.Addr]time.Time
+	files          map[uint64]fileOffer
 }
 
 type reverseChannel struct{ cancel context.CancelFunc }
@@ -184,8 +185,9 @@ func Start(cfg Config) (*Service, error) {
 		verified:   make(map[netip.AddrPort]string),
 		handshakes: make(map[netip.AddrPort]bool), profileSent: make(map[netip.AddrPort]*enetSession),
 		sessionTags: make(map[*enetSession][16]byte), cardSources: make(map[netip.AddrPort]string),
-		files:      make(map[uint64]fileOffer),
-		groupFiles: make(map[groupFileKey]groupFileOffer), groupFileReplies: make(map[receiptKey]chan groupFileResponse),
+		reverseProbeAt: make(map[netip.Addr]time.Time),
+		files:          make(map[uint64]fileOffer),
+		groupFiles:     make(map[groupFileKey]groupFileOffer), groupFileReplies: make(map[receiptKey]chan groupFileResponse),
 		groupFolderReplies: make(map[receiptKey]chan groupFolderResponse),
 		groupFolders:       make(map[groupFileKey]groupFolderOffer),
 		groupFileWorkers:   make(chan struct{}, 16),
@@ -599,6 +601,7 @@ func (s *Service) onENetConnected(remote netip.AddrPort, _ *enetSession) {
 	if err := s.sendInitialProfile(remote, true); err != nil && s.cfg.Trace != nil {
 		s.cfg.Trace(fmt.Sprintf("initial profile push %s: %v", remote, err))
 	}
+	s.probeUnknownRemote(remote)
 }
 
 func (s *Service) kickHandshake(id string, target netip.AddrPort) {
@@ -798,6 +801,7 @@ func (s *Service) onENetCommand(remote netip.AddrPort, kind uint32, plain []byte
 		if s.cfg.Trace != nil {
 			s.cfg.Trace(fmt.Sprintf("dropped native event %d from unknown control %s", kind, remote))
 		}
+		s.probeUnknownRemote(remote)
 		return
 	} // no IP-only attribution or arbitrary peer fallback
 	if kind == CmdHandshark {
@@ -1252,6 +1256,69 @@ func (s *Service) probeDiscovery(ctx context.Context, target netip.AddrPort, sel
 		}
 	}
 	return Discovery{}, context.DeadlineExceeded
+}
+
+const reverseProbeCooldown = 10 * time.Second
+
+// ProbeDiscovery sends a single non-blocking unicast discovery Announce to a
+// target peer's discovery port (typically 9011). When the remote replies, the
+// normal discovery reader records it and kicks off the ENet handshake.
+func (s *Service) ProbeDiscovery(target netip.AddrPort) {
+	if s.ctx == nil || s.ctx.Err() != nil || !s.allows(target) {
+		return
+	}
+	s.mu.Lock()
+	announce, hidden := s.selfDisc, s.local.Status == StatusInvisible
+	s.mu.Unlock()
+	if hidden {
+		return
+	}
+	announce.Kind = Announce
+	announce.Broadcast = s.broadcastFor(target.Addr())
+	packet, err := announce.MarshalBinary()
+	if err != nil {
+		return
+	}
+	s.discMu.Lock()
+	conn := s.discConn
+	s.discMu.Unlock()
+	if conn == nil {
+		return
+	}
+	_, _ = conn.WriteToUDPAddrPort(packet, target)
+}
+
+func (s *Service) probeUnknownRemote(remote netip.AddrPort) {
+	ip := remote.Addr().Unmap()
+	if s.ctx == nil || !ip.Is4() || !s.allows(remote) {
+		return
+	}
+	now := time.Now()
+	s.mu.Lock()
+	if s.ctx.Err() != nil || s.local.Status == StatusInvisible ||
+		s.cfg.DiscoveryPort == 0 ||
+		s.byControl[remote] != "" || s.cardSources[remote] != "" {
+		s.mu.Unlock()
+		return
+	}
+	if s.reverseProbeAt == nil {
+		s.reverseProbeAt = make(map[netip.Addr]time.Time)
+	}
+	if last, ok := s.reverseProbeAt[ip]; ok && now.Sub(last) < reverseProbeCooldown {
+		s.mu.Unlock()
+		return
+	}
+	if len(s.reverseProbeAt) >= 256 {
+		for addr, at := range s.reverseProbeAt {
+			if now.Sub(at) >= reverseProbeCooldown {
+				delete(s.reverseProbeAt, addr)
+			}
+		}
+	}
+	s.reverseProbeAt[ip] = now
+	port := uint16(s.cfg.DiscoveryPort)
+	s.mu.Unlock()
+	go s.ProbeDiscovery(netip.AddrPortFrom(ip, port))
 }
 
 func (s *Service) Probe(ctx context.Context, target netip.AddrPort, controlPort, transferPort int) error {
