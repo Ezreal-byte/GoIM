@@ -7,7 +7,7 @@ on:
         required: true
         type: string
       tag:
-        description: Existing stable release tag (vX.Y.Z)
+        description: Existing release tag (vX.Y.Z or vX.Y.Z-rd-preview.N)
         required: true
         type: string
 
@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$RELEASE_RUN" =~ ^[0-9]+$ ]]
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rd-preview\.[0-9]+)?$ ]]
           gh api "repos/$GH_REPO/actions/runs/$RELEASE_RUN" > source-run.json
           gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha > tag-commit.txt
           gh release view "$RELEASE_TAG" --json databaseId,isDraft,tagName > draft.json
@@ -70,9 +70,12 @@ jobs:
           for name in packages:
               assert digest(root/name) == sums[name], name
               assert (root/(name+'.sha256')).read_text().split() == [sums[name], name], name
-          assets = packages | {n+'.sha256' for n in packages} | {
-              'SHA256SUMS', 'goim-update.json', 'goim-update.json.sig',
-              'goim-update.json.deb-amd64', 'goim-update.json.deb-arm64'}
+          assets = packages | {n+'.sha256' for n in packages} | {'SHA256SUMS'}
+          if '-rd-preview.' not in version:
+              assets |= {
+                  'goim-update.json', 'goim-update.json.sig',
+                  'goim-update.json.deb-amd64', 'goim-update.json.deb-arm64',
+              }
           assert {p.name for p in root.iterdir()} == assets | {'RELEASE_NOTES.md'}
           notes = (root/'RELEASE_NOTES.md').read_text(encoding='utf-8')
           commit = pathlib.Path('tag-commit.txt').read_text().strip()
