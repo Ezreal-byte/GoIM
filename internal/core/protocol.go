@@ -179,7 +179,11 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		conn.Close()
 		return
 	}
-	deadline := time.Now().Add(8 * time.Second)
+	handshakeLimit := n.handshakeTimeout
+	if handshakeLimit <= 0 {
+		handshakeLimit = 8 * time.Second
+	}
+	deadline := time.Now().Add(handshakeLimit)
 	if limit, ok := ctx.Deadline(); ok && limit.Before(deadline) {
 		deadline = limit
 	}
@@ -209,6 +213,10 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 	}
 	if hello.Type == "file_request" {
 		defer conn.Close()
+		n.mu.Lock()
+		delete(n.incoming, conn)
+		n.mu.Unlock()
+		_ = conn.SetDeadline(time.Time{})
 		n.serveFile(conn, hello, hello.Peer.ID)
 		return
 	}

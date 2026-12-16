@@ -265,11 +265,19 @@ func (n *Node) runPrepareSendFile(
 	if hashFn == nil {
 		hashFn = fileHashWithProgress
 	}
+	beforeInfo, beforeErr := os.Stat(path)
 	hash, readSize, err := hashFn(ctx, path, func(done int64, speed float64) {
 		n.setPrepareProgress(transferIDs, done, speed)
 	})
 	if err == nil && readSize != expectedSize {
 		err = errors.New("源文件已变化，请重新发送")
+	}
+	sourceModTime := int64(0)
+	if err == nil && beforeErr == nil {
+		if afterInfo, afterErr := os.Stat(path); afterErr == nil && afterInfo.Mode().IsRegular() &&
+			afterInfo.Size() == expectedSize && afterInfo.ModTime().Equal(beforeInfo.ModTime()) {
+			sourceModTime = afterInfo.ModTime().UnixNano()
+		}
 	}
 	// Release n.transfers entries before publishing file_offer so an immediate
 	// peer file_request can acquire transferContext without colliding.
@@ -296,7 +304,7 @@ func (n *Node) runPrepareSendFile(
 		n.failPrepareSendFile(fileID, convID, transferIDs, err.Error())
 		return
 	}
-	n.finishPrepareSendFile(fileID, convID, transferIDs, hash)
+	n.finishPrepareSendFile(fileID, convID, transferIDs, hash, sourceModTime)
 }
 
 func (n *Node) setPrepareProgress(transferIDs []string, done int64, speed float64) {
@@ -329,7 +337,7 @@ func (n *Node) setPrepareProgress(transferIDs []string, done int64, speed float6
 	}
 }
 
-func (n *Node) finishPrepareSendFile(fileID, convID string, transferIDs []string, hash string) {
+func (n *Node) finishPrepareSendFile(fileID, convID string, transferIDs []string, hash string, sourceModTime int64) {
 	_ = n.durable(func(p *persisted) []pending {
 		s := &p.State
 		fi := fileIndex(s, fileID)
@@ -348,6 +356,7 @@ func (n *Node) finishPrepareSendFile(fileID, convID string, transferIDs []string
 			return nil
 		}
 		s.Files[fi].Hash = hash
+		s.Files[fi].SourceModTime = sourceModTime
 		var out []pending
 		for _, tid := range transferIDs {
 			ti := transferIndex(s, tid)

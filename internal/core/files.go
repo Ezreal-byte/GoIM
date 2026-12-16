@@ -79,7 +79,38 @@ func fileReaderHashContext(ctx context.Context, f io.Reader) (string, error) {
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
-func publicFile(f domain.File) domain.File { f.SourcePath = ""; return f }
+func publicFile(f domain.File) domain.File { f.SourcePath = ""; f.SourceModTime = 0; return f }
+
+const defaultServeFastVerifyThreshold int64 = 32 << 20
+
+func (n *Node) fastVerifyThreshold() int64 {
+	if n.serveFastVerifyThreshold > 0 {
+		return n.serveFastVerifyThreshold
+	}
+	return defaultServeFastVerifyThreshold
+}
+
+func (n *Node) verifyServeFileHash(ctx context.Context, path string) (string, error) {
+	n.mu.Lock()
+	fn := n.serveHashFile
+	n.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, path)
+	}
+	return fileHashContext(ctx, path)
+}
+
+func writeFileControlFrame(conn *tls.Conn, e envelope) error {
+	_ = conn.SetWriteDeadline(time.Now().Add(20 * time.Second))
+	return writeFrame(conn, e)
+}
+
+func enableFileTransferKeepAlive(conn *tls.Conn) {
+	if tcp, ok := conn.NetConn().(*net.TCPConn); ok {
+		_ = tcp.SetKeepAlive(true)
+		_ = tcp.SetKeepAlivePeriod(15 * time.Second)
+	}
+}
 func (n *Node) sendFile(convID, path string, shared bool, target string) error {
 	return n.sendFileWithLink(convID, path, shared, target, browserShare{}, nil)
 }
@@ -141,7 +172,12 @@ func (n *Node) sendFileWithLink(convID, path string, shared bool, target string,
 	if err != nil {
 		return err
 	}
-	f := domain.File{ID: newID(), Name: filepath.Base(path), Size: info.Size(), Hash: hash, MIME: mime.TypeByExtension(strings.ToLower(filepath.Ext(path))), ConversationID: convID, SourcePath: path, Shared: shared, CreatedAt: time.Now()}
+	sourceModTime := int64(0)
+	if afterInfo, statErr := os.Stat(path); statErr == nil && afterInfo.Mode().IsRegular() &&
+		afterInfo.Size() == info.Size() && afterInfo.ModTime().Equal(info.ModTime()) {
+		sourceModTime = afterInfo.ModTime().UnixNano()
+	}
+	f := domain.File{ID: newID(), Name: filepath.Base(path), Size: info.Size(), Hash: hash, MIME: mime.TypeByExtension(strings.ToLower(filepath.Ext(path))), ConversationID: convID, SourcePath: path, SourceModTime: sourceModTime, Shared: shared, CreatedAt: time.Now()}
 	if !validFile(f) {
 		return errors.New("文件名不适合跨平台传输")
 	}
@@ -713,7 +749,7 @@ func (n *Node) download(ctx context.Context, id, destination string) error {
 	if err := n.beginReceive(ctx, id, destination, offset); err != nil {
 		return err
 	}
-	d := net.Dialer{Timeout: 5 * time.Second}
+	d := net.Dialer{Timeout: 5 * time.Second, KeepAlive: 15 * time.Second}
 	raw, err := d.DialContext(ctx, "tcp", p.Address)
 	if err != nil {
 		return err
@@ -722,7 +758,11 @@ func (n *Node) download(ctx context.Context, id, destination string) error {
 	defer conn.Close()
 	stop := watchConnection(ctx, conn)
 	defer stop()
-	_ = conn.SetDeadline(time.Now().Add(15 * time.Second))
+	handshakeLimit := n.receiveHandshakeTimeout
+	if handshakeLimit <= 0 {
+		handshakeLimit = 15 * time.Second
+	}
+	_ = conn.SetDeadline(time.Now().Add(handshakeLimit))
 	if err = conn.HandshakeContext(ctx); err != nil {
 		return err
 	}
@@ -742,6 +782,10 @@ func (n *Node) download(ctx context.Context, id, destination string) error {
 	if err = writeFrame(conn, request); err != nil {
 		return err
 	}
+	// Sender-side verification of large files may exceed the short handshake
+	// window. Rely on context cancellation and TCP keepalive while waiting for
+	// file_ready, then enforce per-chunk read deadlines once streaming starts.
+	_ = conn.SetDeadline(time.Time{})
 	ready, err := readFrame(conn)
 	if err != nil {
 		return err
@@ -817,7 +861,7 @@ func (n *Node) serveFile(conn *tls.Conn, e envelope, peer string) {
 		return
 	}
 	if t.Status == "completed" && !t.FromShare && s.Settings.DisableFileRedownload {
-		_ = writeFrame(conn, envelope{Type: "file_error", Status: "发送方已关闭文件重复下载"})
+		_ = writeFileControlFrame(conn, envelope{Type: "file_error", Status: "发送方已关闭文件重复下载"})
 		return
 	}
 	if strings.HasPrefix(t.ConversationID, "group:") {
@@ -831,26 +875,49 @@ func (n *Node) serveFile(conn *tls.Conn, e envelope, peer string) {
 		return
 	}
 	defer finish()
+	enableFileTransferKeepAlive(conn)
 	stop := watchConnection(ctx, conn)
 	defer stop()
-	hash, err := fileHashContext(ctx, f.SourcePath)
-	if err != nil || hash != f.Hash {
-		_ = writeFrame(conn, envelope{Type: "file_error", Status: "源文件已变化或不可用"})
-		return
+	var file *os.File
+	skipPreHash := false
+	if f.SourceModTime != 0 && f.Size >= n.fastVerifyThreshold() {
+		if opened, openErr := os.Open(f.SourcePath); openErr == nil {
+			if info, statErr := opened.Stat(); statErr == nil && info.Mode().IsRegular() &&
+				info.Size() == f.Size && info.ModTime().UnixNano() == f.SourceModTime &&
+				time.Since(info.ModTime()) >= 2*time.Second {
+				file = opened
+				skipPreHash = true
+			} else {
+				_ = opened.Close()
+			}
+		}
+	}
+	if !skipPreHash {
+		hash, err := n.verifyServeFileHash(ctx, f.SourcePath)
+		if err != nil || hash != f.Hash {
+			_ = writeFileControlFrame(conn, envelope{Type: "file_error", Status: "源文件已变化或不可用"})
+			return
+		}
 	}
 	current := n.snapshot(false)
 	if i := transferIndex(&current, t.ID); i < 0 || current.Transfers[i].Status == "cancelled" || current.Transfers[i].Status == "rejected" {
+		if file != nil {
+			_ = file.Close()
+		}
 		return
 	}
-	file, err := os.Open(f.SourcePath)
-	if err != nil {
-		return
+	if file == nil {
+		var err error
+		file, err = os.Open(f.SourcePath)
+		if err != nil {
+			return
+		}
 	}
 	defer file.Close()
-	if _, err = file.Seek(e.Offset, io.SeekStart); err != nil {
+	if _, err := file.Seek(e.Offset, io.SeekStart); err != nil {
 		return
 	}
-	if err = writeFrame(conn, envelope{Type: "file_ready", File: publicFile(f), Offset: e.Offset}); err != nil {
+	if err := writeFileControlFrame(conn, envelope{Type: "file_ready", File: publicFile(f), Offset: e.Offset}); err != nil {
 		return
 	}
 	done := e.Offset
