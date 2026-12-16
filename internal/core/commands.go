@@ -450,7 +450,8 @@ func (n *Node) updateContactGroups(c domain.Command) error {
 		return errors.New("不能更改默认分组")
 	}
 	var validation error
-	err := n.change(func(s *domain.State) {
+	err := n.durable(func(data *persisted) []pending {
+		s := &data.State
 		known := func(group string) bool {
 			if contains(s.ContactGroups, group) {
 				return true
@@ -464,7 +465,7 @@ func (n *Node) updateContactGroups(c domain.Command) error {
 		}
 		if name != "" && !known(name) && len(s.ContactGroups) >= 64 && c.Kind != domain.RenameContactGroup {
 			validation = errors.New("联系人分组已达 64 个")
-			return
+			return nil
 		}
 		add := func(group string) {
 			if group != "" && !contains(s.ContactGroups, group) {
@@ -476,20 +477,21 @@ func (n *Node) updateContactGroups(c domain.Command) error {
 			if i := peerIndex(s, c.PeerID); i >= 0 {
 				add(name)
 				s.Peers[i].ContactGroup = name
+				markManualContactGroup(data, c.PeerID)
 			}
 		case domain.CreateContactGroup:
 			if known(name) {
 				validation = errors.New("分组已存在")
-				return
+				return nil
 			}
 			add(name)
 		case domain.RenameContactGroup, domain.DeleteContactGroup:
 			if !known(old) || old == name {
-				return
+				return nil
 			}
 			if name != "" && known(name) {
 				validation = errors.New("分组已存在")
-				return
+				return nil
 			}
 			for i, v := range s.ContactGroups {
 				if v == old {
@@ -500,11 +502,13 @@ func (n *Node) updateContactGroups(c domain.Command) error {
 			for i := range s.Peers {
 				if s.Peers[i].ContactGroup == old {
 					s.Peers[i].ContactGroup = name
+					markManualContactGroup(data, s.Peers[i].ID)
 				}
 			}
 			add(name)
 		}
 		s.Error, s.Notice = "", "联系人分组已更新"
+		return nil
 	})
 	if err != nil {
 		return err
@@ -625,6 +629,8 @@ func (n *Node) setting(c domain.Command) error {
 		settings.HideNotificationText = c.Bool
 	case "hide_offline_contacts":
 		settings.HideOfflineContacts = c.Bool
+	case "auto_department_group":
+		settings.DisableAutoDepartmentGroup = !c.Bool
 	case "disable_auto_discovery":
 		settings.DisableAutoDiscovery = c.Bool
 	case "dns_discovery":
@@ -790,7 +796,8 @@ func (n *Node) setting(c domain.Command) error {
 	default:
 		return errors.New("未知设置项")
 	}
-	if err := n.change(func(s *domain.State) {
+	if err := n.durable(func(data *persisted) []pending {
+		s := &data.State
 		// A deferred compatibility rebind can commit while this command
 		// imports an asset or validates another setting.
 		settings.IPMSG = s.Settings.IPMSG
@@ -798,12 +805,16 @@ func (n *Node) setting(c domain.Command) error {
 		settings.CompatibilityConfigured = s.Settings.CompatibilityConfigured
 		settings.CompatibilityDefaultsVersion = s.Settings.CompatibilityDefaultsVersion
 		s.Settings = settings
+		if c.Setting == "auto_department_group" {
+			reconcileAutoDepartmentGroups(data)
+		}
 		if c.Setting == "theme" || c.Setting == "color_scheme" || c.Setting == "last_section" {
 			s.Notice = ""
 		} else {
 			s.Notice = "已保存"
 		}
 		s.Error = ""
+		return nil
 	}); err != nil {
 		return err
 	}

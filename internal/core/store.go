@@ -29,6 +29,7 @@ type persisted struct {
 	PartialCleanup          map[string]bool              // a missing journal identifies stores predating automatic cleanup
 	ReceiveScratch          map[string]receiveScratch    `json:",omitempty"`
 	ContactVisibility       map[string]contactVisibility `json:",omitempty"`
+	ManualContactGroups     map[string]bool              `json:",omitempty"`
 	PeerRemarks             map[string]string            `json:",omitempty"`
 	MessageTargets          map[string][]string
 	MessageRecalls          map[string]bool
@@ -122,6 +123,7 @@ func openStore(dir string) (*bolt.DB, persisted, error) {
 	if data.Seen == nil {
 		data.Seen = make(map[string]bool)
 	}
+	initManualContactGroups(&data)
 	if migrateLegacyShareIndexes(db, &data) {
 		_ = saveStore(db, &data)
 	}
