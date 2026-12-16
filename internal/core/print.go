@@ -685,6 +685,10 @@ func (n *Node) runPrintWorker(transferID string, pollOnly bool) {
 			n.finishPrintJob(job.ID, domain.PrintStatusFailed, err.Error())
 			return
 		}
+		if receipt.Completed {
+			n.finishPrintJob(job.ID, domain.PrintStatusCompleted, "")
+			return
+		}
 		if receipt.JobID == "" {
 			n.finishPrintJob(job.ID, domain.PrintStatusFailed, "系统打印队列未返回任务编号")
 			return

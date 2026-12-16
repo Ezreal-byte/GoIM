@@ -15,6 +15,7 @@ import (
 
 	"goim/internal/domain"
 	"goim/internal/i18n"
+	"goim/internal/printing"
 )
 
 const (
@@ -77,6 +78,8 @@ type printWindowView struct {
 	password     ui.Field
 	authRequest  uint64
 	pendingPrint bool
+	picking      bool
+	dragging     bool
 }
 
 func newPrintWindowView(backend domain.Backend, shareID string) *printWindowView {
@@ -195,7 +198,7 @@ func (v *printWindowView) Config() app.Config {
 		WindowMode: app.WindowCustomTitlebar, TitlebarHeight: printWindowTitlebar,
 		ClearColor: clear, Tree: &v.tree, Paint: v.paint, TextInput: v.textInput, TextMenu: &v.textMenu,
 		Invalidator: &v.wake, OnWake: v.refresh, OnPointer: v.pointer, OnScroll: v.scroll,
-		OnKey: v.key, OnShortcut: v.key, WindowControls: func() app.WindowControlsStyle {
+		OnKey: v.key, OnShortcut: v.key, OnFileDrop: v.onFileDrop, WindowControls: func() app.WindowControlsStyle {
 			return windowControlsFor(v.palette)
 		},
 	}
@@ -234,6 +237,36 @@ func (v *printWindowView) key(event gfx.KeyEvent) gfx.EventResult {
 	return v.page.Key(event)
 }
 
+func (v *printWindowView) onFileDrop(event gfx.FileDropEvent) gfx.EventResult {
+	if v.pendingPrint {
+		was := v.dragging
+		v.dragging = false
+		return gfx.EventResult{Repaint: was}
+	}
+	switch event.Phase {
+	case gfx.FileDropOver:
+		was := v.dragging
+		v.dragging = true
+		return gfx.EventResult{Handled: true, Repaint: !was}
+	case gfx.FileDropLeave:
+		was := v.dragging
+		v.dragging = false
+		return gfx.EventResult{Handled: was, Repaint: was}
+	case gfx.FileDropDrop:
+		was := v.dragging
+		v.dragging = false
+		if len(event.Paths) == 0 {
+			return gfx.EventResult{Repaint: was}
+		}
+		v.setFile(event.Paths[0])
+		if len(event.Paths) > 1 && v.path != "" {
+			v.fileErr = i18n.T("每次仅支持打印 1 个文件，已选择第一个文件")
+		}
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
+	return gfx.EventResult{}
+}
+
 func (v *printWindowView) paint(canvas *gfx.Canvas, size ui.Size) {
 	bounds := ui.Rect{Width: size.Width, Height: size.Height}
 	canvas.Fill(bounds, v.palette.chat)
@@ -254,6 +287,8 @@ func (v *printWindowView) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 			PadSides(12, trailing+12, 6, leading+10).Items(ui.Center).Gap(9).Children(func() {
 			ui.Icon(panelPrintIcon).Size(20, 20).Color(v.palette.icon)
 			ui.Text(i18n.T("打印文档")).FontSize(textSize(15)).Weight(gfx.WeightSemibold)
+			ui.Spacer()
+			drawPrintBetaBadge(v.theme)
 		})
 	})
 	canvas.Fill(ui.Rect{X: bounds.X, Y: bounds.Bottom() - 1, Width: bounds.Width, Height: 1}, v.palette.border)
@@ -349,9 +384,15 @@ func (v *printWindowView) drawPrinterHeader(share domain.PrinterShare) {
 func (v *printWindowView) drawFileSection() {
 	ui.Column().FillWidth().Gap(9).Children(func() {
 		ui.Text(i18n.T("打印文件")).FontSize(textSize(21)).Weight(gfx.WeightSemibold)
+		borderColor := v.palette.border
+		cardBG := v.palette.chat
+		if v.dragging {
+			borderColor = v.theme.Primary
+			cardBG = panelTint(v.theme.Primary, .06, v.palette.chat)
+		}
 		if v.path == "" {
 			box := ui.Row().FillWidth().MinHeight(86).Pad(16).Gap(12).Items(ui.Center).
-				Background(v.palette.chat).Border(1, v.palette.border).Radius(radiusControl).
+				Background(cardBG).Border(1, borderColor).Radius(radiusControl).
 				Hover(ui.Look{}.Background(v.palette.hover)).
 				HitWith(v.ids.chooseFile, i18n.T("选择文件"), gfx.HitOptions{Role: gfx.RoleButton})
 			box.Children(func() {
@@ -360,8 +401,13 @@ func (v *printWindowView) drawFileSection() {
 					ui.Icon(Upload).Size(20, 20).Color(v.palette.selectedText)
 				})
 				ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
-					ui.Text(i18n.T("选择要打印的文件")).FillWidth().FontSize(textSize(14)).Weight(gfx.WeightMedium).Ellipsis()
-					ui.Text(i18n.T("支持 PDF、图片和文本文件")).FillWidth().Muted().FontSize(textSize(11.5)).Ellipsis()
+					headline := i18n.T("选择或拖拽要打印的文件")
+					subtitle := i18n.T("支持 PDF、图片和文本文件，可直接将文件拖入此窗口")
+					if v.dragging {
+						headline = i18n.T("松开鼠标以选择该打印文件")
+					}
+					ui.Text(headline).FillWidth().FontSize(textSize(14)).Weight(gfx.WeightMedium).Ellipsis()
+					ui.Text(subtitle).FillWidth().Muted().FontSize(textSize(11.5)).Ellipsis()
 				})
 				ui.Text(i18n.T("选择文件")).Shrink(0).FontSize(textSize(13)).Color(v.palette.selectedText)
 			})
@@ -371,14 +417,18 @@ func (v *printWindowView) drawFileSection() {
 			return
 		}
 		ui.Row().FillWidth().MinHeight(86).Pad(16).Gap(13).Items(ui.Center).
-			Background(v.palette.chat).Border(1, v.palette.border).Radius(radiusControl).Children(func() {
+			Background(cardBG).Border(1, borderColor).Radius(radiusControl).Children(func() {
 			ui.Row().Size(44, 44).Radius(radiusControl).Background(panelTint(v.theme.Primary, .10, v.palette.chat)).
 				Items(ui.Center).Justify(ui.Center).Children(func() {
 				ui.Icon(printFileIcon(domain.PrintJob{MIME: "", FileName: v.fileName})).
 					Size(22, 22).Color(v.theme.Primary)
 			})
 			ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(v.fileName).FontSize(textSize(14)).Weight(gfx.WeightSemibold).Ellipsis()
+				if v.dragging {
+					ui.Text(i18n.T("松开鼠标以选择该打印文件")).FontSize(textSize(14)).Weight(gfx.WeightSemibold).Color(v.theme.Primary).Ellipsis()
+				} else {
+					ui.Text(v.fileName).FontSize(textSize(14)).Weight(gfx.WeightSemibold).Ellipsis()
+				}
 				ui.Text(printWindowFileMeta(v.fileSize, v.fileName)).Muted().FontSize(textSize(11.5)).Ellipsis()
 			})
 			if namedButton(v.ids.replace, i18n.T("更换文件")).Small().Outline().Clicked() {
@@ -487,10 +537,12 @@ func (v *printWindowView) drawFooter(share domain.PrinterShare) {
 }
 
 func (v *printWindowView) chooseFile(canvas *gfx.Canvas) {
-	if v.pickFile == nil {
+	if v.pickFile == nil || v.picking {
 		return
 	}
+	v.picking = true
 	canvas.AfterPaint(func() {
+		defer func() { v.picking = false }()
 		paths, err := v.pickFile(app.OpenFileOptions{
 			Title: i18n.T("选择要打印的文件"),
 			Filters: []app.FileFilter{
@@ -521,12 +573,24 @@ func (v *printWindowView) setFile(path string) {
 		return
 	}
 	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() {
+	if err != nil {
+		v.err = i18n.T("所选文件已不可用")
+		return
+	}
+	if info.IsDir() {
+		v.err = i18n.T("暂不支持直接打印文件夹，请选择单个文件")
+		return
+	}
+	if !info.Mode().IsRegular() {
 		v.err = i18n.T("所选文件已不可用")
 		return
 	}
 	if info.Size() <= 0 {
 		v.err = i18n.T("空文件无法打印")
+		return
+	}
+	if info.Size() > printing.MaxFileSize {
+		v.err = fmt.Sprintf(i18n.T("文件超过 %d MB 的打印上限"), printing.MaxFileSize>>20)
 		return
 	}
 	v.path = path

@@ -861,6 +861,9 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 	if backend != nil {
 		u.refresh()
 		u.section = restoreMainSection(u.state.Settings.LastSection)
+		if u.section == sectionPrint && !u.state.Settings.PrintSharingEnabled {
+			u.section = sectionContacts
+		}
 		if u.section == sectionLocalSend && !u.state.Settings.LocalSend.Enabled {
 			u.section = sectionContacts
 		}
@@ -1017,6 +1020,9 @@ func (u *UI) refresh() {
 	}
 	oldError := u.state.Error
 	u.state = u.backend.Snapshot()
+	if u.section == sectionPrint && !u.state.Settings.PrintSharingEnabled {
+		u.section = sectionContacts
+	}
 	if u.section == sectionLocalSend && !u.state.Settings.LocalSend.Enabled {
 		u.section = sectionContacts
 	}
@@ -1646,7 +1652,9 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 			transfers = u.railItemBadged(u.ids.navTransfers, u.iconTransfers, i18n.T("传输"),
 				u.section == sectionTransfers, transferBadge, transferHint, itemHeight)
 			shares = u.railItem(u.ids.navShares, FolderOutput, "文件共享", u.section == sectionShares, itemHeight)
-			printShare = u.railItem(u.ids.navPrint, panelPrintIcon, "打印共享", u.section == sectionPrint, itemHeight)
+			if u.state.Settings.PrintSharingEnabled {
+				printShare = u.railItem(u.ids.navPrint, panelPrintIcon, "打印共享", u.section == sectionPrint, itemHeight)
+			}
 			if u.state.Settings.LocalSend.Enabled {
 				pendingLocalSend := ""
 				if u.state.LocalSend.Offer.ID != "" {
@@ -1676,7 +1684,7 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 	if shares.Clicked() {
 		u.setSection(sectionShares)
 	}
-	if printShare.Clicked() {
+	if u.state.Settings.PrintSharingEnabled && printShare.Clicked() {
 		u.setSection(sectionPrint)
 	}
 	if u.state.Settings.LocalSend.Enabled && localSend.Clicked() {

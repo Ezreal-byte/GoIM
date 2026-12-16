@@ -645,6 +645,8 @@ func (n *Node) setting(c domain.Command) error {
 		settings.DisableFileRedownload = !c.Bool
 	case "share_download_stats":
 		settings.ShareDownloadStats = c.Bool
+	case "print_sharing_enabled":
+		settings.PrintSharingEnabled = c.Bool
 	case "auto_accept_images":
 		settings.AutoAcceptImages = c.Bool
 	case "disable_auto_update_check":

@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -133,11 +133,13 @@ function Initialize-PdfTypes {
     }
 }
 
-function Wait-WinRt($operation, [Type]$resultType) {
+function Wait-WinRt($operation, [Type]$resultType, [int]$timeoutMs = 60000) {
     $method = $script:AsTaskGeneric.MakeGenericMethod($resultType)
     $task = $method.Invoke($null, @($operation))
     try {
-        $task.Wait(-1) | Out-Null
+        if (-not $task.Wait($timeoutMs)) {
+            throw 'Windows PDF 处理超时。'
+        }
     } catch {
         if ($null -ne $_.Exception.InnerException) {
             throw $_.Exception.InnerException
@@ -147,10 +149,12 @@ function Wait-WinRt($operation, [Type]$resultType) {
     return $task.Result
 }
 
-function Wait-WinRtAction($operation) {
+function Wait-WinRtAction($operation, [int]$timeoutMs = 60000) {
     $task = $script:AsTaskAction.Invoke($null, @($operation))
     try {
-        $task.Wait(-1) | Out-Null
+        if (-not $task.Wait($timeoutMs)) {
+            throw 'Windows PDF 页面渲染超时。'
+        }
     } catch {
         if ($null -ne $_.Exception.InnerException) {
             throw $_.Exception.InnerException
@@ -224,8 +228,12 @@ function Convert-DocumentToPdf([string]$source, [string]$destination, [string]$p
         "--print-to-pdf=$destination",
         $url
     )
-    & $edge @arguments 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $destination -PathType Leaf)) {
+    $proc = Start-Process -FilePath $edge -ArgumentList $arguments -NoNewWindow -PassThru
+    if (-not $proc.WaitForExit(60000)) {
+        try { $proc.Kill() } catch {}
+        throw 'Microsoft Edge 转换文档超时。'
+    }
+    if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $destination -PathType Leaf)) {
         throw 'Microsoft Edge 无法将此文件转换为可打印页面。'
     }
 }
@@ -254,33 +262,21 @@ function Save-PdfPage([object]$document, [uint32]$index, [string]$destination) {
     }
 }
 
-function Save-RasterPage([string]$source, [string]$destination, [bool]$landscape) {
+function Save-RasterPage([string]$source, [string]$destination) {
     Add-Type -AssemblyName System.Drawing
     $image = [System.Drawing.Image]::FromFile($source)
     try {
-        $sourceLandscape = $image.Width -gt $image.Height
         $width = $image.Width
         $height = $image.Height
         $bitmap = $null
         $graphics = $null
         try {
-            if ($sourceLandscape -ne $landscape) {
-                $bitmap = New-Object System.Drawing.Bitmap $height, $width,
-                    ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-                $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-                $graphics.Clear([System.Drawing.Color]::White)
-                $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-                $graphics.TranslateTransform($height, 0)
-                $graphics.RotateTransform(90)
-                $graphics.DrawImage($image, 0, 0, $width, $height)
-            } else {
-                $bitmap = New-Object System.Drawing.Bitmap $width, $height,
-                    ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-                $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-                $graphics.Clear([System.Drawing.Color]::White)
-                $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-                $graphics.DrawImage($image, 0, 0, $width, $height)
-            }
+            $bitmap = New-Object System.Drawing.Bitmap $width, $height,
+                ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            $graphics.Clear([System.Drawing.Color]::White)
+            $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $graphics.DrawImage($image, 0, 0, $width, $height)
             $bitmap.Save($destination, [System.Drawing.Imaging.ImageFormat]::Png)
         } finally {
             if ($null -ne $graphics) { $graphics.Dispose() }
@@ -291,109 +287,121 @@ function Save-RasterPage([string]$source, [string]$destination, [bool]$landscape
     }
 }
 
-function Get-PaperDimensions([string]$paper) {
-    switch ($paper) {
-        'A3' { return @(1122.52, 1587.40) }
-        'Letter' { return @(816.0, 1056.0) }
-        'Legal' { return @(816.0, 1344.0) }
-        default { return @(793.70, 1122.52) }
+function Select-PaperSize([System.Drawing.Printing.PrinterSettings]$settings, [string]$paper) {
+    $targetKind = switch ($paper) {
+        'A3' { [System.Drawing.Printing.PaperKind]::A3 }
+        'Letter' { [System.Drawing.Printing.PaperKind]::Letter }
+        'Legal' { [System.Drawing.Printing.PaperKind]::Legal }
+        default { [System.Drawing.Printing.PaperKind]::A4 }
     }
+    foreach ($size in $settings.PaperSizes) {
+        if ($size.Kind -eq $targetKind) {
+            return $size
+        }
+    }
+    foreach ($size in $settings.PaperSizes) {
+        if ($size.PaperName -match ("(?i)\b" + [regex]::Escape($paper) + "\b")) {
+            return $size
+        }
+    }
+    return $null
 }
 
-function Get-MediaSize([string]$paper) {
-    switch ($paper) {
-        'A3' { return 'ISOA3' }
-        'Letter' { return 'NorthAmericaLetter' }
-        'Legal' { return 'NorthAmericaLegal' }
-        default { return 'ISOA4' }
-    }
-}
-
-function New-PrintTicket(
-    [System.Printing.PrintQueue]$queue,
+function Submit-PrintDocument(
+    [string]$printer,
+    [string[]]$images,
     [string]$paper,
     [string]$orientation,
     [string]$color,
-    [string]$duplex
+    [string]$duplex,
+    [int]$copies,
+    [string]$documentName
 ) {
-    $ticket = $queue.DefaultPrintTicket.Clone()
-    $ticket.CopyCount = $copies
-    $ticket.PageMediaSize = New-Object System.Printing.PageMediaSize(
-        ([System.Printing.PageMediaSizeName](Get-MediaSize $paper)))
-    if ($orientation -eq 'landscape') {
-        $ticket.PageOrientation = [System.Printing.PageOrientation]::Landscape
-    } else {
-        $ticket.PageOrientation = [System.Printing.PageOrientation]::Portrait
+    Add-Type -AssemblyName System.Drawing
+    $doc = New-Object System.Drawing.Printing.PrintDocument
+    try {
+        $doc.PrinterSettings.PrinterName = $printer
+        if (-not $doc.PrinterSettings.IsValid) {
+            throw "打印机「$printer」不可用或驱动无效。"
+        }
+        $doc.DocumentName = $documentName
+        $doc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
+        $doc.PrinterSettings.Copies = [int16]$copies
+        if ($doc.PrinterSettings.CanDuplex) {
+            switch ($duplex) {
+                'long-edge' { $doc.PrinterSettings.Duplex = [System.Drawing.Printing.Duplex]::Vertical }
+                'short-edge' { $doc.PrinterSettings.Duplex = [System.Drawing.Printing.Duplex]::Horizontal }
+                default { $doc.PrinterSettings.Duplex = [System.Drawing.Printing.Duplex]::Simplex }
+            }
+        }
+        $doc.DefaultPageSettings.Landscape = ($orientation -eq 'landscape')
+        if ($color -eq 'color' -and $doc.PrinterSettings.SupportsColor) {
+            $doc.DefaultPageSettings.Color = $true
+        } elseif ($color -eq 'monochrome') {
+            $doc.DefaultPageSettings.Color = $false
+        }
+        $paperSize = Select-PaperSize $doc.PrinterSettings $paper
+        if ($null -ne $paperSize) {
+            $doc.DefaultPageSettings.PaperSize = $paperSize
+        }
+
+        $script:printDocumentPages = @($images)
+        $script:printDocumentIndex = 0
+        $handler = [System.Drawing.Printing.PrintPageEventHandler]{
+            param($sender, $e)
+            $idx = $script:printDocumentIndex
+            $imgPath = $script:printDocumentPages[$idx]
+            $img = [System.Drawing.Image]::FromFile($imgPath)
+            try {
+                $bounds = $e.PageBounds
+                $scaleX = $bounds.Width / [double]$img.Width
+                $scaleY = $bounds.Height / [double]$img.Height
+                $scale = [Math]::Min($scaleX, $scaleY)
+                $drawW = [float]($img.Width * $scale)
+                $drawH = [float]($img.Height * $scale)
+                $drawX = [float]($bounds.Left + ($bounds.Width - $drawW) / 2.0)
+                $drawY = [float]($bounds.Top + ($bounds.Height - $drawH) / 2.0)
+                $e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                $e.Graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+                $e.Graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+                $e.Graphics.DrawImage($img, $drawX, $drawY, $drawW, $drawH)
+            } finally {
+                $img.Dispose()
+            }
+            $script:printDocumentIndex = $idx + 1
+            $e.HasMorePages = ($script:printDocumentIndex -lt $script:printDocumentPages.Count)
+        }
+        $doc.add_PrintPage($handler)
+        try {
+            $doc.Print()
+        } finally {
+            $doc.remove_PrintPage($handler)
+        }
+    } finally {
+        $doc.Dispose()
     }
-    if ($color -eq 'color') {
-        $ticket.OutputColor = [System.Printing.OutputColor]::Color
-    } elseif ($color -eq 'monochrome') {
-        $ticket.OutputColor = [System.Printing.OutputColor]::Monochrome
-    }
-    switch ($duplex) {
-        'long-edge' { $ticket.Duplexing = [System.Printing.Duplexing]::TwoSidedLongEdge }
-        'short-edge' { $ticket.Duplexing = [System.Printing.Duplexing]::TwoSidedShortEdge }
-        default { $ticket.Duplexing = [System.Printing.Duplexing]::OneSided }
-    }
-    $validation = $queue.MergeAndValidatePrintTicket($queue.DefaultPrintTicket, $ticket)
-    if ($null -ne $validation.ValidatedPrintTicket) {
-        return $validation.ValidatedPrintTicket
-    }
-    return $ticket
 }
 
-function New-PrintXps([string[]]$images, [string]$destination, [string]$paper, [string]$orientation, [int]$copies) {
-    Add-Type -AssemblyName ReachFramework
-    Add-Type -AssemblyName PresentationCore
-    Add-Type -AssemblyName PresentationFramework
-    Add-Type -AssemblyName WindowsBase
-    $dimensions = Get-PaperDimensions $paper
-    $width = [double]$dimensions[0]
-    $height = [double]$dimensions[1]
-    if ($orientation -eq 'landscape') {
-        $swap = $width
-        $width = $height
-        $height = $swap
-    }
-    $document = New-Object System.Windows.Xps.Packaging.XpsDocument(
-        $destination, [System.IO.FileAccess]::ReadWrite)
+function Find-SpoolerJobID([string]$printer, [string]$documentName) {
+    Add-Type -AssemblyName System.Printing
+    $server = New-Object System.Printing.LocalPrintServer
+    $queue = $null
     try {
-        $writer = [System.Windows.Xps.Packaging.XpsDocument]::CreateXpsDocumentWriter($document)
-        $fixedDocument = New-Object System.Windows.Documents.FixedDocument
-        $sources = New-Object System.Collections.Generic.List[object]
-        foreach ($path in $images) {
-            $bitmap = New-Object System.Windows.Media.Imaging.BitmapImage
-            $bitmap.BeginInit()
-            $bitmap.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
-            $bitmap.UriSource = [System.Uri]::new($path)
-            $bitmap.EndInit()
-            $bitmap.Freeze()
-            [void]$sources.Add($bitmap)
+        $queue = $server.GetPrintQueue($printer)
+        $queue.Refresh()
+        foreach ($job in @($queue.GetPrintJobInfoCollection())) {
+            try {
+                if ([string]$job.Name -eq $documentName) {
+                    return [string]$job.JobIdentifier
+                }
+            } finally {
+                $job.Dispose()
+            }
         }
-        foreach ($source in $sources) {
-            $page = New-Object System.Windows.Documents.FixedPage
-            $page.Width = $width
-            $page.Height = $height
-            $background = New-Object System.Windows.Shapes.Rectangle
-            $background.Width = $width
-            $background.Height = $height
-            $background.Fill = [System.Windows.Media.Brushes]::White
-            $page.Children.Add($background) | Out-Null
-            $image = New-Object System.Windows.Controls.Image
-            $image.Source = $source
-            $image.Width = $width
-            $image.Height = $height
-            $image.Stretch = [System.Windows.Media.Stretch]::Uniform
-            [System.Windows.Media.RenderOptions]::SetBitmapScalingMode(
-                $image, [System.Windows.Media.BitmapScalingMode]::HighQuality)
-            $page.Children.Add($image) | Out-Null
-            $content = New-Object System.Windows.Documents.PageContent
-            $content.Child = $page
-            $fixedDocument.Pages.Add($content) | Out-Null
-        }
-        $writer.Write($fixedDocument)
+        return ''
     } finally {
-        $document.Close()
+        if ($null -ne $queue) { $queue.Dispose() }
+        $server.Dispose()
     }
 }
 
@@ -414,6 +422,11 @@ function Submit-PrintJob {
     }
     if ($copies -lt 1 -or $copies -gt 999) {
         throw '打印份数需在 1 到 999 之间。'
+    }
+    $printerInfo = Get-Printer -Name $printer -ErrorAction Stop
+    $portName = [string]$printerInfo.PortName
+    if ($portName -match '^(?i)(PORTPROMPT|FILE):') {
+        throw "此打印机（$portName）需要交互式保存对话框，不支持后台静默打印，请选择实体打印机。"
     }
     $source = (Resolve-Path -LiteralPath $source).Path
     $extension = [System.IO.Path]::GetExtension($source).ToLowerInvariant()
@@ -457,7 +470,7 @@ function Submit-PrintJob {
                     throw '此图片只有 1 页，页码范围只能为 1。'
                 }
                 $output = Join-Path $working 'page-0001.png'
-                Save-RasterPage $source $output $landscape
+                Save-RasterPage $source $output
                 [void]$pages.Add($output)
             }
             default {
@@ -467,30 +480,14 @@ function Submit-PrintJob {
         if ($pages.Count -eq 0) {
             throw '没有可打印的页面。'
         }
-        $xps = Join-Path $working 'document.xps'
-        New-PrintXps @($pages) $xps $paper $orientation 1
-
-        Add-Type -AssemblyName System.Printing
-        $server = New-Object System.Printing.LocalPrintServer
-        $queue = $null
-        try {
-            $queue = $server.GetPrintQueue($printer)
-            $ticket = New-PrintTicket $queue $paper $orientation $color $duplex
-            $documentName = 'GoIM ' + [Guid]::NewGuid().ToString('N')
-            $job = $queue.AddJob($documentName, $xps, $false, $ticket)
-            if ($null -eq $job) {
-                throw 'The Windows spooler did not return a print job.'
-            }
-            $jobID = [string]$job.JobIdentifier
-        } finally {
-            if ($null -ne $queue) { $queue.Dispose() }
-            $server.Dispose()
+        $documentName = 'GoIM ' + [Guid]::NewGuid().ToString('N')
+        Submit-PrintDocument $printer @($pages) $paper $orientation $color $duplex $copies $documentName
+        $jobID = Find-SpoolerJobID $printer $documentName
+        if ([string]::IsNullOrWhiteSpace($jobID)) {
+            $jobID = 'completed'
         }
     } finally {
         Remove-Item -LiteralPath $working -Recurse -Force -ErrorAction SilentlyContinue
-    }
-    if ([string]::IsNullOrWhiteSpace($jobID)) {
-        throw 'The Windows spooler did not return a print job identifier.'
     }
     [Console]::Out.Write($jobID)
 }
@@ -518,7 +515,13 @@ function Write-PrintJobStatus {
         try {
             $job = $queue.GetJob($jobID)
         } catch [System.Printing.PrintQueueException] {
-            Write-Output 'unknown'
+            $queue.Refresh()
+            if ($queue.IsInError -or $queue.IsOffline) {
+                Write-Output 'unknown'
+            } else {
+                # Windows spooler removes completed jobs immediately by default.
+                Write-Output 'completed'
+            }
             return
         }
         if ($job.IsInError -or $job.IsDeleted) {

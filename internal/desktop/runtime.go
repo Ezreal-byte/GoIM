@@ -388,6 +388,9 @@ func (r *desktopRuntime) observe() {
 	for _, detached := range r.conversationWindows {
 		detached.conceal(locked)
 	}
+	if !s.Settings.PrintSharingEnabled && len(r.printWindows) > 0 {
+		r.closePrintWindows()
+	}
 	for _, printWindow := range r.printWindows {
 		printWindow.conceal(locked)
 	}

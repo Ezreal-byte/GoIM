@@ -12,6 +12,7 @@ import (
 	vivaheadless "github.com/vivaui/viva/headless"
 
 	"goim/internal/domain"
+	"goim/internal/i18n"
 )
 
 func printTestState(t *testing.T) domain.State {
@@ -20,6 +21,7 @@ func printTestState(t *testing.T) domain.State {
 	settings := domain.DefaultSettings(t.TempDir())
 	settings.Nickname = "我"
 	settings.LastSection = "print"
+	settings.PrintSharingEnabled = true
 	capabilities := domain.PrintCapabilities{
 		Papers:            []string{"A4", "A3"},
 		Orientations:      []string{domain.PrintOrientationPortrait, domain.PrintOrientationLandscape},
@@ -88,7 +90,7 @@ func TestPrintPanelCardsRecordsAndShareDialog(t *testing.T) {
 	h := panelTestNewHarness(t, panelModulePrint, state)
 	h.panels.presentPrint = func(string) bool { return true }
 
-	requirePrintTexts(t, printTexts(h.driver.Snapshot()), "打印共享", "陈晨-前台 HP", "共享人", "陈晨", "可用", "A4 / A3 · 双面", "已提交队列")
+	requirePrintTexts(t, printTexts(h.driver.Snapshot()), "打印共享", "Beta", "陈晨-前台 HP", "共享人", "陈晨", "可用", "A4 / A3 · 双面", "已提交队列")
 	h.clickLabelRole("打印", gfx.RoleButton)
 	h.click(h.panels.print.ids.openShare)
 	requirePrintTexts(t, printTexts(h.driver.Snapshot()), "分享打印机", "本机打印机", "共享名称", "我-HP Front Desk")
@@ -275,4 +277,105 @@ func findPrintHit(snapshot app.Snapshot, id gfx.ID) (gfx.Hit, bool) {
 		}
 	}
 	return gfx.Hit{}, false
+}
+
+func TestPrintSharingHiddenByDefaultAndToggledInSettings(t *testing.T) {
+	i18n.SetLanguage(i18n.Chinese)
+	state := shellMinimalState(t)
+	state.Settings.Language = i18n.Chinese
+	state.Settings.LastSection = sectionPrint
+	h := newShellTestHarness(t, state)
+	if h.hasHit(h.ui.ids.navPrint) || h.ui.section == sectionPrint {
+		t.Fatal("disabled print sharing module is visible or restored")
+	}
+
+	h.clickID(h.ui.ids.navSettings)
+	h.typeInto(h.ui.panels.ids.settingsSearch, "打印共享")
+	if err := h.driver.Key(gfx.KeyEnter, 0); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	h.clickID(h.ui.panels.tree.ID(h.ui.panels.print.ids.feature, "enabled"))
+	cmd := h.lastCommand()
+	if cmd.Kind != domain.SetSetting || cmd.Setting != "print_sharing_enabled" || !cmd.Bool {
+		t.Fatalf("enable print sharing command = %+v", cmd)
+	}
+
+	state.Revision++
+	state.Settings.PrintSharingEnabled = true
+	h.publish(state)
+	if !h.hasHit(h.ui.ids.navPrint) {
+		t.Fatal("enabled print sharing nav item not shown")
+	}
+	h.clickID(h.ui.ids.navPrint)
+	if h.ui.section != sectionPrint {
+		t.Fatalf("section = %q, want %q", h.ui.section, sectionPrint)
+	}
+	if !h.hasText("Beta") {
+		t.Fatal("print panel missing Beta badge")
+	}
+
+	state.Revision++
+	state.Settings.PrintSharingEnabled = false
+	h.publish(state)
+	if h.hasHit(h.ui.ids.navPrint) || h.ui.section == sectionPrint {
+		t.Fatal("print sharing remained visible after disabling")
+	}
+}
+
+func TestPrintWindowFileDropAndBetaBadge(t *testing.T) {
+	i18n.SetLanguage(i18n.Chinese)
+	state := printTestState(t)
+	state.Settings.Language = i18n.Chinese
+	backend := newShellTestBackend(state)
+	view := newPrintWindowView(backend, "printer-remote")
+	t.Cleanup(view.Close)
+	view.avatar = func(_, _, _ string, _ float32, _ bool) {}
+
+	var canvas gfx.Canvas
+	driver, err := app.NewDriver(view.Config(), &canvas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requirePrintTexts(t, printTexts(driver.Snapshot()), "Beta", "打印文档")
+
+	accepted, err := driver.Drop(gfx.FileDropEvent{Phase: gfx.FileDropOver, X: 200, Y: 260})
+	if err != nil || !accepted || !view.dragging {
+		t.Fatalf("drop over: accepted=%v dragging=%v err=%v", accepted, view.dragging, err)
+	}
+	requirePrintTexts(t, printTexts(driver.Snapshot()), "松开鼠标以选择该打印文件")
+
+	if _, err := driver.Drop(gfx.FileDropEvent{Phase: gfx.FileDropLeave}); err != nil {
+		t.Fatal(err)
+	}
+	if view.dragging {
+		t.Fatal("dragging remained true after leave")
+	}
+
+	// Dropping a directory shows a clear error.
+	if _, err := driver.Drop(gfx.FileDropEvent{Phase: gfx.FileDropDrop, X: 200, Y: 260, Paths: []string{t.TempDir()}}); err != nil {
+		t.Fatal(err)
+	}
+	if view.path != "" || !strings.Contains(view.err, "文件夹") {
+		t.Fatalf("folder drop path=%q err=%q", view.path, view.err)
+	}
+
+	// Dropping two files selects the first and shows a multi-file notice.
+	dir := t.TempDir()
+	first := filepath.Join(dir, "议程.pdf")
+	second := filepath.Join(dir, "附件.png")
+	if err := os.WriteFile(first, []byte("%PDF-1.4\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(second, []byte("PNG"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	accepted, err = driver.Drop(gfx.FileDropEvent{Phase: gfx.FileDropDrop, X: 200, Y: 260, Paths: []string{first, second}})
+	if err != nil || !accepted {
+		t.Fatalf("file drop: accepted=%v err=%v", accepted, err)
+	}
+	if view.path != first || view.fileName != "议程.pdf" || !strings.Contains(view.fileErr, "1 个文件") {
+		t.Fatalf("after drop: path=%q fileName=%q fileErr=%q err=%q", view.path, view.fileName, view.fileErr, view.err)
+	}
+	requirePrintTexts(t, printTexts(driver.Snapshot()), "议程.pdf")
 }

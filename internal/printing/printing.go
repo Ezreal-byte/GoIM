@@ -39,8 +39,9 @@ type Printer struct {
 }
 
 type Receipt struct {
-	Printer string
-	JobID   string
+	Printer   string
+	JobID     string
+	Completed bool
 }
 
 type State string

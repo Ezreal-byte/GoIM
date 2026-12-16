@@ -553,6 +553,16 @@ func (p *Panels) drawPrint(theme ui.Theme, bounds ui.Rect, state domain.State, s
 	})
 }
 
+func drawPrintBetaBadge(theme ui.Theme) {
+	accent := panelAccentText(theme)
+	ui.Row().Shrink(0).Height(max(22, theme.Metrics.ScaledText(20))).PadX(8).Radius(11).
+		Items(ui.Center).Justify(ui.Center).
+		Background(panelTint(theme.Primary, .12, theme.Background)).
+		Border(1, panelTint(theme.Primary, .28, theme.Background)).Children(func() {
+		ui.Text("Beta").FontSize(textSize(11.5)).Weight(gfx.WeightSemibold).Color(accent)
+	})
+}
+
 func (p *Panels) drawPrintToolbar(theme ui.Theme, width float32, state domain.State, submit func(domain.Command)) {
 	compact := width < theme.Metrics.ScaledText(620)
 	var container ui.Box
@@ -564,6 +574,7 @@ func (p *Panels) drawPrintToolbar(theme ui.Theme, width float32, state domain.St
 	container.Children(func() {
 		drawPanelPageHeading(width, i18n.T("打印共享"), i18n.T("选择局域网打印机并发送文件。"))
 		ui.Row().Gap(10).Items(ui.Center).Children(func() {
+			drawPrintBetaBadge(theme)
 			refresh := panelActionIcon(theme, p.print.ids.refresh, RefreshCw, i18n.T("刷新打印机"), false, state.PrintersLoading)
 			if refresh.Clicked() {
 				submit(domain.Command{Kind: domain.RefreshPrinters})
