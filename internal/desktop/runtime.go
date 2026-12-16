@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -51,7 +52,12 @@ type desktopRuntime struct {
 	screenshotGlobal     string
 	screenshotRejected   string
 	stopScreenshot       func()
-	notificationError    bool
+	notificationError    atomic.Bool
+	notifyQueue          chan queuedNotification
+	notifyFn             func(app.Notification) error
+	autostartSetSW       func(enabled, software bool) error
+	autostartSynced      bool
+	autostartSyncedSW    bool
 	trayNormal           app.StatusIcon
 	trayFlash            app.StatusIcon
 	flashTimer           *time.Timer
@@ -94,6 +100,22 @@ type desktopRuntime struct {
 	nudgeMu                  sync.Mutex
 }
 
+type queuedNotification struct {
+	note        app.Notification
+	reportError bool
+}
+
+func softwareRenderingEnvActive() bool {
+	return os.Getenv("VIVA_SOFTWARE_RENDERING") == "1"
+}
+
+func autostartArgs(disableHardwareAcceleration, softwareEnv bool) []string {
+	if disableHardwareAcceleration || softwareEnv {
+		return []string{"--software-rendering"}
+	}
+	return nil
+}
+
 type detachedConversationWindow struct {
 	id              string
 	ui              *UI
@@ -119,13 +141,23 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 		printWindows:        make(map[string]*printWindowEntry),
 		screenshotContext:   screenshotContext,
 		lastNudgeSeq:        shell.state.NudgeEvent.Sequence,
+		notifyFn:            app.SendNotification,
+	}
+	if !headlessApplication() {
+		r.notifyQueue = make(chan queuedNotification, 16)
+		go r.runNotificationWorker(shell.done)
+	}
+	r.autostartSetSW = func(enabled, software bool) error {
+		return app.SetAutostart(app.Autostart{
+			ID: selfupdate.AppID, Name: "GoIM",
+			Args: autostartArgs(software, false),
+		}, enabled)
 	}
 	shell.panels.setAutostartProvider(
 		func() (bool, error) { return app.AutostartEnabled(selfupdate.AppID) },
 		func(enabled bool) error {
-			return app.SetAutostart(app.Autostart{
-				ID: selfupdate.AppID, Name: "GoIM",
-			}, enabled)
+			disableHW := backend.Snapshot().Settings.DisableHardwareAcceleration
+			return r.autostartSetSW(enabled, disableHW || softwareRenderingEnvActive())
 		},
 	)
 	shell.panels.loadAutostart()
@@ -372,6 +404,7 @@ func (r *desktopRuntime) observe() {
 		}
 	}
 	r.applyGlobal(s)
+	r.syncAutostartMode(s.Settings)
 	r.syncVoiceWindow(s, locked)
 	r.syncRemoteDesktop(s, locked)
 	r.handleNudgeEvent(s, locked)
@@ -446,10 +479,7 @@ func (r *desktopRuntime) observe() {
 			name, body = "GoIM", i18n.T("收到一条新消息")
 		}
 		if s.Settings.DesktopNotifications {
-			if err := app.SendNotification(app.Notification{Title: name, Body: body}); err != nil && !r.notificationError {
-				r.notificationError = true
-				r.backend.Submit(domain.Command{Kind: domain.ReportError, Text: i18n.T("系统通知暂不可用：") + err.Error()})
-			}
+			r.sendNotification(app.Notification{Title: name, Body: body}, true)
 		}
 	}
 	resumeReminder := attention && unread > 0 && r.trayReminderPaused
@@ -527,20 +557,112 @@ func (r *desktopRuntime) applyGlobal(s domain.State) {
 		}
 	}
 	r.applyGlobalShortcut("显示或隐藏窗口", desired, &r.global, &r.globalRejected, &r.stopGlobal, func() {
-		if r.window.Hidden() || r.window.Minimized() {
-			r.stopAttention()
-			r.window.Show()
-			r.ui.SetWindowVisible(true)
-		} else {
-			if r.screenshotRunning.Load() {
-				r.captureDismissed = true
+		r.postOnUI(func() {
+			if r.window == nil {
+				return
 			}
-			r.window.Hide()
-			r.ui.SetWindowVisible(false)
-		}
+			if r.window.Hidden() || r.window.Minimized() {
+				r.stopAttention()
+				r.window.Show()
+				r.ui.SetWindowVisible(true)
+			} else {
+				if r.screenshotRunning.Load() {
+					r.captureDismissed = true
+				}
+				r.window.Hide()
+				r.ui.SetWindowVisible(false)
+			}
+		})
 	})
 	r.applyGlobalShortcut(domain.ShortcutScreenshot, screenshot,
-		&r.screenshotGlobal, &r.screenshotRejected, &r.stopScreenshot, func() { r.launchScreenshot(r.backend.Snapshot().Settings.KeepWindowOnScreenshot, r.window, nil) })
+		&r.screenshotGlobal, &r.screenshotRejected, &r.stopScreenshot, func() {
+			r.postOnUI(func() {
+				if r.window == nil {
+					return
+				}
+				r.launchScreenshot(r.backend.Snapshot().Settings.KeepWindowOnScreenshot, r.window, nil)
+			})
+		})
+}
+
+func (r *desktopRuntime) postOnUI(fn func()) {
+	if fn == nil {
+		return
+	}
+	run := func() {
+		if r.ui != nil && r.ui.done != nil {
+			select {
+			case <-r.ui.done:
+				return
+			default:
+			}
+		}
+		fn()
+	}
+	if r.post != nil {
+		r.post(run)
+		return
+	}
+	run()
+}
+
+func (r *desktopRuntime) sendNotification(note app.Notification, reportError bool) {
+	item := queuedNotification{note: note, reportError: reportError}
+	if r.notifyQueue != nil {
+		select {
+		case r.notifyQueue <- item:
+		default:
+		}
+		return
+	}
+	r.deliverNotification(item)
+}
+
+func (r *desktopRuntime) runNotificationWorker(done <-chan struct{}) {
+	for {
+		select {
+		case <-done:
+			return
+		case item := <-r.notifyQueue:
+			r.deliverNotification(item)
+		}
+	}
+}
+
+func (r *desktopRuntime) deliverNotification(item queuedNotification) {
+	send := r.notifyFn
+	if send == nil {
+		send = app.SendNotification
+	}
+	if err := send(item.note); err != nil && item.reportError && !r.notificationError.Swap(true) {
+		if r.backend != nil {
+			r.backend.Submit(domain.Command{Kind: domain.ReportError, Text: i18n.T("系统通知暂不可用：") + err.Error()})
+		}
+	}
+}
+
+func (r *desktopRuntime) syncAutostartMode(settings domain.Settings) {
+	if headlessApplication() || r.autostartSetSW == nil || r.ui == nil {
+		return
+	}
+	a := &r.ui.panels.settingsExtra.autostart
+	if !a.known || !a.available || !a.on || a.pending {
+		return
+	}
+	wantSW := settings.DisableHardwareAcceleration || softwareRenderingEnvActive()
+	if !r.autostartSynced {
+		r.autostartSynced = true
+		r.autostartSyncedSW = wantSW
+		if !wantSW {
+			return
+		}
+	} else if r.autostartSyncedSW == wantSW {
+		return
+	} else {
+		r.autostartSyncedSW = wantSW
+	}
+	set := r.autostartSetSW
+	go func() { _ = set(true, wantSW) }()
 }
 
 func (r *desktopRuntime) applyGlobalShortcut(action, desired string, current, rejected *string,

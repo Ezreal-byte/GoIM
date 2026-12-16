@@ -106,6 +106,7 @@ type Node struct {
 	neiwangtongLive        *atomic.Bool
 	compatMu               sync.Mutex
 	compatPeers            map[compatibilityEndpoint]domain.Peer
+	compatProbeAt          map[string]time.Time
 	ipmsgStatus            domain.CompatibilityStatus
 	neiwangtongStatus      domain.CompatibilityStatus
 	ipmsgOverride          bool

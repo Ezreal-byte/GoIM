@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"goim/internal/domain"
 	ipmsgproto "goim/internal/ipmsg"
@@ -314,6 +315,9 @@ func (n *Node) applyIPMSG(cfg domain.CompatibilityConfig) error {
 		service.SetBroadcastEnabled(broadcast)
 	}
 	n.replayAvailableCompatibility()
+	if service != nil {
+		n.probePersistedCompatibility(true)
+	}
 	return nil
 }
 
@@ -387,7 +391,125 @@ func (n *Node) applyNeiwangtong(cfg domain.CompatibilityConfig) error {
 		service.SetBroadcastEnabled(broadcast)
 	}
 	n.replayAvailableCompatibility()
+	if service != nil {
+		n.probePersistedCompatibility(true)
+	}
 	return nil
+}
+
+const (
+	compatProbeInterval        = 15 * time.Second
+	compatProbePendingInterval = 5 * time.Second
+)
+
+// probePersistedCompatibility sends non-blocking unicast discovery packets to
+// offline persisted Neiwangtong and IPMSG/FeiQ contacts so cross-subnet peers
+// automatically reconnect after restart without relying on local broadcasts.
+func (n *Node) probePersistedCompatibility(force bool) {
+	now := time.Now()
+	type legacyTarget struct {
+		addr netip.AddrPort
+		feiq bool
+	}
+	var nwt *neiwangtong.Service
+	var legacy *ipmsgproto.Service
+	var nwtTargets []netip.AddrPort
+	var legacyTargets []legacyTarget
+
+	n.mu.Lock()
+	if n.closing || n.data.State.Self.Presence == domain.PresenceInvisible {
+		n.mu.Unlock()
+		return
+	}
+	nwt, legacy = n.neiwangtong, n.legacy
+	if nwt == nil && legacy == nil {
+		n.mu.Unlock()
+		return
+	}
+	pendingOutbox := make(map[string]bool)
+	for _, delivery := range n.data.Outbox {
+		pendingOutbox[delivery.PeerID] = true
+	}
+	nwtPort := n.data.State.Settings.Neiwangtong.Port
+	if nwtPort < 1 || nwtPort > 65535 {
+		nwtPort = domain.NeiwangtongDiscoveryPort
+	}
+	if n.compatProbeAt == nil {
+		n.compatProbeAt = make(map[string]time.Time)
+	}
+	seenNWT := make(map[netip.AddrPort]bool)
+	seenLegacy := make(map[netip.AddrPort]bool)
+	for _, peer := range n.data.State.Peers {
+		if peer.Online || peer.Address == "" || peer.CompatibilityAliasOf != "" || peer.IsLegacyNeiwangtong() {
+			continue
+		}
+		if n.data.ContactVisibility[peer.ID] != "" {
+			continue
+		}
+		if peer.Transport != transportNWT && peer.Transport != legacyIPMSG {
+			continue
+		}
+		endpoint, err := netip.ParseAddrPort(peer.Address)
+		if err != nil {
+			continue
+		}
+		ip := endpoint.Addr().Unmap()
+		if !ip.Is4() || ip.IsUnspecified() || ip.IsMulticast() {
+			continue
+		}
+		interval := compatProbeInterval
+		if pendingOutbox[peer.ID] {
+			interval = compatProbePendingInterval
+		}
+		key := peer.Transport + ":" + peer.ID
+		if !force {
+			if last, ok := n.compatProbeAt[key]; ok && now.Sub(last) < interval {
+				continue
+			}
+		}
+		switch peer.Transport {
+		case transportNWT:
+			if nwt == nil {
+				continue
+			}
+			port := n.data.CompatDiscoveryPorts[peer.ID]
+			if port == 0 {
+				port = uint16(nwtPort)
+			}
+			target := netip.AddrPortFrom(ip, port)
+			if !seenNWT[target] {
+				seenNWT[target] = true
+				nwtTargets = append(nwtTargets, target)
+			}
+			n.compatProbeAt[key] = now
+		case legacyIPMSG:
+			if legacy == nil || endpoint.Port() == 0 {
+				continue
+			}
+			target := netip.AddrPortFrom(ip, endpoint.Port())
+			if !seenLegacy[target] {
+				seenLegacy[target] = true
+				legacyTargets = append(legacyTargets, legacyTarget{
+					addr: target,
+					feiq: peer.ClientType == domain.ClientFeiQ,
+				})
+			}
+			n.compatProbeAt[key] = now
+		}
+	}
+	n.mu.Unlock()
+
+	if len(nwtTargets) == 0 && len(legacyTargets) == 0 {
+		return
+	}
+	n.async(func() {
+		for _, target := range nwtTargets {
+			nwt.ProbeDiscovery(target)
+		}
+		for _, target := range legacyTargets {
+			legacy.ProbeUnicast(target.addr, target.feiq)
+		}
+	})
 }
 
 func (n *Node) rebindNeiwangtongDiscovery(service *neiwangtong.Service, cfg domain.CompatibilityConfig) error {
