@@ -233,7 +233,7 @@ func (p *Panels) drawSettingsHeader(theme ui.Theme) {
 	case panelSettingsTransfers:
 		description = i18n.T("设置接收方式和文件保存位置")
 	case panelSettingsShares:
-		description = i18n.T("管理共享下载统计")
+		description = i18n.T("管理共享下载统计与打印共享入口")
 	case panelSettingsSecurity:
 		description = i18n.T("设置锁定密码与启动保护")
 	}
@@ -520,6 +520,18 @@ func (p *Panels) drawSettingsShares(theme ui.Theme, state domain.State, submit f
 				ui.Part("share-download-stats")
 				if ui.Switch(enabled, "").Hit(ui.ID(), label).Changed() {
 					p.submitBool(submit, state, "share_download_stats", *enabled)
+				}
+			})
+		})
+	})
+	panelSection(i18n.T("打印共享（Beta）"), i18n.T("开启后，可在左侧导航栏看到「打印共享」入口并向局域网共享本机打印机。默认关闭。"), func() {
+		label := i18n.T("启用打印共享")
+		p.settingsRow(theme, label, "", func() {
+			p.settingsControl(84, func() {
+				enabled := ui.State[bool]("print-sharing-enabled")
+				*enabled = state.Settings.PrintSharingEnabled
+				if ui.Switch(enabled, "").Hit(p.tree.ID(p.print.ids.feature, "enabled"), label).Changed() {
+					p.submitBool(submit, state, "print_sharing_enabled", *enabled)
 				}
 			})
 		})

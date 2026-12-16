@@ -199,6 +199,7 @@ func promoState(t *testing.T) domain.State {
 	settings := domain.DefaultSettings(dir)
 	settings.Nickname = "周予安"
 	settings.DesktopNotifications = false
+	settings.PrintSharingEnabled = true
 	state := domain.State{
 		Settings: settings, Revision: 1, ListenAddress: "192.168.50.18:47842",
 		ContactGroups: []string{"设计与产品", "内容制作", "活动执行"},

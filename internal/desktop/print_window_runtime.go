@@ -16,7 +16,7 @@ type printWindowEntry struct {
 }
 
 func (r *desktopRuntime) openPrintWindow(shareID string) bool {
-	if r.application == nil || r.backend == nil || r.printWindows == nil || r.ui.lockVisible() {
+	if r.application == nil || r.backend == nil || r.printWindows == nil || r.ui.lockVisible() || !r.ui.state.Settings.PrintSharingEnabled {
 		return false
 	}
 	if existing := r.printWindows[shareID]; existing != nil {
@@ -42,6 +42,9 @@ func (r *desktopRuntime) openPrintWindow(shareID string) bool {
 			delete(r.printWindows, shareID)
 		}
 		view.Close()
+		if r.window != nil && !r.window.Closed() && !r.window.Hidden() && !r.ui.lockVisible() {
+			r.window.Show()
+		}
 		if baseClosed != nil {
 			baseClosed()
 		}

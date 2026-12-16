@@ -463,6 +463,7 @@ const ShortcutScreenshot = "截图标注"
 type Settings struct {
 	LocalSendDownloadDir         string `json:",omitempty"`
 	LocalSend                    LocalSendConfig
+	PrintSharingEnabled          bool     `json:",omitempty"` // zero value hides print sharing entry until enabled
 	PinnedPrinters               []string `json:",omitempty"`
 	IPMSG                        CompatibilityConfig
 	Neiwangtong                  CompatibilityConfig

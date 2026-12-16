@@ -91,13 +91,16 @@ func (System) Submit(ctx context.Context, printer, path string, options domain.P
 		"GOIM_PRINT_DUPLEX="+options.Duplex,
 		"GOIM_PRINT_RANGE="+options.PageRange,
 	)
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	output, err := runPowerShellEnv(ctx, env)
 	if err != nil {
 		return Receipt{}, fmt.Errorf("无法提交系统打印队列：%w", err)
 	}
 	jobID := strings.TrimSpace(string(output))
+	if jobID == "completed" {
+		return Receipt{Printer: printer, Completed: true}, nil
+	}
 	if jobID == "" {
 		return Receipt{}, errors.New("系统打印队列未返回任务编号")
 	}

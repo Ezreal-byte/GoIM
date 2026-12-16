@@ -13,11 +13,12 @@ import (
 )
 
 type printTestBackend struct {
-	mu        sync.Mutex
-	printers  []printing.Printer
-	state     printing.State
-	submitErr error
-	submitted []printTestSubmission
+	mu              sync.Mutex
+	printers        []printing.Printer
+	state           printing.State
+	submitErr       error
+	submitCompleted bool
+	submitted       []printTestSubmission
 }
 
 type printTestSubmission struct {
@@ -39,6 +40,9 @@ func (b *printTestBackend) Submit(_ context.Context, printer, path string, optio
 		return printing.Receipt{}, b.submitErr
 	}
 	b.submitted = append(b.submitted, printTestSubmission{printer: printer, path: path, options: options})
+	if b.submitCompleted {
+		return printing.Receipt{Printer: printer, Completed: true}, nil
+	}
 	return printing.Receipt{Printer: printer, JobID: "job-1"}, nil
 }
 
@@ -364,4 +368,36 @@ func TestPrinterCatalogRejectsCrossOwnerIDCollision(t *testing.T) {
 			t.Fatalf("catalog from %s: expected original printer and owner, got %+v", peer.Name, printers)
 		}
 	}
+}
+
+func TestPrinterSharingImmediateCompletedReceipt(t *testing.T) {
+	backend := &printTestBackend{
+		printers: []printing.Printer{{
+			ID: "fast-queue", Name: "Fast Laser", Available: true, Default: true,
+			Capabilities: printing.DefaultCapabilities(),
+		}},
+		submitCompleted: true,
+	}
+	sender := testPrintNode(t, "Alice", t.TempDir(), &printTestBackend{})
+	owner := testPrintNode(t, "Chen", t.TempDir(), backend)
+	connectNodes(t, sender, owner)
+
+	_ = owner.execute(domain.Command{Kind: domain.RefreshPrinters})
+	eventually(t, "local printer inventory", func() bool { return len(owner.Snapshot().LocalPrinters) == 1 })
+	if err := owner.execute(domain.Command{Kind: domain.SharePrinter, PrinterID: "fast-queue", Name: "Chen-Fast"}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "remote printer catalog", func() bool { return len(sender.Snapshot().Printers) == 1 })
+	share := sender.Snapshot().Printers[0]
+	doc := filepath.Join(t.TempDir(), "memo.pdf")
+	if err := os.WriteFile(doc, []byte("%PDF-1.4\nhello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.execute(domain.Command{Kind: domain.PrintFile, PrinterID: share.ID, Paths: []string{doc}}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "sender sees completed print job", func() bool {
+		jobs := sender.Snapshot().PrintJobs
+		return len(jobs) == 1 && jobs[0].Status == domain.PrintStatusCompleted
+	})
 }
