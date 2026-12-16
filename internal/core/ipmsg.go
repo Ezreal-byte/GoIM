@@ -174,7 +174,7 @@ func (n *Node) receiveLegacyPeer(peer ipmsgproto.Peer) {
 	n.observeCompatibilityPeer(domain.Peer{
 		ID: peer.ID, Name: name, Address: peer.Address, Online: peer.Online,
 		Presence: presence, Transport: legacyIPMSG, ClientType: client,
-		ContactGroup: details.Department, Details: details, Signature: sig,
+		Details: details, Signature: sig,
 		Version: peer.ClientVersion, NudgeSupported: peer.FeiQ,
 	})
 }

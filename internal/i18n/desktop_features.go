@@ -78,6 +78,8 @@ func init() {
 		"下载统计":       "Download statistics",
 		"统计共享文件下载次数": "Count shared file downloads",
 		"开启后，在「我的分享」显示已完成的下载次数。关闭时暂停计数，保留已有记录。": "Show completed downloads under My shares. Turning this off pauses counting and keeps existing totals.",
+		"按部门自动分组": "Auto-group contacts by department",
+		"自动按对方个人资料中的部门字段归类联系人，已手动调整的分组不受影响": "Automatically group contacts using the department field in their profile. Manually assigned groups are preserved.",
 		"下载次数":         "Downloads",
 		"文件列表":         "Files",
 		"文件路径":         "File path",

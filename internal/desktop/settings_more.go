@@ -16,28 +16,28 @@ import (
 )
 
 type panelSettingsExtra struct {
-	systemMethod                                                                                        systemauth.VerificationMethod
-	systemUnlockAvailable                                                                               bool
-	background, clearBackground, notificationPrivacy, taskbarFlash, offline, discovery, acceptImages    gfx.ID
-	profile, connect, connectAddress, lockStartup, lockSystem, passwordOld, passwordNew, passwordRepeat gfx.ID
-	passwordSave                                                                                        gfx.ID
-	transparency                                                                                        ui.SliderState
-	transparencyDirty                                                                                   bool
-	connectRoute                                                                                        connectionRoute
-	compat                                                                                              [2]compatibilityEditor
-	address, old, password, repeat                                                                      ui.Field
-	dns                                                                                                 dnsSettingsEditor
-	passwordError                                                                                       string
-	passwordOpen, passwordPending, passwordRefocus, passwordSystem                                      bool
-	passwordRequest                                                                                     uint64
-	passwordTrigger, passwordScope, passwordDismiss, passwordClose, passwordCancel                      gfx.ID
-	interfaceFontSizeDown, interfaceFontSizeReset, interfaceFontSizeUp                                  gfx.ID
-	interfaceFont                                                                                       panelInterfaceFontPicker
-	voiceMicrophoneLevel, voiceSpeakerLevel                                                             panelVoiceLevelState
-	voiceDevices                                                                                        panelVoiceDeviceState
-	autostart                                                                                           panelAutostartState
-	openProfile                                                                                         func()
-	chooseBackground                                                                                    func(*gfx.Canvas)
+	systemMethod                                                                                                          systemauth.VerificationMethod
+	systemUnlockAvailable                                                                                                 bool
+	background, clearBackground, notificationPrivacy, taskbarFlash, offline, autoDepartmentGroup, discovery, acceptImages gfx.ID
+	profile, connect, connectAddress, lockStartup, lockSystem, passwordOld, passwordNew, passwordRepeat                   gfx.ID
+	passwordSave                                                                                                          gfx.ID
+	transparency                                                                                                          ui.SliderState
+	transparencyDirty                                                                                                     bool
+	connectRoute                                                                                                          connectionRoute
+	compat                                                                                                                [2]compatibilityEditor
+	address, old, password, repeat                                                                                        ui.Field
+	dns                                                                                                                   dnsSettingsEditor
+	passwordError                                                                                                         string
+	passwordOpen, passwordPending, passwordRefocus, passwordSystem                                                        bool
+	passwordRequest                                                                                                       uint64
+	passwordTrigger, passwordScope, passwordDismiss, passwordClose, passwordCancel                                        gfx.ID
+	interfaceFontSizeDown, interfaceFontSizeReset, interfaceFontSizeUp                                                    gfx.ID
+	interfaceFont                                                                                                         panelInterfaceFontPicker
+	voiceMicrophoneLevel, voiceSpeakerLevel                                                                               panelVoiceLevelState
+	voiceDevices                                                                                                          panelVoiceDeviceState
+	autostart                                                                                                             panelAutostartState
+	openProfile                                                                                                           func()
+	chooseBackground                                                                                                      func(*gfx.Canvas)
 }
 
 type panelAutostartState struct {
@@ -163,6 +163,7 @@ func (s *panelSettingsExtra) init(tree *gfx.Tree, scope gfx.Scope) {
 	s.notificationPrivacy = tree.ID(scope, "notification-private")
 	s.taskbarFlash = tree.ID(scope, "notification-taskbar-flash")
 	s.offline = tree.ID(scope, "offline-contacts")
+	s.autoDepartmentGroup = tree.ID(scope, "auto-department-group")
 	s.discovery = tree.ID(scope, "auto-discovery")
 	s.dns.serverID = tree.ID(scope, "discovery-dns-server")
 	s.dns.domainID = tree.ID(scope, "discovery-dns-domain")
@@ -254,6 +255,15 @@ func (p *Panels) drawSettingsProfile(theme ui.Theme, state domain.State, submit 
 				*hidden = state.Settings.HideOfflineContacts
 				if ui.Switch(hidden, "").Hit(s.offline, i18n.T("隐藏离线联系人")).Changed() {
 					p.submitBool(submit, state, "hide_offline_contacts", *hidden)
+				}
+			})
+		})
+		p.settingsRow(theme, i18n.T("按部门自动分组"), i18n.T("自动按对方个人资料中的部门字段归类联系人，已手动调整的分组不受影响"), func() {
+			p.settingsControl(80, func() {
+				enabled := ui.State[bool]("auto-department-group")
+				*enabled = !state.Settings.DisableAutoDepartmentGroup
+				if ui.Switch(enabled, "").Hit(s.autoDepartmentGroup, i18n.T("按部门自动分组")).Changed() {
+					p.submitBool(submit, state, "auto_department_group", *enabled)
 				}
 			})
 		})

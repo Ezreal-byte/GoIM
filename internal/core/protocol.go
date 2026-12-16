@@ -292,18 +292,21 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		peer.Online = true
 		peer.LastSeen = time.Now()
 		if i < 0 {
+			peer.ContactGroup = ""
 			s.Peers = append(s.Peers, peer)
+			i = len(s.Peers) - 1
 		} else {
 			peer.ContactGroup = s.Peers[i].ContactGroup
 			s.Peers[i] = peer
 		}
 		nativeID := nativeIDForGoIM(peer.ID)
-		if i := peerIndex(s, keyIDFromNative(nativeID)); i >= 0 && s.Peers[i].Transport == transportNWT {
-			s.Peers[i].CompatibilityAliasOf = peer.ID
-			migrateContactPreferences(data, s.Peers[i].ID, peer.ID)
-			s.Peers[i].Online = false
-			delete(n.compatPeers, compatibilityEndpoint{transportNWT, s.Peers[i].ID})
+		if ni := peerIndex(s, keyIDFromNative(nativeID)); ni >= 0 && s.Peers[ni].Transport == transportNWT {
+			s.Peers[ni].CompatibilityAliasOf = peer.ID
+			migrateContactPreferences(data, s.Peers[ni].ID, peer.ID)
+			s.Peers[ni].Online = false
+			delete(n.compatPeers, compatibilityEndpoint{transportNWT, s.Peers[ni].ID})
 		}
+		applyAutoDepartmentGroup(data, &s.Peers[i])
 		data.restoreDeletedContact(peer.ID)
 		return nil
 	})
