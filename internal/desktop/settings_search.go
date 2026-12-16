@@ -21,6 +21,7 @@ type settingSearchItem struct {
 var searchableSettings = []settingSearchItem{
 	{panelSettingsProfile, "编辑资料", "昵称 头像 签名 nickname avatar profile"},
 	{panelSettingsProfile, "隐藏离线联系人", "offline"},
+	{panelSettingsProfile, "按部门自动分组", "部门 组织架构 联系人 分组 department group auto"},
 	{panelSettingsGeneral, "主题配色", "经典 松青 陶土 鸢尾 palette classic pine clay iris"},
 	{panelSettingsGeneral, "主题", "外观 明亮 暗黑 dark light"},
 	{panelSettingsGeneral, "显示 GitHub 图标", "顶栏 GoIM 项目 主页 仓库 title bar project repository"},

@@ -176,6 +176,7 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 		}
 		n.rememberCompatibilityRouteLocked(value)
 		if i < 0 {
+			value.ContactGroup = ""
 			s.Peers = append(s.Peers, value)
 		}
 		linked = n.refreshCompatibilityContactLocked(data, value.ID)
@@ -231,9 +232,7 @@ func (n *Node) refreshCompatibilityContactLocked(data *persisted, id string) []s
 		if p.Transport == transportNWT || p.Transport == legacyIPMSG {
 			p.Signature, p.Details, p.Version = route.Signature, route.Details, route.Version
 			p.NudgeSupported = route.NudgeSupported
-			if p.Transport == legacyIPMSG && route.ContactGroup != "" && p.ContactGroup == "" {
-				p.ContactGroup = route.ContactGroup
-			}
+			applyAutoDepartmentGroup(data, p)
 		}
 		replay = append(replay, contactID)
 	}

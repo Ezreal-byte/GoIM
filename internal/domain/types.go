@@ -486,6 +486,7 @@ type Settings struct {
 	SystemUnlock                 bool
 	HideNotificationText         bool
 	HideOfflineContacts          bool
+	DisableAutoDepartmentGroup   bool `json:",omitempty"` // zero value groups contacts automatically by profile department
 	DisableAutoDiscovery         bool
 	DNSDiscovery                 DNSDiscoveryConfig `json:",omitzero"`
 	AutoAcceptImages             bool

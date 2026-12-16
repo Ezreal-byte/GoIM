@@ -319,7 +319,8 @@ func (n *Node) receiveProfile(peer string, e envelope) error {
 			return err
 		}
 	}
-	return n.change(func(s *domain.State) {
+	return n.durable(func(data *persisted) []pending {
+		s := &data.State
 		if i := peerIndex(s, peer); i >= 0 {
 			if pc := n.connections[peer]; pc != nil && e.Peer.Presence == domain.PresenceOffline {
 				pc.dnsMembership = nil
@@ -327,6 +328,7 @@ func (n *Node) receiveProfile(peer string, e envelope) error {
 			s.Peers[i].Name = e.Peer.Name
 			s.Peers[i].Signature, s.Peers[i].Presence = e.Peer.Signature, e.Peer.Presence
 			s.Peers[i].Details, s.Peers[i].Version = e.Peer.Details, e.Peer.Version
+			applyAutoDepartmentGroup(data, &s.Peers[i])
 			if avatar != "" {
 				s.Peers[i].Avatar = avatar
 			}
@@ -336,5 +338,6 @@ func (n *Node) receiveProfile(peer string, e envelope) error {
 				}
 			}
 		}
+		return nil
 	})
 }

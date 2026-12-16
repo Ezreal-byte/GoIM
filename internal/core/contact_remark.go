@@ -21,6 +21,15 @@ func migrateContactPreferences(data *persisted, alias, canonical string) {
 		data.ContactVisibility[canonical] = visibility
 	}
 	delete(data.ContactVisibility, alias)
+	if data.ManualContactGroups[alias] {
+		markManualContactGroup(data, canonical)
+		delete(data.ManualContactGroups, alias)
+		if ai, ci := peerIndex(&data.State, alias), peerIndex(&data.State, canonical); ai >= 0 && ci >= 0 {
+			if data.State.Peers[ci].ContactGroup == "" && data.State.Peers[ai].ContactGroup != "" {
+				data.State.Peers[ci].ContactGroup = data.State.Peers[ai].ContactGroup
+			}
+		}
+	}
 }
 
 func (n *Node) setContactRemark(id, value string) error {
