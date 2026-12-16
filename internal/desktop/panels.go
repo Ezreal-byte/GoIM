@@ -632,6 +632,9 @@ func (p *Panels) OnWake(state domain.State) {
 	if state.Locked || !state.Settings.LocalSend.Enabled {
 		p.localSend.closeModal()
 	}
+	if state.Locked || !state.Settings.PrintSharingEnabled {
+		p.print.resetInteractions()
+	}
 	if p.refreshNetwork || p.module == panelModuleSettings && p.networkLanguage != i18n.Language() {
 		p.refreshNetworks()
 	}
