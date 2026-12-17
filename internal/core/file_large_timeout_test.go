@@ -3,8 +3,10 @@ package core
 import (
 	"bytes"
 	"context"
+	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -242,22 +244,26 @@ func TestDownloadTimesOutWhenPeerNeverSendsFileReady(t *testing.T) {
 }
 
 func TestServeFileEnforcesConcurrentSlotLimit(t *testing.T) {
-	sender, receiver := testNode(t, "发件人"), testNode(t, "收件人")
+	sender, receiver, other := testNode(t, "发件人"), testNode(t, "收件人A"), testNode(t, "收件人B")
 	connectNodes(t, sender, receiver)
+	connectNodes(t, sender, other)
 
 	sender.mu.Lock()
-	sender.fileServeSlots = make(chan struct{}, 1)
+	sender.fileServeLimit = 2
+	sender.fileServePeerLimit = 1
 	entered := make(chan struct{}, 2)
 	release := make(chan struct{})
 	sender.serveHashFile = func(ctx context.Context, path string) (string, error) {
-		select {
-		case entered <- struct{}{}:
-		default:
-		}
-		select {
-		case <-release:
-		case <-ctx.Done():
-			return "", ctx.Err()
+		if strings.HasSuffix(path, "slot-1.bin") {
+			select {
+			case entered <- struct{}{}:
+			default:
+			}
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return "", ctx.Err()
+			}
 		}
 		return fileHashContext(ctx, path)
 	}
@@ -271,12 +277,17 @@ func TestServeFileEnforcesConcurrentSlotLimit(t *testing.T) {
 	})
 
 	conv := direct(t, sender, receiver)
+	convOther := direct(t, sender, other)
 	src1 := filepath.Join(t.TempDir(), "slot-1.bin")
 	src2 := filepath.Join(t.TempDir(), "slot-2.bin")
+	srcOther := filepath.Join(t.TempDir(), "slot-other.bin")
 	if err := os.WriteFile(src1, bytes.Repeat([]byte("1"), 1024), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(src2, bytes.Repeat([]byte("2"), 1024), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(srcOther, bytes.Repeat([]byte("3"), 1024), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := sender.sendFile(conv, src1, false, ""); err != nil {
@@ -285,8 +296,11 @@ func TestServeFileEnforcesConcurrentSlotLimit(t *testing.T) {
 	if err := sender.sendFile(conv, src2, false, ""); err != nil {
 		t.Fatal(err)
 	}
-	var id1, id2 string
-	eventually(t, "receiver gets both offers", func() bool {
+	if err := sender.sendFile(convOther, srcOther, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	var id1, id2, idOther string
+	eventually(t, "receivers get offers", func() bool {
 		for _, tr := range receiver.Snapshot().Transfers {
 			if tr.Direction == "receive" && tr.Name == "slot-1.bin" {
 				id1 = tr.ID
@@ -295,7 +309,12 @@ func TestServeFileEnforcesConcurrentSlotLimit(t *testing.T) {
 				id2 = tr.ID
 			}
 		}
-		return id1 != "" && id2 != ""
+		for _, tr := range other.Snapshot().Transfers {
+			if tr.Direction == "receive" && tr.Name == "slot-other.bin" {
+				idOther = tr.ID
+			}
+		}
+		return id1 != "" && id2 != "" && idOther != ""
 	})
 
 	if err := receiver.execute(domain.Command{Kind: domain.AcceptTransfer, TransferID: id1}); err != nil {
@@ -307,12 +326,31 @@ func TestServeFileEnforcesConcurrentSlotLimit(t *testing.T) {
 		t.Fatal("first transfer did not enter serveFile")
 	}
 
+	// Same peer's second concurrent transfer is rejected with concurrency error (not source-changed).
 	if err := receiver.execute(domain.Command{Kind: domain.AcceptTransfer, TransferID: id2}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "second concurrent transfer rejected when serveFile slots are full", func() bool {
+	var rejectedErr string
+	eventually(t, "second concurrent transfer from same peer rejected", func() bool {
 		for _, tr := range receiver.Snapshot().Transfers {
 			if tr.ID == id2 && tr.Status == "failed" {
+				rejectedErr = tr.Error
+				return true
+			}
+		}
+		return false
+	})
+	if !strings.Contains(rejectedErr, "并发已达上限") {
+		t.Fatalf("expected concurrency rejection message, got %q", rejectedErr)
+	}
+
+	// Another peer can still transfer concurrently without being starved by receiver A.
+	if err := other.execute(domain.Command{Kind: domain.AcceptTransfer, TransferID: idOther}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "other peer completes while first peer holds its per-peer slot", func() bool {
+		for _, tr := range other.Snapshot().Transfers {
+			if tr.ID == idOther && tr.Status == "completed" {
 				return true
 			}
 		}
@@ -328,6 +366,15 @@ func TestServeFileEnforcesConcurrentSlotLimit(t *testing.T) {
 		}
 		return false
 	})
+}
+
+func TestFileReadyTimeoutAvoidsOverflow(t *testing.T) {
+	if got := fileReadyTimeout(0); got != 60*time.Second {
+		t.Fatalf("fileReadyTimeout(0) = %v, want 60s", got)
+	}
+	if got := fileReadyTimeout(math.MaxInt64); got != 15*time.Minute {
+		t.Fatalf("fileReadyTimeout(MaxInt64) = %v, want 15m", got)
+	}
 }
 
 func TestReceiveOfferClearsSourceModTimeAndPublicFileStripsLocalFields(t *testing.T) {

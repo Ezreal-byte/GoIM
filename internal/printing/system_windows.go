@@ -126,11 +126,18 @@ func (System) Status(ctx context.Context, receipt Receipt) (State, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	output, err := runPowerShellEnv(ctx, append(os.Environ(),
+	env := append(os.Environ(),
 		"GOIM_PRINT_MODE=status",
 		"GOIM_PRINT_PRINTER="+receipt.Printer,
 		"GOIM_PRINT_JOB="+receipt.JobID,
-	))
+	)
+	if ref := strings.TrimSpace(receipt.JobRef); ref != "" {
+		env = append(env, "GOIM_PRINT_DOC_PREFIX=GoIM "+ref+" ")
+	}
+	if !receipt.Since.IsZero() {
+		env = append(env, "GOIM_PRINT_SINCE="+receipt.Since.UTC().Add(-10*time.Second).Format(time.RFC3339))
+	}
+	output, err := runPowerShellEnv(ctx, env)
 	if err != nil {
 		return StateUnknown, fmt.Errorf("无法读取打印任务状态：%w", err)
 	}

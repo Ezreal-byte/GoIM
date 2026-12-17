@@ -24,6 +24,7 @@ import (
 const protocolVersion = 1
 const maxFrame = 4 << 20
 const maxPendingPeerConnections = 64
+const maxConcurrentFileServesPerPeer = 8
 
 type envelope struct {
 	DNSDirectory                 bool         `json:",omitempty"`
@@ -215,17 +216,17 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		defer conn.Close()
 		n.mu.Lock()
 		delete(n.incoming, conn)
-		slots := n.fileServeSlots
 		n.mu.Unlock()
-		if slots != nil {
-			select {
-			case slots <- struct{}{}:
-				defer func() { <-slots }()
-			default:
-				_ = writeFileControlFrame(conn, envelope{Type: "file_error", Error: "文件传输并发已达上限"})
-				return
-			}
+		release, ok := n.acquireFileServeSlot(hello.Peer.ID)
+		if !ok {
+			_ = writeFileControlFrame(conn, envelope{
+				Type:   "file_error",
+				Status: "文件传输并发已达上限",
+				Error:  "文件传输并发已达上限",
+			})
+			return
 		}
+		defer release()
 		_ = conn.SetDeadline(time.Time{})
 		n.serveFile(conn, hello, hello.Peer.ID)
 		return

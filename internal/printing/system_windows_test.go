@@ -108,6 +108,48 @@ $samples | ForEach-Object { Format-WindowsCommandArgument $_ } | ConvertTo-Json 
 	}
 }
 
+func TestWindowsPrintScriptResolvesPrintServiceEvents(t *testing.T) {
+	dir := t.TempDir()
+	body, _, ok := strings.Cut(windowsPrintHelper, "switch ([string]$env:GOIM_PRINT_MODE)")
+	if !ok {
+		t.Fatal("missing mode switch in windows_print.ps1")
+	}
+	probe := body + `
+$xml307 = [xml]'<Event><UserData><DocumentPrinted><Param1>42</Param1><Param2>GoIM job1 abcd1234</Param2><Param3>alice</Param3><Param4>PC</Param4><Param5>HP Laser</Param5></DocumentPrinted></UserData></Event>'
+$xml308 = [xml]'<Event><UserData><DocumentPaused><Param1>42</Param1><Param2>GoIM job1 abcd1234</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentPaused></UserData></Event>'
+$xml310 = [xml]'<Event><UserData><DocumentDeleted><Param1>42</Param1><Param2>GoIM job1 abcd1234</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentDeleted></UserData></Event>'
+$xml372 = [xml]'<Event><UserData><PrintDocumentFailed><Param1>GoIM job1 abcd1234</Param1><Param2>alice</Param2><Param3>HP Laser</Param3><Param4>NT EMF</Param4><Param5>12345</Param5></PrintDocumentFailed></UserData></Event>'
+$xml372WrongPrinter = [xml]'<Event><UserData><PrintDocumentFailed><Param1>GoIM job1 abcd1234</Param1><Param2>alice</Param2><Param3>Other Printer</Param3></PrintDocumentFailed></UserData></Event>'
+$xml310WrongJob = [xml]'<Event><UserData><DocumentDeleted><Param1>99</Param1><Param2>Other</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentDeleted></UserData></Event>'
+$results = [ordered]@{
+    e307 = Resolve-PrintServiceEventRecord 307 $xml307 'HP Laser' 42 'GoIM job1 '
+    e308 = Resolve-PrintServiceEventRecord 308 $xml308 'HP Laser' 42 'GoIM job1 '
+    e310 = Resolve-PrintServiceEventRecord 310 $xml310 'HP Laser' 42 'GoIM job1 '
+    e372 = Resolve-PrintServiceEventRecord 372 $xml372 'HP Laser' 42 'GoIM job1 '
+    e372WrongPrinter = Resolve-PrintServiceEventRecord 372 $xml372WrongPrinter 'HP Laser' 42 'GoIM job1 '
+    e310WrongJob = Resolve-PrintServiceEventRecord 310 $xml310WrongJob 'HP Laser' 42 'GoIM job1 '
+}
+$results | ConvertTo-Json -Compress
+`
+	scriptPath := filepath.Join(dir, "events.ps1")
+	helper := append([]byte{0xef, 0xbb, 0xbf}, []byte(probe)...)
+	if err := os.WriteFile(scriptPath, helper, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("powershell event probe failed: %v\n%s", err, string(out))
+	}
+	got := strings.TrimSpace(string(out))
+	want := `{"e307":"completed","e308":null,"e310":"failed","e372":"failed","e372WrongPrinter":null,"e310WrongJob":null}`
+	if got != want {
+		t.Fatalf("event resolution mismatch:\ngot:  %s\nwant: %s", got, want)
+	}
+}
+
 func TestWindowsPrintScriptGuardsAndHelpers(t *testing.T) {
 	for _, snippet := range []string{
 		"PORTPROMPT|FILE",
@@ -115,6 +157,10 @@ func TestWindowsPrintScriptGuardsAndHelpers(t *testing.T) {
 		"Format-WindowsCommandArgument",
 		"System.Diagnostics.ProcessStartInfo",
 		"taskkill.exe /T /F /PID",
+		"Resolve-PrintServiceEventRecord",
+		"Microsoft-Windows-PrintService/Admin",
+		"Microsoft-Windows-PrintService/Operational",
+		"EventID=307 or EventID=310",
 		"Get-PrintServiceEventOutcome",
 		"Remove-TempDirectoryWithRetry",
 	} {

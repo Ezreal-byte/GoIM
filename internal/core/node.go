@@ -81,7 +81,10 @@ type Node struct {
 	handshakeTimeout         time.Duration
 	receiveHandshakeTimeout  time.Duration
 	receiveReadyTimeout      time.Duration
-	fileServeSlots           chan struct{}
+	fileServeActive          int
+	fileServeLimit           int
+	fileServePeerLimit       int
+	fileServeByPeer          map[string]int
 	serveFastVerifyThreshold int64
 	serveHashFile            func(ctx context.Context, path string) (string, error)
 	discovery                bool
@@ -113,6 +116,7 @@ type Node struct {
 	compatMu                 sync.Mutex
 	compatPeers              map[compatibilityEndpoint]domain.Peer
 	compatProbeAt            map[string]time.Time
+	compatProbeCursor        int
 	ipmsgStatus              domain.CompatibilityStatus
 	neiwangtongStatus        domain.CompatibilityStatus
 	ipmsgOverride            bool
@@ -128,6 +132,7 @@ type Node struct {
 	printCancelMu            sync.Mutex // Serialize spooler cancellation against terminal status updates.
 	printPolls               map[string]bool
 	printSubmitTokens        chan struct{}
+	printSubmitCancels       map[string]context.CancelFunc
 	printAuthWaiters         map[string]printerAuthWaiter
 	printAuthActive          map[string]bool
 	printAuthResults         map[string]domain.PrinterAuthResult
@@ -195,15 +200,18 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 		dataLock: dataLock,
 		data:     data, db: db, key: key, tls: tlsConfig, dir: opts.DataDir, ctx: ctx, cancel: cancel,
 		listener: listener, connections: make(map[string]*peerConn), dialing: make(map[string]bool),
-		incoming:       make(map[*tls.Conn]struct{}),
-		fileServeSlots: make(chan struct{}, maxPendingPeerConnections),
-		commands:       make(chan domain.Command, 256), updates: make(chan struct{}, 1),
+		incoming:           make(map[*tls.Conn]struct{}),
+		fileServeLimit:     maxPendingPeerConnections,
+		fileServePeerLimit: maxConcurrentFileServesPerPeer,
+		fileServeByPeer:    make(map[string]int),
+		commands:           make(chan domain.Command, 256), updates: make(chan struct{}, 1),
 		transfers: make(map[string]context.CancelFunc), discovery: !opts.DisableDiscovery,
 		manualDiscovery: make(chan struct{}, 1), discoveryWake: make(chan struct{}, 1), relayRoutes: make(map[string]map[string]bool),
 		printBackend: printBackend, printPollDelay: 900 * time.Millisecond,
 		printPollLimit: 30 * time.Minute, printPolls: make(map[string]bool),
-		printSubmitTokens: make(chan struct{}, 2),
-		remoteEngine:      remoteEngine,
+		printSubmitTokens:  make(chan struct{}, 2),
+		printSubmitCancels: make(map[string]context.CancelFunc),
+		remoteEngine:       remoteEngine,
 	}
 	n.hydrateGroupAvatars(&n.data.State)
 	newSettings := n.data.State.Settings.Theme == ""

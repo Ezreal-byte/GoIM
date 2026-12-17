@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"net"
 	"net/netip"
 	"testing"
@@ -162,4 +163,56 @@ func TestCrossSubnetPersistedIPMSGPeerReprobedOnRestart(t *testing.T) {
 
 func containsPrefix(b []byte, prefix string) bool {
 	return len(b) >= len(prefix) && string(b[:len(prefix)]) == prefix
+}
+
+func TestProbePersistedCompatibilityRotatesWithoutStarvation(t *testing.T) {
+	n, err := New(Options{
+		DataDir: t.TempDir(), Listen: "127.0.0.1:0",
+		DisableDiscovery: true, DisableCompatibility: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer n.Close()
+
+	// Enable compatibility service on a local free port so probePersistedCompatibility runs.
+	localPort := freeCompatibilityPort(t)
+	if err := n.setCompatibility(domain.TransportIPMSG, domain.CompatibilityConfig{
+		Enabled: true, Port: localPort,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	const totalPeers = 100
+	if err := n.durable(func(p *persisted) []pending {
+		for i := 0; i < totalPeers; i++ {
+			p.State.Peers = append(p.State.Peers, domain.Peer{
+				ID:        fmt.Sprintf("ipmsg-peer-%03d", i),
+				Name:      fmt.Sprintf("Peer %d", i),
+				Address:   fmt.Sprintf("127.0.0.1:%d", 30000+i),
+				Online:    false,
+				Transport: domain.TransportIPMSG,
+			})
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate 4 ticks where every peer's previous cooldown already expired (e.g. pending outbox 5s window).
+	for tick := 0; tick < 4; tick++ {
+		n.mu.Lock()
+		for k := range n.compatProbeAt {
+			n.compatProbeAt[k] = time.Now().Add(-time.Minute)
+		}
+		n.mu.Unlock()
+		n.probePersistedCompatibility(false)
+	}
+
+	n.mu.Lock()
+	probed := len(n.compatProbeAt)
+	n.mu.Unlock()
+	if probed != totalPeers {
+		t.Fatalf("expected round-robin cursor to cover all %d peers across 4 ticks, only probed %d", totalPeers, probed)
+	}
 }

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -648,7 +649,12 @@ func (n *Node) runPrintWorker(transferID string, pollOnly bool) {
 			return
 		}
 		if job.LocalJobID != "" {
-			state, err := n.printBackend.Status(n.ctx, printing.Receipt{Printer: job.PrinterDevice, JobID: job.LocalJobID})
+			state, err := n.printBackend.Status(n.ctx, printing.Receipt{
+				Printer: job.PrinterDevice,
+				JobID:   job.LocalJobID,
+				JobRef:  job.ID,
+				Since:   job.CreatedAt,
+			})
 			if err == nil {
 				switch state {
 				case printing.StateCompleted, printing.StateFailed:
@@ -697,12 +703,33 @@ func (n *Node) runPrintWorker(transferID string, pollOnly bool) {
 		case <-n.ctx.Done():
 			return
 		}
-		if err := n.beginPrintSubmission(job.ID); err != nil {
+		submitCtx, submitCancel, err := n.beginPrintSubmission(job.ID)
+		if err != nil {
 			<-n.printSubmitTokens
 			return
 		}
-		receipt, err := n.printBackend.Submit(n.ctx, share.DeviceName, path, job.Options)
+		if submitCtx.Err() != nil || !n.snapshot(false).Settings.PrintSharingEnabled {
+			n.clearPrintSubmitCancel(job.ID, submitCancel)
+			<-n.printSubmitTokens
+			n.finishPrintJob(job.ID, domain.PrintStatusFailed, "打印共享已关闭")
+			return
+		}
+		receipt, err := n.printBackend.Submit(submitCtx, share.DeviceName, path, job.Options)
+		n.clearPrintSubmitCancel(job.ID, submitCancel)
 		<-n.printSubmitTokens
+		if after := n.snapshot(false); !after.Settings.PrintSharingEnabled || after.PrintJob(job.ID).Terminal() {
+			if err == nil && receipt.JobID != "" {
+				if backend, ok := n.printBackend.(interface {
+					Cancel(context.Context, printing.Receipt) error
+				}); ok {
+					_ = backend.Cancel(n.ctx, receipt)
+				}
+			}
+			if !after.PrintJob(job.ID).Terminal() {
+				n.finishPrintJob(job.ID, domain.PrintStatusFailed, "打印共享已关闭")
+			}
+			return
+		}
 		if err != nil {
 			n.finishPrintJob(job.ID, domain.PrintStatusFailed, err.Error())
 			return
@@ -745,16 +772,24 @@ func (n *Node) setPrintJobStatus(id, status, problem string) error {
 	})
 }
 
-func (n *Node) beginPrintSubmission(id string) error {
+func (n *Node) beginPrintSubmission(id string) (context.Context, context.CancelFunc, error) {
 	n.printCancelMu.Lock()
 	defer n.printCancelMu.Unlock()
 	started := false
+	disabled := false
 	err := n.durable(func(p *persisted) []pending {
 		i := printJobIndex(&p.State, id)
 		if i < 0 || p.State.PrintJobs[i].Terminal() {
 			return nil
 		}
 		job := &p.State.PrintJobs[i]
+		if !p.State.Settings.PrintSharingEnabled {
+			disabled = true
+			job.Status, job.Error, job.UpdatedAt = domain.PrintStatusFailed, "打印共享已关闭", time.Now()
+			return []pending{{PeerID: job.SenderID, Envelope: envelope{
+				Type: "print_status", PrintJobID: job.ID, PrintStatus: domain.PrintStatusFailed, Error: job.Error,
+			}}}
+		}
 		if job.Status != domain.PrintStatusReceiving {
 			return nil
 		}
@@ -768,10 +803,31 @@ func (n *Node) beginPrintSubmission(id string) error {
 		}
 		return nil
 	})
-	if err == nil && !started {
-		return errors.New("打印任务已结束")
+	if disabled {
+		n.removePrintFile(id)
+		return nil, nil, errors.New("打印共享已关闭")
 	}
-	return err
+	if err != nil {
+		return nil, nil, err
+	}
+	if !started {
+		return nil, nil, errors.New("打印任务已结束")
+	}
+	submitCtx, submitCancel := context.WithCancel(n.ctx)
+	if n.printSubmitCancels == nil {
+		n.printSubmitCancels = make(map[string]context.CancelFunc)
+	}
+	n.printSubmitCancels[id] = submitCancel
+	return submitCtx, submitCancel, nil
+}
+
+func (n *Node) clearPrintSubmitCancel(id string, cancel context.CancelFunc) {
+	n.printCancelMu.Lock()
+	delete(n.printSubmitCancels, id)
+	n.printCancelMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 }
 
 func (n *Node) queuePrintJob(id, localID string) error {
@@ -834,7 +890,20 @@ func (n *Node) removePrintFile(id string) {
 	}
 }
 
+// stopActiveOwnedPrintJobs cancels any in-flight backend submission contexts and
+// drives all non-terminal owned print jobs to a terminal state on best effort
+// when print sharing is disabled.
 func (n *Node) stopActiveOwnedPrintJobs() {
+	n.printCancelMu.Lock()
+	cancels := make([]context.CancelFunc, 0, len(n.printSubmitCancels))
+	for id, cancel := range n.printSubmitCancels {
+		cancels = append(cancels, cancel)
+		delete(n.printSubmitCancels, id)
+	}
+	n.printCancelMu.Unlock()
+	for _, cancel := range cancels {
+		cancel()
+	}
 	s := n.snapshot(false)
 	for _, job := range s.PrintJobs {
 		if job.PrinterOwnerID != s.Self.ID || job.Terminal() {

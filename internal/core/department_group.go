@@ -47,6 +47,27 @@ func normalizedDepartmentGroup(raw string) string {
 	return name
 }
 
+func resolveAutoDepartmentGroup(data *persisted, peerID, raw string) string {
+	name := normalizedDepartmentGroup(raw)
+	if name == "" || data == nil {
+		return name
+	}
+	for _, existing := range data.State.ContactGroups {
+		if existing != "" && strings.EqualFold(existing, name) {
+			return existing
+		}
+	}
+	for _, other := range data.State.Peers {
+		if other.ID == "" || other.ID == data.State.Self.ID || other.ID == peerID || other.ContactGroup == "" {
+			continue
+		}
+		if strings.EqualFold(other.ContactGroup, name) {
+			return other.ContactGroup
+		}
+	}
+	return name
+}
+
 func initManualContactGroups(data *persisted) {
 	if data.ManualContactGroups == nil {
 		data.ManualContactGroups = make(map[string]bool)
@@ -54,7 +75,7 @@ func initManualContactGroups(data *persisted) {
 			if peer.ID == "" || peer.ID == data.State.Self.ID || peer.ContactGroup == "" {
 				continue
 			}
-			if peer.ContactGroup != normalizedDepartmentGroup(peer.Details.Department) {
+			if !strings.EqualFold(peer.ContactGroup, normalizedDepartmentGroup(peer.Details.Department)) {
 				data.ManualContactGroups[peer.ID] = true
 			}
 		}
@@ -83,7 +104,7 @@ func applyAutoDepartmentGroup(data *persisted, peer *domain.Peer) {
 	if data.State.Settings.DisableAutoDepartmentGroup || data.ManualContactGroups[peer.ID] {
 		return
 	}
-	peer.ContactGroup = normalizedDepartmentGroup(peer.Details.Department)
+	peer.ContactGroup = resolveAutoDepartmentGroup(data, peer.ID, peer.Details.Department)
 }
 
 func reconcileAutoDepartmentGroups(data *persisted) {
@@ -98,7 +119,7 @@ func reconcileAutoDepartmentGroups(data *persisted) {
 		if data.State.Settings.DisableAutoDepartmentGroup {
 			peer.ContactGroup = ""
 		} else {
-			peer.ContactGroup = normalizedDepartmentGroup(peer.Details.Department)
+			peer.ContactGroup = resolveAutoDepartmentGroup(data, peer.ID, peer.Details.Department)
 		}
 	}
 }
