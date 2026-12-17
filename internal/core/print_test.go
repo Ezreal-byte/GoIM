@@ -502,3 +502,112 @@ func TestPrintSharingToggleGatesCoreCatalogOffersAndJobs(t *testing.T) {
 		return len(printers) == 1 && printers[0].ID == share.ID
 	})
 }
+
+type blockingPrintBackend struct {
+	printTestBackend
+	entered   chan struct{}
+	cancelled chan struct{}
+}
+
+func (b *blockingPrintBackend) Submit(ctx context.Context, printer, path string, options domain.PrintOptions) (printing.Receipt, error) {
+	select {
+	case b.entered <- struct{}{}:
+	default:
+	}
+	<-ctx.Done()
+	select {
+	case b.cancelled <- struct{}{}:
+	default:
+	}
+	return printing.Receipt{}, ctx.Err()
+}
+
+func TestDisablePrintSharingCancelsInFlightSubmitAndRejectsLateOffer(t *testing.T) {
+	backend := &blockingPrintBackend{
+		printTestBackend: printTestBackend{
+			printers: []printing.Printer{{
+				ID: "slow-q", Name: "Slow Printer", Available: true, Default: true,
+				Capabilities: printing.DefaultCapabilities(),
+			}},
+		},
+		entered:   make(chan struct{}, 1),
+		cancelled: make(chan struct{}, 1),
+	}
+	owner := testPrintNode(t, "Owner", t.TempDir(), backend)
+	sender := testPrintNode(t, "Sender", t.TempDir(), &printTestBackend{})
+	connectNodes(t, sender, owner)
+
+	_ = owner.execute(domain.Command{Kind: domain.RefreshPrinters})
+	eventually(t, "owner local printer", func() bool { return len(owner.Snapshot().LocalPrinters) == 1 })
+	if err := owner.execute(domain.Command{Kind: domain.SharePrinter, PrinterID: "slow-q", Name: "Slow"}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "sender discovers slow printer", func() bool { return len(sender.Snapshot().Printers) == 1 })
+	share := sender.Snapshot().Printers[0]
+
+	doc := filepath.Join(t.TempDir(), "slow.pdf")
+	if err := os.WriteFile(doc, []byte("%PDF-1.4\nslow"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.execute(domain.Command{Kind: domain.PrintFile, PrinterID: share.ID, Paths: []string{doc}}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-backend.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("backend.Submit did not start")
+	}
+
+	// Turning off print sharing while Submit is in flight must cancel submitCtx and fail the job.
+	if err := owner.execute(domain.Command{Kind: domain.SetSetting, Setting: "print_sharing_enabled", Bool: false}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-backend.cancelled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("in-flight Submit context was not cancelled when print sharing was disabled")
+	}
+	eventually(t, "sender sees failed job after owner disables print sharing", func() bool {
+		jobs := sender.Snapshot().PrintJobs
+		return len(jobs) == 1 && jobs[0].Status == domain.PrintStatusFailed
+	})
+
+	// A print offer arriving while disabled must trigger a file_status rejected reply so sender does not hang.
+	tid := newID()
+	fid := newID()
+	jid := newID()
+	mid := newID()
+	conv := direct(t, sender, owner)
+	f := domain.File{
+		ID: fid, Name: "late.pdf", Size: 16,
+		Hash:           "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		SenderID:       sender.Snapshot().Self.ID,
+		ConversationID: conv,
+	}
+	job := domain.PrintJob{
+		ID: jid, MessageID: mid, TransferID: tid, FileID: fid,
+		ConversationID: conv, PrinterID: share.ID, PrinterName: share.Name,
+		PrinterOwnerID: owner.Snapshot().Self.ID, SenderID: sender.Snapshot().Self.ID,
+		FileName: f.Name, FileSize: f.Size, Status: domain.PrintStatusSending,
+	}
+	if err := sender.durable(func(p *persisted) []pending {
+		p.State.Files = append(p.State.Files, f)
+		p.State.Transfers = append(p.State.Transfers, domain.Transfer{
+			ID: tid, FileID: fid, Name: f.Name, Size: f.Size, Direction: "send",
+			PeerID: owner.Snapshot().Self.ID, ConversationID: conv, Status: "waiting", PrintJobID: jid,
+		})
+		p.State.PrintJobs = append(p.State.PrintJobs, job)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.receiveOffer(sender.Snapshot().Self.ID, envelope{
+		Type: "file_offer", TransferID: tid, File: f, PrintJob: job,
+	}); err != nil {
+		t.Fatalf("receiveOffer should return nil after queueing rejection status, got: %v", err)
+	}
+	eventually(t, "sender transfer and print job rejected when owner disabled print sharing", func() bool {
+		s := sender.Snapshot()
+		return s.PrintJob(jid).Status == domain.PrintStatusFailed
+	})
+}

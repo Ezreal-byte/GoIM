@@ -104,7 +104,7 @@ func TestPrintCancelGuardsSubmissionAndOwnership(t *testing.T) {
 	if err := n.cancelPrintJob(id); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.beginPrintSubmission(id); err == nil {
+	if _, _, err := n.beginPrintSubmission(id); err == nil {
 		t.Fatal("cancelled job crossed spool boundary")
 	}
 	s := n.Snapshot()

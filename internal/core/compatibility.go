@@ -454,10 +454,24 @@ func (n *Node) probePersistedCompatibility(force bool) {
 	}
 	seenNWT := make(map[netip.AddrPort]bool)
 	seenLegacy := make(map[netip.AddrPort]bool)
-	for _, peer := range n.data.State.Peers {
+	peers := n.data.State.Peers
+	total := len(peers)
+	start := 0
+	if total > 0 {
+		start = n.compatProbeCursor % total
+		if start < 0 {
+			start = 0
+		}
+	}
+	nextCursor := start
+	for offset := 0; offset < total; offset++ {
+		idx := (start + offset) % total
 		if !force && len(nwtTargets)+len(legacyTargets) >= maxCompatProbesPerTick {
+			nextCursor = idx
 			break
 		}
+		peer := peers[idx]
+		nextCursor = (idx + 1) % total
 		if peer.Online || peer.Address == "" || peer.CompatibilityAliasOf != "" || peer.IsLegacyNeiwangtong() {
 			continue
 		}
@@ -514,6 +528,9 @@ func (n *Node) probePersistedCompatibility(force bool) {
 			}
 			n.compatProbeAt[key] = now
 		}
+	}
+	if !force && total > 0 {
+		n.compatProbeCursor = nextCursor
 	}
 	n.mu.Unlock()
 

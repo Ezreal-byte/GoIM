@@ -343,6 +343,10 @@ func init() {
 		"无法读取系统打印机":             "Could not read system printers",
 		"无法提交系统打印队列":            "Could not submit to the system print queue",
 		"无法读取打印任务状态":            "Could not read print-job status",
+		"请先在设置中启用打印共享":          "Enable print sharing in Settings first",
+		"对方未启用打印共享":             "Print sharing is disabled on the peer",
+		"打印共享已关闭":               "Print sharing has been turned off",
+		"文件传输并发已达上限":            "Too many concurrent file transfers. Try again shortly.",
 	} {
 		if _, exists := en[label]; !exists {
 			en[label] = english

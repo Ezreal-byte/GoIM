@@ -22,73 +22,74 @@ import (
 )
 
 type desktopRuntime struct {
-	messageSound         *ringtoneSession
-	geometry             windowLayoutStore
-	ui                   *UI
-	backend              domain.Backend
-	application          *app.Application
-	post                 func(func())
-	window               *app.Window
-	mainCanvas           gfx.Canvas
-	conversationWindows  map[string]*detachedConversationWindow
-	printWindows         map[string]*printWindowEntry
-	historyWindows       map[string]*historyWindowEntry
-	historyPending       string
-	tray                 *app.StatusItem
-	seen                 map[string]bool
-	heardTransfers       map[string]bool
-	badge                int
-	trayRevision         uint64
-	trayPrivate          bool
-	traySummary          string
-	trayHover            bool
-	trayPanelHover       bool
-	trayPanel            *unreadTrayPanel
-	trayReminderPaused   bool
-	trayLanguage         string
-	global               string
-	globalRejected       string
-	stopGlobal           func()
-	screenshotGlobal     string
-	screenshotRejected   string
-	stopScreenshot       func()
-	notificationError    atomic.Bool
-	notifyQueue          chan queuedNotification
-	notifyFn             func(app.Notification) error
-	autostartSetSW       func(enabled, software bool) error
-	autostartSyncMu      sync.Mutex
-	autostartSynced      bool
-	autostartSyncedSW    bool
-	autostartSyncRunning bool
-	autostartSyncPending bool
-	autostartSyncWantSW  bool
-	trayNormal           app.StatusIcon
-	trayFlash            app.StatusIcon
-	flashTimer           *time.Timer
-	flashDue             time.Time
-	flashUntil           time.Time
-	flashOn              bool
-	mainWindowHandle     uintptr
-	taskbarFlashing      bool
-	flashTaskbarHook     func(target string, window windowGeometry, title string)
-	stopTaskbarFlashHook func(target string, window windowGeometry, title string)
-	screenshotRunning    atomic.Bool
-	screenshotContext    context.Context
-	captureCancel        context.CancelFunc
-	captureDismissed     bool
-	screenshotConcealed  bool
-	viewerWindow         *app.Window
-	viewerWake           app.Invalidator
-	viewerPending        bool
-	viewerSavePath       string
-	viewerSaving         bool
-	windowRevision       uint64
-	detachedRevision     uint64
-	voiceWindow          *app.Window
-	voiceView            *UI
-	voiceDismissedID     string
-	voicePopupFailed     string
-	systemInvitation     *systemCallInvitation
+	messageSound            *ringtoneSession
+	geometry                windowLayoutStore
+	ui                      *UI
+	backend                 domain.Backend
+	application             *app.Application
+	post                    func(func())
+	window                  *app.Window
+	mainCanvas              gfx.Canvas
+	conversationWindows     map[string]*detachedConversationWindow
+	printWindows            map[string]*printWindowEntry
+	historyWindows          map[string]*historyWindowEntry
+	historyPending          string
+	tray                    *app.StatusItem
+	seen                    map[string]bool
+	heardTransfers          map[string]bool
+	badge                   int
+	trayRevision            uint64
+	trayPrivate             bool
+	traySummary             string
+	trayHover               bool
+	trayPanelHover          bool
+	trayPanel               *unreadTrayPanel
+	trayReminderPaused      bool
+	trayLanguage            string
+	global                  string
+	globalRejected          string
+	stopGlobal              func()
+	screenshotGlobal        string
+	screenshotRejected      string
+	stopScreenshot          func()
+	notificationError       atomic.Bool
+	notifyQueue             chan queuedNotification
+	notifyFn                func(app.Notification) error
+	autostartSetSW          func(enabled, software bool) error
+	autostartSyncMu         sync.Mutex
+	autostartSynced         bool
+	autostartSyncedSW       bool
+	autostartSyncRunning    bool
+	autostartSyncInFlightSW bool
+	autostartSyncPending    bool
+	autostartSyncWantSW     bool
+	trayNormal              app.StatusIcon
+	trayFlash               app.StatusIcon
+	flashTimer              *time.Timer
+	flashDue                time.Time
+	flashUntil              time.Time
+	flashOn                 bool
+	mainWindowHandle        uintptr
+	taskbarFlashing         bool
+	flashTaskbarHook        func(target string, window windowGeometry, title string)
+	stopTaskbarFlashHook    func(target string, window windowGeometry, title string)
+	screenshotRunning       atomic.Bool
+	screenshotContext       context.Context
+	captureCancel           context.CancelFunc
+	captureDismissed        bool
+	screenshotConcealed     bool
+	viewerWindow            *app.Window
+	viewerWake              app.Invalidator
+	viewerPending           bool
+	viewerSavePath          string
+	viewerSaving            bool
+	windowRevision          uint64
+	detachedRevision        uint64
+	voiceWindow             *app.Window
+	voiceView               *UI
+	voiceDismissedID        string
+	voicePopupFailed        string
+	systemInvitation        *systemCallInvitation
 
 	remoteDesktopView        *remoteDesktopView
 	remoteDesktopDismissedID string
@@ -648,6 +649,10 @@ func (r *desktopRuntime) deliverNotification(item queuedNotification) {
 	}
 }
 
+// syncAutostartMode keeps the OS autostart entry aligned with the current
+// software-rendering preference. Writes are serialized on a single worker so
+// rapid toggles coalesce to the latest desired value and never overwrite newer
+// state with stale results.
 func (r *desktopRuntime) syncAutostartMode(settings domain.Settings) {
 	if headlessApplication() || r.autostartSetSW == nil || r.ui == nil {
 		return
@@ -659,6 +664,8 @@ func (r *desktopRuntime) syncAutostartMode(settings domain.Settings) {
 	wantSW := settings.DisableHardwareAcceleration || softwareRenderingEnvActive()
 	set := r.autostartSetSW
 	r.autostartSyncMu.Lock()
+	// First check on startup: if software rendering is off, treat the existing
+	// autostart entry as already aligned without rewriting it unnecessarily.
 	if !r.autostartSynced && !r.autostartSyncRunning && !wantSW {
 		r.autostartSynced = true
 		r.autostartSyncedSW = false
@@ -670,12 +677,21 @@ func (r *desktopRuntime) syncAutostartMode(settings domain.Settings) {
 		return
 	}
 	if r.autostartSyncRunning {
-		r.autostartSyncPending = true
-		r.autostartSyncWantSW = wantSW
+		if r.autostartSyncInFlightSW == wantSW && !r.autostartSyncPending {
+			r.autostartSyncMu.Unlock()
+			return
+		}
+		if r.autostartSyncInFlightSW == wantSW {
+			r.autostartSyncPending = false
+		} else {
+			r.autostartSyncPending = true
+			r.autostartSyncWantSW = wantSW
+		}
 		r.autostartSyncMu.Unlock()
 		return
 	}
 	r.autostartSyncRunning = true
+	r.autostartSyncInFlightSW = wantSW
 	r.autostartSyncPending = false
 	r.autostartSyncWantSW = wantSW
 	r.autostartSyncMu.Unlock()
@@ -694,6 +710,7 @@ func (r *desktopRuntime) syncAutostartMode(settings domain.Settings) {
 				return
 			}
 			target = r.autostartSyncWantSW
+			r.autostartSyncInFlightSW = target
 			r.autostartSyncPending = false
 			r.autostartSyncMu.Unlock()
 		}

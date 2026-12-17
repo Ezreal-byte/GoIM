@@ -349,6 +349,15 @@ func TestPrintWindowFileDropAndBetaBadge(t *testing.T) {
 		t.Fatal(err)
 	}
 	if view.dragging {
+		t.Fatal("dragging did not reset on FileDropLeave")
+	}
+	if _, err := driver.Drop(gfx.FileDropEvent{Phase: gfx.FileDropOver, X: 200, Y: 260}); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := view.Config(); cfg.OnDeactivate == nil || !cfg.OnDeactivate().Repaint || view.dragging {
+		t.Fatal("OnDeactivate did not clear dragging highlight")
+	}
+	if view.dragging {
 		t.Fatal("dragging remained true after leave")
 	}
 

@@ -238,7 +238,7 @@ func (n *Node) discoveryLoop() {
 				n.dialTo(p.Address, p.ID, true)
 			}
 		}
-		if n.discovery || force {
+		if (n.discovery && !s.Settings.DisableAutoDiscovery) || force {
 			n.probePersistedCompatibility(force)
 		}
 	}

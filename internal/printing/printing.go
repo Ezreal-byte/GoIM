@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"goim/internal/domain"
 )
@@ -41,6 +42,8 @@ type Printer struct {
 type Receipt struct {
 	Printer   string
 	JobID     string
+	JobRef    string
+	Since     time.Time
 	Completed bool
 }
 
