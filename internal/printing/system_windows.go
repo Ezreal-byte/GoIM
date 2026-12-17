@@ -36,7 +36,7 @@ type windowsPrinterJSON struct {
 }
 
 func (System) List(ctx context.Context) ([]Printer, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	output, err := runPowerShellEnv(ctx, append(os.Environ(), "GOIM_PRINT_MODE=list"))
 	if err != nil {
@@ -165,7 +165,8 @@ var runPowerShellEnv = func(ctx context.Context, env []string) ([]byte, error) {
 	if err := os.WriteFile(path, helper, 0600); err != nil {
 		return nil, err
 	}
-	command := exec.CommandContext(ctx, "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+	command := exec.CommandContext(ctx, "powershell.exe",
+		"-NoLogo", "-NoProfile", "-NonInteractive", "-InputFormat", "None",
 		"-ExecutionPolicy", "Bypass", "-File", path)
 	command.Env = env
 	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
@@ -173,7 +174,11 @@ var runPowerShellEnv = func(ctx context.Context, env []string) ([]byte, error) {
 	if err != nil {
 		detail := strings.TrimSpace(string(output))
 		if detail == "" {
-			detail = err.Error()
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				detail = ctxErr.Error()
+			} else {
+				detail = err.Error()
+			}
 		}
 		return nil, errors.New(detail)
 	}
