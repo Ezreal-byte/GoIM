@@ -2,27 +2,14 @@ package desktop
 
 import (
 	"net/url"
-	"runtime"
 	"strings"
-	"sync"
 
-	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 
 	"goim/internal/domain"
 	"goim/internal/i18n"
 )
-
-// openLinksInBackground runs app.OpenURL off the UI thread. On Linux it runs
-// xdg-open and reads its output to the end, which a browser it starts keeps
-// open, so the call can last until that browser exits. Windows and macOS hand
-// the URL to the system and return at once; they stay on the UI thread, where
-// ShellExecute has the COM apartment it expects.
-var openLinksInBackground = runtime.GOOS == "linux"
-
-// openMessageURL opens a link in the default browser.
-var openMessageURL = app.OpenURL
 
 // messageLink is a web address in a message: its bytes in the text and the
 // URL it opens.
@@ -49,9 +36,6 @@ type messageLinks struct {
 	byText map[gfx.ID]*messageLinkSet
 	pass   uint64
 	spans  []gfx.TextSpan
-	// opens counts the opens still running in the background, so a test can
-	// wait for them.
-	opens sync.WaitGroup
 }
 
 // refreshMessageLinks finds the links of the messages rebuildSelection has
@@ -343,22 +327,11 @@ func (u *UI) keepsSelectionForLink(event gfx.PointerEvent) bool {
 	return set != nil && !set.scope.IsZero() && event.Target.Scope() == set.scope
 }
 
-// openMessageLink opens target in the default browser after the event pass,
-// off the UI thread where the opener can wait for the browser. A failure is
-// reported through the backend, which a detached window shows too.
+// openMessageLink opens target in the default browser. A failure is reported
+// through the backend, which takes a report from any goroutine and shows it in a
+// detached window too.
 func (u *UI) openMessageLink(c *gfx.Canvas, target string) {
-	open := func() {
-		if err := openMessageURL(target); err != nil {
-			u.submit(domain.Command{Kind: domain.ReportError, Text: i18n.T("无法打开链接：") + err.Error()})
-		}
-	}
-	if !openLinksInBackground {
-		c.AfterPaint(open)
-		return
-	}
-	u.messageLinks.opens.Add(1)
-	go func() {
-		defer u.messageLinks.opens.Done()
-		open()
-	}()
+	openLink(c, target, anyGoroutine, func(err error) {
+		u.submit(domain.Command{Kind: domain.ReportError, Text: i18n.T("无法打开链接：") + err.Error()})
+	})
 }
