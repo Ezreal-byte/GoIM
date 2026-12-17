@@ -80,6 +80,7 @@ type printWindowView struct {
 	pendingPrint bool
 	picking      bool
 	dragging     bool
+	closed       bool
 }
 
 func newPrintWindowView(backend domain.Backend, shareID string) *printWindowView {
@@ -123,6 +124,9 @@ func (v *printWindowView) refresh() {
 	v.theme = themeForSettings(v.state.Settings)
 	v.palette = paletteFor(v.theme, v.state.Settings.ColorScheme)
 	v.normalizeOptions()
+	if v.pendingPrint || !v.state.Settings.PrintSharingEnabled {
+		v.dragging = false
+	}
 	if v.pendingPrint {
 		result := v.state.PrinterAuth[v.shareID]
 		if result.Request == v.authRequest && !result.Pending {
@@ -205,7 +209,10 @@ func (v *printWindowView) Config() app.Config {
 }
 
 func (v *printWindowView) Close() {
+	v.closed = true
 	v.pendingPrint = false
+	v.picking = false
+	v.dragging = false
 	v.password.SetText("")
 	if v.titlePage != nil {
 		v.titlePage.Close()
@@ -537,12 +544,15 @@ func (v *printWindowView) drawFooter(share domain.PrinterShare) {
 }
 
 func (v *printWindowView) chooseFile(canvas *gfx.Canvas) {
-	if v.pickFile == nil || v.picking {
+	if v.pickFile == nil || v.picking || v.closed {
 		return
 	}
 	v.picking = true
 	canvas.AfterPaint(func() {
 		defer func() { v.picking = false }()
+		if v.closed {
+			return
+		}
 		paths, err := v.pickFile(app.OpenFileOptions{
 			Title: i18n.T("选择要打印的文件"),
 			Filters: []app.FileFilter{

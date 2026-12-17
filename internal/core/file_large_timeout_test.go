@@ -192,3 +192,174 @@ func TestServeFileFastVerifySkipsRedundantHashForLargeUnchangedFile(t *testing.T
 		return false
 	})
 }
+
+func TestDownloadTimesOutWhenPeerNeverSendsFileReady(t *testing.T) {
+	sender, receiver := testNode(t, "发件人"), testNode(t, "收件人")
+	connectNodes(t, sender, receiver)
+
+	receiver.receiveReadyTimeout = 200 * time.Millisecond
+	block := make(chan struct{})
+	t.Cleanup(func() { close(block) })
+	sender.mu.Lock()
+	sender.serveHashFile = func(ctx context.Context, path string) (string, error) {
+		select {
+		case <-block:
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+		return fileHashContext(ctx, path)
+	}
+	sender.mu.Unlock()
+
+	source := filepath.Join(t.TempDir(), "stalled-ready.bin")
+	if err := os.WriteFile(source, bytes.Repeat([]byte("Z"), 2048), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.sendFile(direct(t, sender, receiver), source, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	var tid string
+	eventually(t, "receiver gets offer", func() bool {
+		for _, tr := range receiver.Snapshot().Transfers {
+			if tr.Direction == "receive" && tr.Name == "stalled-ready.bin" {
+				tid = tr.ID
+				return true
+			}
+		}
+		return false
+	})
+	if err := receiver.execute(domain.Command{Kind: domain.AcceptTransfer, TransferID: tid}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "receiver times out waiting for file_ready", func() bool {
+		for _, tr := range receiver.Snapshot().Transfers {
+			if tr.ID == tid && tr.Status == "failed" {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func TestServeFileEnforcesConcurrentSlotLimit(t *testing.T) {
+	sender, receiver := testNode(t, "发件人"), testNode(t, "收件人")
+	connectNodes(t, sender, receiver)
+
+	sender.mu.Lock()
+	sender.fileServeSlots = make(chan struct{}, 1)
+	entered := make(chan struct{}, 2)
+	release := make(chan struct{})
+	sender.serveHashFile = func(ctx context.Context, path string) (string, error) {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+		return fileHashContext(ctx, path)
+	}
+	sender.mu.Unlock()
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	})
+
+	conv := direct(t, sender, receiver)
+	src1 := filepath.Join(t.TempDir(), "slot-1.bin")
+	src2 := filepath.Join(t.TempDir(), "slot-2.bin")
+	if err := os.WriteFile(src1, bytes.Repeat([]byte("1"), 1024), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(src2, bytes.Repeat([]byte("2"), 1024), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.sendFile(conv, src1, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.sendFile(conv, src2, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	var id1, id2 string
+	eventually(t, "receiver gets both offers", func() bool {
+		for _, tr := range receiver.Snapshot().Transfers {
+			if tr.Direction == "receive" && tr.Name == "slot-1.bin" {
+				id1 = tr.ID
+			}
+			if tr.Direction == "receive" && tr.Name == "slot-2.bin" {
+				id2 = tr.ID
+			}
+		}
+		return id1 != "" && id2 != ""
+	})
+
+	if err := receiver.execute(domain.Command{Kind: domain.AcceptTransfer, TransferID: id1}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first transfer did not enter serveFile")
+	}
+
+	if err := receiver.execute(domain.Command{Kind: domain.AcceptTransfer, TransferID: id2}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "second concurrent transfer rejected when serveFile slots are full", func() bool {
+		for _, tr := range receiver.Snapshot().Transfers {
+			if tr.ID == id2 && tr.Status == "failed" {
+				return true
+			}
+		}
+		return false
+	})
+
+	close(release)
+	eventually(t, "first transfer completes after release", func() bool {
+		for _, tr := range receiver.Snapshot().Transfers {
+			if tr.ID == id1 && tr.Status == "completed" {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func TestReceiveOfferClearsSourceModTimeAndPublicFileStripsLocalFields(t *testing.T) {
+	raw := domain.File{
+		ID:            newID(),
+		Name:          "secret.bin",
+		Size:          128,
+		Hash:          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		SourcePath:    `C:\private\secret.bin`,
+		SourceModTime: time.Now().UnixNano(),
+	}
+	pub := publicFile(raw)
+	if pub.SourcePath != "" || pub.SourceModTime != 0 {
+		t.Fatalf("publicFile did not strip local fields: %+v", pub)
+	}
+
+	sender, receiver := testNode(t, "发件人"), testNode(t, "收件人")
+	connectNodes(t, sender, receiver)
+	raw.SenderID = sender.Snapshot().Self.ID
+	raw.ConversationID = direct(t, sender, receiver)
+	if err := receiver.receiveOffer(sender.Snapshot().Self.ID, envelope{
+		Type:       "file_offer",
+		TransferID: newID(),
+		File:       raw,
+	}); err != nil {
+		t.Fatalf("receiveOffer failed: %v", err)
+	}
+	stored := receiver.Snapshot().File(raw.ID)
+	if stored.ID == "" {
+		t.Fatal("received file missing from snapshot")
+	}
+	if stored.SourcePath != "" || stored.SourceModTime != 0 {
+		t.Fatalf("receiveOffer did not clear local metadata: SourcePath=%q SourceModTime=%d", stored.SourcePath, stored.SourceModTime)
+	}
+}

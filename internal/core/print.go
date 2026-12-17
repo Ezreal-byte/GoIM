@@ -82,6 +82,9 @@ func printJobForTransferIndex(s *domain.State, transferID string) int {
 }
 
 func (n *Node) refreshPrinters() {
+	if !n.snapshot(false).Settings.PrintSharingEnabled {
+		return
+	}
 	n.mu.Lock()
 	if n.closing || n.printersLoading {
 		n.mu.Unlock()
@@ -174,11 +177,14 @@ func samePrintCapabilities(a, b domain.PrintCapabilities) bool {
 }
 
 func (n *Node) sharePrinter(c domain.Command) error {
+	s := n.snapshot(false)
+	if !s.Settings.PrintSharingEnabled {
+		return errors.New("请先在设置中启用打印共享")
+	}
 	queue := strings.TrimSpace(c.PrinterID)
 	if queue == "" {
 		return errors.New("请选择本机打印机")
 	}
-	s := n.snapshot(false)
 	var local domain.LocalPrinter
 	found := false
 	for _, printer := range s.LocalPrinters {
@@ -266,6 +272,10 @@ func (n *Node) unsharePrinter(c domain.Command) error {
 }
 
 func (n *Node) printFile(c domain.Command) error {
+	s := n.snapshot(false)
+	if !s.Settings.PrintSharingEnabled {
+		return errors.New("请先在设置中启用打印共享")
+	}
 	if len(c.Paths) != 1 || strings.TrimSpace(c.Paths[0]) == "" {
 		return errors.New("请选择一个打印文件")
 	}
@@ -277,7 +287,6 @@ func (n *Node) printFile(c domain.Command) error {
 	if err != nil {
 		return err
 	}
-	s := n.snapshot(false)
 	share := s.Printer(c.PrinterID)
 	if share.ID == "" {
 		return errors.New("共享打印机已不存在")
@@ -436,9 +445,11 @@ func (n *Node) sendPrinterCatalog(peer string) {
 		return
 	}
 	list := make([]domain.PrinterShare, 0, len(s.Printers))
-	for _, share := range s.Printers {
-		if share.OwnerID == s.Self.ID {
-			list = append(list, sanitizedPrinterShare(share))
+	if s.Settings.PrintSharingEnabled {
+		for _, share := range s.Printers {
+			if share.OwnerID == s.Self.ID {
+				list = append(list, sanitizedPrinterShare(share))
+			}
 		}
 	}
 	_ = n.send(peer, envelope{Type: "printer_catalog", Printers: list, PrinterRevision: s.Revision})
@@ -454,6 +465,9 @@ func (n *Node) broadcastPrinterCatalog() {
 }
 
 func (n *Node) receivePrintOffer(peer string, p *persisted, f domain.File, e envelope) (domain.PrintJob, bool, error) {
+	if !p.State.Settings.PrintSharingEnabled {
+		return domain.PrintJob{}, false, errors.New("对方未启用打印共享")
+	}
 	incoming := e.PrintJob
 	if !validPrintID(incoming.ID) || !validPrintID(incoming.MessageID) || incoming.TransferID != e.TransferID ||
 		incoming.FileID != f.ID || incoming.SenderID != peer || incoming.PrinterOwnerID != p.State.Self.ID ||
@@ -557,6 +571,10 @@ func (n *Node) sendPrintStatuses(peer string) {
 
 func (n *Node) resumePrintJobs() {
 	s := n.snapshot(false)
+	if !s.Settings.PrintSharingEnabled {
+		n.stopActiveOwnedPrintJobs()
+		return
+	}
 	for _, job := range s.PrintJobs {
 		if job.PrinterOwnerID != s.Self.ID {
 			continue
@@ -661,6 +679,10 @@ func (n *Node) runPrintWorker(transferID string, pollOnly bool) {
 			return
 		}
 		share := s.Printer(job.PrinterID)
+		if !s.Settings.PrintSharingEnabled {
+			n.finishPrintJob(job.ID, domain.PrintStatusFailed, "打印共享已关闭")
+			return
+		}
 		if share.ID == "" || share.OwnerID != s.Self.ID || share.DeviceName == "" || !share.Available {
 			n.finishPrintJob(job.ID, domain.PrintStatusFailed, "打印机已停止共享")
 			return
@@ -809,6 +831,21 @@ func (n *Node) removePrintFile(id string) {
 	}
 	if validPrintID(job.TransferID) {
 		_ = os.Remove(filepath.Join(n.dir, "partials", job.TransferID+".part"))
+	}
+}
+
+func (n *Node) stopActiveOwnedPrintJobs() {
+	s := n.snapshot(false)
+	for _, job := range s.PrintJobs {
+		if job.PrinterOwnerID != s.Self.ID || job.Terminal() {
+			continue
+		}
+		if job.CanCancel() {
+			_ = n.cancelOwnedPrint(s.Self.ID, job.ID, "")
+		}
+		if current := n.snapshot(false).PrintJob(job.ID); current.ID != "" && !current.Terminal() {
+			n.finishPrintJob(job.ID, domain.PrintStatusFailed, "打印共享已关闭")
+		}
 	}
 }
 
