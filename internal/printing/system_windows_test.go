@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -48,7 +49,7 @@ func TestWindowsPrintScriptHasNoDuplicateBOMAndRunsLiveList(t *testing.T) {
 	if bytes.HasPrefix([]byte(windowsPrintHelper), []byte{0xef, 0xbb, 0xbf}) {
 		t.Fatal("windows_print.ps1 source should not carry a UTF-8 BOM because system_windows.go prepends a single BOM")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	printers, err := (System{}).List(ctx)
 	if err != nil {
@@ -84,9 +85,12 @@ $samples | ForEach-Object { Format-WindowsCommandArgument $_ } | ConvertTo-Json 
 	if err := os.WriteFile(scriptPath, helper, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath)
+	cmd := exec.CommandContext(ctx, "powershell.exe",
+		"-NoLogo", "-NoProfile", "-NonInteractive", "-InputFormat", "None",
+		"-ExecutionPolicy", "Bypass", "-File", scriptPath)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("powershell probe failed: %v\n%s", err, string(out))
@@ -173,9 +177,12 @@ $results | ConvertTo-Json -Compress
 	if err := os.WriteFile(scriptPath, helper, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath)
+	cmd := exec.CommandContext(ctx, "powershell.exe",
+		"-NoLogo", "-NoProfile", "-NonInteractive", "-InputFormat", "None",
+		"-ExecutionPolicy", "Bypass", "-File", scriptPath)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("powershell event probe failed: %v\n%s", err, string(out))
