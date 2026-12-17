@@ -80,6 +80,8 @@ type Node struct {
 	prepareHashFile          func(ctx context.Context, path string, onProgress func(done int64, speed float64)) (string, int64, error)
 	handshakeTimeout         time.Duration
 	receiveHandshakeTimeout  time.Duration
+	receiveReadyTimeout      time.Duration
+	fileServeSlots           chan struct{}
 	serveFastVerifyThreshold int64
 	serveHashFile            func(ctx context.Context, path string) (string, error)
 	discovery                bool
@@ -193,8 +195,9 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 		dataLock: dataLock,
 		data:     data, db: db, key: key, tls: tlsConfig, dir: opts.DataDir, ctx: ctx, cancel: cancel,
 		listener: listener, connections: make(map[string]*peerConn), dialing: make(map[string]bool),
-		incoming: make(map[*tls.Conn]struct{}),
-		commands: make(chan domain.Command, 256), updates: make(chan struct{}, 1),
+		incoming:       make(map[*tls.Conn]struct{}),
+		fileServeSlots: make(chan struct{}, maxPendingPeerConnections),
+		commands:       make(chan domain.Command, 256), updates: make(chan struct{}, 1),
 		transfers: make(map[string]context.CancelFunc), discovery: !opts.DisableDiscovery,
 		manualDiscovery: make(chan struct{}, 1), discoveryWake: make(chan struct{}, 1), relayRoutes: make(map[string]map[string]bool),
 		printBackend: printBackend, printPollDelay: 900 * time.Millisecond,

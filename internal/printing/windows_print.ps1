@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -214,6 +214,41 @@ function Get-EdgePath {
     return $null
 }
 
+function Format-WindowsCommandArgument([string]$value) {
+    if ([string]::IsNullOrEmpty($value)) {
+        return '""'
+    }
+    if ($value -notmatch '[\s"]') {
+        return $value
+    }
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append('"')
+    $backslashes = 0
+    for ($i = 0; $i -lt $value.Length; $i++) {
+        $ch = $value[$i]
+        if ($ch -eq '\') {
+            $backslashes++
+            continue
+        }
+        if ($ch -eq '"') {
+            [void]$sb.Append('\', $backslashes * 2 + 1)
+            [void]$sb.Append('"')
+            $backslashes = 0
+            continue
+        }
+        if ($backslashes -gt 0) {
+            [void]$sb.Append('\', $backslashes)
+            $backslashes = 0
+        }
+        [void]$sb.Append($ch)
+    }
+    if ($backslashes -gt 0) {
+        [void]$sb.Append('\', $backslashes * 2)
+    }
+    [void]$sb.Append('"')
+    return $sb.ToString()
+}
+
 function Convert-DocumentToPdf([string]$source, [string]$destination, [string]$profile) {
     $edge = Get-EdgePath
     if ($null -eq $edge) {
@@ -228,13 +263,34 @@ function Convert-DocumentToPdf([string]$source, [string]$destination, [string]$p
         "--print-to-pdf=$destination",
         $url
     )
-    $proc = Start-Process -FilePath $edge -ArgumentList $arguments -NoNewWindow -PassThru
-    if (-not $proc.WaitForExit(60000)) {
-        try { $proc.Kill() } catch {}
-        throw 'Microsoft Edge 转换文档超时。'
-    }
-    if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $destination -PathType Leaf)) {
-        throw 'Microsoft Edge 无法将此文件转换为可打印页面。'
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $edge
+    $psi.Arguments = (($arguments | ForEach-Object { Format-WindowsCommandArgument $_ }) -join ' ')
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $psi
+    try {
+        if (-not $proc.Start()) {
+            throw '无法启动 Microsoft Edge 转换文档。'
+        }
+        $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+        $stderrTask = $proc.StandardError.ReadToEndAsync()
+        if (-not $proc.WaitForExit(60000)) {
+            try { & taskkill.exe /T /F /PID $proc.Id 2>$null | Out-Null } catch {}
+            try { if (-not $proc.HasExited) { $proc.Kill() } } catch {}
+            try { $proc.WaitForExit(5000) | Out-Null } catch {}
+            throw 'Microsoft Edge 转换文档超时。'
+        }
+        try { [void]$stdoutTask.Wait(2000) } catch {}
+        try { [void]$stderrTask.Wait(2000) } catch {}
+        if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $destination -PathType Leaf)) {
+            throw 'Microsoft Edge 无法将此文件转换为可打印页面。'
+        }
+    } finally {
+        $proc.Dispose()
     }
 }
 
@@ -388,20 +444,74 @@ function Find-SpoolerJobID([string]$printer, [string]$documentName) {
     $queue = $null
     try {
         $queue = $server.GetPrintQueue($printer)
-        $queue.Refresh()
-        foreach ($job in @($queue.GetPrintJobInfoCollection())) {
-            try {
-                if ([string]$job.Name -eq $documentName) {
-                    return [string]$job.JobIdentifier
+        for ($attempt = 0; $attempt -lt 3; $attempt++) {
+            $queue.Refresh()
+            foreach ($job in @($queue.GetPrintJobInfoCollection())) {
+                try {
+                    if ([string]$job.Name -eq $documentName) {
+                        return [string]$job.JobIdentifier
+                    }
+                } finally {
+                    $job.Dispose()
                 }
-            } finally {
-                $job.Dispose()
+            }
+            if ($queue.IsInError -or $queue.IsOffline) {
+                throw '打印机当前离线或处于错误状态，无法确认打印任务已提交。'
+            }
+            if ($attempt -lt 2) {
+                Start-Sleep -Milliseconds 150
             }
         }
         return ''
     } finally {
         if ($null -ne $queue) { $queue.Dispose() }
         $server.Dispose()
+    }
+}
+
+function Get-PrintServiceEventOutcome([string]$printer, [int]$jobID) {
+    try {
+        $log = Get-WinEvent -ListLog 'Microsoft-Windows-PrintService/Operational' -ErrorAction SilentlyContinue
+        if ($null -eq $log -or -not $log.IsEnabled) {
+            return $null
+        }
+        $events = Get-WinEvent -FilterHashtable @{
+            LogName   = 'Microsoft-Windows-PrintService/Operational'
+            Id        = @(307, 308, 372)
+            StartTime = (Get-Date).AddHours(-2)
+        } -MaxEvents 40 -ErrorAction SilentlyContinue
+        foreach ($ev in @($events)) {
+            $xml = [xml]$ev.ToXml()
+            $param = $xml.Event.UserData.ChildNodes | Select-Object -First 1
+            if ($null -eq $param) { continue }
+            $evJobID = [string]$param.Param1
+            if ($evJobID -ne [string]$jobID) { continue }
+            $evPrinter = [string]$param.Param5
+            if ($ev.Id -eq 308) {
+                $evPrinter = [string]$param.Param4
+            } elseif ($ev.Id -eq 372) {
+                $evPrinter = [string]$param.Param5
+            }
+            if (-not [string]::IsNullOrWhiteSpace($evPrinter) -and $evPrinter -ne $printer) {
+                continue
+            }
+            if ($ev.Id -eq 307) {
+                return 'completed'
+            }
+            return 'failed'
+        }
+    } catch {
+    }
+    return $null
+}
+
+function Remove-TempDirectoryWithRetry([string]$dir) {
+    if ([string]::IsNullOrWhiteSpace($dir)) { return }
+    for ($attempt = 0; $attempt -lt 3; $attempt++) {
+        if (-not (Test-Path -LiteralPath $dir)) { return }
+        Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+        if (-not (Test-Path -LiteralPath $dir)) { return }
+        Start-Sleep -Milliseconds 150
     }
 }
 
@@ -487,7 +597,7 @@ function Submit-PrintJob {
             $jobID = 'completed'
         }
     } finally {
-        Remove-Item -LiteralPath $working -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-TempDirectoryWithRetry $working
     }
     [Console]::Out.Write($jobID)
 }
@@ -515,6 +625,11 @@ function Write-PrintJobStatus {
         try {
             $job = $queue.GetJob($jobID)
         } catch [System.Printing.PrintQueueException] {
+            $eventOutcome = Get-PrintServiceEventOutcome $printer $jobID
+            if (-not [string]::IsNullOrWhiteSpace($eventOutcome)) {
+                Write-Output $eventOutcome
+                return
+            }
             $queue.Refresh()
             if ($queue.IsInError -or $queue.IsOffline) {
                 Write-Output 'unknown'

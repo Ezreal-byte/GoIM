@@ -2,12 +2,13 @@ package core
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"goim/internal/domain"
 )
 
-const maxAutoDepartmentGroupRunes = 60
+const maxAutoDepartmentGroupRunes = 30
 
 // normalizedDepartmentGroup converts a peer's profile department into a safe
 // single-level contact group name. Empty, invalid, or reserved values fall back
@@ -18,12 +19,20 @@ func normalizedDepartmentGroup(raw string) string {
 	}
 	var b strings.Builder
 	b.Grow(len(raw))
+	prevSpace := false
 	for _, r := range raw {
-		if r < 0x20 || r == 0x7f {
-			b.WriteByte(' ')
+		if unicode.Is(unicode.Cf, r) {
+			continue
+		}
+		if r < 0x20 || r == 0x7f || unicode.IsSpace(r) {
+			if !prevSpace {
+				b.WriteByte(' ')
+				prevSpace = true
+			}
 			continue
 		}
 		b.WriteRune(r)
+		prevSpace = false
 	}
 	name := strings.TrimSpace(b.String())
 	if name == "" || name == "未分组" {

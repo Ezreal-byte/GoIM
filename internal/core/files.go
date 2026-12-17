@@ -47,6 +47,25 @@ func validFileName(filename string) bool {
 	return utf8.ValidString(filename) && filename != "" && filename != "." && filename != ".." && len(filename) <= 255 &&
 		!strings.ContainsAny(filename, "/\\:*?\"<>|\x00") && !reserved && !strings.HasSuffix(filename, ".") && !strings.HasSuffix(filename, " ")
 }
+func fileReadyTimeout(size int64) time.Duration {
+	const (
+		minReadyTimeout = 60 * time.Second
+		maxReadyTimeout = 15 * time.Minute
+		minVerifyRate   = 20 << 20 // 20 MiB/s conservative disk hashing budget
+	)
+	if size <= 0 {
+		return minReadyTimeout
+	}
+	budget := 30*time.Second + time.Duration(size/minVerifyRate)*time.Second
+	if budget < minReadyTimeout {
+		return minReadyTimeout
+	}
+	if budget > maxReadyTimeout {
+		return maxReadyTimeout
+	}
+	return budget
+}
+
 func fileHash(path string) (string, error) {
 	return fileHashContext(context.Background(), path)
 }
@@ -330,6 +349,7 @@ func validTransferID(id string) bool {
 func (n *Node) receiveOffer(peer string, e envelope) error {
 	f := e.File
 	f.SourcePath = ""
+	f.SourceModTime = 0
 	if !validFile(f) || f.SenderID != peer || !validTransferID(e.TransferID) {
 		return errors.New("无效文件邀请")
 	}
@@ -783,9 +803,14 @@ func (n *Node) download(ctx context.Context, id, destination string) error {
 		return err
 	}
 	// Sender-side verification of large files may exceed the short handshake
-	// window. Rely on context cancellation and TCP keepalive while waiting for
+	// window. Use a bounded size-scaled read deadline while waiting for
 	// file_ready, then enforce per-chunk read deadlines once streaming starts.
+	readyLimit := n.receiveReadyTimeout
+	if readyLimit <= 0 {
+		readyLimit = fileReadyTimeout(f.Size)
+	}
 	_ = conn.SetDeadline(time.Time{})
+	_ = conn.SetReadDeadline(time.Now().Add(readyLimit))
 	ready, err := readFrame(conn)
 	if err != nil {
 		return err

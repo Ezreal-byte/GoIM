@@ -215,7 +215,17 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		defer conn.Close()
 		n.mu.Lock()
 		delete(n.incoming, conn)
+		slots := n.fileServeSlots
 		n.mu.Unlock()
+		if slots != nil {
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+			default:
+				_ = writeFileControlFrame(conn, envelope{Type: "file_error", Error: "文件传输并发已达上限"})
+				return
+			}
+		}
 		_ = conn.SetDeadline(time.Time{})
 		n.serveFile(conn, hello, hello.Peer.ID)
 		return

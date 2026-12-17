@@ -97,6 +97,9 @@ func (n *Node) authenticatePrinter(c domain.Command) {
 
 func (n *Node) requestPrinterAccess(id, password string) error {
 	s := n.snapshot(false)
+	if !s.Settings.PrintSharingEnabled {
+		return errors.New("请先在设置中启用打印共享")
+	}
 	share := s.Printer(id)
 	if share.ID == "" || !share.Available || !s.Peer(share.OwnerID).Online {
 		return errors.New("共享打印机当前不可用")
@@ -195,6 +198,10 @@ func (n *Node) receivePrinterAuth(peer string, e envelope) error {
 	token := newID()
 	tokenHash := sha256.Sum256([]byte(token))
 	err := n.durable(func(p *persisted) []pending {
+		if !p.State.Settings.PrintSharingEnabled {
+			response.Error = "对方未启用打印共享"
+			return nil
+		}
 		share := p.State.Printer(auth.PrinterID)
 		secret := p.PrintCredentials[share.ID]
 		if share.OwnerID != p.State.Self.ID || !share.PasswordRequired || share.AuthRevision != auth.Revision || !secret.set() {

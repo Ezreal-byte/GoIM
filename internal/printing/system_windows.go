@@ -3,6 +3,7 @@
 package printing
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -91,7 +92,7 @@ func (System) Submit(ctx context.Context, printer, path string, options domain.P
 		"GOIM_PRINT_DUPLEX="+options.Duplex,
 		"GOIM_PRINT_RANGE="+options.PageRange,
 	)
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	output, err := runPowerShellEnv(ctx, env)
 	if err != nil {
@@ -152,7 +153,8 @@ var runPowerShellEnv = func(ctx context.Context, env []string) ([]byte, error) {
 	}
 	defer os.RemoveAll(dir)
 	path := filepath.Join(dir, "print.ps1")
-	helper := append([]byte{0xef, 0xbb, 0xbf}, []byte(windowsPrintHelper)...)
+	script := bytes.TrimPrefix([]byte(windowsPrintHelper), []byte{0xef, 0xbb, 0xbf})
+	helper := append([]byte{0xef, 0xbb, 0xbf}, script...)
 	if err := os.WriteFile(path, helper, 0600); err != nil {
 		return nil, err
 	}

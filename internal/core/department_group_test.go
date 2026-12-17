@@ -184,3 +184,51 @@ func TestAutoDepartmentGroupForGoIMPeersEndToEnd(t *testing.T) {
 		t.Fatalf("explicitly ungrouped peer was overridden to %q", got)
 	}
 }
+
+func TestNormalizedDepartmentGroupSanitizesInvisibleAndLongNames(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want string
+	}{
+		{"", ""},
+		{"   \u3000\u200b  ", ""},
+		{"未分组", ""},
+		{" 研发部\u200b ", "研发部"},
+		{"核心\u3000  研发\t部", "核心 研发 部"},
+		{"这是一个超过三十个汉字上限的超级无敌特别长长长长长的部门名称测试尾部", "这是一个超过三十个汉字上限的超级无敌特别长长长长长的部门名称"},
+	}
+	for _, tc := range cases {
+		if got := normalizedDepartmentGroup(tc.raw); got != tc.want {
+			t.Fatalf("normalizedDepartmentGroup(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
+}
+
+func TestInitManualContactGroupsMigratesLegacyStore(t *testing.T) {
+	data := &persisted{
+		State: domain.State{
+			Self: domain.Peer{ID: "self"},
+			Peers: []domain.Peer{
+				{ID: "p-manual", ContactGroup: "常用联系人", Details: domain.ProfileDetails{Department: "研发部"}},
+				{ID: "p-auto", ContactGroup: "", Details: domain.ProfileDetails{Department: "产品部"}},
+				{ID: "p-match", ContactGroup: "市场部", Details: domain.ProfileDetails{Department: "市场部"}},
+			},
+		},
+	}
+	initManualContactGroups(data)
+	if !data.ManualContactGroups["p-manual"] {
+		t.Fatal("expected legacy manually grouped peer to be recorded as manual")
+	}
+	if data.ManualContactGroups["p-auto"] {
+		t.Fatal("expected legacy ungrouped peer not to be marked manual")
+	}
+	if got := data.State.Peer("p-manual").ContactGroup; got != "常用联系人" {
+		t.Fatalf("manual peer group = %q, want 常用联系人", got)
+	}
+	if got := data.State.Peer("p-auto").ContactGroup; got != "产品部" {
+		t.Fatalf("ungrouped peer auto group = %q, want 产品部", got)
+	}
+	if got := data.State.Peer("p-match").ContactGroup; got != "市场部" {
+		t.Fatalf("matching peer group = %q, want 市场部", got)
+	}
+}

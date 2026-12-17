@@ -1314,6 +1314,10 @@ func (s *Service) probeUnknownRemote(remote netip.AddrPort) {
 				delete(s.reverseProbeAt, addr)
 			}
 		}
+		if len(s.reverseProbeAt) >= 256 {
+			s.mu.Unlock()
+			return
+		}
 	}
 	s.reverseProbeAt[ip] = now
 	port := uint16(s.cfg.DiscoveryPort)
