@@ -109,25 +109,62 @@ $samples | ForEach-Object { Format-WindowsCommandArgument $_ } | ConvertTo-Json 
 }
 
 func TestWindowsPrintScriptResolvesPrintServiceEvents(t *testing.T) {
+	// Capture the exact GOIM_PRINT_DOC_PREFIX and GOIM_PRINT_SINCE produced by System.Status
+	// for a real 32-hex GoIM print job ID, then verify New-PrintDocumentName + Event 372
+	// match end-to-end while arbitrary user filenames are never leaked into DocumentName.
+	orig := runPowerShellEnv
+	t.Cleanup(func() { runPowerShellEnv = orig })
+
+	const jobIDHex = "0123456789abcdef0123456789abcdef"
+	var capturedPrefix, capturedSince string
+	runPowerShellEnv = func(_ context.Context, env []string) ([]byte, error) {
+		for _, kv := range env {
+			if v, ok := strings.CutPrefix(kv, "GOIM_PRINT_DOC_PREFIX="); ok {
+				capturedPrefix = v
+			}
+			if v, ok := strings.CutPrefix(kv, "GOIM_PRINT_SINCE="); ok {
+				capturedSince = v
+			}
+		}
+		return []byte("queued\n"), nil
+	}
+	if _, err := (System{}).Status(context.Background(), Receipt{
+		Printer: "HP Laser",
+		JobID:   "42",
+		JobRef:  jobIDHex,
+		Since:   time.Now(),
+	}); err != nil {
+		t.Fatalf("System.Status failed: %v", err)
+	}
+	if capturedPrefix != "GoIM "+jobIDHex+" " || capturedSince == "" {
+		t.Fatalf("unexpected Status env: prefix=%q since=%q", capturedPrefix, capturedSince)
+	}
+
 	dir := t.TempDir()
 	body, _, ok := strings.Cut(windowsPrintHelper, "switch ([string]$env:GOIM_PRINT_MODE)")
 	if !ok {
 		t.Fatal("missing mode switch in windows_print.ps1")
 	}
 	probe := body + `
-$xml307 = [xml]'<Event><UserData><DocumentPrinted><Param1>42</Param1><Param2>GoIM job1 abcd1234</Param2><Param3>alice</Param3><Param4>PC</Param4><Param5>HP Laser</Param5></DocumentPrinted></UserData></Event>'
-$xml308 = [xml]'<Event><UserData><DocumentPaused><Param1>42</Param1><Param2>GoIM job1 abcd1234</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentPaused></UserData></Event>'
-$xml310 = [xml]'<Event><UserData><DocumentDeleted><Param1>42</Param1><Param2>GoIM job1 abcd1234</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentDeleted></UserData></Event>'
-$xml372 = [xml]'<Event><UserData><PrintDocumentFailed><Param1>GoIM job1 abcd1234</Param1><Param2>alice</Param2><Param3>HP Laser</Param3><Param4>NT EMF</Param4><Param5>12345</Param5></PrintDocumentFailed></UserData></Event>'
-$xml372WrongPrinter = [xml]'<Event><UserData><PrintDocumentFailed><Param1>GoIM job1 abcd1234</Param1><Param2>alice</Param2><Param3>Other Printer</Param3></PrintDocumentFailed></UserData></Event>'
+$realSource = 'C:\Users\Alice\AppData\Local\GoIM\print-jobs\` + jobIDHex + `.pdf'
+$sensitiveSource = 'C:\Users\Alice\Documents\薪资表-secret-budget.pdf'
+$docReal = New-PrintDocumentName $realSource
+$docSensitive = New-PrintDocumentName $sensitiveSource
+$prefix = '` + capturedPrefix + `'
+$xml307 = [xml]"<Event><UserData><DocumentPrinted><Param1>42</Param1><Param2>$docReal</Param2><Param3>alice</Param3><Param4>PC</Param4><Param5>HP Laser</Param5></DocumentPrinted></UserData></Event>"
+$xml308 = [xml]"<Event><UserData><DocumentPaused><Param1>42</Param1><Param2>$docReal</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentPaused></UserData></Event>"
+$xml310 = [xml]"<Event><UserData><DocumentDeleted><Param1>42</Param1><Param2>$docReal</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentDeleted></UserData></Event>"
+$xml372 = [xml]"<Event><UserData><PrintDocumentFailed><Param1>$docReal</Param1><Param2>alice</Param2><Param3>HP Laser</Param3><Param4>NT EMF</Param4><Param5>12345</Param5></PrintDocumentFailed></UserData></Event>"
+$xml372WrongPrinter = [xml]"<Event><UserData><PrintDocumentFailed><Param1>$docReal</Param1><Param2>alice</Param2><Param3>Other Printer</Param3></PrintDocumentFailed></UserData></Event>"
 $xml310WrongJob = [xml]'<Event><UserData><DocumentDeleted><Param1>99</Param1><Param2>Other</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentDeleted></UserData></Event>'
 $results = [ordered]@{
-    e307 = Resolve-PrintServiceEventRecord 307 $xml307 'HP Laser' 42 'GoIM job1 '
-    e308 = Resolve-PrintServiceEventRecord 308 $xml308 'HP Laser' 42 'GoIM job1 '
-    e310 = Resolve-PrintServiceEventRecord 310 $xml310 'HP Laser' 42 'GoIM job1 '
-    e372 = Resolve-PrintServiceEventRecord 372 $xml372 'HP Laser' 42 'GoIM job1 '
-    e372WrongPrinter = Resolve-PrintServiceEventRecord 372 $xml372WrongPrinter 'HP Laser' 42 'GoIM job1 '
-    e310WrongJob = Resolve-PrintServiceEventRecord 310 $xml310WrongJob 'HP Laser' 42 'GoIM job1 '
+    sensitiveLeaked = ($docSensitive -like '*secret*' -or $docSensitive -like '*薪资*')
+    e307 = Resolve-PrintServiceEventRecord 307 $xml307 'HP Laser' 42 $prefix
+    e308 = Resolve-PrintServiceEventRecord 308 $xml308 'HP Laser' 42 $prefix
+    e310 = Resolve-PrintServiceEventRecord 310 $xml310 'HP Laser' 42 $prefix
+    e372 = Resolve-PrintServiceEventRecord 372 $xml372 'HP Laser' 42 $prefix
+    e372WrongPrinter = Resolve-PrintServiceEventRecord 372 $xml372WrongPrinter 'HP Laser' 42 $prefix
+    e310WrongJob = Resolve-PrintServiceEventRecord 310 $xml310WrongJob 'HP Laser' 42 $prefix
 }
 $results | ConvertTo-Json -Compress
 `
@@ -144,7 +181,7 @@ $results | ConvertTo-Json -Compress
 		t.Fatalf("powershell event probe failed: %v\n%s", err, string(out))
 	}
 	got := strings.TrimSpace(string(out))
-	want := `{"e307":"completed","e308":null,"e310":"failed","e372":"failed","e372WrongPrinter":null,"e310WrongJob":null}`
+	want := `{"sensitiveLeaked":false,"e307":"completed","e308":null,"e310":"failed","e372":"failed","e372WrongPrinter":null,"e310WrongJob":null}`
 	if got != want {
 		t.Fatalf("event resolution mismatch:\ngot:  %s\nwant: %s", got, want)
 	}
@@ -157,10 +194,11 @@ func TestWindowsPrintScriptGuardsAndHelpers(t *testing.T) {
 		"Format-WindowsCommandArgument",
 		"System.Diagnostics.ProcessStartInfo",
 		"taskkill.exe /T /F /PID",
+		"New-PrintDocumentName",
 		"Resolve-PrintServiceEventRecord",
 		"Microsoft-Windows-PrintService/Admin",
 		"Microsoft-Windows-PrintService/Operational",
-		"EventID=307 or EventID=310",
+		"UserData/*[Param1='$jobID']",
 		"Get-PrintServiceEventOutcome",
 		"Remove-TempDirectoryWithRetry",
 	} {

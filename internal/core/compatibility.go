@@ -303,7 +303,8 @@ func (n *Node) applyIPMSG(cfg domain.CompatibilityConfig) error {
 	n.clearCompatibilityRoutesLocked(legacyIPMSG)
 	n.data.State.Revision++
 	n.data.State.Error = ""
-	broadcast := n.discovery && !n.data.State.Settings.DisableAutoDiscovery
+	autoDiscovery := !n.data.State.Settings.DisableAutoDiscovery
+	broadcast := n.discovery && autoDiscovery
 	live.Store(service != nil)
 	n.mu.Unlock()
 	n.signal()
@@ -315,7 +316,7 @@ func (n *Node) applyIPMSG(cfg domain.CompatibilityConfig) error {
 		service.SetBroadcastEnabled(broadcast)
 	}
 	n.replayAvailableCompatibility()
-	if service != nil {
+	if service != nil && autoDiscovery {
 		n.probePersistedCompatibility(true)
 	}
 	return nil
@@ -379,7 +380,8 @@ func (n *Node) applyNeiwangtong(cfg domain.CompatibilityConfig) error {
 	n.clearCompatibilityRoutesLocked(transportNWT)
 	n.data.State.Revision++
 	n.data.State.Error = ""
-	broadcast := n.discovery && !n.data.State.Settings.DisableAutoDiscovery
+	autoDiscovery := !n.data.State.Settings.DisableAutoDiscovery
+	broadcast := n.discovery && autoDiscovery
 	live.Store(service != nil)
 	n.mu.Unlock()
 	n.signal()
@@ -391,7 +393,7 @@ func (n *Node) applyNeiwangtong(cfg domain.CompatibilityConfig) error {
 		service.SetBroadcastEnabled(broadcast)
 	}
 	n.replayAvailableCompatibility()
-	if service != nil {
+	if service != nil && autoDiscovery {
 		n.probePersistedCompatibility(true)
 	}
 	return nil

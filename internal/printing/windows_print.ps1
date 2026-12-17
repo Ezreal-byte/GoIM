@@ -520,6 +520,16 @@ function Resolve-PrintServiceEventRecord(
     }
 }
 
+function New-PrintDocumentName([string]$sourcePath) {
+    $baseName = [System.IO.Path]::GetFileNameWithoutExtension($sourcePath)
+    # Only embed GoIM's opaque 32-hex job ID (from print-jobs/<jobID>.<ext>);
+    # never expose arbitrary user filenames in the Windows spooler or event log.
+    if ($baseName -match '^[0-9a-fA-F]{32}$') {
+        return 'GoIM ' + $baseName.ToLowerInvariant() + ' ' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+    }
+    return 'GoIM ' + [Guid]::NewGuid().ToString('N')
+}
+
 function Get-PrintServiceEventOutcome([string]$printer, [int]$jobID, [string]$docPrefix, [string]$sinceRaw) {
     $sinceUtc = (Get-Date).ToUniversalTime().AddMinutes(-15)
     if (-not [string]::IsNullOrWhiteSpace($sinceRaw)) {
@@ -529,20 +539,28 @@ function Get-PrintServiceEventOutcome([string]$printer, [int]$jobID, [string]$do
         } catch {
         }
     }
-    $sinceIso = $sinceUtc.ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [System.Globalization.CultureInfo]::InvariantCulture)
+    $sinceIso = $sinceUtc.ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ', [System.Globalization.CultureInfo]::InvariantCulture)
     $queries = @(
-        @{ LogName = 'Microsoft-Windows-PrintService/Admin'; XPath = "*[System[(EventID=372) and TimeCreated[@SystemTime>='$sinceIso']]]" },
-        @{ LogName = 'Microsoft-Windows-PrintService/Operational'; XPath = "*[System[(EventID=307 or EventID=310) and TimeCreated[@SystemTime>='$sinceIso']]]" }
+        @{
+            LogName   = 'Microsoft-Windows-PrintService/Admin'
+            XPath     = "*[System[(EventID=372) and TimeCreated[@SystemTime>='$sinceIso']]]"
+            MaxEvents = 2000
+        },
+        @{
+            LogName   = 'Microsoft-Windows-PrintService/Operational'
+            XPath     = "*[System[(EventID=307 or EventID=310) and TimeCreated[@SystemTime>='$sinceIso']] and UserData/*[Param1='$jobID']]"
+            MaxEvents = 200
+        }
     )
     $bestOutcome = $null
-    $bestTime = [DateTime]::MinValue
+    $bestTime = [DateTime]::SpecifyKind([DateTime]::MinValue, [DateTimeKind]::Utc)
     foreach ($query in $queries) {
         try {
             $log = Get-WinEvent -ListLog $query.LogName -ErrorAction SilentlyContinue
             if ($null -eq $log -or -not $log.IsEnabled) {
                 continue
             }
-            $events = Get-WinEvent -LogName $query.LogName -FilterXPath $query.XPath -MaxEvents 200 -ErrorAction SilentlyContinue
+            $events = Get-WinEvent -LogName $query.LogName -FilterXPath $query.XPath -MaxEvents $query.MaxEvents -ErrorAction SilentlyContinue
             foreach ($ev in @($events)) {
                 $outcome = Resolve-PrintServiceEventRecord ([int]$ev.Id) ([xml]$ev.ToXml()) $printer $jobID $docPrefix
                 if ([string]::IsNullOrWhiteSpace($outcome)) { continue }
@@ -643,12 +661,7 @@ function Submit-PrintJob {
         if ($pages.Count -eq 0) {
             throw '没有可打印的页面。'
         }
-        $baseName = [System.IO.Path]::GetFileNameWithoutExtension($source)
-        if ($baseName -match '^[a-zA-Z0-9_-]{1,64}$') {
-            $documentName = 'GoIM ' + $baseName + ' ' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
-        } else {
-            $documentName = 'GoIM ' + [Guid]::NewGuid().ToString('N')
-        }
+        $documentName = New-PrintDocumentName $source
         Submit-PrintDocument $printer @($pages) $paper $orientation $color $duplex $copies $documentName
         $jobID = Find-SpoolerJobID $printer $documentName
         if ([string]::IsNullOrWhiteSpace($jobID)) {
