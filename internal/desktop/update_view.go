@@ -295,7 +295,7 @@ func (u *UI) drawUpdateNotes(canvas *gfx.Canvas, viewport gfx.Rect) {
 					continue
 				}
 				target := notes.view.Link(index)
-				d.Canvas.AfterPaint(func() { u.panels.openAboutURLNow(target) })
+				u.panels.openAboutURL(d.Canvas, target)
 			}
 		})
 	})

@@ -93,16 +93,9 @@ func (harness *shellTestHarness) messageLinkHits(messageID string) []gfx.Hit {
 
 func (harness *shellTestHarness) openedLink() string {
 	harness.t.Helper()
-	harness.ui.messageLinks.opens.Wait()
+	linkOpens.Wait()
 	opened, _ := harness.driver.LastOpenedURL()
 	return opened
-}
-
-func setOpenLinksInBackground(t *testing.T, background bool) {
-	t.Helper()
-	saved := openLinksInBackground
-	openLinksInBackground = background
-	t.Cleanup(func() { openLinksInBackground = saved })
 }
 
 func TestMessageLinkOpensInDefaultBrowser(t *testing.T) {
@@ -178,9 +171,7 @@ func TestWrappedMessageLinksOpenFromEveryLine(t *testing.T) {
 
 func TestMessageLinkDoubleClickOpensOnce(t *testing.T) {
 	var opened []string
-	saved := openMessageURL
-	openMessageURL = func(target string) error { opened = append(opened, target); return nil }
-	t.Cleanup(func() { openMessageURL = saved })
+	replaceExternalURL(t, func(target string) error { opened = append(opened, target); return nil })
 	setOpenLinksInBackground(t, false)
 	state := shellTestState(t)
 	state.Messages[0].Text = "https://example.com/once"
@@ -201,14 +192,11 @@ func TestMessageLinkDoubleClickOpensOnce(t *testing.T) {
 // keeps handling input meanwhile.
 func TestMessageLinkOpenDoesNotBlockWindow(t *testing.T) {
 	release, started := make(chan struct{}), make(chan string, 1)
-	saved := openMessageURL
-	openMessageURL = func(target string) error { started <- target; <-release; return nil }
-	t.Cleanup(func() { openMessageURL = saved })
+	replaceExternalURL(t, func(target string) error { started <- target; <-release; return nil })
 	setOpenLinksInBackground(t, true)
 	state := shellTestState(t)
 	state.Messages[0].Text = "https://example.com/slow"
 	h := newShellTestHarness(t, state)
-	t.Cleanup(func() { h.ui.messageLinks.opens.Wait() })
 	t.Cleanup(func() { close(release) })
 	hits := h.messageLinkHits("message-1")
 	if len(hits) != 1 {
@@ -383,7 +371,7 @@ func TestMessageLinkOpenFailureIsReported(t *testing.T) {
 	setOpenLinksInBackground(t, true)
 	h := newShellTestHarness(t, shellTestState(t))
 	h.ui.openMessageLink(nil, "ftp://example.com/")
-	h.ui.messageLinks.opens.Wait()
+	linkOpens.Wait()
 	command := h.lastCommand()
 	if command.Kind != domain.ReportError || !strings.HasPrefix(command.Text, "无法打开链接：") {
 		t.Fatalf("reported %+v", command)

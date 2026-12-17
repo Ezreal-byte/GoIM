@@ -1584,10 +1584,8 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 		u.lanAnchor = status.Rect()
 	}
 	if githubClicked {
-		canvas.AfterPaint(func() {
-			if err := app.OpenURL(buildinfo.RepositoryURL); err != nil {
-				u.showToast(i18n.T("无法打开链接"), err.Error(), components.ToastError)
-			}
+		openLink(canvas, buildinfo.RepositoryURL, func(report func()) { u.postUI(report) }, func(err error) {
+			u.showToast(i18n.T("无法打开链接"), err.Error(), components.ToastError)
 		})
 	}
 	if pin.Clicked() {
