@@ -75,6 +75,9 @@ func testPrintNode(t *testing.T, name, dir string, backend printing.Backend) *No
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Close() })
+	if err := n.execute(domain.Command{Kind: domain.SetSetting, Setting: "print_sharing_enabled", Bool: true}); err != nil {
+		t.Fatal(err)
+	}
 	return n
 }
 
@@ -399,5 +402,103 @@ func TestPrinterSharingImmediateCompletedReceipt(t *testing.T) {
 	eventually(t, "sender sees completed print job", func() bool {
 		jobs := sender.Snapshot().PrintJobs
 		return len(jobs) == 1 && jobs[0].Status == domain.PrintStatusCompleted
+	})
+}
+
+func TestPrintSharingToggleGatesCoreCatalogOffersAndJobs(t *testing.T) {
+	backend := &printTestBackend{
+		printers: []printing.Printer{{
+			ID: "office-q", Name: "Office Printer", Available: true, Default: true,
+			Capabilities: printing.DefaultCapabilities(),
+		}},
+		state: printing.StateQueued,
+	}
+	owner, err := New(Options{
+		DataDir: t.TempDir(), Listen: "127.0.0.1:0", Name: "Owner",
+		DisableDiscovery: true, DisableCompatibility: true, Version: "test",
+		PrintBackend: backend,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = owner.Close() })
+
+	sender := testPrintNode(t, "Sender", t.TempDir(), &printTestBackend{})
+	connectNodes(t, sender, owner)
+
+	// Default disabled: local share command is rejected and peer sees no printers.
+	if owner.Snapshot().Settings.PrintSharingEnabled {
+		t.Fatal("PrintSharingEnabled should default to false")
+	}
+	if err := owner.execute(domain.Command{Kind: domain.SharePrinter, PrinterID: "office-q", Name: "Office"}); err == nil {
+		t.Fatal("SharePrinter should fail when PrintSharingEnabled is false")
+	}
+
+	// Enable print sharing, share a printer, and confirm peer discovers it.
+	if err := owner.execute(domain.Command{Kind: domain.SetSetting, Setting: "print_sharing_enabled", Bool: true}); err != nil {
+		t.Fatal(err)
+	}
+	_ = owner.execute(domain.Command{Kind: domain.RefreshPrinters})
+	eventually(t, "owner local printers", func() bool { return len(owner.Snapshot().LocalPrinters) == 1 })
+	if err := owner.execute(domain.Command{Kind: domain.SharePrinter, PrinterID: "office-q", Name: "Office"}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "sender discovers printer", func() bool { return len(sender.Snapshot().Printers) == 1 })
+	share := sender.Snapshot().Printers[0]
+
+	// Start an active queued print job before disabling print sharing.
+	doc := filepath.Join(t.TempDir(), "active.pdf")
+	if err := os.WriteFile(doc, []byte("%PDF-1.4\nactive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.execute(domain.Command{Kind: domain.PrintFile, PrinterID: share.ID, Paths: []string{doc}}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "owner queues job", func() bool {
+		jobs := owner.Snapshot().PrintJobs
+		return len(jobs) == 1 && jobs[0].Status == domain.PrintStatusQueued
+	})
+
+	// Disable print sharing: peer catalog clears, active job terminates, incoming offers rejected,
+	// while owner's saved PrinterShare remains preserved in local state.
+	if err := owner.execute(domain.Command{Kind: domain.SetSetting, Setting: "print_sharing_enabled", Bool: false}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "sender catalog cleared after disable", func() bool {
+		return len(sender.Snapshot().Printers) == 0
+	})
+	eventually(t, "active owned print job terminated on disable", func() bool {
+		jobs := owner.Snapshot().PrintJobs
+		return len(jobs) == 1 && jobs[0].Terminal()
+	})
+	if len(owner.Snapshot().Printers) != 1 || owner.Snapshot().Printers[0].ID != share.ID {
+		t.Fatalf("expected owner local share preserved while paused, got %+v", owner.Snapshot().Printers)
+	}
+	var offerErr error
+	if err := owner.durable(func(p *persisted) []pending {
+		_, _, offerErr = owner.receivePrintOffer(sender.Snapshot().Self.ID, p, domain.File{
+			ID: newID(), Name: "blocked.pdf", Size: 16, SenderID: sender.Snapshot().Self.ID,
+		}, envelope{
+			TransferID: newID(),
+			PrintJob: domain.PrintJob{
+				ID: newID(), MessageID: newID(), PrinterID: share.ID,
+				PrinterOwnerID: p.State.Self.ID, SenderID: sender.Snapshot().Self.ID,
+			},
+		})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if offerErr == nil {
+		t.Fatal("receivePrintOffer should be rejected while PrintSharingEnabled is false")
+	}
+
+	// Re-enable print sharing: preserved share is immediately re-broadcast to peer.
+	if err := owner.execute(domain.Command{Kind: domain.SetSetting, Setting: "print_sharing_enabled", Bool: true}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "sender sees restored printer after re-enable", func() bool {
+		printers := sender.Snapshot().Printers
+		return len(printers) == 1 && printers[0].ID == share.ID
 	})
 }

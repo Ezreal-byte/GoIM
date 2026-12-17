@@ -42,7 +42,7 @@ func (r *desktopRuntime) openPrintWindow(shareID string) bool {
 			delete(r.printWindows, shareID)
 		}
 		view.Close()
-		if r.window != nil && !r.window.Closed() && !r.window.Hidden() && !r.ui.lockVisible() {
+		if r.window != nil && !r.window.Closed() && !r.window.Hidden() && !r.window.Minimized() && !r.ui.lockVisible() {
 			r.window.Show()
 		}
 		if baseClosed != nil {

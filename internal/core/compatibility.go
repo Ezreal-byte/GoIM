@@ -402,9 +402,13 @@ const (
 	compatProbePendingInterval = 5 * time.Second
 )
 
-// probePersistedCompatibility sends non-blocking unicast discovery packets to
-// offline persisted Neiwangtong and IPMSG/FeiQ contacts so cross-subnet peers
-// automatically reconnect after restart without relying on local broadcasts.
+const maxCompatProbesPerTick = 32
+
+// probePersistedCompatibility dispatches unicast discovery packets via n.async
+// to offline persisted Neiwangtong and IPMSG/FeiQ contacts so cross-subnet
+// peers automatically reconnect after restart without relying on local
+// broadcasts. When force is true (user-initiated refresh), per-peer cooldowns
+// and per-tick caps are bypassed.
 func (n *Node) probePersistedCompatibility(force bool) {
 	now := time.Now()
 	type legacyTarget struct {
@@ -437,9 +441,23 @@ func (n *Node) probePersistedCompatibility(force bool) {
 	if n.compatProbeAt == nil {
 		n.compatProbeAt = make(map[string]time.Time)
 	}
+	liveKeys := make(map[string]struct{}, len(n.data.State.Peers))
+	for _, peer := range n.data.State.Peers {
+		if peer.Transport == transportNWT || peer.Transport == legacyIPMSG {
+			liveKeys[peer.Transport+":"+peer.ID] = struct{}{}
+		}
+	}
+	for key := range n.compatProbeAt {
+		if _, ok := liveKeys[key]; !ok {
+			delete(n.compatProbeAt, key)
+		}
+	}
 	seenNWT := make(map[netip.AddrPort]bool)
 	seenLegacy := make(map[netip.AddrPort]bool)
 	for _, peer := range n.data.State.Peers {
+		if !force && len(nwtTargets)+len(legacyTargets) >= maxCompatProbesPerTick {
+			break
+		}
 		if peer.Online || peer.Address == "" || peer.CompatibilityAliasOf != "" || peer.IsLegacyNeiwangtong() {
 			continue
 		}

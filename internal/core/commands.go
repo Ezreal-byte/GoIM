@@ -359,8 +359,12 @@ func (n *Node) execute(c domain.Command) error {
 			}
 		}
 	case domain.RefreshPrinters:
+		s := n.snapshot(false)
+		if !s.Settings.PrintSharingEnabled {
+			return nil
+		}
 		n.refreshPrinters()
-		for _, p := range n.snapshot(false).Peers {
+		for _, p := range s.Peers {
 			if p.Online && p.PrintSupported {
 				_ = n.send(p.ID, envelope{Type: "catalog_request"})
 			}
@@ -825,6 +829,19 @@ func (n *Node) setting(c domain.Command) error {
 		select {
 		case n.discoveryWake <- struct{}{}:
 		default:
+		}
+	}
+	if c.Setting == "print_sharing_enabled" && settings.PrintSharingEnabled != s.Settings.PrintSharingEnabled {
+		if !settings.PrintSharingEnabled {
+			n.stopActiveOwnedPrintJobs()
+		}
+		n.broadcastPrinterCatalog()
+		if settings.PrintSharingEnabled {
+			for _, p := range n.snapshot(false).Peers {
+				if p.Online && p.PrintSupported {
+					_ = n.send(p.ID, envelope{Type: "catalog_request"})
+				}
+			}
 		}
 	}
 	if c.Setting == "disable_auto_discovery" {

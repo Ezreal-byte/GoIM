@@ -56,8 +56,12 @@ type desktopRuntime struct {
 	notifyQueue          chan queuedNotification
 	notifyFn             func(app.Notification) error
 	autostartSetSW       func(enabled, software bool) error
+	autostartSyncMu      sync.Mutex
 	autostartSynced      bool
 	autostartSyncedSW    bool
+	autostartSyncRunning bool
+	autostartSyncPending bool
+	autostartSyncWantSW  bool
 	trayNormal           app.StatusIcon
 	trayFlash            app.StatusIcon
 	flashTimer           *time.Timer
@@ -653,19 +657,47 @@ func (r *desktopRuntime) syncAutostartMode(settings domain.Settings) {
 		return
 	}
 	wantSW := settings.DisableHardwareAcceleration || softwareRenderingEnvActive()
-	if !r.autostartSynced {
-		r.autostartSynced = true
-		r.autostartSyncedSW = wantSW
-		if !wantSW {
-			return
-		}
-	} else if r.autostartSyncedSW == wantSW {
-		return
-	} else {
-		r.autostartSyncedSW = wantSW
-	}
 	set := r.autostartSetSW
-	go func() { _ = set(true, wantSW) }()
+	r.autostartSyncMu.Lock()
+	if !r.autostartSynced && !r.autostartSyncRunning && !wantSW {
+		r.autostartSynced = true
+		r.autostartSyncedSW = false
+		r.autostartSyncMu.Unlock()
+		return
+	}
+	if r.autostartSynced && !r.autostartSyncRunning && r.autostartSyncedSW == wantSW {
+		r.autostartSyncMu.Unlock()
+		return
+	}
+	if r.autostartSyncRunning {
+		r.autostartSyncPending = true
+		r.autostartSyncWantSW = wantSW
+		r.autostartSyncMu.Unlock()
+		return
+	}
+	r.autostartSyncRunning = true
+	r.autostartSyncPending = false
+	r.autostartSyncWantSW = wantSW
+	r.autostartSyncMu.Unlock()
+
+	go func(target bool) {
+		for {
+			err := set(true, target)
+			r.autostartSyncMu.Lock()
+			if err == nil {
+				r.autostartSynced = true
+				r.autostartSyncedSW = target
+			}
+			if !r.autostartSyncPending {
+				r.autostartSyncRunning = false
+				r.autostartSyncMu.Unlock()
+				return
+			}
+			target = r.autostartSyncWantSW
+			r.autostartSyncPending = false
+			r.autostartSyncMu.Unlock()
+		}
+	}(wantSW)
 }
 
 func (r *desktopRuntime) applyGlobalShortcut(action, desired string, current, rejected *string,
