@@ -216,3 +216,57 @@ func TestProbePersistedCompatibilityRotatesWithoutStarvation(t *testing.T) {
 		t.Fatalf("expected round-robin cursor to cover all %d peers across 4 ticks, only probed %d", totalPeers, probed)
 	}
 }
+
+func TestDisableAutoDiscoverySuppressesStartupCompatProbe(t *testing.T) {
+	localPort := freeCompatibilityPort(t)
+	spy, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer spy.Close()
+	remoteDiscPort := uint16(spy.LocalAddr().(*net.UDPAddr).Port)
+
+	n, err := New(Options{
+		DataDir: t.TempDir(), Listen: "127.0.0.1:0",
+		DisableDiscovery: true, DisableCompatibility: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer n.Close()
+
+	peerID := "aabbccddeeff00112233445566778899"
+	if err := n.durable(func(p *persisted) []pending {
+		p.State.Settings.DisableAutoDiscovery = true
+		p.State.Peers = append(p.State.Peers, domain.Peer{
+			ID:         peerID,
+			Name:       "跨子网内网通",
+			Address:    "127.0.0.1:9012",
+			Online:     false,
+			Transport:  domain.TransportNeiwangtong,
+			ClientType: domain.ClientNeiwangtong,
+		})
+		p.CompatDiscoveryPorts = map[string]uint16{peerID: remoteDiscPort}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := n.setCompatibility(domain.TransportNeiwangtong, domain.CompatibilityConfig{
+		Enabled: true, Port: localPort,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var buf [512]byte
+	_ = spy.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+	if _, _, err := spy.ReadFromUDPAddrPort(buf[:]); err == nil {
+		t.Fatal("startup compatibility init should not send unicast probe when DisableAutoDiscovery is true")
+	}
+
+	// Manual RefreshContacts must still probe explicitly.
+	n.Submit(domain.Command{Kind: domain.RefreshContacts})
+	_ = spy.SetReadDeadline(time.Now().Add(3 * time.Second))
+	if _, _, err := spy.ReadFromUDPAddrPort(buf[:]); err != nil {
+		t.Fatalf("manual RefreshContacts did not probe persisted peer when DisableAutoDiscovery is true: %v", err)
+	}
+}

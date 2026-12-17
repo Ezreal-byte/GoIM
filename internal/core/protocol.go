@@ -24,7 +24,7 @@ import (
 const protocolVersion = 1
 const maxFrame = 4 << 20
 const maxPendingPeerConnections = 64
-const maxConcurrentFileServesPerPeer = 8
+const maxConcurrentFileServesPerPeer = 8 // per-peer cap for concurrent serveFile transfers
 
 type envelope struct {
 	DNSDirectory                 bool         `json:",omitempty"`
