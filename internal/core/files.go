@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -47,21 +48,65 @@ func validFileName(filename string) bool {
 	return utf8.ValidString(filename) && filename != "" && filename != "." && filename != ".." && len(filename) <= 255 &&
 		!strings.ContainsAny(filename, "/\\:*?\"<>|\x00") && !reserved && !strings.HasSuffix(filename, ".") && !strings.HasSuffix(filename, " ")
 }
+func (n *Node) acquireFileServeSlot(peer string) (func(), bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	globalLimit := n.fileServeLimit
+	if globalLimit <= 0 {
+		globalLimit = maxPendingPeerConnections
+	}
+	peerLimit := n.fileServePeerLimit
+	if peerLimit <= 0 {
+		peerLimit = maxConcurrentFileServesPerPeer
+	}
+	if n.fileServeActive >= globalLimit {
+		return nil, false
+	}
+	if n.fileServeByPeer == nil {
+		n.fileServeByPeer = make(map[string]int)
+	}
+	if peer != "" && n.fileServeByPeer[peer] >= peerLimit {
+		return nil, false
+	}
+	n.fileServeActive++
+	if peer != "" {
+		n.fileServeByPeer[peer]++
+	}
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			n.mu.Lock()
+			if n.fileServeActive > 0 {
+				n.fileServeActive--
+			}
+			if peer != "" {
+				if count := n.fileServeByPeer[peer] - 1; count > 0 {
+					n.fileServeByPeer[peer] = count
+				} else {
+					delete(n.fileServeByPeer, peer)
+				}
+			}
+			n.mu.Unlock()
+		})
+	}, true
+}
+
 func fileReadyTimeout(size int64) time.Duration {
 	const (
 		minReadyTimeout = 60 * time.Second
 		maxReadyTimeout = 15 * time.Minute
 		minVerifyRate   = 20 << 20 // 20 MiB/s conservative disk hashing budget
+		maxVerifyBytes  = int64((maxReadyTimeout-30*time.Second)/time.Second) * minVerifyRate
 	)
 	if size <= 0 {
 		return minReadyTimeout
 	}
+	if size >= maxVerifyBytes {
+		return maxReadyTimeout
+	}
 	budget := 30*time.Second + time.Duration(size/minVerifyRate)*time.Second
 	if budget < minReadyTimeout {
 		return minReadyTimeout
-	}
-	if budget > maxReadyTimeout {
-		return maxReadyTimeout
 	}
 	return budget
 }
@@ -533,6 +578,7 @@ func (n *Node) receiveOffer(peer string, e envelope) error {
 func printOfferRejected(err error) bool {
 	message := err.Error()
 	return errors.Is(err, errPrinterAuthorization) || strings.Contains(message, "打印机已停止共享") ||
+		strings.Contains(message, "对方未启用打印共享") ||
 		strings.Contains(message, "共享打印机当前不可用") ||
 		strings.Contains(message, "打印机不支持") ||
 		strings.Contains(message, "打印接收缓存已达上限")
@@ -814,6 +860,16 @@ func (n *Node) download(ctx context.Context, id, destination string) error {
 	ready, err := readFrame(conn)
 	if err != nil {
 		return err
+	}
+	if ready.Type == "file_error" {
+		msg := strings.TrimSpace(ready.Error)
+		if msg == "" {
+			msg = strings.TrimSpace(ready.Status)
+		}
+		if msg != "" && !strings.Contains(msg, "源文件") {
+			return errors.New(msg)
+		}
+		return errSourceChanged
 	}
 	if ready.Type != "file_ready" || ready.File.Hash != f.Hash || ready.Offset != offset {
 		return errSourceChanged

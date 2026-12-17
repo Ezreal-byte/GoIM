@@ -232,3 +232,24 @@ func TestInitManualContactGroupsMigratesLegacyStore(t *testing.T) {
 		t.Fatalf("matching peer group = %q, want 市场部", got)
 	}
 }
+
+func TestAutoDepartmentGroupFoldsCaseInsensitiveDuplicates(t *testing.T) {
+	data := &persisted{
+		State: domain.State{
+			Self: domain.Peer{ID: "self"},
+			Peers: []domain.Peer{
+				{ID: "p1", Details: domain.ProfileDetails{Department: "R&D"}},
+				{ID: "p2", Details: domain.ProfileDetails{Department: "r&d"}},
+			},
+		},
+		ManualContactGroups: make(map[string]bool),
+	}
+	applyAutoDepartmentGroup(data, &data.State.Peers[0])
+	applyAutoDepartmentGroup(data, &data.State.Peers[1])
+	if got := data.State.Peers[0].ContactGroup; got != "R&D" {
+		t.Fatalf("p1 group = %q, want R&D", got)
+	}
+	if got := data.State.Peers[1].ContactGroup; got != "R&D" {
+		t.Fatalf("p2 group = %q, want R&D (case-folded to existing group)", got)
+	}
+}

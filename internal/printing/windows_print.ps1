@@ -469,40 +469,93 @@ function Find-SpoolerJobID([string]$printer, [string]$documentName) {
     }
 }
 
-function Get-PrintServiceEventOutcome([string]$printer, [int]$jobID) {
-    try {
-        $log = Get-WinEvent -ListLog 'Microsoft-Windows-PrintService/Operational' -ErrorAction SilentlyContinue
-        if ($null -eq $log -or -not $log.IsEnabled) {
-            return $null
-        }
-        $events = Get-WinEvent -FilterHashtable @{
-            LogName   = 'Microsoft-Windows-PrintService/Operational'
-            Id        = @(307, 308, 372)
-            StartTime = (Get-Date).AddHours(-2)
-        } -MaxEvents 40 -ErrorAction SilentlyContinue
-        foreach ($ev in @($events)) {
-            $xml = [xml]$ev.ToXml()
-            $param = $xml.Event.UserData.ChildNodes | Select-Object -First 1
-            if ($null -eq $param) { continue }
-            $evJobID = [string]$param.Param1
-            if ($evJobID -ne [string]$jobID) { continue }
+function Resolve-PrintServiceEventRecord(
+    [int]$eventID,
+    [xml]$xml,
+    [string]$printer,
+    [int]$jobID,
+    [string]$docPrefix
+) {
+    if ($null -eq $xml -or $null -eq $xml.Event -or $null -eq $xml.Event.UserData) {
+        return $null
+    }
+    $param = $xml.Event.UserData.FirstChild
+    if ($null -eq $param) {
+        return $null
+    }
+    $evParam1 = [string]$param.Param1
+    switch ($eventID) {
+        307 {
+            # Microsoft-Windows-PrintService/Operational:
+            # Document %1 (JobID), %2 owned by %3 on %4 was printed on %5 (Printer) through port %6.
+            if ($evParam1 -ne [string]$jobID) { return $null }
             $evPrinter = [string]$param.Param5
-            if ($ev.Id -eq 308) {
-                $evPrinter = [string]$param.Param4
-            } elseif ($ev.Id -eq 372) {
-                $evPrinter = [string]$param.Param5
-            }
-            if (-not [string]::IsNullOrWhiteSpace($evPrinter) -and $evPrinter -ne $printer) {
-                continue
-            }
-            if ($ev.Id -eq 307) {
-                return 'completed'
-            }
+            if (-not [string]::IsNullOrWhiteSpace($printer) -and $evPrinter -ne $printer) { return $null }
+            return 'completed'
+        }
+        310 {
+            # Microsoft-Windows-PrintService/Operational:
+            # Document %1 (JobID), %2 owned by %3 was deleted on %4 (Printer).
+            if ($evParam1 -ne [string]$jobID) { return $null }
+            $evPrinter = [string]$param.Param4
+            if (-not [string]::IsNullOrWhiteSpace($printer) -and $evPrinter -ne $printer) { return $null }
             return 'failed'
         }
-    } catch {
+        372 {
+            # Microsoft-Windows-PrintService/Admin:
+            # The document %1 (DocumentName), owned by %2, failed to print on printer %3 (Printer).
+            $matchedJob = ($evParam1 -eq [string]$jobID) -or (
+                -not [string]::IsNullOrWhiteSpace($docPrefix) -and
+                $evParam1.StartsWith($docPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+            )
+            if (-not $matchedJob) { return $null }
+            $evPrinter = [string]$param.Param3
+            if (-not [string]::IsNullOrWhiteSpace($printer) -and $evPrinter -ne $printer) { return $null }
+            return 'failed'
+        }
+        default {
+            # Event 308 (Document paused) and other non-terminal events are ignored.
+            return $null
+        }
     }
-    return $null
+}
+
+function Get-PrintServiceEventOutcome([string]$printer, [int]$jobID, [string]$docPrefix, [string]$sinceRaw) {
+    $sinceUtc = (Get-Date).ToUniversalTime().AddMinutes(-15)
+    if (-not [string]::IsNullOrWhiteSpace($sinceRaw)) {
+        try {
+            $parsed = [DateTimeOffset]::Parse($sinceRaw, [System.Globalization.CultureInfo]::InvariantCulture)
+            $sinceUtc = $parsed.UtcDateTime
+        } catch {
+        }
+    }
+    $sinceIso = $sinceUtc.ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [System.Globalization.CultureInfo]::InvariantCulture)
+    $queries = @(
+        @{ LogName = 'Microsoft-Windows-PrintService/Admin'; XPath = "*[System[(EventID=372) and TimeCreated[@SystemTime>='$sinceIso']]]" },
+        @{ LogName = 'Microsoft-Windows-PrintService/Operational'; XPath = "*[System[(EventID=307 or EventID=310) and TimeCreated[@SystemTime>='$sinceIso']]]" }
+    )
+    $bestOutcome = $null
+    $bestTime = [DateTime]::MinValue
+    foreach ($query in $queries) {
+        try {
+            $log = Get-WinEvent -ListLog $query.LogName -ErrorAction SilentlyContinue
+            if ($null -eq $log -or -not $log.IsEnabled) {
+                continue
+            }
+            $events = Get-WinEvent -LogName $query.LogName -FilterXPath $query.XPath -MaxEvents 200 -ErrorAction SilentlyContinue
+            foreach ($ev in @($events)) {
+                $outcome = Resolve-PrintServiceEventRecord ([int]$ev.Id) ([xml]$ev.ToXml()) $printer $jobID $docPrefix
+                if ([string]::IsNullOrWhiteSpace($outcome)) { continue }
+                $evTime = $ev.TimeCreated.ToUniversalTime()
+                if ($null -eq $bestOutcome -or $evTime -gt $bestTime -or ($evTime -eq $bestTime -and $outcome -eq 'failed')) {
+                    $bestOutcome = $outcome
+                    $bestTime = $evTime
+                }
+            }
+        } catch {
+        }
+    }
+    return $bestOutcome
 }
 
 function Remove-TempDirectoryWithRetry([string]$dir) {
@@ -590,7 +643,12 @@ function Submit-PrintJob {
         if ($pages.Count -eq 0) {
             throw '没有可打印的页面。'
         }
-        $documentName = 'GoIM ' + [Guid]::NewGuid().ToString('N')
+        $baseName = [System.IO.Path]::GetFileNameWithoutExtension($source)
+        if ($baseName -match '^[a-zA-Z0-9_-]{1,64}$') {
+            $documentName = 'GoIM ' + $baseName + ' ' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+        } else {
+            $documentName = 'GoIM ' + [Guid]::NewGuid().ToString('N')
+        }
         Submit-PrintDocument $printer @($pages) $paper $orientation $color $duplex $copies $documentName
         $jobID = Find-SpoolerJobID $printer $documentName
         if ([string]::IsNullOrWhiteSpace($jobID)) {
@@ -625,14 +683,14 @@ function Write-PrintJobStatus {
         try {
             $job = $queue.GetJob($jobID)
         } catch [System.Printing.PrintQueueException] {
-            $eventOutcome = Get-PrintServiceEventOutcome $printer $jobID
-            if (-not [string]::IsNullOrWhiteSpace($eventOutcome)) {
-                Write-Output $eventOutcome
-                return
-            }
             $queue.Refresh()
-            if ($queue.IsInError -or $queue.IsOffline) {
+            $eventOutcome = Get-PrintServiceEventOutcome $printer $jobID ([string]$env:GOIM_PRINT_DOC_PREFIX) ([string]$env:GOIM_PRINT_SINCE)
+            if ($eventOutcome -eq 'failed') {
+                Write-Output 'failed'
+            } elseif ($queue.IsInError -or $queue.IsOffline) {
                 Write-Output 'unknown'
+            } elseif ($eventOutcome -eq 'completed') {
+                Write-Output 'completed'
             } else {
                 # Windows spooler removes completed jobs immediately by default.
                 Write-Output 'completed'

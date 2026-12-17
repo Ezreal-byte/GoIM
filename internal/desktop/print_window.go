@@ -202,7 +202,13 @@ func (v *printWindowView) Config() app.Config {
 		WindowMode: app.WindowCustomTitlebar, TitlebarHeight: printWindowTitlebar,
 		ClearColor: clear, Tree: &v.tree, Paint: v.paint, TextInput: v.textInput, TextMenu: &v.textMenu,
 		Invalidator: &v.wake, OnWake: v.refresh, OnPointer: v.pointer, OnScroll: v.scroll,
-		OnKey: v.key, OnShortcut: v.key, OnFileDrop: v.onFileDrop, WindowControls: func() app.WindowControlsStyle {
+		OnKey: v.key, OnShortcut: v.key, OnFileDrop: v.onFileDrop,
+		OnDeactivate: func() gfx.EventResult {
+			was := v.dragging
+			v.dragging = false
+			return gfx.EventResult{Repaint: was}
+		},
+		WindowControls: func() app.WindowControlsStyle {
 			return windowControlsFor(v.palette)
 		},
 	}
