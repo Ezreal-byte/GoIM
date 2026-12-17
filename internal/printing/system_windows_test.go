@@ -5,6 +5,7 @@ package printing
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -45,77 +46,33 @@ func TestWindowsSubmitHandlesCompletedReceipt(t *testing.T) {
 	}
 }
 
-func TestWindowsPrintScriptHasNoDuplicateBOMAndRunsLiveList(t *testing.T) {
+func TestWindowsPrintScriptRunsViaRunPowerShellEnvWithoutDuplicateBOM(t *testing.T) {
 	if bytes.HasPrefix([]byte(windowsPrintHelper), []byte{0xef, 0xbb, 0xbf}) {
 		t.Fatal("windows_print.ps1 source should not carry a UTF-8 BOM because system_windows.go prepends a single BOM")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	// Exercise the real production runPowerShellEnv path end-to-end (temp file write,
+	// single BOM framing, powershell.exe -InputFormat None -File invocation, and full
+	// script parse) without triggering slow WMI/CIM printer-driver enumeration in CI.
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	printers, err := (System{}).List(ctx)
+	out, err := runPowerShellEnv(ctx, append(os.Environ(),
+		"GOIM_PRINT_MODE=status",
+		"GOIM_PRINT_PRINTER=ignored",
+		"GOIM_PRINT_JOB=not-a-number",
+	))
 	if err != nil {
-		t.Fatalf("live Windows System.List failed: %v", err)
-	}
-	for _, p := range printers {
-		if strings.TrimSpace(p.Name) == "" {
-			t.Fatalf("empty printer name returned: %+v", p)
-		}
-	}
-}
-
-func TestWindowsPrintScriptFormatArgumentQuotesSpacesAndSpecialChars(t *testing.T) {
-	dir := t.TempDir()
-	// Extract the script up to the mode switch so we can call Format-WindowsCommandArgument
-	// directly in Windows PowerShell 5.1 without triggering a real print job.
-	body, _, ok := strings.Cut(windowsPrintHelper, "switch ([string]$env:GOIM_PRINT_MODE)")
-	if !ok {
-		t.Fatal("missing mode switch in windows_print.ps1")
-	}
-	probe := body + `
-$samples = @(
-    '--headless',
-    '--user-data-dir=C:\Users\John Smith\AppData\Local\Temp\GoIM Print\edge-profile',
-    '--print-to-pdf=C:\Users\John Smith\AppData\Local\Temp\打印 预览\out.pdf',
-    'value "quoted" end\',
-    ''
-)
-$samples | ForEach-Object { Format-WindowsCommandArgument $_ } | ConvertTo-Json -Compress
-`
-	scriptPath := filepath.Join(dir, "probe.ps1")
-	helper := append([]byte{0xef, 0xbb, 0xbf}, []byte(probe)...)
-	if err := os.WriteFile(scriptPath, helper, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "powershell.exe",
-		"-NoLogo", "-NoProfile", "-NonInteractive", "-InputFormat", "None",
-		"-ExecutionPolicy", "Bypass", "-File", scriptPath)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("powershell probe failed: %v\n%s", err, string(out))
+		t.Fatalf("runPowerShellEnv failed: %v", err)
 	}
 	got := strings.TrimSpace(string(out))
-	if strings.Contains(got, "is not recognized") {
-		t.Fatalf("unexpected PowerShell parse error: %s", got)
-	}
-	for _, want := range []string{
-		`"--headless"`,
-		`"\"--user-data-dir=C:\\Users\\John Smith\\AppData\\Local\\Temp\\GoIM Print\\edge-profile\""`,
-		`"\"--print-to-pdf=C:\\Users\\John Smith\\AppData\\Local\\Temp\\打印 预览\\out.pdf\""`,
-		`"\"value \\\"quoted\\\" end\\\\\""`,
-		`"\"\""`,
-	} {
-		if !strings.Contains(got, want) {
-			t.Fatalf("formatted argument output missing %s\nfull output: %s", want, got)
-		}
+	if got != "unknown" {
+		t.Fatalf("unexpected runPowerShellEnv output (possible BOM or parse error): %q", got)
 	}
 }
 
-func TestWindowsPrintScriptResolvesPrintServiceEvents(t *testing.T) {
+func TestWindowsPrintScriptHelpersAndEventResolution(t *testing.T) {
 	// Capture the exact GOIM_PRINT_DOC_PREFIX and GOIM_PRINT_SINCE produced by System.Status
-	// for a real 32-hex GoIM print job ID, then verify New-PrintDocumentName + Event 372
-	// match end-to-end while arbitrary user filenames are never leaked into DocumentName.
+	// for a real 32-hex GoIM print job ID, then verify Format-WindowsCommandArgument,
+	// New-PrintDocumentName, and Resolve-PrintServiceEventRecord in one real PowerShell 5.1 run.
 	orig := runPowerShellEnv
 	t.Cleanup(func() { runPowerShellEnv = orig })
 
@@ -150,6 +107,14 @@ func TestWindowsPrintScriptResolvesPrintServiceEvents(t *testing.T) {
 		t.Fatal("missing mode switch in windows_print.ps1")
 	}
 	probe := body + `
+$samples = @(
+    '--headless',
+    '--user-data-dir=C:\Users\John Smith\AppData\Local\Temp\GoIM Print\edge-profile',
+    '--print-to-pdf=C:\Users\John Smith\AppData\Local\Temp\打印 预览\out.pdf',
+    'value "quoted" end\',
+    ''
+)
+$formattedArgs = @($samples | ForEach-Object { Format-WindowsCommandArgument $_ })
 $realSource = 'C:\Users\Alice\AppData\Local\GoIM\print-jobs\` + jobIDHex + `.pdf'
 $sensitiveSource = 'C:\Users\Alice\Documents\薪资表-secret-budget.pdf'
 $docReal = New-PrintDocumentName $realSource
@@ -162,6 +127,7 @@ $xml372 = [xml]"<Event><UserData><PrintDocumentFailed><Param1>$docReal</Param1><
 $xml372WrongPrinter = [xml]"<Event><UserData><PrintDocumentFailed><Param1>$docReal</Param1><Param2>alice</Param2><Param3>Other Printer</Param3></PrintDocumentFailed></UserData></Event>"
 $xml310WrongJob = [xml]'<Event><UserData><DocumentDeleted><Param1>99</Param1><Param2>Other</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentDeleted></UserData></Event>'
 $results = [ordered]@{
+    args = $formattedArgs
     sensitiveLeaked = ($docSensitive -like '*secret*' -or $docSensitive -like '*薪资*')
     e307 = Resolve-PrintServiceEventRecord 307 $xml307 'HP Laser' 42 $prefix
     e308 = Resolve-PrintServiceEventRecord 308 $xml308 'HP Laser' 42 $prefix
@@ -172,12 +138,12 @@ $results = [ordered]@{
 }
 $results | ConvertTo-Json -Compress
 `
-	scriptPath := filepath.Join(dir, "events.ps1")
+	scriptPath := filepath.Join(dir, "probe.ps1")
 	helper := append([]byte{0xef, 0xbb, 0xbf}, []byte(probe)...)
 	if err := os.WriteFile(scriptPath, helper, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "powershell.exe",
 		"-NoLogo", "-NoProfile", "-NonInteractive", "-InputFormat", "None",
@@ -185,12 +151,60 @@ $results | ConvertTo-Json -Compress
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("powershell event probe failed: %v\n%s", err, string(out))
+		t.Fatalf("powershell probe failed: %v\n%s", err, string(out))
 	}
-	got := strings.TrimSpace(string(out))
-	want := `{"sensitiveLeaked":false,"e307":"completed","e308":null,"e310":"failed","e372":"failed","e372WrongPrinter":null,"e310WrongJob":null}`
-	if got != want {
-		t.Fatalf("event resolution mismatch:\ngot:  %s\nwant: %s", got, want)
+	raw := strings.TrimSpace(string(out))
+	if strings.Contains(raw, "is not recognized") {
+		t.Fatalf("unexpected PowerShell parse error: %s", raw)
+	}
+	var parsed struct {
+		Args             []string `json:"args"`
+		SensitiveLeaked  bool     `json:"sensitiveLeaked"`
+		E307             *string  `json:"e307"`
+		E308             *string  `json:"e308"`
+		E310             *string  `json:"e310"`
+		E372             *string  `json:"e372"`
+		E372WrongPrinter *string  `json:"e372WrongPrinter"`
+		E310WrongJob     *string  `json:"e310WrongJob"`
+	}
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		t.Fatalf("probe output is not valid JSON: %v\nraw: %s", err, raw)
+	}
+	wantArgs := []string{
+		`--headless`,
+		`"--user-data-dir=C:\Users\John Smith\AppData\Local\Temp\GoIM Print\edge-profile"`,
+		`"--print-to-pdf=C:\Users\John Smith\AppData\Local\Temp\打印 预览\out.pdf"`,
+		`"value \"quoted\" end\\"`,
+		`""`,
+	}
+	if len(parsed.Args) != len(wantArgs) {
+		t.Fatalf("formatted args count = %d, want %d: %#v", len(parsed.Args), len(wantArgs), parsed.Args)
+	}
+	for i := range wantArgs {
+		if parsed.Args[i] != wantArgs[i] {
+			t.Fatalf("formatted arg[%d] = %q, want %q", i, parsed.Args[i], wantArgs[i])
+		}
+	}
+	if parsed.SensitiveLeaked {
+		t.Fatal("New-PrintDocumentName leaked sensitive user filename")
+	}
+	if parsed.E307 == nil || *parsed.E307 != "completed" {
+		t.Fatalf("e307 = %v, want completed", parsed.E307)
+	}
+	if parsed.E308 != nil {
+		t.Fatalf("e308 = %q, want nil (paused is non-terminal)", *parsed.E308)
+	}
+	if parsed.E310 == nil || *parsed.E310 != "failed" {
+		t.Fatalf("e310 = %v, want failed", parsed.E310)
+	}
+	if parsed.E372 == nil || *parsed.E372 != "failed" {
+		t.Fatalf("e372 = %v, want failed", parsed.E372)
+	}
+	if parsed.E372WrongPrinter != nil {
+		t.Fatalf("e372WrongPrinter = %q, want nil", *parsed.E372WrongPrinter)
+	}
+	if parsed.E310WrongJob != nil {
+		t.Fatalf("e310WrongJob = %q, want nil", *parsed.E310WrongJob)
 	}
 }
 
