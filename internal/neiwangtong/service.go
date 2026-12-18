@@ -25,6 +25,9 @@ type Peer struct {
 	Gender, Company, Department, Phone, Mobile, Email string
 	Status                                            uint32
 	Online, GoIM, NudgeSupported                      bool
+	// DirectReceive is a local preference. It advertises ACTIVE_SEND, which lets
+	// the original client save a pending file here without a click.
+	DirectReceive bool
 }
 
 type Callbacks struct {
@@ -50,6 +53,7 @@ type Callbacks struct {
 	TextAcknowledged func(peerID string, packetID uint64)
 	Files            func(peerID string, offer XMLSendFile)
 	FileCancelled    func(peerID string, taskID uint64) // the sender withdrew an incoming offer
+	FileDirect       func(peerID string, taskID uint64) // the sender asked to save a pending offer automatically
 	FileProgress     func(peerID string, taskID uint64, done, total int64, complete bool, err error)
 	Folders          func(peerID string, offer FolderOffer)
 	FolderCancelled  func(peerID, taskID string)
@@ -961,8 +965,14 @@ func (s *Service) onENetCommand(remote netip.AddrPort, kind uint32, plain []byte
 		}
 	case CmdOperateSendFile:
 		taskID, op, err := ParseOperateSendFile(plain)
-		if err == nil && taskID != 0 && op == fileSendCancel && s.cfg.Callbacks.FileCancelled != nil {
+		if err != nil || taskID == 0 {
+			return
+		}
+		switch {
+		case op == fileSendCancel && s.cfg.Callbacks.FileCancelled != nil:
 			s.cfg.Callbacks.FileCancelled(id, taskID)
+		case op == fileSendDirect && s.cfg.Callbacks.FileDirect != nil:
+			s.cfg.Callbacks.FileDirect(id, taskID)
 		}
 	case CmdOperateRecvFile:
 		taskID, op, err := ParseOperateRecvFile(plain)
@@ -1915,6 +1925,9 @@ func (s *Service) AcknowledgeFileReceive(peerID string, taskID uint64, done, tot
 func localWireProfile(p Peer, png []byte) wireProfile {
 	info := wireProfile{Name: p.Name, Group: p.Group, Sign: p.Sign, Status: p.Status,
 		Sex: sexUnspecified, Company: p.Company, Department: p.Department, Phone: p.Phone, Mobile: p.Mobile, Email: p.Email}
+	if p.DirectReceive {
+		info.ActiveSend = 1
+	}
 	if p.Gender == "male" {
 		info.Sex = sexMale
 	} else if p.Gender == "female" {

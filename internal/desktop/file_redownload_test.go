@@ -88,6 +88,17 @@ func TestChatFileRedownloadSettingAndTransferAction(t *testing.T) {
 	}
 }
 
+func TestNativeDirectReceiveSettingIsOnByDefault(t *testing.T) {
+	state := redownloadUIState(t.TempDir(), "")
+	h := panelTestNewHarness(t, panelModuleSettings, state)
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsTransfers)))
+	h.clickLabelRole("允许内网通同事直接发送文件", gfx.RoleSwitch)
+	command := h.requireLastCommand()
+	if command.Kind != domain.SetSetting || command.Setting != "native_direct_receive" || command.Bool {
+		t.Fatalf("direct receive switch did not turn off from its default: %+v", command)
+	}
+}
+
 func TestRepeatDownloadsCountEachRecipientOnce(t *testing.T) {
 	state := redownloadUIState(t.TempDir(), "")
 	second := state.Transfers[0]

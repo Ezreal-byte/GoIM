@@ -127,7 +127,7 @@ func (n *Node) newNeiwangtong(port int, live *atomic.Bool) (*neiwangtong.Service
 	service, err := neiwangtong.Start(neiwangtong.Config{
 		ID:               nativeIDForGoIM(s.Self.ID),
 		GoIM:             true,
-		Profile:          nativeLocalProfile(s.Self, name),
+		Profile:          nativeLocalProfile(s.Self, name, s.Settings),
 		DiscoveryPort:    port,
 		ControlPort:      domain.NeiwangtongControlPort,
 		TransferPort:     9013,
@@ -225,6 +225,11 @@ func (n *Node) newNeiwangtong(port int, live *atomic.Bool) (*neiwangtong.Service
 					n.receiveNeiwangtongCancel(peerID, taskID)
 				}
 			},
+			FileDirect: func(peerID string, taskID uint64) {
+				if live.Load() {
+					n.receiveNeiwangtongDirect(peerID, taskID)
+				}
+			},
 			FileProgress: func(peerID string, taskID uint64, done, total int64, complete bool, err error) {
 				if live.Load() {
 					n.receiveNeiwangtongProgress(peerID, taskID, done, total, complete, err)
@@ -255,10 +260,11 @@ func (n *Node) newNeiwangtong(port int, live *atomic.Bool) (*neiwangtong.Service
 	return service, err
 }
 
-func nativeLocalProfile(p domain.Peer, name string) neiwangtong.Peer {
+func nativeLocalProfile(p domain.Peer, name string, settings domain.Settings) neiwangtong.Peer {
 	info := neiwangtong.Peer{Name: name, Sign: p.Signature, Group: p.ContactGroup,
 		Gender: p.Details.Gender, Company: p.Details.Company, Department: p.Details.Department,
-		Phone: p.Details.Phone, Mobile: p.Details.Mobile, Email: p.Details.Email}
+		Phone: p.Details.Phone, Mobile: p.Details.Mobile, Email: p.Details.Email,
+		DirectReceive: !settings.DisableNativeDirectReceive}
 	switch p.Presence {
 	case domain.PresenceAway:
 		info.Status = neiwangtong.StatusAway
@@ -437,6 +443,64 @@ func matchingNativeOffer(s *domain.State, peer string, offer neiwangtong.XMLSend
 
 func (n *Node) receiveNeiwangtongCancel(peerID string, taskID uint64) {
 	n.receiveNeiwangtongTaskCancel(peerID, strconv.FormatUint(taskID, 10))
+}
+
+// nativeDirectLimit caps both one direct delivery and the sum of direct
+// deliveries still running, so a sender cannot fill the disk unattended.
+const nativeDirectLimit int64 = 2 << 30
+
+// receiveNeiwangtongDirect saves a pending stock file offer when its sender
+// asks for direct delivery. Anything unusual leaves the offer for a manual
+// accept: the switch is off, the offer is not pending from this sender, the
+// file or the running total exceeds the limit, or the folder is unavailable.
+func (n *Node) receiveNeiwangtongDirect(peerID string, taskID uint64) {
+	task := strconv.FormatUint(taskID, 10)
+	s := n.snapshot(false)
+	if s.Settings.DisableNativeDirectReceive || !nativeDirectFolderReady(s.Settings.DownloadDir) {
+		return
+	}
+	var start string
+	_ = n.durableFromReader(func(p *persisted) []pending {
+		state := &p.State
+		var running int64
+		var target *domain.Transfer
+		for i := range state.Transfers {
+			t := &state.Transfers[i]
+			if t.Direction != "receive" || t.LegacyTransport != transportNWT {
+				continue
+			}
+			if t.DirectDelivery && !terminalTransfer(t.Status) {
+				running += max(t.Size-t.Done, 0)
+			}
+			if t.RemotePeerID == peerID && t.RemotePacket == task && t.Status == "offered" && !t.Revoked &&
+				t.RemoteShareID == "" && t.RemoteImageMD5 == "" && t.PrintJobID == "" {
+				target = t
+			}
+		}
+		if target == nil || target.Size > nativeDirectLimit || running+target.Size > nativeDirectLimit {
+			return nil
+		}
+		if f := state.File(target.FileID); f.ID == "" || f.Folder || f.Shared {
+			return nil
+		}
+		target.Status, target.UpdatedAt, target.DirectDelivery = "waiting", time.Now(), true
+		start = target.ID
+		return nil
+	})
+	if start != "" {
+		n.startReceive(start, "")
+	}
+}
+
+func nativeDirectFolderReady(dir string) bool {
+	if strings.TrimSpace(dir) == "" {
+		return false
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return false
+	}
+	info, err := os.Stat(dir)
+	return err == nil && info.IsDir()
 }
 
 func (n *Node) receiveNeiwangtongTaskCancel(peerID, remoteTask string) {
@@ -871,7 +935,11 @@ func (n *Node) downloadNeiwangtong(ctx context.Context, t domain.Transfer, f dom
 		destination = t.Path
 	}
 	if destination == "" {
-		path, err := receiveDestination(s.Settings.DownloadDir, f.Name, s.Settings.DuplicatePolicy)
+		policy := s.Settings.DuplicatePolicy
+		if t.DirectDelivery {
+			policy = "rename"
+		}
+		path, err := receiveDestination(s.Settings.DownloadDir, f.Name, policy)
 		if err != nil {
 			return err
 		}

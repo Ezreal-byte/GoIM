@@ -335,6 +335,24 @@ func headerField(value string) string {
 	return value
 }
 
+// maxHostField is the longest host name classic clients accept in a packet
+// header. Longer names made peers reject every discovery packet.
+const maxHostField = 64
+
+// hostField is headerField limited to maxHostField characters, cut on a
+// character boundary so a multi-byte name stays valid.
+func hostField(value string) string {
+	value = headerField(value)
+	count := 0
+	for index := range value {
+		if count == maxHostField {
+			return strings.TrimSpace(value[:index])
+		}
+		count++
+	}
+	return value
+}
+
 func displayNickname(value string) string {
 	value = strings.TrimSpace(strings.ReplaceAll(value, "\x00", ""))
 	if value == "" {

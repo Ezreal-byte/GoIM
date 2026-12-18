@@ -116,6 +116,8 @@ func init() {
 		"无法解码视频，文件可能不完整或编码不受支持":         "Could not decode this video. The file may be incomplete or the codec unsupported.",
 		"自动接收聊天视频":                      "Automatically receive chat videos",
 		"小于 500 MiB 的视频自动保存，较大的视频需手动接收": "Automatically save videos under 500 MiB. Receive larger videos manually.",
+		"允许内网通同事直接发送文件":                 "Let Neiwangtong colleagues send files directly",
+		"对方点「主动发送」后自动保存到接收目录，同名文件自动改名。单个文件或同时接收的总量超过 2 GiB 时仍需手动接收。": "When a colleague clicks Send directly, the file is saved to your download folder and renamed if the name is taken. Files over 2 GiB, or more than 2 GiB at once, still need to be accepted manually.",
 		"返回成员共享":              "Back to member shares",
 		"正在读取共享目录…":           "Loading shared folder\u2026",
 		"正在下载…":               "Downloading\u2026",
