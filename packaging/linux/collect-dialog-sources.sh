@@ -22,7 +22,13 @@ done
 sort -u -o "$work/requested.txt" "$work/requested.txt"
 mapfile -t requested < "$work/requested.txt"
 cd "$work/sources"
-apt-get source --download-only "${requested[@]}"
+# One apt process downloads over a single throttled connection. Fetch the
+# packages in parallel, each in its own directory; apt verifies every file.
+mkdir "$work/parallel"
+printf '%s\n' "${requested[@]}" | xargs -P 8 -I{} sh -c '
+    dir=$(mktemp -d "$1/XXXXXX") && cd "$dir" &&
+    apt-get -o Acquire::Retries=3 source --download-only "$2" >/dev/null' sh "$work/parallel" {}
+find "$work/parallel" -type f -exec mv -n -t . {} +
 for entry in "${requested[@]}"; do
     package=${entry%%=*} version=${entry#*=}
     test -s "${package}_${version#*:}.dsc" || { echo "Missing source package: $entry" >&2; exit 1; }
