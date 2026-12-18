@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/components"
 	vivaheadless "github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
 
@@ -621,6 +622,8 @@ func TestPanelSettingsDirectoryPickerSuccessAndCancel(t *testing.T) {
 	}
 
 	h.clearCommands()
+	var shown []string
+	h.panels.toast = func(title, detail string, tone components.ToastType) { shown = append(shown, title) }
 	if err := h.driver.QueueOpenDirectory("", app.ErrCanceled); err != nil {
 		t.Fatal(err)
 	}
@@ -628,8 +631,8 @@ func TestPanelSettingsDirectoryPickerSuccessAndCancel(t *testing.T) {
 	if len(h.commands) != 0 {
 		t.Fatalf("canceling the directory picker submitted commands: %+v", h.commands)
 	}
-	if h.panels.localError != "" {
-		t.Fatalf("canceling the directory picker produced an error: %s", h.panels.localError)
+	if len(shown) != 0 {
+		t.Fatalf("canceling the directory picker produced an error: %v", shown)
 	}
 }
 

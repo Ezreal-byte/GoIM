@@ -11,6 +11,7 @@ import (
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/components"
+	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
 
 	"goim/internal/domain"
@@ -71,7 +72,13 @@ func TestAboutDiagnosticsFallsBackWithoutFilePicker(t *testing.T) {
 			dataDirectory := t.TempDir()
 			h.panels.diagnosticDataDir = func() string { return dataDirectory }
 			var description string
-			h.panels.toast = func(title, detail string, tone components.ToastType) { description = detail }
+			var failures []string
+			h.panels.toast = func(title, detail string, tone components.ToastType) {
+				description = detail
+				if tone == components.ToastError {
+					failures = append(failures, title)
+				}
+			}
 			directory := state.Settings.DownloadDir
 			if useDataDirectory {
 				directory = filepath.Join(dataDirectory, "diagnostics")
@@ -82,8 +89,8 @@ func TestAboutDiagnosticsFallsBackWithoutFilePicker(t *testing.T) {
 				}
 				h.click(h.panels.ids.aboutDiagnostics)
 				files, err := filepath.Glob(filepath.Join(directory, "goim-diagnostics-*.txt"))
-				if err != nil || len(files) != count || h.panels.localError != "" || h.panels.diagnosticPickerOpen {
-					t.Fatalf("fallback files=%v err=%v UI=%q", files, err, h.panels.localError)
+				if err != nil || len(files) != count || len(failures) != 0 || h.panels.diagnosticPickerOpen {
+					t.Fatalf("fallback files=%v err=%v UI=%q", files, err, failures)
 				}
 				if !strings.Contains(description, directory) {
 					t.Fatal("fallback export did not disclose its destination")
@@ -109,12 +116,18 @@ func TestAboutDiagnosticsCancelDoesNotExport(t *testing.T) {
 	state := panelTestDefaultState(t)
 	state.Settings.DownloadDir = t.TempDir()
 	h := aboutTestOpen(t, state, ui.LightTheme(), i18n.Chinese, ui.Rect{X: 68, Width: 1372, Height: 1800})
+	var failures []string
+	h.panels.toast = func(title, detail string, tone components.ToastType) {
+		if tone == components.ToastError {
+			failures = append(failures, title)
+		}
+	}
 	if err := h.driver.QueueSaveFile("", app.ErrCanceled); err != nil {
 		t.Fatal(err)
 	}
 	h.click(h.panels.ids.aboutDiagnostics)
 	files, err := os.ReadDir(state.Settings.DownloadDir)
-	if err != nil || len(files) != 0 || h.panels.localError != "" || h.panels.diagnosticPickerOpen {
+	if err != nil || len(files) != 0 || len(failures) != 0 || h.panels.diagnosticPickerOpen {
 		t.Fatal("canceling export wrote a fallback file or left the picker blocked")
 	}
 }
@@ -140,15 +153,24 @@ func TestAboutDiagnosticsFailureStillAllowsCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := aboutTestOpen(t, state, ui.LightTheme(), i18n.Chinese, ui.Rect{X: 68, Width: 1372, Height: 1800})
+	var failures []string
+	h.panels.toast = func(title, detail string, tone components.ToastType) {
+		if tone == components.ToastError {
+			failures = append(failures, title)
+		}
+	}
 	if err := h.driver.QueueSaveFile("", app.ErrUnsupported); err != nil {
 		t.Fatal(err)
 	}
 	h.click(h.panels.ids.aboutDiagnostics)
-	if h.panels.localError == "" || h.panels.diagnosticPickerOpen {
+	if len(failures) != 1 || failures[0] != "无法保存诊断报告" || h.panels.diagnosticPickerOpen {
 		t.Fatal("failed fallback export was not reported or left the picker blocked")
 	}
+	if _, ok := h.findHitLabelRole("关闭", gfx.RoleButton); ok {
+		t.Fatal("the export failure is still pinned above the settings page")
+	}
 	h.click(h.panels.ids.aboutCopyDiagnostics)
-	if h.panels.localError != "" || !strings.Contains(h.driver.Clipboard(), "== GoIM diagnostics ==") {
+	if len(failures) != 1 || !strings.Contains(h.driver.Clipboard(), "== GoIM diagnostics ==") {
 		t.Fatal("failed file export prevented copying diagnostics")
 	}
 	contents, err := os.ReadFile(state.Settings.DownloadDir)

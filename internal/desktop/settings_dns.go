@@ -59,10 +59,9 @@ func (p *Panels) drawDNSDiscovery(theme ui.Theme, state domain.State, submit fun
 		if save {
 			next, err := (domain.DNSDiscoveryConfig{Server: editor.server.Text(), Domain: editor.zone.Text()}).Normalized()
 			if err != nil {
-				p.localError = i18n.T(err.Error())
+				p.showError(i18n.T("无法保存跨网段发现"), i18n.Message(err.Error()))
 				return
 			}
-			p.localError = ""
 			editor.ready = false
 			submit(domain.Command{Kind: domain.SetSetting, Setting: "dns_discovery", DNSDiscovery: next})
 		}

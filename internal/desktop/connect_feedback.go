@@ -21,7 +21,7 @@ func (u *UI) presentConnectionFeedback() {
 		return
 	}
 	if feedback.Problem != "" {
-		u.showToast(i18n.T("连接失败"), i18n.T(feedback.Problem), components.ToastError)
+		u.showToast(i18n.T("连接失败"), i18n.Message(feedback.Problem), components.ToastError)
 		return
 	}
 	if strings.TrimSpace(u.connectField.Text()) == feedback.Address {
@@ -30,11 +30,10 @@ func (u *UI) presentConnectionFeedback() {
 	u.showToast(i18n.T("连接成功"), feedback.Address, components.ToastSuccess)
 }
 
-func connectionFeedbackText(theme ui.Theme, state domain.State) {
-	feedback := state.ConnectionFeedback
-	if feedback.Pending {
+// connectionFeedbackText shows only that a connection is in progress. A failed
+// attempt is reported once as a toast, so the dialog does not repeat it in red.
+func connectionFeedbackText(state domain.State) {
+	if state.ConnectionFeedback.Pending {
 		ui.Text(i18n.T("正在连接，请稍候…")).Muted()
-	} else if feedback.Problem != "" {
-		ui.Paragraph(i18n.T(feedback.Problem), 4).Color(theme.Danger)
 	}
 }

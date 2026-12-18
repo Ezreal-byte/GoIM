@@ -32,8 +32,12 @@ func TestManualConnectDialogWaitsForResultAndAllowsRetry(t *testing.T) {
 	state.ConnectionFeedback.Problem = "目标端口拒绝连接，请确认对方 GoIM 已启动且端口正确。"
 	state.Revision++
 	h.publish(state)
-	if !h.ui.connectOpen || h.ui.connectPending || !h.hasText("目标端口拒绝连接") {
+	if !h.ui.connectOpen || h.ui.connectPending || h.ui.toasts[0].message.Title != "连接失败" ||
+		h.ui.toasts[0].message.Description != state.ConnectionFeedback.Problem {
 		t.Fatal("failed connection closed the dialog or omitted its reason")
+	}
+	if count := h.countText("目标端口拒绝连接"); count != 1 {
+		t.Fatalf("the connection failure appears %d times; want it only in the toast", count)
 	}
 	h.clickID(h.ui.ids.connectSubmit)
 	state.ConnectionFeedback.Sequence += 2
@@ -42,6 +46,22 @@ func TestManualConnectDialogWaitsForResultAndAllowsRetry(t *testing.T) {
 	h.publish(state)
 	if h.ui.connectOpen || !h.hasText("连接成功") {
 		t.Fatal("successful connection was not acknowledged")
+	}
+}
+
+func TestConnectionErrorsAreTranslatedInEnglish(t *testing.T) {
+	i18n.SetLanguage(i18n.English)
+	t.Cleanup(func() { i18n.SetLanguage(i18n.Chinese) })
+	state := shellMinimalState(t)
+	state.Settings.Language = i18n.English
+	h := newShellTestHarness(t, state)
+	state.Error = "连接 10.0.0.8:47842 失败: 未完成 GoIM TLS 握手（读取对方身份信息: EOF）"
+	state.Revision++
+	h.publish(state)
+	h.settle()
+	want := "Could not connect to 10.0.0.8:47842: The GoIM TLS handshake did not complete (Reading the peer's identity: EOF)"
+	if got := h.ui.toasts[0].message.Title; got != want {
+		t.Fatalf("toast = %q, want %q", got, want)
 	}
 }
 
