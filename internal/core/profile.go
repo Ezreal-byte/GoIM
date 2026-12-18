@@ -257,6 +257,7 @@ func (n *Node) updateProfile(name, path string, preview []byte, size int, signat
 	legacy := n.legacy
 	native := n.neiwangtong
 	self := n.data.State.Self
+	settings := n.data.State.Settings
 	n.mu.Unlock()
 	if legacy != nil {
 		legacy.UpdateProfileFull(name, self.Details.Department, self.Signature,
@@ -267,9 +268,31 @@ func (n *Node) updateProfile(name, path string, preview []byte, size int, signat
 		if avatar != "" {
 			png, _ = readAvatar(avatar)
 		}
-		native.UpdateProfile(nativeLocalProfile(self, name), png)
+		native.UpdateProfile(nativeLocalProfile(self, name, settings), png)
 	}
 	return nil
+}
+
+// refreshNativeProfile resends the local Neiwangtong profile after a setting
+// that the original client reads from it, such as ACTIVE_SEND, changes.
+func (n *Node) refreshNativeProfile() {
+	n.mu.Lock()
+	native := n.neiwangtong
+	self := n.data.State.Self
+	settings := n.data.State.Settings
+	n.mu.Unlock()
+	if native == nil {
+		return
+	}
+	var png []byte
+	if settings.Avatar != "" {
+		png, _ = readAvatar(settings.Avatar)
+	}
+	name := strings.TrimSpace(settings.Nickname)
+	if name == "" {
+		name = "GoIM"
+	}
+	native.UpdateProfile(nativeLocalProfile(self, name, settings), png)
 }
 
 func validContactDetails(details domain.ProfileDetails) bool {

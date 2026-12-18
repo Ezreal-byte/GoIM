@@ -1498,6 +1498,8 @@ func (pending *panelPendingSetting) matches(settings domain.Settings) bool {
 			return settings.DisableAutoDiscovery == pending.boolean
 		case "auto_receive_videos":
 			return !settings.ManualVideoReceive == pending.boolean
+		case "native_direct_receive":
+			return !settings.DisableNativeDirectReceive == pending.boolean
 		case "allow_file_redownload":
 			return !settings.DisableFileRedownload == pending.boolean
 		case "share_download_stats":

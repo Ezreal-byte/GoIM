@@ -726,6 +726,8 @@ func (n *Node) setting(c domain.Command) error {
 		settings.DisableVoiceNoiseSuppression = !c.Bool
 	case "auto_accept":
 		settings.AutoAccept = c.Bool
+	case "native_direct_receive":
+		settings.DisableNativeDirectReceive = !c.Bool
 	case "show_title_github":
 		settings.HideTitleGitHub = !c.Bool
 	case "close_to_tray":
@@ -855,6 +857,9 @@ func (n *Node) setting(c domain.Command) error {
 		if native != nil {
 			native.SetBroadcastEnabled(n.discovery && !settings.DisableAutoDiscovery)
 		}
+	}
+	if c.Setting == "native_direct_receive" && settings.DisableNativeDirectReceive != s.Settings.DisableNativeDirectReceive {
+		n.refreshNativeProfile()
 	}
 	return nil
 }
