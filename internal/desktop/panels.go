@@ -1472,6 +1472,8 @@ func (pending *panelPendingSetting) matches(settings domain.Settings) bool {
 			return strconv.Itoa(settings.BackgroundTransparency) == pending.value
 		case "interface_font_size":
 			return strconv.Itoa(domain.NormalizeInterfaceFontSize(settings.InterfaceFontSize)) == pending.value
+		case "chat_font_size":
+			return strconv.Itoa(domain.NormalizeChatFontSize(settings.ChatFontSize)) == pending.value
 		}
 	case panelPendingBool:
 		switch pending.setting {

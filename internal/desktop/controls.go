@@ -4,6 +4,8 @@ import (
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
+
+	"goim/internal/domain"
 )
 
 const (
@@ -21,6 +23,13 @@ func namedButton(id gfx.ID, label string) ui.Box {
 
 func textSize(designSize float32) float32 {
 	return ui.PageTheme().Metrics.ScaledText(designSize)
+}
+
+// chatText scales a design size for chat message text and the composer by the
+// chat font setting, relative to its default of 14. The interface font scale
+// then applies on top through textSize.
+func (u *UI) chatText(designSize float32) float32 {
+	return designSize * float32(domain.NormalizeChatFontSize(u.state.Settings.ChatFontSize)) / domain.ChatFontSizeDefault
 }
 
 func (u *UI) railExtent() float32 {

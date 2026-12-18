@@ -204,6 +204,34 @@ func TestQuickSwitchFindsContactsAndGroups(t *testing.T) {
 	}
 }
 
+func TestQuickSwitchMatchesPinyinInitials(t *testing.T) {
+	state := shellTestState(t)
+	state.Peers = append(state.Peers,
+		domain.Peer{ID: "peer-zs", Name: "张三", Online: true},
+		domain.Peer{ID: "peer-sxx", Name: "Xiong", Remark: "单雄信", Online: true},
+	)
+	h := newShellTestHarness(t, state)
+	q := &h.ui.quickSwitch
+	h.clickID(h.ui.ids.titleSearch)
+	search := func(query string) {
+		t.Helper()
+		q.query.SetText("")
+		h.typeInto(q.field, query)
+	}
+	search("ZS")
+	if len(q.peers) != 1 || q.peers[0].ID != "peer-zs" {
+		t.Fatalf("initials query = %+v", q.peers)
+	}
+	search("sxx")
+	if len(q.peers) != 1 || q.peers[0].ID != "peer-sxx" {
+		t.Fatalf("surname reading of a remark = %+v", q.peers)
+	}
+	search("cptl")
+	if len(q.peers) != 0 || len(q.groups) != 1 || q.groups[0].ID != "conv-group" {
+		t.Fatalf("group initials query = %+v %+v", q.peers, q.groups)
+	}
+}
+
 func TestQuickSwitchHidesSelfHiddenAndAliasPeers(t *testing.T) {
 	state := shellTestState(t)
 	state.Peers = append(state.Peers,

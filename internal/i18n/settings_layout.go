@@ -53,6 +53,8 @@ var settingsEnglish = [...]struct {
 	{"使用默认", "Use default"},
 	{"界面字号", "Interface font size"},
 	{"调整 GoIM 全窗口文字大小", "Change text size across GoIM windows"},
+	{"聊天字号", "Chat font size"},
+	{"调整聊天消息和输入框的文字大小，与界面字号叠加", "Change the text size of chat messages and the message box. Adds to the interface font size."},
 	{"界面字体", "Interface font"},
 	{"更改 GoIM 窗口、菜单和设置页使用的字体", "Choose the font used by GoIM windows, menus, and settings"},
 	{"选择字体", "Choose font"},

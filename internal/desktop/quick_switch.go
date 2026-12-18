@@ -9,6 +9,7 @@ import (
 
 	"goim/internal/domain"
 	"goim/internal/i18n"
+	"goim/internal/pinyin"
 )
 
 // quickSwitchLimit caps each section of the Ctrl+K results so the dialog stays
@@ -66,11 +67,18 @@ func (u *UI) closeQuickSwitch() {
 }
 
 // peerMatches reports whether query finds peer by nickname, remark, contact
-// group or IP address. The IP is matched without its port, so "18.49" finds
-// 18.49.0.7:47842 and a trailing colon does not match every address.
+// group, their pinyin initials or IP address. The IP is matched without its
+// port, so "18.49" finds 18.49.0.7:47842 and a trailing colon does not match
+// every address.
 func peerMatches(peer domain.Peer, query string) bool {
-	return containsFold(peer.Name, query) || containsFold(peer.Remark, query) ||
-		containsFold(peer.ContactGroup, query) || strings.Contains(peerHost(peer.Address), query)
+	return nameMatches(peer.Name, query) || nameMatches(peer.Remark, query) ||
+		nameMatches(peer.ContactGroup, query) || strings.Contains(peerHost(peer.Address), query)
+}
+
+// nameMatches finds query in a name as typed or as the name's pinyin initials,
+// so "zs" finds 张三.
+func nameMatches(name, query string) bool {
+	return containsFold(name, query) || pinyin.Matches(name, query)
 }
 
 func peerHost(address string) string {
@@ -125,7 +133,7 @@ func (u *UI) filterQuickSwitch(reset bool) {
 		if len(q.groups) == quickSwitchLimit {
 			break
 		}
-		if query == "" || containsFold(u.conversationTitle(conversation), query) {
+		if query == "" || nameMatches(u.conversationTitle(conversation), query) {
 			q.groups = append(q.groups, conversation)
 		}
 	}

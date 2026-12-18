@@ -220,6 +220,29 @@ func TestInterfaceFontPickerUsesNativeWheelAndDraggableScrollbar(t *testing.T) {
 }
 
 func TestInterfaceFontSizeSettingSubmitsWholePointRange(t *testing.T) {
+	t.Run("chat", func(t *testing.T) {
+		state := panelTestDefaultState(t)
+		h := panelTestNewHarnessBounds(t, panelModuleSettings, state, ui.Rect{X: 68, Width: 1372, Height: 1500})
+		extra := &h.panels.settingsExtra
+		if !h.hasText("聊天字号") {
+			t.Fatal("the chat font size row is missing")
+		}
+		h.click(extra.chatFontSizeUp)
+		if command := h.requireLastCommand(); command.Setting != "chat_font_size" || command.Value != "15" {
+			t.Fatalf("chat font size up command = %+v", command)
+		}
+		h.clearCommands()
+		state.Settings.ChatFontSize = domain.ChatFontSizeMaximum
+		h.publish(state)
+		h.click(extra.chatFontSizeUp)
+		if commands := h.snapshotCommands(); len(commands) != 0 {
+			t.Fatalf("maximum chat font size still submitted commands: %+v", commands)
+		}
+		h.click(extra.chatFontSizeReset)
+		if command := h.requireLastCommand(); command.Setting != "chat_font_size" || command.Value != "14" {
+			t.Fatalf("chat font size reset command = %+v", command)
+		}
+	})
 	i18n.SetLanguage(i18n.Chinese)
 	t.Cleanup(func() { i18n.SetLanguage(i18n.Chinese) })
 	state := panelTestDefaultState(t)

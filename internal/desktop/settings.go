@@ -214,6 +214,22 @@ func (p *Panels) drawSettingsCategories(theme ui.Theme, sidebar ui.Color, state 
 	})
 }
 
+// fontSizeStepper is the − / size / + control for a font size setting. The
+// middle button resets the size to its default.
+func (p *Panels) fontSizeStepper(state domain.State, submit func(domain.Command), setting string, size, minimum, fallback, maximum int, down, reset, up gfx.ID) {
+	ui.Row().Gap(6).Items(ui.Center).Children(func() {
+		if namedButton(down, "−").Small().Outline().Disabled(size <= minimum).Clicked() {
+			p.submitString(submit, state, setting, strconv.Itoa(size-1))
+		}
+		if namedButton(reset, strconv.Itoa(size)+" pt").Small().Outline().Clicked() {
+			p.submitString(submit, state, setting, strconv.Itoa(fallback))
+		}
+		if namedButton(up, "+").Small().Outline().Disabled(size >= maximum).Clicked() {
+			p.submitString(submit, state, setting, strconv.Itoa(size+1))
+		}
+	})
+}
+
 func (p *Panels) drawSettingsHeader(theme ui.Theme) {
 	title, description := i18n.T(panelSettingsLabels[p.settingsTab]), i18n.T("管理外观、消息发送与窗口行为")
 	switch p.settingsTab {
@@ -303,19 +319,17 @@ func (p *Panels) drawSettingsGeneral(theme ui.Theme, state domain.State, submit 
 	p.settingsRow(theme, i18n.T("界面字号"), i18n.T("调整 GoIM 全窗口文字大小"), func() {
 		p.settingsControl(190, func() {
 			size := domain.NormalizeInterfaceFontSize(settings.InterfaceFontSize)
-			ui.Row().Gap(6).Items(ui.Center).Children(func() {
-				if namedButton(p.settingsExtra.interfaceFontSizeDown, "−").Small().Outline().
-					Disabled(size <= domain.InterfaceFontSizeMinimum).Clicked() {
-					p.submitString(submit, state, "interface_font_size", strconv.Itoa(size-1))
-				}
-				if namedButton(p.settingsExtra.interfaceFontSizeReset, strconv.Itoa(size)+" pt").Small().Outline().Clicked() {
-					p.submitString(submit, state, "interface_font_size", strconv.Itoa(domain.InterfaceFontSizeDefault))
-				}
-				if namedButton(p.settingsExtra.interfaceFontSizeUp, "+").Small().Outline().
-					Disabled(size >= domain.InterfaceFontSizeMaximum).Clicked() {
-					p.submitString(submit, state, "interface_font_size", strconv.Itoa(size+1))
-				}
-			})
+			p.fontSizeStepper(state, submit, "interface_font_size", size,
+				domain.InterfaceFontSizeMinimum, domain.InterfaceFontSizeDefault, domain.InterfaceFontSizeMaximum,
+				p.settingsExtra.interfaceFontSizeDown, p.settingsExtra.interfaceFontSizeReset, p.settingsExtra.interfaceFontSizeUp)
+		})
+	})
+	p.settingsRow(theme, i18n.T("聊天字号"), i18n.T("调整聊天消息和输入框的文字大小，与界面字号叠加"), func() {
+		p.settingsControl(190, func() {
+			size := domain.NormalizeChatFontSize(settings.ChatFontSize)
+			p.fontSizeStepper(state, submit, "chat_font_size", size,
+				domain.ChatFontSizeMinimum, domain.ChatFontSizeDefault, domain.ChatFontSizeMaximum,
+				p.settingsExtra.chatFontSizeDown, p.settingsExtra.chatFontSizeReset, p.settingsExtra.chatFontSizeUp)
 		})
 	})
 	p.settingsRow(theme, i18n.T("界面字体"), p.interfaceFontDescription(settings), func() {

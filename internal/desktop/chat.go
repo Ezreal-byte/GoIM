@@ -414,9 +414,9 @@ func (u *UI) messageBubble(conversation domain.Conversation, message domain.Mess
 		HitWith(u.messageIDs[message.ID], i18n.T("聊天消息"), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 		Background(background).Border(1, u.palette.bubbleBorder).Gap(3).Children(func() {
 		if message.Text != "" {
-			size, height := float32(14), float32(21)
+			size, height := u.chatText(14), u.chatText(21)
 			if emojiOnly(message.Text) {
-				size, height = jumboEmojiSize, jumboEmojiHeight
+				size, height = u.chatText(jumboEmojiSize), u.chatText(jumboEmojiHeight)
 			}
 			u.messageParagraph(message, 60, size, height)
 		}
@@ -497,7 +497,7 @@ func (u *UI) drawImageMessage(conversation domain.Conversation, message domain.M
 			if u.hasImageCaption(message, file) {
 				ui.Column().MaxWidth(width).PadSides(8, 12, 7, 12).Radius(radiusControl).
 					Background(u.palette.incoming).Children(func() {
-					u.messageParagraph(message, 4, 13, 19)
+					u.messageParagraph(message, 4, u.chatText(13), u.chatText(19))
 				})
 			}
 			if own {
@@ -789,7 +789,7 @@ func (u *UI) drawComposer() {
 				opts = append(opts, ui.WithoutEditMenu())
 			}
 			u.mentionEditor = ui.TextArea(&u.chatEditorField, i18n.T("消息输入框"), "", opts...).
-				FillWidth().Grow(1).Basis(0).MinHeight(chatEditorMinHeight).
+				FillWidth().Grow(1).Basis(0).MinHeight(chatEditorMinHeight).FontSize(textSize(u.chatText(14))).
 				PadSides(8, chatContentInset, 8, chatContentInset).
 				Background(ui.Color{}).Border(0, ui.Color{}).Shadow(gfx.ShadowNone)
 			if !ui.Canvas().NativeTextMenu() {
