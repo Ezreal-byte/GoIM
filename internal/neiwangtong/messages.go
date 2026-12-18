@@ -230,9 +230,9 @@ func parseChatPayload(packet uint64, content string) (DirectMessage, error) {
 func parseChatParts(packet uint64, content string, group bool) (DirectMessage, error) {
 	m := DirectMessage{PacketID: packet}
 	var mj struct {
-		Dt   []MsgDataTxt `json:"dt"`
-		ID   string       `json:"id"`
-		Type string       `json:"type"`
+		Dt   []json.RawMessage `json:"dt"`
+		ID   string            `json:"id"`
+		Type string            `json:"type"`
 	}
 	if err := json.Unmarshal([]byte(content), &mj); err != nil {
 		if strings.HasPrefix(strings.TrimSpace(content), "{") {
@@ -253,8 +253,9 @@ func parseChatParts(packet uint64, content string, group bool) (DirectMessage, e
 		m.ReceiptModern = true
 	}
 	if mj.Type == "4" {
-		for _, dt := range mj.Dt {
-			if dt.Retrieve == nil {
+		for _, raw := range mj.Dt {
+			var dt MsgDataTxt
+			if json.Unmarshal(raw, &dt) != nil || dt.Retrieve == nil {
 				continue
 			}
 			target := dt.Retrieve.ID
@@ -270,28 +271,35 @@ func parseChatParts(packet uint64, content string, group bool) (DirectMessage, e
 	}
 	var hasFile bool
 	if group {
-		for _, dt := range mj.Dt {
+		for _, raw := range mj.Dt {
+			var dt MsgDataTxt
+			if json.Unmarshal(raw, &dt) != nil {
+				continue
+			}
 			if _, ok := dt.File.reference(); ok {
 				hasFile = true
 				break
 			}
 		}
 	}
-	for _, dt := range mj.Dt {
-		if dt.Txt != nil && dt.Txt.V != "" && !(hasFile && dt.Txt.T == "compatible") {
-			m.Parts = append(m.Parts, MessagePart{Text: dt.Txt.V})
-		}
-		if dt.Img != nil && dt.Img.T == "feihu" {
-			if ref, ok := parseChatImageRef(dt.Img.V); ok {
-				m.Parts = append(m.Parts, MessagePart{Image: &ref})
-			} else if text, ok := parseStockEmoticon(dt.Img.V); ok {
-				m.Parts = append(m.Parts, MessagePart{Text: text})
-			}
-		}
-		if hasFile {
-			if ref, ok := dt.File.reference(); ok {
-				m.Parts = append(m.Parts, MessagePart{File: &ref})
-			}
+	var previous string
+	var previousLink bool
+	for _, raw := range mj.Dt {
+		entry := readChatEntry(raw, hasFile)
+		switch {
+		case !entry.known:
+			m.Parts = append(m.Parts, MessagePart{Text: spaceLink(previous, previousLink, UnsupportedContent, false)})
+			previous, previousLink = UnsupportedContent, false
+		case entry.image != nil:
+			m.Parts = append(m.Parts, MessagePart{Image: entry.image})
+			previous, previousLink = "", false
+		case entry.file != nil:
+			m.Parts = append(m.Parts, MessagePart{File: entry.file})
+			previous, previousLink = "", false
+		case entry.text != "":
+			text := spaceLink(previous, previousLink, entry.text, entry.link)
+			m.Parts = append(m.Parts, MessagePart{Text: text})
+			previous, previousLink = text, entry.link
 		}
 	}
 	return m, nil
@@ -471,6 +479,7 @@ type XMLOperateRecvFile struct {
 
 const (
 	fileSendCancel        uint32 = 1
+	fileSendDirect        uint32 = 2 // sender asks the recipient to save the pending offer without a click
 	fileReceiveAccept     uint32 = 2
 	fileReceiveStopLegacy uint32 = 3 // old GoIM compatibility endpoint
 	fileReceiveStop       uint32 = 4 // stock client uses this before and after starting a download
@@ -656,9 +665,6 @@ func profileDefaults(info wireProfile) wireProfile {
 	if info.SysFace == 0 {
 		info.SysFace = 401
 	}
-	if info.ActiveSend == 0 {
-		info.ActiveSend = 1
-	}
 	return info
 }
 
@@ -685,7 +691,7 @@ func formatProfileWithFolder(info wireProfile, tcp, reverse, udp, folder uint16,
 }
 
 func FormatHandshark(name, group, sign string, status uint32, tcpPort, enetPort uint16, faceID uint64, faceHash string) []byte {
-	return formatProfile(wireProfile{Name: name, Group: group, Sign: sign, Status: status, UserFace: wireAvatar{faceID, faceHash}}, tcpPort, enetPort, false)
+	return formatProfile(wireProfile{Name: name, Group: group, Sign: sign, Status: status, ActiveSend: 1, UserFace: wireAvatar{faceID, faceHash}}, tcpPort, enetPort, false)
 }
 
 func ParseHandshark(data []byte) (XMLHandshark, error) {

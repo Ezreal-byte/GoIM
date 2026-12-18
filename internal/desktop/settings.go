@@ -506,6 +506,14 @@ func (p *Panels) drawSettingsTransfers(theme ui.Theme, state domain.State, submi
 				p.submitBool(submit, state, "auto_receive_videos", *enabled)
 			}
 		})
+		p.settingsRow(theme, i18n.T("允许内网通同事直接发送文件"), i18n.T("对方点「主动发送」后自动保存到接收目录，同名文件自动改名。单个文件或同时接收的总量超过 2 GiB 时仍需手动接收。"), func() {
+			enabled := ui.State[bool]("native-direct-receive")
+			*enabled = !settings.DisableNativeDirectReceive
+			ui.Part("native-direct-receive")
+			if ui.Switch(enabled, i18n.T("允许内网通同事直接发送文件")).Changed() {
+				p.submitBool(submit, state, "native_direct_receive", *enabled)
+			}
+		})
 	})
 }
 

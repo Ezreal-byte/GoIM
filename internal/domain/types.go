@@ -318,6 +318,7 @@ type Transfer struct {
 	FolderStage       string `json:",omitempty"` // private staging directory of a group folder download
 	FileStage         string `json:",omitempty"` // resumable Neiwangtong file beside its destination
 	RemotePeerID      string `json:",omitempty"` // wire identity of an existing compatibility transfer
+	DirectDelivery    bool   `json:",omitempty"` // the stock sender asked to save this offer without a click
 	PrintJobID        string `json:",omitempty"` // local print task served by this transfer
 
 	LocalSendPeer      string                  `json:",omitempty"`
@@ -513,14 +514,17 @@ type Settings struct {
 	DuplicatePolicy              string
 	ShareDownloadStats           bool `json:",omitempty"`
 	AutoAccept                   bool
-	Network                      string
-	PendingNetwork               string
-	HideTitleGitHub              bool `json:",omitempty"`
-	CloseToTray                  bool
-	DisableHardwareAcceleration  bool `json:",omitempty"` // zero value keeps GPU hardware acceleration enabled
-	KeepWindowOnScreenshot       bool `json:",omitempty"`
-	SendKey                      string
-	Shortcuts                    []Shortcut
+	// DisableNativeDirectReceive keeps the zero value as the default: original
+	// Neiwangtong clients may save a pending file here directly.
+	DisableNativeDirectReceive  bool `json:",omitempty"`
+	Network                     string
+	PendingNetwork              string
+	HideTitleGitHub             bool `json:",omitempty"`
+	CloseToTray                 bool
+	DisableHardwareAcceleration bool `json:",omitempty"` // zero value keeps GPU hardware acceleration enabled
+	KeepWindowOnScreenshot      bool `json:",omitempty"`
+	SendKey                     string
+	Shortcuts                   []Shortcut
 }
 
 // VoiceCallStatus is the lifecycle state of the one direct voice call this

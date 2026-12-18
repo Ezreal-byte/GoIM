@@ -121,9 +121,11 @@ type Service struct {
 	files       map[fileKey]servingFile
 	probes      map[netip.AddrPort][]chan Peer
 	receipts    map[messageReceiptKey]messageReceipt
-	wg          sync.WaitGroup
-	active      sync.Map // accepted file connections, closed during shutdown
-	slots       chan struct{}
+	// pendingAnswers holds peers whose delayed entry reply is scheduled.
+	pendingAnswers map[string]bool
+	wg             sync.WaitGroup
+	active         sync.Map // accepted file connections, closed during shutdown
+	slots          chan struct{}
 }
 
 func Start(cfg Config) (*Service, error) {
@@ -133,7 +135,7 @@ func Start(cfg Config) (*Service, error) {
 	if cfg.Port < 1 || cfg.Port > 65535 {
 		return nil, errors.New("IPMSG port must be between 1 and 65535")
 	}
-	cfg.Host = headerField(cfg.Host)
+	cfg.Host = hostField(cfg.Host)
 	cfg.Name = displayNickname(cfg.Name)
 	if strings.TrimSpace(cfg.User) == "" {
 		cfg.User = cfg.Name
@@ -151,6 +153,8 @@ func Start(cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("IPMSG UDP %d: %w", cfg.Port, err)
 	}
+	// Many classic clients answer one broadcast at once; keep their replies.
+	_ = packet.SetReadBuffer(512 << 10)
 	ctx, cancel := context.WithCancel(context.Background())
 	mac := cfg.MAC
 	if mac == "" {
@@ -720,7 +724,9 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 	// Keep discovery requests flag-free for classic peers. Advertise file
 	// support in the reply, including when a peer first answers our discovery.
 	nativePresence := presence && peer.Neiwangtong && s.prefersNative(address.Addr())
-	if nativePresence || base == commandEntry || base == commandAnswer && (!wasOnline || probing) && s.FilesAvailable() {
+	if base == commandEntry && !nativePresence && !probing {
+		s.answerLater(id)
+	} else if nativePresence || base == commandEntry || base == commandAnswer && (!wasOnline || probing) && s.FilesAvailable() {
 		s.answer(s.peer(id))
 	}
 	if presence {

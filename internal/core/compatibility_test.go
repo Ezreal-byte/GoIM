@@ -73,7 +73,9 @@ func TestCompatibilityPortsRollBackAndWaitForIPMSGTransfer(t *testing.T) {
 	if _, err := peer.WriteToUDPAddrPort([]byte("1:1:fixture:ipmsg-fixture:1:Fixture"), netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(first.Port))); err != nil {
 		t.Fatal(err)
 	}
-	_ = peer.SetReadDeadline(time.Now().Add(time.Second))
+	// Answers to a classic entry broadcast are spread over up to two seconds
+	// while few peers are online, so wait past that window.
+	_ = peer.SetReadDeadline(time.Now().Add(4 * time.Second))
 	var reply [1024]byte
 	if _, from, err := peer.ReadFromUDPAddrPort(reply[:]); err != nil || int(from.Port()) != first.Port {
 		t.Fatalf("old IPMSG listener did not answer after rollback: %s, %v", from, err)
