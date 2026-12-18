@@ -62,7 +62,7 @@ func TestPromoScreenshots(t *testing.T) {
 	}
 	shot := func(name string) {
 		t.Helper()
-		if err := session.Move(800, 18); err != nil {
+		if err := session.Driver().Leave(); err != nil {
 			t.Fatal(err)
 		}
 		if err := session.Wait(450 * time.Millisecond); err != nil {
@@ -177,6 +177,13 @@ func TestPromoScreenshots(t *testing.T) {
 		waitText(label)
 	}
 	shot("print-sharing")
+
+	click(shell.ids.navLocalSend)
+	for _, label := range []string{"林晚的 iPhone", "工作平板"} {
+		waitText(label)
+	}
+	clickLabel("林晚的 iPhone")
+	shot("localsend")
 	click(shell.ids.navShares)
 	setTheme("dark")
 	shot("shares-dark")
@@ -200,6 +207,7 @@ func promoState(t *testing.T) domain.State {
 	settings.Nickname = "周予安"
 	settings.DesktopNotifications = false
 	settings.PrintSharingEnabled = true
+	settings.LocalSend.Enabled = true
 	state := domain.State{
 		Settings: settings, Revision: 1, ListenAddress: "192.168.50.18:47842",
 		ContactGroups: []string{"设计与产品", "内容制作", "活动执行"},
@@ -210,6 +218,11 @@ func promoState(t *testing.T) domain.State {
 		DeviceShare: domain.DeviceShare{
 			URL: "http://192.168.50.18:47842/", ReceiveDir: filepath.Join(dir, "网页接收"),
 		},
+		LocalSend: domain.LocalSendStatus{Active: true, Alias: "周予安的电脑", Devices: []domain.LocalSendDevice{
+			{ID: "ios", Name: "林晚的 iPhone", Model: "iOS", Type: "mobile", Address: "192.168.50.42:53317"},
+			{ID: "android", Name: "工作平板", Model: "Android", Type: "tablet", Address: "192.168.50.63:53317"},
+			{ID: "mac", Name: "许知远的 MacBook", Model: "macOS", Type: "desktop", Address: "192.168.50.22:53317"},
+		}},
 	}
 	state.Settings.Signature = state.Self.Signature
 	state.Settings.Presence = domain.PresenceOnline
