@@ -11,8 +11,28 @@ destination=${1:?Pass a toolchain cache directory}
 mkdir -p "$destination"
 destination=$(cd "$destination" && pwd)
 name="zig-${arch}-linux-0.15.2"
-curl --fail --location --retry 3 "https://ziglang.org/download/0.15.2/${name}.tar.xz" -o "$destination/${name}.tar.xz"
-echo "$digest  $destination/${name}.tar.xz" | sha256sum --check -
+archive="$destination/${name}.tar.xz"
+# ziglang.org asks automated downloads to use the community mirrors and can be
+# very slow from CI. The pinned SHA-256 makes any mirror's copy trustworthy.
+sources=(
+    "https://pkg.hexops.org/zig/${name}.tar.xz?source=goim-ci"
+    "https://zig.linus.dev/zig/${name}.tar.xz?source=goim-ci"
+    "https://pkg.earth/zig/${name}.tar.xz?source=goim-ci"
+    "https://fs.liujiacai.net/zigbuilds/${name}.tar.xz?source=goim-ci"
+    "https://ziglang.org/download/0.15.2/${name}.tar.xz"
+)
+verified=false
+for url in "${sources[@]}"; do
+    # Abandon a mirror that stalls below 1 MB/s for 20 seconds.
+    if curl --fail --location --silent --show-error --connect-timeout 10 --speed-limit 1048576 --speed-time 20 \
+        "$url" -o "$archive" && echo "$digest  $archive" | sha256sum --check --status -; then
+        verified=true
+        echo "Downloaded $name from ${url%%\?*}" >&2
+        break
+    fi
+    echo "Zig download failed or did not match the pinned digest: ${url%%\?*}" >&2
+done
+$verified || { echo "No source provided the pinned $name archive" >&2; exit 1; }
 tar -xf "$destination/${name}.tar.xz" -C "$destination"
 if [[ -n ${GITHUB_PATH:-} ]]; then
     echo "$destination/$name" >> "$GITHUB_PATH"

@@ -62,7 +62,7 @@ func build() error {
 	out := flag.String("out", "dist", "artifact directory")
 	windowsSetup := flag.Bool("windows-setup", false, "also build the Viva Windows Setup installer (requires NSIS)")
 	stamp := flag.String("stamp-windows", "", "apply the Windows icon and metadata to an existing GoIM executable")
-	stageCapture := flag.String("stage-shotlet", "", "build and stage the Shotlet helper beside a Windows development build")
+	stageCapture := flag.String("stage-shotlet", "", "build the Shotlet helper into a directory: beside a Windows development build, or as a GOIM_SHOTLET_BUNDLE for packaging")
 	mediaDir := flag.String("stage-media", "", "stage the offline media decoder for a development build")
 	remoteDesktopDir := flag.String("remote-desktop-bundle", "", "include a verified RustDesk helper bundle")
 	remoteDesktopSHA := flag.String("remote-desktop-manifest-sha256", "", "expected SHA-256 of the helper's manifest.json")
@@ -78,10 +78,10 @@ func build() error {
 		return stampWindowsExecutable(*stamp, platformVersion)
 	}
 	if *stageCapture != "" {
-		if runtime.GOOS != "windows" {
-			return fmt.Errorf("--stage-shotlet is for Windows development builds")
+		if os.Getenv("GOIM_SHOTLET_BUNDLE") != "" {
+			return fmt.Errorf("unset GOIM_SHOTLET_BUNDLE to build the Shotlet helper")
 		}
-		return stageShotlet(*stageCapture, filepath.Join(*stageCapture, "GoIM.exe"))
+		return stageShotlet(*stageCapture, shotletBundleExecutable(*stageCapture))
 	}
 	if *windowsSetup && runtime.GOOS != "windows" {
 		return fmt.Errorf("--windows-setup requires a native Windows build")

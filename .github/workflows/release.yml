@@ -66,42 +66,94 @@ jobs:
         run: |
           python3 scripts/remote-helper.py verify-lock
           python3 scripts/remote-helper.py verify-release
-  media:
+  helpers:
     needs: verify-viva
-    name: Media decoder ${{ matrix.os }}-${{ matrix.arch }}
+    uses: ./.github/workflows/release-helpers.yml
+  linux-dialog:
+    needs: verify-viva
+    name: Linux file dialog ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, os: windows, arch: amd64}
-          - {runner: ubuntu-24.04, os: windows, arch: arm64}
-          - {runner: ubuntu-24.04, os: linux, arch: amd64}
-          - {runner: ubuntu-24.04-arm, os: linux, arch: arm64}
-          - {runner: macos-15-intel, os: darwin, arch: amd64}
-          - {runner: macos-15, os: darwin, arch: arm64}
+          - {runner: ubuntu-24.04, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
-      - if: matrix.os == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - run: bash packaging/media/build.sh ${{ matrix.os }} ${{ matrix.arch }} media-bundle
+      - name: Build dependencies
+        run: |
+          if [[ "$RUNNER_ARCH" == X64 && -f /etc/apt/apt-mirrors.txt ]]; then
+            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
+          apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+          sudo apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+          # This throwaway runner never boots the upgraded kernel or reads man pages.
+          echo 'update_initramfs=no' | sudo tee /etc/initramfs-tools/update-initramfs.conf >/dev/null
+          apt_options+=(-o DPkg::Options::=--force-unsafe-io)
+          # Keep bundled binaries at repository versions whose exact source
+          # archives are available for the corresponding-source artifact.
+          sudo apt-get "${apt_options[@]}" upgrade -y
+          sudo apt-get "${apt_options[@]}" install -y xclip build-essential meson ninja-build libgtk-3-dev gsettings-desktop-schemas gettext itstool curl xz-utils xvfb xdotool
+      - name: Build the offline runtime
+        run: bash packaging/linux/build-dialog-runtime.sh file-dialog
+      - name: Verify the offline dialog without system dialogs
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: go.sum
+      - run: GOIM_TEST_DIALOG_RUNTIME="$PWD/file-dialog" xvfb-run -a go test ./cmd/package -run '^TestBundledLinuxDialogOffline$' -count=1 -timeout=90s
+      - run: tar -cf file-dialog.tar file-dialog
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: decoder-${{ matrix.os }}-${{ matrix.arch }}
-          path: media-bundle
+          name: file-dialog-${{ matrix.arch }}
+          path: file-dialog.tar
           if-no-files-found: error
           retention-days: 3
-  build:
-    needs: [media, verify-helper]
-    permissions:
-      contents: read
-      actions: read
-    env:
-      GOIM_MEDIA_BUNDLE: ${{ github.workspace }}/GoIM/.runtime/media-bundle
-    name: ${{ matrix.os }}-${{ matrix.arch }}
-    timeout-minutes: 90
+  linux-dialog-sources:
+    needs: linux-dialog
+    name: Linux file dialog corresponding sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: file-dialog-*
+          path: runtimes
+      - name: Collect one source archive for both architectures
+        env:
+          PACKAGE_VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ -f /etc/apt/apt-mirrors.txt ]]; then
+            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          for arch in amd64 arm64; do
+            mkdir -p "runtimes/$arch"
+            tar -xf "runtimes/file-dialog-$arch/file-dialog.tar" -C "runtimes/$arch"
+          done
+          mkdir -p dist
+          bash packaging/linux/collect-dialog-sources.sh \
+            "dist/GoIM_${PACKAGE_VERSION#v}_linux-file-dialog-sources.tar.xz" \
+            runtimes/amd64/file-dialog runtimes/arm64/file-dialog
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: GoIM-linux-file-dialog-sources
+          path: |
+            dist/*-file-dialog-sources.tar.xz
+            dist/*-file-dialog-sources.tar.xz.sha256
+          if-no-files-found: error
+          retention-days: 14
+  tests:
+    needs: verify-viva
+    name: Tests ${{ matrix.os }}-${{ matrix.arch }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -116,53 +168,29 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: GoIM
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: {path: GoIM}
+        with: {persist-credentials: false}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.27.3'
           architecture: ${{ matrix.goarch }}
-          cache-dependency-path: GoIM/go.sum
-      - name: Linux desktop dependencies
+          cache-dependency-path: go.sum
+      - name: Linux desktop test dependencies
         if: runner.os == 'Linux'
         run: |
           if [[ "$RUNNER_ARCH" == X64 && -f /etc/apt/apt-mirrors.txt ]]; then
             printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
           fi
           apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
-          # Publish corresponding source for the libraries shipped offline.
-          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
-          sudo apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
-          # Keep bundled binaries at repository versions whose exact source
-          # archives are available for the corresponding-source artifact.
-          sudo apt-get "${apt_options[@]}" upgrade -y
-          sudo apt-get "${apt_options[@]}" install -y xclip libx11-6 libx11-xcb1 libxcb1 libxcb-shape0 libxkbcommon0 libxkbcommon-x11-0 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk xvfb xdotool libdigest-sha-perl build-essential meson ninja-build libgtk-3-dev gsettings-desktop-schemas gettext itstool curl xz-utils x11-utils dbus-x11 libpulse0 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 libxcb-randr0 libxcb-shm0 libxtst6 libxfixes3
-          sudo apt-get "${apt_options[@]}" install -y cmake pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxfixes-dev libxext-dev libxss-dev libxtst-dev libxkbcommon-dev libdbus-1-dev libfontconfig1-dev python3-pil
-          sudo apt-get "${apt_options[@]}" install -y gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
-      - name: Install the portable Shotlet toolchain
-        if: runner.os == 'Linux'
-        run: bash packaging/shotlet/install-zig.sh "$RUNNER_TEMP/shotlet-toolchain"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: decoder-${{ matrix.os }}-${{ matrix.arch }}
-          path: GoIM/.runtime/media-bundle
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends xclip libx11-6 libx11-xcb1 libxcb1 libxcb-shape0 libxcb-cursor0 libxcb-xinput0 libxkbcommon0 libxkbcommon-x11-0 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk xvfb xauth xdotool x11-utils dbus-x11 libdigest-sha-perl libgtk-3-0t64 libasound2t64 libxrandr2 libxinerama1 libfontconfig1 libpulse0 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav libxcb-randr0 libxcb-shm0 libxtst6 libxfixes3
       - name: Fetch the pinned remote desktop helper
+        if: runner.os == 'Linux'
         env:
           GH_TOKEN: ${{ github.token }}
           HELPER_TARGET: ${{ matrix.os }}-${{ matrix.arch }}
         run: python scripts/remote-helper.py fetch --target "$HELPER_TARGET" --output .runtime/remote-helper
-      - name: Verify remote desktop helper
-        run: |
-          python - <<'PY'
-          import os, pathlib, subprocess
-          name = 'goim-rd.exe' if os.name == 'nt' else 'goim-rd'
-          helper = pathlib.Path('.runtime/remote-helper', name).resolve()
-          helper.chmod(0o755)
-          proc = subprocess.run([str(helper)], capture_output=True, timeout=15)
-          assert proc.returncode == 1, (proc.returncode, proc.stderr)
-          PY
       - name: Verify an authorized remote desktop session on X11
         if: runner.os == 'Linux'
         env:
@@ -171,12 +199,9 @@ jobs:
           RUSTDESK_FORCED_DISPLAY_SERVER: x11
         run: |
           export GOIM_REMOTE_DESKTOP_HELPER="$PWD/.runtime/remote-helper/goim-rd"
+          chmod +x "$GOIM_REMOTE_DESKTOP_HELPER"
           env -u WAYLAND_DISPLAY dbus-run-session -- xvfb-run -a -s '-screen 0 1280x720x24 -noreset' \
             go test ./internal/core -run '^TestRemoteDesktopNativeX11$' -v -count=1 -timeout=60s
-      - name: Verify bundled video decoding
-        run: |
-          chmod +x .runtime/media-bundle/goim-media*
-          go test ./internal/media -run '^TestBundledDecoder$' -count=1
       - name: Verify native architecture and dependencies
         run: |
           test "$(go env GOARCH)" = '${{ matrix.arch }}'
@@ -226,12 +251,12 @@ jobs:
         run: go test ./internal/core -run 'TestCatalogRejectsOutOfOrderInitialSnapshot|TestUnsharingPreservesDownloadedMetadata' -count=20 -timeout=120s
       - name: Offscreen UI screenshots
         env:
-          GOIM_QA_SCREENSHOTS: ${{ github.workspace }}/GoIM/artifacts/screenshots
-          GOIM_CHAT_QA_SCREENSHOTS: ${{ github.workspace }}/GoIM/artifacts/screenshots/chat
-          GOIM_CHAT_POLISH_QA: ${{ github.workspace }}/GoIM/artifacts/screenshots/chat
-          GOIM_SNIP_SHOT_DIR: ${{ github.workspace }}/GoIM/artifacts/screenshots/snip
-          GOIM_SHARE_LIST_QA: ${{ github.workspace }}/GoIM/artifacts/screenshots/shares
-          GOIM_TRANSFER_QA: ${{ github.workspace }}/GoIM/artifacts/screenshots/transfers
+          GOIM_QA_SCREENSHOTS: ${{ github.workspace }}/artifacts/screenshots
+          GOIM_CHAT_QA_SCREENSHOTS: ${{ github.workspace }}/artifacts/screenshots/chat
+          GOIM_CHAT_POLISH_QA: ${{ github.workspace }}/artifacts/screenshots/chat
+          GOIM_SNIP_SHOT_DIR: ${{ github.workspace }}/artifacts/screenshots/snip
+          GOIM_SHARE_LIST_QA: ${{ github.workspace }}/artifacts/screenshots/shares
+          GOIM_TRANSFER_QA: ${{ github.workspace }}/artifacts/screenshots/transfers
         run: |
           go test -tags vivahead ./internal/desktop -run 'TestShellScreenshotQA|TestDesktopScaleMatrix|TestShellContextScreenshotQA|TestShareListDesignScreenshots|TestTransferDesignScreenshots|TestChatLayoutScreenshotQA|TestChatPolishQA|TestProfileAvatarEditorScreenshotQA|TestSettingsInterfaceFontScreenshotQA|TestDesktopFeatureRepairScreenshotQA|TestRelease013ScreenshotQA|TestVoiceCallScreenshotQA|TestFilePickerSupportScreenshotQA|TestRelease014ScreenshotQA|TestMixedDraftScreenshotQA' -count=1 -timeout=180s
           go test -tags vivahead ./cmd/goim-snip -run '^TestEditorScreenshots$' -count=1 -timeout=60s
@@ -263,6 +288,95 @@ jobs:
         if: matrix.os == 'windows'
         shell: pwsh
         run: ./scripts/smoke-headless.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: QA-tests-${{ matrix.os }}-${{ matrix.arch }}
+          path: artifacts/
+          retention-days: 14
+  build:
+    needs: [helpers, linux-dialog, verify-helper]
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GOIM_MEDIA_BUNDLE: ${{ github.workspace }}/GoIM/.runtime/media-bundle
+      GOIM_SHOTLET_BUNDLE: ${{ github.workspace }}/GoIM/.runtime/shotlet-bundle
+    name: ${{ matrix.os }}-${{ matrix.arch }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2025, os: windows, arch: amd64, goarch: x64}
+          - {runner: windows-11-arm, os: windows, arch: arm64, goarch: arm64}
+          - {runner: ubuntu-24.04, os: linux, arch: amd64, goarch: x64}
+          - {runner: ubuntu-24.04-arm, os: linux, arch: arm64, goarch: arm64}
+          - {runner: macos-15-intel, os: darwin, arch: amd64, goarch: x64}
+          - {runner: macos-15, os: darwin, arch: arm64, goarch: arm64}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: GoIM
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {path: GoIM}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.3'
+          architecture: ${{ matrix.goarch }}
+          cache-dependency-path: GoIM/go.sum
+      # Packaging only verifies the staged helpers here; the runtime they ship
+      # was built by the linux-dialog and shotlet jobs.
+      - name: Linux package verification dependencies
+        if: runner.os == 'Linux'
+        run: |
+          if [[ "$RUNNER_ARCH" == X64 && -f /etc/apt/apt-mirrors.txt ]]; then
+            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
+          apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends xvfb xauth xdotool x11-utils dbus-x11 fonts-noto-cjk python3-pil libdigest-sha-perl libgtk-3-0t64 libasound2t64 libx11-6 libx11-xcb1 libxcb1 libxcb-shape0 libxcb-cursor0 libxcb-xinput0 libxkbcommon0 libxkbcommon-x11-0 libxrandr2 libxinerama1 libxcursor1 libxi6 libxfixes3 libxext6 libxss1 libxtst6 libxrender1 libfontconfig1 libvulkan1 mesa-vulkan-drivers
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: decoder-${{ matrix.os }}-${{ matrix.arch }}
+          path: GoIM/.runtime/media-bundle
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: shotlet-${{ matrix.os }}-${{ matrix.arch }}
+          path: GoIM/.runtime
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: runner.os == 'Linux'
+        with:
+          name: file-dialog-${{ matrix.arch }}
+          path: GoIM/.runtime
+      - name: Unpack the prebuilt helpers
+        run: |
+          tar -xf .runtime/shotlet-bundle.tar -C .runtime
+          if [[ $RUNNER_OS == Linux ]]; then
+            tar -xf .runtime/file-dialog.tar -C .runtime
+            echo "GOIM_LINUX_DIALOG_RUNTIME=$PWD/.runtime/file-dialog" >> "$GITHUB_ENV"
+          fi
+      - name: Fetch the pinned remote desktop helper
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HELPER_TARGET: ${{ matrix.os }}-${{ matrix.arch }}
+        run: python scripts/remote-helper.py fetch --target "$HELPER_TARGET" --output .runtime/remote-helper
+      - name: Verify remote desktop helper
+        run: |
+          python - <<'PY'
+          import os, pathlib, subprocess
+          name = 'goim-rd.exe' if os.name == 'nt' else 'goim-rd'
+          helper = pathlib.Path('.runtime/remote-helper', name).resolve()
+          helper.chmod(0o755)
+          proc = subprocess.run([str(helper)], capture_output=True, timeout=15)
+          assert proc.returncode == 1, (proc.returncode, proc.stderr)
+          PY
+      - name: Verify bundled video decoding
+        run: |
+          chmod +x .runtime/media-bundle/goim-media*
+          go test ./internal/media -run '^TestBundledDecoder$' -count=1
       - name: Windows NSIS compiler
         if: runner.os == 'Windows'
         shell: pwsh
@@ -323,7 +437,7 @@ jobs:
           PACKAGE_ARCH: ${{ matrix.arch }}
         run: |
           helper="dist/GoIM_${PACKAGE_VERSION#v}_linux_${PACKAGE_ARCH}/lib/goim/shotlet/shotlet-capture"
-          source=.runtime/shotlet/shotlet-2fa20c7e4930f5c36a98b0132668862334f5614b
+          source=.runtime/shotlet-bundle/test-source
           xvfb-run -a -s '-screen 0 1280x800x24 -noreset' python3 packaging/shotlet/test-sdk.py \
             --helper "$helper" --source "$source" --artifacts artifacts/shotlet-sdk
           VK_DRIVER_FILES=/nonexistent-goim-icd.json VK_ICD_FILENAMES=/nonexistent-goim-icd.json \
@@ -353,7 +467,7 @@ jobs:
           python3 packaging/macos/smoke_startup.py \
             "dist/GoIM_${PACKAGE_VERSION#v}_darwin_$PACKAGE_ARCH.zip" \
             "$PACKAGE_ARCH" artifacts/startup
-      - name: Linux offline file dialog and corresponding sources
+      - name: Linux packaged offline file dialog and clipboard
         if: runner.os == 'Linux'
         env:
           PACKAGE_VERSION: ${{ inputs.version || github.ref_name }}
@@ -365,14 +479,12 @@ jobs:
           ln -s "$PWD/dist/$name/lib" "$clipboard_test/lib"
           go test -c -o "$clipboard_test/GoIM" ./internal/desktop
           xvfb-run -a env -u WAYLAND_DISPLAY PATH=/nonexistent GOIM_CLIPBOARD_TEST=1 "$clipboard_test/GoIM" -test.run '^TestNativeClipboardPNGRoundTrip$' -test.timeout=30s
-          bash packaging/linux/collect-dialog-sources.sh "dist/$name/lib/goim/file-dialog" "dist/$name-file-dialog-sources.tar.xz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: GoIM-${{ matrix.os }}-${{ matrix.arch }}
           path: |
             GoIM/dist/*.zip
             GoIM/dist/*.tar.gz
-            GoIM/dist/*-file-dialog-sources.tar.xz
             GoIM/dist/*-Setup.exe
             GoIM/dist/*.dmg
             GoIM/dist/*.deb
@@ -387,8 +499,8 @@ jobs:
           retention-days: 14
   release:
     name: Verify packages and checksums
-    needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [build, tests, linux-dialog-sources]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.tests.result == 'success' && needs.linux-dialog-sources.result == 'success' }}
     timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
@@ -411,7 +523,8 @@ jobs:
           version = os.environ['PACKAGE_VERSION'].removeprefix('v')
           formats = {'windows': ('.zip', '-Setup.exe'), 'linux': ('.tar.gz', '.deb'), 'darwin': ('.zip', '.dmg')}
           expected = {f'GoIM_{version}_{o}_{a}{ext}': (o,a) for o in formats for a in ('amd64','arm64') for ext in formats[o]}
-          expected.update({f'GoIM_{version}_linux_{a}-file-dialog-sources.tar.xz': ('linux', a) for a in ('amd64', 'arm64')})
+          dialog_sources = f'GoIM_{version}_linux-file-dialog-sources.tar.xz'
+          expected[dialog_sources] = ('linux', 'all')
           found, sums, frameworks, toolchains, public_keys = set(), [], set(), set(), set()
           helper_component = json.loads(pathlib.Path('packaging/remote-desktop/release.lock.json').read_text())
           helper_commit = subprocess.check_output([
@@ -452,6 +565,20 @@ jobs:
               expected_sum, expected_name = (root/(p.name+'.sha256')).read_text().split()
               assert digest==expected_sum and expected_name==p.name, p.name
               sums.append(digest+'  '+p.name)
+              if p.name == dialog_sources:
+                  with tarfile.open(p) as z:
+                      names = set(z.getnames())
+                      for a in ('amd64', 'arm64'):
+                          listed = z.extractfile(f'./packages-{a}.tsv').read().decode().splitlines()
+                          for row in (line.split('\t') for line in listed):
+                              if len(row) == 4:
+                                  source, source_version = row[2], row[3].split(':', 1)[-1]
+                                  assert f'./{source}_{source_version}.dsc' in names, (a, source, source_version)
+                  continue
+              if p.name.endswith('.deb'):
+                  members = subprocess.check_output(['ar', 't', str(p)], text=True).split()
+                  assert members == ['debian-binary', 'control.tar.xz', 'data.tar.xz'], (p.name, members)
+                  continue
               if not p.name.endswith(('.zip', '.tar.gz')): continue
               if p.name.endswith('.zip'):
                   with zipfile.ZipFile(p) as z:
