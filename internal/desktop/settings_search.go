@@ -134,7 +134,6 @@ func (p *Panels) selectSettingsTab(tab panelSettingsTab) {
 		p.cancelShortcutEdit()
 		p.aboutLicense = false
 		p.resetShortcuts = false
-		p.localError = ""
 		p.settingsExtra.resetSecrets()
 	}
 	p.settingsTab = tab

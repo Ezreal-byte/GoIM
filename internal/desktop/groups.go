@@ -1330,7 +1330,7 @@ func (u *UI) drawConnectDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 			submitted = connectionFields(u.state, panelConnectionFields{
 				route: &u.connectRoute, address: &u.connectField, addressID: u.ids.connectField,
 			})
-			connectionFeedbackText(u.theme, u.state)
+			connectionFeedbackText(u.state)
 		})
 		dialog.Footer(func() {
 			canceled = dialogActionButton(u.ids.connectCancel, i18n.T("取消")).Outline().Clicked()

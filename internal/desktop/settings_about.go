@@ -79,7 +79,6 @@ func (p *Panels) drawSettingsAbout(theme ui.Theme, state domain.State, submit fu
 		}
 		if namedButton(p.ids.aboutLicense, i18n.T("开源许可")).Small().Outline().Clicked() {
 			p.aboutLicense = true
-			p.localError = ""
 		}
 	})
 
@@ -190,7 +189,7 @@ func (p *Panels) exportDiagnostics(canvas *gfx.Canvas, state domain.State) {
 		}
 		fallback := errors.Is(err, app.ErrUnsupported)
 		if err != nil && !fallback {
-			p.localError = i18n.T("无法创建诊断报告：") + filePickerProblem(err)
+			p.showError(i18n.T("无法创建诊断报告"), filePickerProblem(err))
 			p.invalidateDiagnostics()
 			return
 		}
@@ -207,11 +206,10 @@ func (p *Panels) exportDiagnostics(canvas *gfx.Canvas, state domain.State) {
 			err = diagnostics.WritePrivateFile(path, report)
 		}
 		if err != nil {
-			p.localError = i18n.T("无法保存诊断报告：") + err.Error()
+			p.showError(i18n.T("无法保存诊断报告"), err.Error())
 			p.invalidateDiagnostics()
 			return
 		}
-		p.localError = ""
 		if p.toast != nil {
 			detail := i18n.T("可发送给开发者协助排查问题。")
 			if fallback {
@@ -239,11 +237,10 @@ func (p *Panels) diagnosticReport(state domain.State, now time.Time) string {
 func (p *Panels) copyDiagnostics(canvas *gfx.Canvas, state domain.State) {
 	canvas.AfterPaint(func() {
 		if err := app.SetClipboardText(p.diagnosticReport(state, time.Now())); err != nil {
-			p.localError = i18n.T("复制失败：") + err.Error()
+			p.showError(i18n.T("复制失败"), err.Error())
 			p.invalidateDiagnostics()
 			return
 		}
-		p.localError = ""
 		if p.toast != nil {
 			p.toast(i18n.T("脱敏报告已复制"), i18n.T("可粘贴到反馈中协助排查问题。"), components.ToastSuccess)
 		}
@@ -419,9 +416,8 @@ func (p *Panels) aboutLinkCard(theme ui.Theme, item aboutLinkItem) {
 }
 
 func (p *Panels) openAboutURL(canvas *gfx.Canvas, target string) {
-	p.localError = ""
 	openLink(canvas, target, p.post, func(err error) {
-		p.localError = i18n.T("无法打开链接：") + err.Error()
+		p.showError(i18n.T("无法打开链接"), err.Error())
 	})
 }
 

@@ -536,9 +536,6 @@ func (p *Panels) drawPrint(theme ui.Theme, bounds ui.Rect, state domain.State, s
 			}
 		})
 		ui.Divider().FillWidth()
-		if state.PrintError != "" {
-			panelBanner(theme, state.PrintError, true, nil)
-		}
 		if p.print.tab == printTabRecords && len(p.print.records) > 0 {
 			p.drawPrintRecords(theme, bounds.Width-2*pad, p.print.records, true, submit)
 		} else {

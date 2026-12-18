@@ -419,6 +419,7 @@ type UI struct {
 	toasts                        [3]shellNotice
 	toastSlot                     int
 	noticeRevision                uint64
+	shownPrintError               string
 	updater                       *updateController
 	update                        updateView
 	updateIDs                     updateControls
@@ -1040,20 +1041,35 @@ func (u *UI) refresh() {
 }
 
 // presentStateError shows a new backend error as a toast and clears it, so it
-// does not stay pinned above the chat. Settings and transfers keep showing the
-// error in their own notice, and a dialog waiting on its command reports it
-// itself. A detached chat only takes the error while it is the active window,
-// so one error is not shown once per open conversation.
+// never stays pinned above a page. A dialog waiting on its command reports the
+// error itself. A detached chat only takes the error while it is the active
+// window, so one error is not shown once per open conversation.
 func (u *UI) presentStateError(oldError string) {
+	u.presentPrintError()
 	problem := strings.TrimSpace(u.state.Error)
 	if problem == "" || u.state.Error == oldError || u.compose.open && u.compose.pending {
 		return
 	}
-	if u.detachedWindow && !u.windowActive || !u.detachedWindow && (u.section == sectionSettings || u.section == sectionTransfers) {
+	if u.detachedWindow && !u.windowActive {
 		return
 	}
-	u.showToast(i18n.T(problem), "", components.ToastError)
+	u.showToast(i18n.Message(problem), "", components.ToastError)
 	u.submit(domain.Command{Kind: domain.ClearError})
+}
+
+// presentPrintError reports a failed printer refresh once while the print page
+// is open. The core keeps the error until the next refresh succeeds.
+func (u *UI) presentPrintError() {
+	problem := strings.TrimSpace(u.state.PrintError)
+	if problem == "" {
+		u.shownPrintError = ""
+		return
+	}
+	if u.detachedWindow || u.section != sectionPrint || problem == u.shownPrintError {
+		return
+	}
+	u.shownPrintError = problem
+	u.showToast(i18n.T("无法读取本机打印机"), i18n.Message(problem), components.ToastError)
 }
 
 func (u *UI) presentStateNotice() {
