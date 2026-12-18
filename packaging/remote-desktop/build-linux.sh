@@ -27,7 +27,10 @@ apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
   libxtst-dev libxdo-dev libssl-dev ninja-build nasm pkg-config ca-certificates \
   curl git python3
 # Debian 10's default Clang 7 is older than bindgen's supported libclang 9.
+# GCC 8 also lacks _mm_loadu_si64, which Opus 1.5 AVX2 code uses, so compile
+# the C/C++ codecs with Clang 13 as well. The runtime GLIBC stays at 2.28.
 export PATH="/usr/lib/llvm-13/bin:$PATH" LIBCLANG_PATH=/usr/lib/llvm-13/lib
+export CC=clang-13 CXX=clang++-13
 
 # AV1 needs CMake 3.16; Debian 10 ships 3.13.
 cmake_version=3.31.10
