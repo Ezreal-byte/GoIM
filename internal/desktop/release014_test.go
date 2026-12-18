@@ -13,7 +13,7 @@ import (
 func TestManualConnectDialogWaitsForResultAndAllowsRetry(t *testing.T) {
 	state := shellMinimalState(t)
 	h := newShellTestHarness(t, state)
-	h.clickID(h.ui.ids.sidebarConnect)
+	h.clickID(h.ui.ids.titleConnect)
 	h.typeInto(h.ui.ids.connectField, "192.168.1.44:7331")
 	h.clickID(h.ui.ids.connectSubmit)
 	state.ConnectionFeedback = domain.ConnectionFeedback{Sequence: 1, Address: "192.168.1.44:7331", Pending: true}

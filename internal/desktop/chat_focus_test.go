@@ -74,9 +74,7 @@ func TestNewChatFocusesAfterConversationArrives(t *testing.T) {
 func TestChatUpdatesDoNotStealSearchFocus(t *testing.T) {
 	h := newShellTestHarness(t, shellTestState(t))
 	h.clickLabel("Alice")
-	if _, err := h.driver.ShortcutChord(gfx.ModifierControl, 'k'); err != nil {
-		t.Fatal(err)
-	}
+	h.clickID(h.ui.ids.sidebarSearch)
 	state := h.backend.Snapshot()
 	state.Revision++
 	state.Conversations[1].Unread++
