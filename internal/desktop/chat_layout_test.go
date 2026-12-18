@@ -38,11 +38,13 @@ func TestSidebarPinsSearchAndActionsAroundScrollingList(t *testing.T) {
 			if search.Bottom() > list.Y || search.X != list.X || search.Width != list.Width {
 				t.Fatalf("search %v must span the list %v above the results", search, list)
 			}
-			actions := []gfx.ID{ids.sidebarConnect, ids.sidebarCreate}
+			var actions []gfx.ID
 			first := h.ui.convRowIDs["conv-group"]
 			if section == sectionContacts {
 				actions = append(actions, ids.sidebarRefresh)
 				first = ids.selfRow
+			} else if list.Bottom() < height-16 {
+				t.Fatalf("the conversation list %v must reach the window bottom without a footer", list)
 			}
 			checkFooter := func() {
 				t.Helper()

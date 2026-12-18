@@ -128,7 +128,7 @@ func TestSettingsConnectionFormSubmitsAutomaticTransport(t *testing.T) {
 
 func TestManualConnectionSelectorKeepsTheDialogOpenOnEscape(t *testing.T) {
 	h := newShellTestHarness(t, shellMinimalState(t))
-	h.clickID(h.ui.ids.sidebarConnect)
+	h.clickID(h.ui.ids.titleConnect)
 	h.clickLabel("连接方式")
 	if _, ok := h.findHitLabel("飞鸽／飞秋兼容"); !ok {
 		t.Fatal("the available transports did not open")

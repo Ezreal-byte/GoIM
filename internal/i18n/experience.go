@@ -75,6 +75,16 @@ func init() {
 		"继续下载":  "Resume download",
 		"暂停下载":  "Pause download",
 		"安装并重启": "Install and restart",
+
+		"搜索联系人或 IP":                 "Search contacts or IP",
+		"换一个昵称、分组名称或 IP 试试。":        "Try another nickname, group name or IP.",
+		"搜索联系人、群聊或 IP":              "Search contacts, groups or IP",
+		"输入昵称、备注、分组或 IP，回车直达会话。":    "Type a nickname, remark, group or IP and press Enter to open the chat.",
+		"无匹配联系人或群聊":                 "No matching contacts or group chats",
+		"最近联系":                      "Recent",
+		"发起会话":                      "Start chat",
+		"刷新联系人":                     "Refresh contacts",
+		"↑↓ 选择 · Enter 打开 · Esc 关闭": "↑↓ Select · Enter Open · Esc Close",
 	} {
 		if _, exists := en[label]; !exists {
 			en[label] = english

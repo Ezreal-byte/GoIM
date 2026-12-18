@@ -90,15 +90,19 @@ func TestChatSearchUsesAFieldSeparateFromSidebarQuickFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !handled || harness.snapshot().Focused != harness.ui.ids.sidebarSearch {
-		t.Fatal("configured Ctrl+K did not focus the sidebar quick-find")
+	if !handled || !harness.ui.quickSwitch.open || harness.snapshot().Focused != harness.ui.quickSwitch.field {
+		t.Fatal("configured Ctrl+K did not open and focus the quick switcher")
 	}
-	harness.typeInto(harness.ui.ids.sidebarSearch, "Alice")
-	if harness.ui.sidebarSearch.Text() != "Alice" || harness.ui.chatFind.query != "核对" {
-		t.Fatal("typing in sidebar quick-find changed the in-chat query")
+	harness.typeInto(harness.ui.quickSwitch.field, "Alice")
+	if harness.ui.quickSwitch.query.Text() != "Alice" || harness.ui.chatFind.query != "核对" ||
+		harness.ui.sidebarSearch.Text() != "" {
+		t.Fatal("typing in the quick switcher changed another search field")
 	}
-	if !harness.ui.chatFind.open {
-		t.Fatal("sidebar quick-find unexpectedly closed the in-chat find bar")
+	if err := harness.driver.Key(gfx.KeyEscape, 0); err != nil {
+		t.Fatal(err)
+	}
+	if harness.ui.quickSwitch.open || !harness.ui.chatFind.open {
+		t.Fatal("closing the quick switcher did not return to the open in-chat find bar")
 	}
 }
 

@@ -103,7 +103,7 @@ try {
     Send-Command $taskAlice 'expect named'
     Send-Command $taskAlice 'expect layout clean'
     Save-Screenshot $taskAlice 'real-connected.png'
-    Send-Command $taskAlice 'click id:goim/sidebar/connect'
+    Send-Command $taskAlice 'click id:goim/title-connect'
     Send-Command $taskAlice 'click "combobox:连接方式"'
     Send-Command $taskAlice 'expect exists "option:GoIM"'
     Send-Command $taskAlice 'key esc'
@@ -277,7 +277,7 @@ try {
     }
     Send-Command $taskAlice 'click id:goim/navigation/contacts'
     Send-Command $taskAlice 'waitfor "陈序" 10000'
-    Send-Command $taskAlice 'click id:goim/sidebar/create'
+    Send-Command $taskAlice 'click id:goim/title-create'
     Send-Command $taskAlice 'click "textfield:群名称"'
     Send-Command $taskAlice 'type 三端验证群'
     Send-Command $taskAlice 'click "checkbox:选择 林晓"'

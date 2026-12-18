@@ -201,6 +201,6 @@ func (u *UI) drawHiddenContacts(query string) {
 		u.contactRow(peer)
 	}
 	if len(peers) == 0 && query != "" {
-		u.emptyListMessage(i18n.T("没有匹配的联系人"), i18n.T("换一个昵称或分组名称试试。"))
+		u.emptyListMessage(i18n.T("没有匹配的联系人"), i18n.T("换一个昵称、分组名称或 IP 试试。"))
 	}
 }

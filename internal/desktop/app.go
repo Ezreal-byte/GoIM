@@ -206,8 +206,9 @@ type appIDs struct {
 	profileAvatar gfx.ID
 	detachedPin   gfx.ID
 
-	sidebarCreate   gfx.ID
-	sidebarConnect  gfx.ID
+	titleCreate     gfx.ID
+	titleConnect    gfx.ID
+	titleSearch     gfx.ID
 	sidebarSearch   gfx.ID
 	sidebarRefresh  gfx.ID
 	filterAll       gfx.ID
@@ -539,6 +540,7 @@ type UI struct {
 	shellMenu      shellMenuState
 	organize       organizeState
 	lockUI         lockUIState
+	quickSwitch    quickSwitchState
 	focusSearch    bool
 	focusedID      gfx.ID
 	mainPinned     bool
@@ -1222,7 +1224,7 @@ func (u *UI) markSelectedConversationRead() {
 
 func (u *UI) modalOpen() bool {
 	return u.confirm.open || u.compose.open || u.connectOpen || u.updateOpen ||
-		u.profile.open || u.groupAvatar.open || u.memberProfile != "" || u.organize.open ||
+		u.quickSwitch.open || u.profile.open || u.groupAvatar.open || u.memberProfile != "" || u.organize.open ||
 		u.shellMenu.open || u.panels.resetDataOpen || u.lockVisible() || u.voiceVisible()
 }
 
@@ -1262,6 +1264,10 @@ func (u *UI) initIDs() {
 	u.ids.menu = u.tree.Sub(u.ids.page, u.tree.Name("menus"))
 	u.ids.titleGitHub = u.tree.ID(u.ids.page, "title-github")
 	u.ids.titleLAN = u.tree.ID(u.ids.page, "lan-status")
+	u.ids.titleCreate = u.tree.ID(u.ids.page, "title-create")
+	u.ids.titleConnect = u.tree.ID(u.ids.page, "title-connect")
+	u.ids.titleSearch = u.tree.ID(u.ids.page, "title-search")
+	u.quickSwitch.init(&u.tree, u.ids.dialog)
 	u.ids.toastScope = u.tree.Sub(u.ids.page, u.tree.Name("notices"))
 	u.updateIDs.init(&u.tree, u.ids.page)
 
@@ -1277,8 +1283,6 @@ func (u *UI) initIDs() {
 	u.ids.profileAvatar = u.tree.ID(u.ids.nav, "profile-avatar")
 	u.ids.detachedPin = u.tree.ID(u.ids.page, "detached-pin")
 
-	u.ids.sidebarCreate = u.tree.ID(u.ids.side, "create")
-	u.ids.sidebarConnect = u.tree.ID(u.ids.side, "connect")
 	u.ids.sidebarSearch = u.tree.ID(u.ids.side, "search")
 	u.ids.sidebarRefresh = u.tree.ID(u.ids.side, "refresh")
 	u.ids.filterAll = u.tree.ID(u.ids.side, "filter-all")
@@ -1550,23 +1554,31 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	canvas.Fill(bounds, u.palette.rail)
 	locked := u.lockConcealsShell()
 	var status, pin ui.Box
-	var githubClicked bool
+	var githubClicked, searchClicked, connectClicked, createClicked bool
+	searchWidth := min(380, max(0, bounds.Width-760))
 	u.titlePage.Draw(canvas, bounds, func() {
 		ui.Row().Fill().MovesWindow().
-			PadSides(0, trailing+14, 0, leading+20).
-			Items(ui.Center).Children(func() {
+			PadSides(0, trailing+12, 0, leading+20).
+			Items(ui.Center).Gap(4).Children(func() {
 			ui.Slot().Size(24, 24).Draw(func(d *ui.DrawContext) {
 				paintGoIMMark(d.Canvas, d.Rect, titleMark)
 			})
 			if !locked {
-				ui.Row().Width(9).Height(1)
+				ui.Row().Width(5).Height(1)
 				ui.Text("GoIM").FontSize(textSize(16)).Weight(gfx.WeightSemibold)
 			}
+			ui.Row().Width(10).Height(1)
+			status = u.drawLANStatus(bounds.Width >= 480)
 			ui.Spacer()
+			if !locked && searchWidth >= 160 {
+				searchClicked = u.drawTitleSearch(searchWidth)
+				ui.Spacer()
+			}
 			if !locked {
 				u.drawUpdateTitlebar(bounds.Width >= 650)
+				connectClicked = u.iconButton(u.ids.titleConnect, u.iconUserPlus, i18n.T("手动连接"), 30).Clicked()
+				createClicked = u.iconButton(u.ids.titleCreate, u.iconPlus, i18n.T("创建群聊"), 30).Clicked()
 			}
-			status = u.drawLANStatus(bounds.Width >= 480)
 			pinLabel := i18n.T("窗口置顶")
 			if u.mainPinned {
 				pinLabel = i18n.T("取消窗口置顶")
@@ -1590,6 +1602,14 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	}
 	if pin.Clicked() {
 		u.toggleMainPinned()
+	}
+	switch {
+	case searchClicked:
+		u.openQuickSwitch()
+	case connectClicked:
+		u.openConnect()
+	case createClicked:
+		u.openCompose("create", "")
 	}
 }
 
@@ -1766,10 +1786,14 @@ func (u *UI) railItemBadged(id gfx.ID, icon gfx.Icon, label string,
 
 func (u *UI) drawSidebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	canvas.Fill(bounds, u.palette.sidebar)
-	var connect, create, refresh bool
+	var refresh bool
 	var list ui.Box
 	u.sidebarPage.Draw(canvas, bounds, func() {
-		ui.Column().Fill().PadSides(10, 8, 4, 8).Children(func() {
+		bottom := float32(10)
+		if u.section == sectionContacts {
+			bottom = 4
+		}
+		ui.Column().Fill().PadSides(10, 8, bottom, 8).Children(func() {
 			ui.TextField(&u.sidebarSearch, i18n.T("搜索"), u.searchPlaceholder(), ui.WithID(u.ids.sidebarSearch)).
 				Icon(u.iconSearch).FillWidth().Height(38)
 			ui.Row().Height(6)
@@ -1788,26 +1812,18 @@ func (u *UI) drawSidebar(canvas *gfx.Canvas, bounds ui.Rect) {
 						u.drawConversationList()
 					}
 				})
-			ui.Divider().FillWidth()
-			ui.Row().FillWidth().PadSides(max(8, u.theme.Metrics.ScaledText(8)), 0, 4, 0).Items(ui.Center).Gap(4).Children(func() {
-				connect = u.iconButton(u.ids.sidebarConnect, u.iconUserPlus, i18n.T("手动连接"), 36).Clicked()
-				create = u.iconButton(u.ids.sidebarCreate, u.iconPlus, i18n.T("创建群聊"), 36).Clicked()
-				if u.section == sectionContacts {
+			if u.section == sectionContacts {
+				ui.Divider().FillWidth()
+				ui.Row().FillWidth().PadSides(max(8, u.theme.Metrics.ScaledText(8)), 0, 4, 0).Items(ui.Center).Gap(4).Children(func() {
 					ui.Spacer()
 					refresh = u.iconButton(u.ids.sidebarRefresh, u.iconRefresh, i18n.T("刷新联系人"), 36).Clicked()
-				}
-			})
+				})
+			}
 		})
 	})
 	if list.Valid() {
 		u.contactListBounds = list.Rect()
 		u.scrollDraggedContact(canvas, list)
-	}
-	if connect {
-		u.openConnect()
-	}
-	if create {
-		u.openCompose("create", "")
 	}
 	if refresh && !u.state.ContactRefresh.Pending {
 		u.contactRefreshRequested = true
@@ -1823,7 +1839,7 @@ func (u *UI) drawSidebar(canvas *gfx.Canvas, bounds ui.Rect) {
 
 func (u *UI) searchPlaceholder() string {
 	if u.section == sectionContacts {
-		return i18n.T("搜索联系人")
+		return i18n.T("搜索联系人或 IP")
 	}
 	return i18n.T("搜索会话")
 }
@@ -1924,7 +1940,7 @@ func (u *UI) drawContacts() {
 		return
 	}
 	if visible == 0 && query != "" && !containsFold(u.selfDisplayName(), query) {
-		u.emptyListMessage(i18n.T("没有匹配的联系人"), i18n.T("换一个昵称或分组名称试试。"))
+		u.emptyListMessage(i18n.T("没有匹配的联系人"), i18n.T("换一个昵称、分组名称或 IP 试试。"))
 		return
 	}
 }
@@ -2210,8 +2226,10 @@ func (u *UI) drawConversationList() {
 	shown := 0
 	for _, conversation := range u.conversations {
 		title := u.conversationTitle(conversation)
-		if query != "" && !containsFold(title, query) && !containsFold(u.state.Peer(conversation.PeerID).Name, query) && !containsFold(conversation.Preview, query) {
-			continue
+		if query != "" && !containsFold(title, query) && !containsFold(conversation.Preview, query) {
+			if conversation.Kind != "direct" || !peerMatches(u.state.Peer(conversation.PeerID), query) {
+				continue
+			}
 		}
 		shown++
 		u.conversationRow(conversation)
@@ -2434,6 +2452,13 @@ func (u *UI) rebuildPresentation(oldError string) {
 	}
 
 	u.rebuildContactGroups()
+	if u.quickSwitch.open {
+		if u.state.Locked {
+			u.closeQuickSwitch()
+		} else {
+			u.filterQuickSwitch(false)
+		}
+	}
 
 	u.invitations = append(u.invitations[:0], u.state.Invitations...)
 	sort.SliceStable(u.invitations, func(i, j int) bool {
@@ -2983,7 +3008,7 @@ func (u *UI) filteredPeers(peers []domain.Peer, query string) []domain.Peer {
 		if u.sidebarFilter == "online" && !peer.VisibleOnline() {
 			continue
 		}
-		if query != "" && !containsFold(peer.Name, query) && !containsFold(peer.Remark, query) && !containsFold(peer.ContactGroup, query) {
+		if query != "" && !peerMatches(peer, query) {
 			continue
 		}
 		out = append(out, peer)
@@ -3017,6 +3042,9 @@ func (u *UI) drawOverlays(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 	if u.connectOpen {
 		u.drawConnectDialog(canvas, viewport)
+	}
+	if u.quickSwitch.open {
+		u.drawQuickSwitch(canvas, viewport)
 	}
 	if u.compose.open {
 		u.drawComposeDialog(canvas, viewport)
@@ -3229,6 +3257,9 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 			// The dialog and the connection selector register their own Escape
 			// targets. Viva sends Escape to the innermost one first.
 			return gfx.EventResult{}
+		case u.quickSwitch.open:
+			u.closeQuickSwitch()
+			return gfx.EventResult{Handled: true, Repaint: true}
 		case u.memberProfile != "":
 			u.memberProfile = ""
 			return gfx.EventResult{Handled: true, Repaint: true}
@@ -3347,12 +3378,9 @@ func (u *UI) onShortcut(event gfx.KeyEvent) gfx.EventResult {
 			return gfx.EventResult{Handled: true, Repaint: true}
 		}
 	}
-	if u.shortcutTriggered(shortcutActionQuickFind, "Ctrl+K", event) {
-		if u.isPanelSection() {
-			u.setSection(sectionMessages)
-		}
+	if !u.detachedWindow && u.shortcutTriggered(shortcutActionQuickFind, "Ctrl+K", event) {
 		u.chatFind.focus = false
-		u.focusSearch = true
+		u.openQuickSwitch()
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if u.shortcutTriggered(shortcutActionCreateGroup, "Ctrl+Shift+N", event) {
