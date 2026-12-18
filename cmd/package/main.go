@@ -605,7 +605,7 @@ func verifyLinuxDynamicRequirements(name string, libraries, versions []string) e
 }
 
 func verifyLinuxGLIBC(name string, versions []string) error {
-	const maximum = "2.31"
+	const maximum = "2.28"
 	var newer []string
 	for _, requirement := range versions {
 		version := strings.TrimPrefix(requirement, "GLIBC_")
