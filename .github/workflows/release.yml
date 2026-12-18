@@ -31,6 +31,8 @@ jobs:
           cache: false
       - name: Check the pinned release dependency
         shell: bash
+        env:
+          PACKAGE_VERSION: ${{ inputs.version || github.ref_name }}
         run: |
           set -euo pipefail
           source=$(go list -m -f '{{with .Replace}}{{.Path}} {{.Version}}{{end}}' github.com/vivaui/viva)
@@ -40,14 +42,28 @@ jobs:
           fi
           version=${source#* }
           fork_main=$(git ls-remote --exit-code https://github.com/Ezreal-byte/viva.git refs/heads/main | cut -f1)
-          if [[ ! "$version" =~ [0-9]{14}-[0-9a-f]{12}$ || "${version##*-}" != "${fork_main:0:12}" ]]; then
+          if [[ ! "$version" =~ [0-9]{14}-[0-9a-f]{12}$ ]]; then
+            echo "::error::Viva pin $version is not a fork commit pseudo-version."
+            exit 1
+          fi
+          viva_git=$(mktemp -d)
+          git -C "$viva_git" init --bare --quiet
+          git -C "$viva_git" fetch --quiet --no-tags --filter=blob:none https://github.com/Ezreal-byte/viva.git "$fork_main"
+          if [[ "$PACKAGE_VERSION" == *-rd-preview.* ]]; then
+            # A preview keeps the Viva commit it was tested with; only stable
+            # releases must track the latest fork and upstream main.
+            pinned=$(git -C "$viva_git" rev-parse --verify --quiet "${version##*-}^{commit}") || {
+              echo "::error::Viva pin $version is not on fork main ($fork_main)."
+              exit 1
+            }
+            echo "Preview keeps Viva $pinned from fork main $fork_main"
+            exit 0
+          fi
+          if [[ "${version##*-}" != "${fork_main:0:12}" ]]; then
             echo "::error::Viva pin $version does not match fork main ($fork_main). Update go.mod and go.sum before tagging the release."
             exit 1
           fi
           upstream_main=$(git ls-remote --exit-code https://github.com/vivaui/viva.git refs/heads/main | cut -f1)
-          viva_git=$(mktemp -d)
-          git -C "$viva_git" init --bare --quiet
-          git -C "$viva_git" fetch --quiet --no-tags --filter=blob:none https://github.com/Ezreal-byte/viva.git "$fork_main"
           if ! git -C "$viva_git" merge-base --is-ancestor "$upstream_main" "$fork_main"; then
             echo "::error::Viva upstream main ($upstream_main) is not included in the pinned fork ($fork_main). Sync the fork and refresh the pin before building."
             exit 1
