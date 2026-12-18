@@ -265,7 +265,7 @@ func (v *historyWindowView) filter() {
 			case "images":
 				match = m.FileID != "" && fileIsImage(v.state.File(m.FileID))
 			case "links":
-				match = m.Kind == "text" && (strings.Contains(m.Text, "https://") || strings.Contains(m.Text, "http://"))
+				match = m.Kind == "text" && hasMessageLink(m.Text)
 			case "calls":
 				match = isVoiceRecord(m)
 			case "prints":

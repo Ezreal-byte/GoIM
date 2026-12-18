@@ -95,6 +95,26 @@ func findMessageLinks(dst []messageLink, text string) []messageLink {
 	return dst
 }
 
+// hasMessageLink reports whether text holds a link that findMessageLinks
+// would underline, without collecting the links.
+func hasMessageLink(text string) bool {
+	for i := 0; i < len(text); i++ {
+		prefix := linkPrefixAt(text, i)
+		if prefix == 0 {
+			continue
+		}
+		run := i + prefix
+		for run < len(text) && linkByte(text[run]) {
+			run++
+		}
+		if _, ok := linkTarget(text[i:trimLinkEnd(text, i+prefix, run)], prefix); ok {
+			return true
+		}
+		i = run - 1
+	}
+	return false
+}
+
 // linkPrefixAt returns the length of the scheme or www. that starts a link at
 // text[i], or 0. A link does not start inside a word, and a www. host does
 // not start inside another host, path or address.

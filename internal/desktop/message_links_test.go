@@ -47,6 +47,9 @@ func TestFindMessageLinks(t *testing.T) {
 		for _, link := range findMessageLinks(nil, tc.text) {
 			got = append(got, found{tc.text[link.start:link.end], link.target})
 		}
+		if hasMessageLink(tc.text) != (len(tc.want) > 0) {
+			t.Errorf("hasMessageLink(%q) disagrees with the links found", tc.text)
+		}
 		if len(got) != len(tc.want) {
 			t.Errorf("%q: found %q, want %q", tc.text, got, tc.want)
 			continue

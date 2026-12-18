@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/components"
 	vivaheadless "github.com/vivaui/viva/headless"
 
 	"goim/internal/domain"
@@ -1272,6 +1273,37 @@ func TestCreateGroupReconcilesBeforePartialInviteError(t *testing.T) {
 	}
 	if createCount != 1 || clearCount == 0 {
 		t.Fatalf("create/clear commands = %d/%d, want one create and a cleared error", createCount, clearCount)
+	}
+}
+
+func TestChatErrorShowsAsToastInsteadOfPinnedBanner(t *testing.T) {
+	state := shellTestState(t)
+	harness := newShellTestHarness(t, state)
+	harness.backend.clearCommands()
+
+	state.Error = "发送窗口抖动过于频繁，请稍后再试"
+	state.Revision++
+	harness.publish(state)
+	harness.settle()
+
+	if harness.ui.toasts[0].id.IsZero() || harness.ui.toasts[0].message.Type != components.ToastError ||
+		harness.ui.toasts[0].message.Title != state.Error {
+		t.Fatalf("error toast = %+v", harness.ui.toasts[0].message)
+	}
+	if !hasCommandKind(harness.backend.commandLog(), domain.ClearError) {
+		t.Fatal("the shown error was not cleared from the backend")
+	}
+	if _, ok := harness.findHitLabel("关闭错误提示"); ok {
+		t.Fatal("the chat still pins the error above the history")
+	}
+
+	harness.ui.setSection(sectionSettings)
+	harness.backend.clearCommands()
+	state.Error = "设置保存失败"
+	state.Revision++
+	harness.publish(state)
+	if harness.ui.toasts[0].message.Title == state.Error || hasCommandKind(harness.backend.commandLog(), domain.ClearError) {
+		t.Fatal("settings errors should stay in the settings notice")
 	}
 }
 
