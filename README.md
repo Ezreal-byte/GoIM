@@ -32,7 +32,11 @@ GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的桌面即时通�
   </tr>
   <tr>
     <td width="50%"><a href="website/assets/screenshots/print-sharing.png"><img src="website/assets/screenshots/print-sharing.png" alt="三台共享打印机的可用状态、纸张规格、彩色与双面能力，以及最近打印记录" /></a><strong>打印机共享</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/localsend.png"><img src="website/assets/screenshots/localsend.png" alt="LocalSend 发送页列出局域网内的 iPhone、Android 平板和 MacBook，已选中一台设备" /></a><strong>LocalSend 互传</strong></td>
+  </tr>
+  <tr>
     <td width="50%"><a href="website/assets/screenshots/chat-light.png"><img src="website/assets/screenshots/chat-light.png" alt="浅色外观下的群聊和聊天文件" /></a><strong>浅色外观</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="暗色外观下的联系人分组与在线状态" /></a><strong>暗色联系人</strong></td>
   </tr>
 </table>
 
@@ -48,6 +52,8 @@ GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的桌面即时通�
 单聊支持双向语音通话，包括来电接听、挂断、麦克风静音和扬声器开关；可在设置的「通话」页选择默认麦克风与扬声器，并分别调节输入和播放音量。
 
 「打印共享」可分享本机打印机，其他成员在独立打印窗口选择文件和打印参数。常用打印机可在卡片上置顶；共享人可在「我的共享 → 编辑共享」设置、更换或关闭打印密码。首次使用受保护的打印机时验证一次，此后使用本机保存的专用授权；共享人改密后需重新验证。双方保留打印记录，验证通过前不会接收打印文件或提交系统打印队列。
+
+在「设置 → 网络」开启 LocalSend 后，左侧会出现「LocalSend」入口，可与同一局域网内的 LocalSend 客户端（手机、平板、电脑）互传文件、文件夹和文字。接收时可按文件勾选，并可设置接收 PIN。
 
 使用 `Alt+A` 或聊天输入框里的剪刀截图。Windows 和 macOS 13.3 及以上使用随包提供的 Shotlet，支持标注、滚动截图、OCR 和贴图。确认截图后可直接粘贴到聊天。Shotlet 在 Windows 和 macOS 15 及以上提供录屏功能。Linux 和 macOS 13.0–13.2 使用 GoIM 内置的截图工具。macOS 首次使用 Shotlet 需允许屏幕录制。
 
