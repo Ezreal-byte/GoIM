@@ -30,6 +30,25 @@ func TestInterfaceFontSettingIsValidatedAndPersisted(t *testing.T) {
 }
 
 func TestInterfaceFontSizeSettingIsValidatedPersistedAndMigrated(t *testing.T) {
+	t.Run("chat", func(t *testing.T) {
+		n := testNodeAt(t, "用户", t.TempDir())
+		if got := n.Snapshot().Settings.ChatFontSize; domain.NormalizeChatFontSize(got) != domain.ChatFontSizeDefault {
+			t.Fatalf("default chat font size = %d", got)
+		}
+		for _, value := range []string{"11", "25", "big"} {
+			if err := n.execute(domain.Command{Kind: domain.SetSetting, Setting: "chat_font_size", Value: value}); err == nil {
+				t.Fatalf("chat font size %q was accepted", value)
+			}
+		}
+		for _, value := range []string{"12", "24"} {
+			if err := n.execute(domain.Command{Kind: domain.SetSetting, Setting: "chat_font_size", Value: value}); err != nil {
+				t.Fatalf("chat font size %q was rejected: %v", value, err)
+			}
+		}
+		if got := n.Snapshot().Settings.ChatFontSize; got != domain.ChatFontSizeMaximum {
+			t.Fatalf("chat font size = %d", got)
+		}
+	})
 	dir := t.TempDir()
 	n := testNodeAt(t, "用户", dir)
 	for _, value := range []string{"8", "29", "large"} {

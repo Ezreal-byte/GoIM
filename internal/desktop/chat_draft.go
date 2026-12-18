@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -40,8 +41,12 @@ type draftText struct {
 }
 
 type draftFile struct {
-	id   gfx.ID
-	file domain.File
+	id     gfx.ID
+	remove gfx.ID
+	file   domain.File
+	// size is the attachment's size label, read once when it was attached;
+	// empty for folders and files that could not be read.
+	size string
 }
 
 type pendingMixedChatDraft struct {
@@ -62,10 +67,16 @@ func (u *UI) newDraftText(value string) *draftText {
 func (u *UI) newDraftFile(path string) draftFile {
 	u.chatDraftSequence++
 	key := "draft-file-" + strconv.FormatUint(u.chatDraftSequence, 10)
-	return draftFile{
-		id:   u.tree.ID(u.ids.chat, key),
-		file: domain.File{ID: key, Name: filepath.Base(path), SourcePath: path},
+	attachment := draftFile{
+		id:     u.tree.ID(u.ids.chat, key),
+		remove: u.tree.ID(u.ids.chat, key+"-remove"),
+		file:   domain.File{ID: key, Name: filepath.Base(path), SourcePath: path},
 	}
+	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+		attachment.file.Size = info.Size()
+		attachment.size = formatBytes(info.Size())
+	}
+	return attachment
 }
 
 func (u *UI) mixedDraft(id string) *mixedChatDraft { return u.chatDrafts[id] }
@@ -331,7 +342,7 @@ func (u *UI) drawMixedChatComposer(draft *mixedChatDraft) {
 		ui.Flow().FillWidth().Items(ui.End).
 			PadSides(6, chatContentInset, 6, chatContentInset).Gap(0).LineGap(5).Children(func() {
 			width := max(float32(40), u.lastChat.Width-2*chatContentInset-16)
-			size := textSize(14)
+			size := textSize(u.chatText(14))
 			for index, segment := range draft.texts {
 				fieldWidth, fieldHeight := segment.dimensions(ui.Canvas(), size, width)
 				if segment.editor.RuneCount() == 0 {
@@ -441,7 +452,48 @@ func (u *UI) drawDraftFile(attachment draftFile, right int) {
 	bitmap := u.fileBitmap(file.SourcePath)
 	label := i18n.T("草稿附件") + " · " + file.Name
 	ui.Key(file.ID)
-	box := ui.Row().Height(u.textExtent(28, 14)).MaxWidth(158).Radius(6).Clip().Items(ui.Center).
+	canvas := ui.Canvas()
+	pending := u.chatDraftPending()
+	showRemove := !pending && (selected || canvas.Hovered() == attachment.id || canvas.Hovered() == attachment.remove ||
+		canvas.FocusVisible() == attachment.remove)
+	ui.Stack().Children(func() {
+		u.drawDraftFileBox(draft, attachment, right, selected, image, bitmap, label)
+		if !showRemove {
+			return
+		}
+		removeLabel := i18n.T("移除附件") + " · " + file.Name
+		button := ui.Row().Size(18, 18).Absolute().Right(2).Top(2).Radius(9).Items(ui.Center).Justify(ui.Center).
+			Background(u.theme.Foreground.WithAlpha(.62)).Hover(ui.Look{}.Background(u.theme.Danger)).
+			HitWith(attachment.remove, removeLabel, gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("移除附件"), SkipFocus: true}).
+			Children(func() { ui.Icon(X).Size(11, 11).Color(u.theme.Background) })
+		if button.Clicked() {
+			id := attachment.id
+			conversation := u.selected
+			canvas.AfterPaint(func() { u.removeDraftAttachment(conversation, id) })
+		}
+	})
+}
+
+// removeDraftAttachment removes the attachment with id from the conversation's
+// draft. It runs after paint, so it looks the attachment up again in case the
+// draft changed in between.
+func (u *UI) removeDraftAttachment(conversation string, id gfx.ID) {
+	draft := u.mixedDraft(conversation)
+	if draft == nil || conversation != u.selected || u.chatDraftPending() {
+		return
+	}
+	for index := range draft.files {
+		if draft.files[index].id == id {
+			u.removeDraftFile(draft, index)
+			u.invalidator.Invalidate()
+			return
+		}
+	}
+}
+
+func (u *UI) drawDraftFileBox(draft *mixedChatDraft, attachment draftFile, right int, selected, image bool, bitmap gfx.Bitmap, label string) {
+	file := attachment.file
+	box := ui.Row().Height(u.textExtent(28, 14)).MaxWidth(196).Radius(6).Clip().Items(ui.Center).
 		Background(u.palette.fileCard).Border(1, u.palette.fileBorder).
 		Hover(ui.Look{}.Background(u.palette.selected)).
 		Focus(ui.Look{}.Ring(1.5, u.theme.Ring)).
@@ -465,6 +517,10 @@ func (u *UI) drawDraftFile(attachment draftFile, right int) {
 		box.PadX(5).Gap(4).Children(func() {
 			drawFileIcon(u.theme, fileTypeIcon(file), 18, 13)
 			ui.Text(file.Name).MinWidth(0).FontSize(textSize(12)).Ellipsis()
+			if attachment.size != "" {
+				ui.Text(attachment.size).Shrink(0).FontSize(textSize(11)).Muted()
+			}
+			ui.Spacer().Width(14).Shrink(0)
 		})
 	}
 	if draft.selectedFile() == right-1 {

@@ -691,6 +691,12 @@ func (n *Node) setting(c domain.Command) error {
 			return fmt.Errorf("界面字号须在 %d 到 %d 之间", domain.InterfaceFontSizeMinimum, domain.InterfaceFontSizeMaximum)
 		}
 		settings.InterfaceFontSize = size
+	case "chat_font_size":
+		size, err := strconv.Atoi(strings.TrimSpace(c.Value))
+		if err != nil || size < domain.ChatFontSizeMinimum || size > domain.ChatFontSizeMaximum {
+			return fmt.Errorf("聊天字号须在 %d 到 %d 之间", domain.ChatFontSizeMinimum, domain.ChatFontSizeMaximum)
+		}
+		settings.ChatFontSize = size
 	case "desktop_notifications":
 		settings.DesktopNotifications = c.Bool
 	case "sound":

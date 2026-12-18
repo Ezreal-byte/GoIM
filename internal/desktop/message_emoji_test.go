@@ -59,6 +59,29 @@ func TestEmojiOnlyMessageIsShownLarger(t *testing.T) {
 	if jumbo < 2*text || text < 13 || text > 15 {
 		t.Fatalf("emoji-only text size %v, mixed text size %v", jumbo, text)
 	}
+
+	state.Settings.ChatFontSize = 21
+	state.Revision++
+	h.publish(state)
+	h.settle()
+	if got := size("message-2"); got < 20.5 || got > 21.5 {
+		t.Fatalf("chat font size 21 painted message text at %v", got)
+	}
+	if got := size("message-1"); got < 41 || got > 43 {
+		t.Fatalf("chat font size 21 painted emoji-only text at %v", got)
+	}
+	if hit, ok := h.findHit(h.ui.ids.chatEditorField); !ok {
+		t.Fatal("composer is missing")
+	} else {
+		for _, label := range h.snapshot().Texts {
+			if label.Value == "" || !pointInside(label.Bounds.X+1, label.Bounds.Y+1, hit.Bounds) {
+				continue
+			}
+			if label.Style.Size < 20.5 || label.Style.Size > 21.5 {
+				t.Fatalf("composer text size %v", label.Style.Size)
+			}
+		}
+	}
 }
 
 func BenchmarkEmojiMessagePaint(b *testing.B) {
