@@ -11,7 +11,7 @@ runtime provides Zenity when the desktop has no chooser.
 Linux builds require CMake, Ninja, the upstream X11/Fontconfig development
 dependencies, and Zig 0.15.2. Run `bash packaging/shotlet/install-zig.sh CACHE`
 and add the printed toolchain directory to PATH. The helper targets glibc 2.28
-and links libc++ statically; the whole GoIM package retains its glibc 2.31 baseline.
+and links libc++ statically; the whole GoIM package retains its glibc 2.28 baseline.
 
 X11 uses Shotlet, including its software renderer when Vulkan cannot initialize.
 Wayland is currently unsupported by upstream. A missing helper or a failed

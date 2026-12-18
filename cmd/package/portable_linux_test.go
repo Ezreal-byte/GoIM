@@ -16,8 +16,8 @@ func TestVerifyLinuxDynamicRequirementsAllowsPureGoVivaBaseline(t *testing.T) {
 }
 
 func TestVerifyLinuxDynamicRequirementsRejectsNewGLIBC(t *testing.T) {
-	err := verifyLinuxDynamicRequirements("GoIM", []string{"libc.so.6"}, []string{"GLIBC_2.32", "GLIBC_2.34"})
-	if err == nil || !strings.Contains(err.Error(), "GLIBC_2.32") || !strings.Contains(err.Error(), "GLIBC_2.34") {
+	err := verifyLinuxDynamicRequirements("GoIM", []string{"libc.so.6"}, []string{"GLIBC_2.28", "GLIBC_2.29", "GLIBC_2.30"})
+	if err == nil || strings.Contains(err.Error(), "GLIBC_2.28") || !strings.Contains(err.Error(), "GLIBC_2.29") || !strings.Contains(err.Error(), "GLIBC_2.30") {
 		t.Fatalf("new GLIBC requirements error = %v", err)
 	}
 }

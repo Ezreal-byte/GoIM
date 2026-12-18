@@ -1,41 +1,41 @@
 {
   "schema": 1,
-  "version": "0.1.0",
-  "tag": "goim-rd-v0.1.0",
+  "version": "0.1.1",
+  "tag": "goim-rd-v0.1.1",
   "protocol": 1,
   "source_commit": "9c3e4d75f67e561bec93960a81473c4993842315",
-  "recipe_sha256": "439ded1fe56e86eda45542eab2486553a76bc930cc18a10006a1503363f46a90",
-  "build_run": "45556216427",
+  "recipe_sha256": "52e8c18316be9726b7c77b07645918515ce222898a232cf391c9133ad2a0b1f8",
+  "build_run": "50289698095",
   "assets": {
     "windows-amd64": {
-      "name": "goim-rd_0.1.0_windows_amd64.zip",
-      "sha256": "4502e449161d301c0397e43b797ce439f582cccd93e21b96eff2c263ee2fe322",
-      "manifest_sha256": "30e34dbebb5bc3678307be8fb142021747d60862e1a1f344e409cc3f81d831b2"
+      "name": "goim-rd_0.1.1_windows_amd64.zip",
+      "sha256": "0ba6dcb75c1202111973db43f4d394f46f32e7f68b05534303901fe4374f2010",
+      "manifest_sha256": "75eb8f3ff693984c084aae287c22dc3f7176a283fda5cbdb28dfca50de31ca62"
     },
     "windows-arm64": {
-      "name": "goim-rd_0.1.0_windows_arm64.zip",
-      "sha256": "d36b21d7b4308c3e2cff841bf453c4d84e3be18a316caca106f6e94f5e1155a3",
-      "manifest_sha256": "146ab403143c84830587a560bde5cc9fd61f6d0ded7ddbd4c4f3969c56c2547b"
+      "name": "goim-rd_0.1.1_windows_arm64.zip",
+      "sha256": "5100b0f8cd171f14f62dff0fdd443a837dc79e273b90c7e2149c83f1847768e7",
+      "manifest_sha256": "da9196609de948650cfabf518b9784021beb6729b07319dbb15235402a1f1872"
     },
     "darwin-amd64": {
-      "name": "goim-rd_0.1.0_darwin_amd64.zip",
-      "sha256": "ca5c7b6d9e20beed7fce6c90e135f670ec0f6c9617801f158f11ba506221d565",
-      "manifest_sha256": "08a5b0e3ff4b09c5b5639456deaaae3c93f15a60e3cc9b9ef1443ba54b78f028"
+      "name": "goim-rd_0.1.1_darwin_amd64.zip",
+      "sha256": "00c2195b4f8d7f0e35c72bbe81482224ef76236e96abf9a63c2211021114ca9a",
+      "manifest_sha256": "3dd72b9b8cf900a25865596855c8fc2931b62c50b8f42e283fcdbcd57513b5ea"
     },
     "darwin-arm64": {
-      "name": "goim-rd_0.1.0_darwin_arm64.zip",
-      "sha256": "cacf75b5fe5b505ce91b5376535de2ce49edca0723c28628f9feeac167dc059c",
-      "manifest_sha256": "be9e777dafc27a6c9e9a94d2bb7df01b6d9b379665e195e5470f1271c4b22f2d"
+      "name": "goim-rd_0.1.1_darwin_arm64.zip",
+      "sha256": "0802e9efc383df2789a1a9f2ba483d0bda59220a41ad3583a5c7c5b15bc03adc",
+      "manifest_sha256": "3ec1cf4b07a255e37ff1a9d40cee07d8ed57e9ad35a39d31f78468b6f1e0ba06"
     },
     "linux-amd64": {
-      "name": "goim-rd_0.1.0_linux_amd64.zip",
-      "sha256": "0ff866d05cb401cfc3330a14b642f2a0edd95c1887f88ea014123cea28e34fd0",
-      "manifest_sha256": "800105f59d5daf69aaa459e5a9fd25cbba90a8700736f69c3b820cc98de1e183"
+      "name": "goim-rd_0.1.1_linux_amd64.zip",
+      "sha256": "0c6866b4d7a7487b64997a985e2c62fbfd6a26f1a6af4cf755b51f0edf1beb50",
+      "manifest_sha256": "1f96dc86e0f10f9b945a906bd1cc9ee4996d88b800795dd5cd0011926b932e5a"
     },
     "linux-arm64": {
-      "name": "goim-rd_0.1.0_linux_arm64.zip",
-      "sha256": "e5a27ea7b4d92a2212854ff298b6610e8ef05c8363a1822ebb0cc242eb3cc461",
-      "manifest_sha256": "117601e31958d26b56498a87a7a12a2d8e5a05c9d7d1cedc2d0037964ace02fc"
+      "name": "goim-rd_0.1.1_linux_arm64.zip",
+      "sha256": "7bf583c499fe05d2b6082dea9503a9fa97f53e22f1945d97b63c84f7e7ab405d",
+      "manifest_sha256": "251c32ec8ea3aec0b0d9b501eb3459adb171593fc63e8756646957fee6bf6ac5"
     }
   }
 }

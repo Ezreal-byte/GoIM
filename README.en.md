@@ -67,7 +67,7 @@ Choose your platform and architecture from [GitHub Releases](https://github.com/
 | macOS 13 or later | Intel, Apple silicon | `.dmg`, `.zip` |
 | Linux (X11 or XWayland) | x64, ARM64 | `.deb`, `.tar.gz` |
 
-Linux packages use Viva's pure-Go build path and do not require GLIBC 2.32 or 2.34. Release validation permits only the baseline libc, libpthread, and libdl dependencies and rejects symbol requirements newer than GLIBC 2.31. The system must still provide the libc, X11, XKB, Vulkan, and ALSA (`libasound2`) runtime libraries listed by the DEB dependencies. Kylin and UOS use the same compatibility build.
+Linux packages use Viva's pure-Go build path and do not require GLIBC 2.32 or 2.34. Release validation permits only the baseline libc, libpthread, and libdl dependencies and rejects symbol requirements newer than GLIBC 2.28, so the .deb installs on UOS V20, Debian 10 and newer systems. The system must still provide the libc, X11, XKB, Vulkan, and ALSA (`libasound2`) runtime libraries listed by the DEB dependencies. Kylin and UOS use the same compatibility build.
 
 Linux file dialogs prefer the desktop's XDG Portal or an installed zenity/kdialog. Both `.deb` and `.tar.gz` packages include a file dialog helper and its runtime libraries, used automatically when neither system helper is installed. Installing or using the bundled helper needs no network access or extra zenity/kdialog installation. Fully extract portable packages and keep the `lib/goim/file-dialog` directory. Under **Settings → About**, you can copy a redacted diagnostic report. If the save dialog is unavailable, exporting saves the report to the default download folder and shows its path (or the app data folder's `diagnostics` subfolder if no download folder is configured).
 

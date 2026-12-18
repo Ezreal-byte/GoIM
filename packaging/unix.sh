@@ -72,7 +72,7 @@ Priority: optional
 Architecture: $arch
 Maintainer: GoIM maintainers <71426102+Ezreal-byte@users.noreply.github.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
-Depends: libc6 (>= 2.31), libx11-6, libx11-xcb1, libxcb1, libxkbcommon0, libxkbcommon-x11-0, libvulkan1, libasound2, libxrandr2, libxinerama1, libfontconfig1
+Depends: libc6 (>= 2.28), libx11-6, libx11-xcb1, libxcb1, libxkbcommon0, libxkbcommon-x11-0, libvulkan1, libasound2, libxrandr2, libxinerama1, libfontconfig1
 Recommends: mesa-vulkan-drivers, fonts-noto-cjk, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav$remote_recommends
 Homepage: https://ytltt.cn/goim/
 Description: Native LAN messenger and file sharing
@@ -86,6 +86,8 @@ EOF
         [[ $(dpkg-deb --field "$output/$asset" Architecture) == "$arch" ]]
         [[ $(dpkg-deb --field "$output/$asset" Version) == "$deb_version" ]]
         [[ $(dpkg-deb --field "$output/$asset" Depends) != *zenity* ]]
+        # UOS V20 and Debian 10 ship GLIBC 2.28; every packaged binary is verified against it.
+        [[ $(dpkg-deb --field "$output/$asset" Depends) == 'libc6 (>= 2.28),'* ]]
         dpkg-deb --extract "$output/$asset" "$work/check"
         cmp "$payload/GoIM" "$work/check/usr/bin/GoIM"
         cmp "$payload/goim-media" "$work/check/usr/bin/goim-media"

@@ -16,7 +16,7 @@ go run ./cmd/package --version 0.2.5-rd-preview.3 \
   --remote-desktop-manifest-sha256 <manifest-sha256>
 ```
 
-Linux 安装包要求助手兼容 GLIBC 2.31。内部验证包的 amd64 助手在 Ubuntu 20.04 构建，静态链接 VPX、AV1、YUV 和 Opus，仍使用系统的 PulseAudio、GStreamer 等运行库。麒麟和 UOS 应核对实际系统的运行库。Wayland 还需要桌面的 ScreenCast 和 RemoteDesktop Portal。
+Linux 安装包要求助手兼容 GLIBC 2.28。助手在 Debian 10 构建，静态链接 VPX、AV1、YUV 和 Opus，仍使用系统的 PulseAudio、GStreamer 等运行库。麒麟和 UOS 应核对实际系统的运行库。Wayland 还需要桌面的 ScreenCast 和 RemoteDesktop Portal。
 
 在安装了 Xvfb、`xev` 和 `xdotool` 的测试环境中，用真实助手测试端到端的授权、画面和键鼠：
 
