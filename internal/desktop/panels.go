@@ -93,8 +93,6 @@ type panelIDs struct {
 	settingsOpenDir       gfx.ID
 	settingsRefreshNet    gfx.ID
 	settingsRefreshVoice  gfx.ID
-	settingsDismissLocal  gfx.ID
-	settingsClearError    gfx.ID
 
 	networkDefer  gfx.ID
 	networkCancel gfx.ID
@@ -137,8 +135,6 @@ type panelIDs struct {
 	transferMenuScope   gfx.ID
 	transferMenuDismiss gfx.ID
 	transferMenuCopy    gfx.ID
-	transfersDismiss    gfx.ID
-	transfersClearError gfx.ID
 
 	sharesFeature                        gfx.Scope
 	sharesRefresh                        gfx.ID
@@ -383,7 +379,6 @@ type Panels struct {
 
 	pending    *panelPendingSetting
 	saveFailed bool
-	localError string
 	build      panelBuildInfo
 }
 
@@ -426,8 +421,6 @@ func (p *Panels) Init(tree *gfx.Tree, wake *app.Invalidator) {
 	p.ids.settingsOpenDir = tree.ID(settings, "open-download-directory")
 	p.ids.settingsRefreshNet = tree.ID(settings, "refresh-networks")
 	p.ids.settingsRefreshVoice = tree.ID(settings, "refresh-voice-devices")
-	p.ids.settingsDismissLocal = tree.ID(settings, "dismiss-local-error")
-	p.ids.settingsClearError = tree.ID(settings, "clear-error")
 	p.ids.networkDefer = tree.ID(settings, "network-defer")
 	p.ids.networkCancel = tree.ID(settings, "network-cancel")
 
@@ -471,8 +464,6 @@ func (p *Panels) Init(tree *gfx.Tree, wake *app.Invalidator) {
 	p.ids.transferMenuScope = tree.ID(transfers, "action-menu")
 	p.ids.transferMenuDismiss = tree.ID(transfers, "action-menu-dismiss")
 	p.ids.transferMenuCopy = tree.ID(transfers, "copy-file-name")
-	p.ids.transfersDismiss = tree.ID(transfers, "dismiss-local-error")
-	p.ids.transfersClearError = tree.ID(transfers, "clear-error")
 
 	shares := tree.Feature("shares-panel")
 	p.ids.sharesFeature = shares
@@ -551,7 +542,6 @@ func (p *Panels) Draw(canvas *gfx.Canvas, theme ui.Theme, bounds ui.Rect, module
 		p.aboutLicense = false
 		p.resetDataOpen = false
 		p.networkChange = panelNetworkChange{}
-		p.localError = ""
 		p.transferMenu = ""
 		p.closeShareInteractions()
 		p.shareToast = shareToastState{}
@@ -671,6 +661,17 @@ func (p *Panels) setToast(toast func(title, description string, tone components.
 	p.toast = toast
 }
 
+// showError reports a failure as a toast that fades on its own. Panels used to
+// pin these above their content until the user closed them.
+func (p *Panels) showError(title, detail string) {
+	if p.toast != nil {
+		p.toast(title, detail, components.ToastError)
+	}
+	if p.invalidate != nil {
+		p.invalidate()
+	}
+}
+
 func (p *Panels) setLocalFileAvailability(entries []mediaFileResult) {
 	for _, result := range entries {
 		entry, ok := p.localFiles[result.fileID]
@@ -710,8 +711,6 @@ func (p *Panels) applyMediaActions(actions []mediaActionResult) {
 		}
 		if result.err != "" {
 			action.reportError(result.err)
-		} else {
-			p.localError = ""
 		}
 	}
 }
@@ -720,7 +719,7 @@ func (p *Panels) reportLocalActionError(message string) {
 	if p.module == panelModuleShares {
 		p.setShareToast("无法打开本地项目", message, components.ToastError)
 	} else {
-		p.localError = message
+		p.showError(i18n.T("无法打开本地项目"), message)
 	}
 }
 
@@ -1518,10 +1517,9 @@ func (pending *panelPendingSetting) matches(settings domain.Settings) bool {
 func panelCopy(canvas *gfx.Canvas, p *Panels, text string) {
 	canvas.AfterPaint(func() {
 		if err := app.SetClipboardText(text); err != nil {
-			p.localError = i18n.T("复制失败：") + err.Error()
+			p.showError(i18n.T("复制失败"), err.Error())
 			return
 		}
-		p.localError = ""
 		if p.toast != nil {
 			p.toast(i18n.T("已复制"), "", components.ToastSuccess)
 		}
@@ -1681,66 +1679,12 @@ func panelPill(theme ui.Theme, text string, tone ui.Color) {
 	})
 }
 
-func panelBanner(theme ui.Theme, text string, danger bool, dismiss func()) {
-	if text == "" {
-		return
-	}
-	tone := theme.Primary
-	if danger {
-		tone = theme.Danger
-	}
-	ui.Row().FillWidth().PadSides(9, 12, 9, 12).Gap(12).Items(ui.Center).
-		Background(panelTint(tone, 0.08, theme.Background)).
-		Border(1, panelTint(tone, 0.24, theme.Background)).Radius(8).Children(func() {
-		ui.Paragraph(text, 3).FontSize(theme.Metrics.FontSizeS + 1).Grow(1).Color(tone)
-		if dismiss != nil {
-			if namedButton(gfx.ID{}, i18n.T("关闭")).Small().Ghost().Clicked() {
-				dismiss()
-			}
-		}
-	})
-}
-
 func panelScrollFooter(theme ui.Theme, left, right string) {
 	ui.Divider().FillWidth()
 	ui.Row().FillWidth().PadY(10).Items(ui.Center).Children(func() {
 		ui.Text(left).Muted().FontSize(theme.Metrics.FontSizeS).Grow(1)
 		if right != "" {
 			ui.Text(right).Muted().FontSize(theme.Metrics.FontSizeS)
-		}
-	})
-}
-
-func (p *Panels) panelFeedback(theme ui.Theme, state domain.State, submit func(domain.Command), dismissLocal, clearError gfx.ID) {
-	if p.localError != "" {
-		id := dismissLocal
-		if id.IsZero() {
-			id = clearError
-		}
-		panelBannerWithAction(theme, p.localError, true, id, func() {
-			p.localError = ""
-		})
-	}
-	if state.Error != "" {
-		panelBannerWithAction(theme, i18n.T(state.Error), true, clearError, func() {
-			submit(domain.Command{Kind: domain.ClearError})
-		})
-	}
-}
-
-func panelBannerWithAction(theme ui.Theme, text string, danger bool, id gfx.ID, dismiss func()) {
-	tone := theme.Primary
-	if danger {
-		tone = theme.Danger
-	}
-	ui.Row().FillWidth().PadSides(9, 12, 9, 12).Gap(12).Items(ui.Center).
-		Background(panelTint(tone, 0.08, theme.Background)).
-		Border(1, panelTint(tone, 0.24, theme.Background)).Radius(8).Children(func() {
-		ui.Paragraph(text, 3).FontSize(theme.Metrics.FontSizeS + 1).Grow(1).Color(tone)
-		if dismiss != nil {
-			if namedButton(id, i18n.T("关闭")).Small().Ghost().Clicked() {
-				dismiss()
-			}
 		}
 	})
 }

@@ -73,12 +73,6 @@ func (p *Panels) drawTransfers(theme ui.Theme, bounds ui.Rect, state domain.Stat
 	columns := measureTransferColumns(bounds.Width - 2*pad)
 	ui.Column().Fill().PadSides(panelPageTop, pad, 18, pad).Children(func() {
 		p.drawTransferHeader(theme, bounds.Width, state.Settings.DownloadDir)
-		if p.localError != "" || state.Error != "" {
-			state.Notice = ""
-			ui.Column().FillWidth().PadSides(12, 0, 0, 0).Gap(6).Children(func() {
-				p.panelFeedback(theme, state, submit, p.ids.transfersDismiss, p.ids.transfersClearError)
-			})
-		}
 		drawTableSearch(p.ids.transferSearch, &p.transferSearch, i18n.T("搜索文件"))
 		p.drawTransferTabs(bounds.Width - 2*pad)
 		ui.Divider().FillWidth()
@@ -468,8 +462,7 @@ func (p *Panels) drawTransferMenu(c *gfx.Canvas, theme ui.Theme, viewport ui.Rec
 		name := entry.name
 		c.AfterPaint(func() {
 			if err := app.SetClipboardText(name); err != nil {
-				p.localError = i18n.T("复制失败") + "：" + err.Error()
-				c.RequestFrame()
+				p.showError(i18n.T("复制失败"), err.Error())
 			}
 		})
 	case entry.reveal && c.Clicked(entry.ids.reveal):
@@ -501,12 +494,11 @@ func (p *Panels) saveTransferAs(canvas *gfx.Canvas, submit func(domain.Command),
 		case errors.Is(err, app.ErrCanceled):
 			return
 		case err != nil:
-			p.localError = i18n.T("无法选择保存位置：") + filePickerProblem(err)
+			p.showError(i18n.T("无法选择保存位置"), filePickerProblem(err))
 			return
 		case strings.TrimSpace(path) == "":
 			return
 		}
-		p.localError = ""
 		submit(domain.Command{
 			Kind:       domain.AcceptTransfer,
 			TransferID: transfer.ID,

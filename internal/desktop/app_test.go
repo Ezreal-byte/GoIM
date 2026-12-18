@@ -286,6 +286,17 @@ func (harness *shellTestHarness) hasText(value string) bool {
 	return false
 }
 
+func (harness *shellTestHarness) countText(value string) int {
+	harness.t.Helper()
+	count := 0
+	for _, text := range harness.snapshot().Texts {
+		if strings.Contains(text.Value, value) {
+			count++
+		}
+	}
+	return count
+}
+
 func (harness *shellTestHarness) hasHit(id gfx.ID) bool {
 	harness.t.Helper()
 	_, ok := harness.findHit(id)
@@ -1302,8 +1313,49 @@ func TestChatErrorShowsAsToastInsteadOfPinnedBanner(t *testing.T) {
 	state.Error = "设置保存失败"
 	state.Revision++
 	harness.publish(state)
-	if harness.ui.toasts[0].message.Title == state.Error || hasCommandKind(harness.backend.commandLog(), domain.ClearError) {
-		t.Fatal("settings errors should stay in the settings notice")
+	harness.settle()
+	if harness.ui.toasts[0].message.Title != state.Error || !hasCommandKind(harness.backend.commandLog(), domain.ClearError) {
+		t.Fatalf("settings error toast = %+v", harness.ui.toasts[0].message)
+	}
+	if count := harness.countText(state.Error); count != 1 {
+		t.Fatalf("the settings error appears %d times; want it only in the toast", count)
+	}
+
+	harness.ui.setSection(sectionTransfers)
+	harness.backend.clearCommands()
+	state.Error = "找不到传输任务"
+	state.Revision++
+	harness.publish(state)
+	harness.settle()
+	if harness.ui.toasts[0].message.Title != state.Error || !hasCommandKind(harness.backend.commandLog(), domain.ClearError) {
+		t.Fatalf("transfers error toast = %+v", harness.ui.toasts[0].message)
+	}
+}
+
+func TestPrinterErrorShowsOnceAsToast(t *testing.T) {
+	state := shellTestState(t)
+	state.Settings.PrintSharingEnabled = true
+	harness := newShellTestHarness(t, state)
+	harness.ui.setSection(sectionPrint)
+	state.PrintError = "无法读取系统打印机：access denied"
+	state.Revision++
+	harness.publish(state)
+	harness.settle()
+	if harness.ui.toasts[0].message.Title != "无法读取本机打印机" || harness.ui.toasts[0].message.Description != state.PrintError ||
+		harness.ui.toasts[0].message.Type != components.ToastError {
+		t.Fatalf("printer error toast = %+v", harness.ui.toasts[0].message)
+	}
+	first := harness.ui.toasts[0].id
+	state.Revision++
+	harness.publish(state)
+	if harness.ui.toasts[0].id != first || !harness.ui.toasts[1].id.IsZero() {
+		t.Fatal("an unchanged printer error was shown again")
+	}
+	if err := harness.driver.Advance(shellToastDuration + time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if harness.hasText(state.PrintError) {
+		t.Fatal("the printer error stayed pinned on the print page after its toast faded")
 	}
 }
 

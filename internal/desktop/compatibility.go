@@ -71,7 +71,7 @@ func connectionProblem(s domain.State, route connectionRoute) string {
 		return ""
 	}
 	if status.Problem != "" {
-		return i18n.T(status.Problem)
+		return i18n.Message(status.Problem)
 	}
 	return i18n.T("请先在网络设置中开启此互通服务。")
 }
@@ -176,7 +176,7 @@ func (p *Panels) compatibilitySection(theme ui.Theme, editor *compatibilityEdito
 			stateText = i18n.T("传输结束后生效")
 		}
 		if status.Problem != "" {
-			stateText += " · " + i18n.T(status.Problem)
+			stateText += " · " + i18n.Message(status.Problem)
 		}
 		p.settingsRow(theme, i18n.T("启用")+i18n.T(title), stateText, func() {
 			p.settingsControl(84, func() {
@@ -187,7 +187,6 @@ func (p *Panels) compatibilitySection(theme ui.Theme, editor *compatibilityEdito
 						Enabled: *enabled,
 						Port:    compatibilitySavedPort(cfg, defaultPort),
 					}
-					p.localError = ""
 					submit(domain.Command{Kind: domain.SetCompatibility, Transport: transport, Compatibility: next})
 				}
 			})
@@ -202,7 +201,6 @@ func (p *Panels) compatibilitySection(theme ui.Theme, editor *compatibilityEdito
 					field := ui.TextField(&editor.field, i18n.T(title)+" · "+i18n.T("端口"), strconv.Itoa(defaultPort), ui.WithID(editor.portID)).Grow(1)
 					if namedButton(editor.saveID, i18n.T("保存")).Small().Outline().Disabled(!valid || !changed || status.Unavailable && transport == domain.TransportIPMSG).Clicked() ||
 						field.Submitted() && valid && changed && !(status.Unavailable && transport == domain.TransportIPMSG) {
-						p.localError = ""
 						submit(domain.Command{Kind: domain.SetCompatibility, Transport: transport, Compatibility: next})
 					}
 				})

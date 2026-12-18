@@ -73,7 +73,6 @@ func (p *Panels) drawSettings(theme ui.Theme, sidebar ui.Color, state domain.Sta
 					return
 				}
 				p.drawSettingsHeader(contentTheme)
-				p.panelFeedback(contentTheme, state, submit, p.ids.settingsDismissLocal, p.ids.settingsClearError)
 				ui.KeyInt(int(p.settingsTab))
 				scroll = ui.Scroll()
 				if !p.scrollTabSet || p.scrollTab != p.settingsTab {
@@ -828,7 +827,9 @@ func panelKeyboardConfirm(theme ui.Theme, text string, cancelID, confirmID gfx.I
 func (p *Panels) chooseDownloadDirectory(canvas *gfx.Canvas, submit func(domain.Command), state domain.State) {
 	canvas.AfterPaint(func() {
 		path, problem := pickWritableDownloadDirectory(i18n.T("选择默认保存位置"))
-		p.localError = problem
+		if problem != "" {
+			p.showError(i18n.T("无法更改保存位置"), problem)
+		}
 		if path != "" {
 			p.submitString(submit, state, "download_dir", path)
 		}

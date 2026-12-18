@@ -287,16 +287,15 @@ func (p *Panels) drawDiscoverySettings(theme ui.Theme, state domain.State, submi
 				route:   &s.connectRoute,
 				address: &s.address, addressID: s.connectAddress, connectID: s.connect,
 			})
-			connectionFeedbackText(theme, state)
+			connectionFeedbackText(state)
 			if !submitted || state.ConnectionFeedback.Pending {
 				return
 			}
 			address := strings.TrimSpace(s.address.Text())
 			if address == "" {
-				p.localError = i18n.T("请输入对方 IP 地址")
+				p.showError(i18n.T("请输入对方 IP 地址"), "")
 				return
 			}
-			p.localError = ""
 			if p.toast != nil {
 				p.toast(i18n.T("已发起连接"), "", components.ToastInfo)
 			}
