@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build against Focal so existing Kylin and UOS hosts can load the helper.
+# Build against Debian 10 (GLIBC 2.28) so UOS V20 and older Kylin hosts can load the helper.
 target=${1:?Rust target is required}
 arch=${2:?GoIM architecture is required}
 source_dir=$PWD/rustdesk
@@ -9,16 +9,42 @@ output=$PWD/goim-rd-bundle
 deps=$(mktemp -d)
 prefix=$deps/prefix
 jobs=$(nproc)
+max_glibc_baseline=2.28
 export DEBIAN_FRONTEND=noninteractive
 
-apt-get -o Acquire::Retries=3 update
+# Debian 10 moved to the archive; its release files are past their validity date.
+cat > /etc/apt/sources.list <<'EOF'
+deb http://archive.debian.org/debian buster main
+deb http://archive.debian.org/debian-security buster/updates main
+EOF
+rm -f /etc/apt/sources.list.d/*.list
+apt-get -o Acquire::Retries=3 -o Acquire::Check-Valid-Until=false update
 apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-  build-essential clang libclang-dev libpulse-dev libpam0g-dev libdbus-1-dev \
+  build-essential clang-13 libclang-13-dev libpulse-dev libpam0g-dev libdbus-1-dev \
   libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libayatana-appindicator3-dev \
   libxkbcommon-dev libxkbcommon-x11-dev libxcb-randr0-dev libxcb-shm0-dev \
   libxcb-xfixes0-dev libxcb-shape0-dev libgtk-3-dev libx11-dev libxrandr-dev \
-  libxtst-dev libxdo-dev libssl-dev cmake ninja-build nasm pkg-config ca-certificates \
+  libxtst-dev libxdo-dev libssl-dev ninja-build nasm pkg-config ca-certificates \
   curl git python3
+# Debian 10's default Clang 7 is older than bindgen's supported libclang 9.
+export PATH="/usr/lib/llvm-13/bin:$PATH" LIBCLANG_PATH=/usr/lib/llvm-13/lib
+
+# AV1 needs CMake 3.16; Debian 10 ships 3.13.
+cmake_version=3.31.10
+case "$(uname -m)" in
+  x86_64) cmake_arch=x86_64 cmake_sha=3cb3dd247b6a1de2d0f4b20c6fd4326c9024e894cebc9dc8699758887e566ca7 ;;
+  aarch64) cmake_arch=aarch64 cmake_sha=a343c6294f770742904e6a6792e0956b5ff8212abfb63cac99237de2e210fa0f ;;
+  *) echo "unsupported build host $(uname -m)" >&2; exit 1 ;;
+esac
+cmake_archive=$deps/cmake.tar.gz
+curl --fail --location --retry 3 --silent --show-error \
+  "https://github.com/Kitware/CMake/releases/download/v$cmake_version/cmake-$cmake_version-linux-$cmake_arch.tar.gz" \
+  -o "$cmake_archive"
+printf '%s  %s\n' "$cmake_sha" "$cmake_archive" | sha256sum -c
+mkdir "$deps/cmake"
+tar -xzf "$cmake_archive" -C "$deps/cmake" --strip-components=1
+export PATH="$deps/cmake/bin:$PATH"
+cmake --version
 
 curl --fail --retry 3 --silent --show-error https://sh.rustup.rs \
   | sh -s -- -y --profile minimal --default-toolchain "$RUST_VERSION"
@@ -89,7 +115,7 @@ if grep -q 'not found' "$deps/ldd.txt"; then exit 1; fi
 max_glibc=$(readelf --version-info "$helper" | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)*' \
   | sed 's/GLIBC_//' | sort -Vu | tail -1)
 test -n "$max_glibc"
-test "$(printf '%s\n' 2.31 "$max_glibc" | sort -V | tail -1)" = 2.31
+test "$(printf '%s\n' "$max_glibc_baseline" "$max_glibc" | sort -V | tail -1)" = "$max_glibc_baseline"
 printf 'Highest required GLIBC version is %s\n' "$max_glibc"
 python3 res/goim-stage-helper.py --binary "$helper" --platform linux --architecture "$arch" --output "$output"
 for name in vpx aom opus yuv; do

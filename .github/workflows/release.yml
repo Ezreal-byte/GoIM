@@ -660,21 +660,31 @@ jobs:
               report += f'{thanks_heading}{thanks.rstrip()}\n'
           (root/'RELEASE_NOTES.md').write_text(report, encoding='utf-8')
           PY
-      - name: Verify Linux packages on a GLIBC 2.31 baseline
+      - name: Verify Linux packages on a GLIBC 2.28 baseline
         run: |
           set -euo pipefail
-          package="$(find release -maxdepth 1 -name 'GoIM_*_linux_amd64.tar.gz' -print -quit)"
+          package="$(find release -maxdepth 1 -name 'GoIM_*_linux_amd64.deb' -print -quit)"
           test -n "$package"
-          extract="$RUNNER_TEMP/goim-linux-baseline"
-          rm -rf "$extract"
-          mkdir -p "$extract"
-          tar -xzf "$package" -C "$extract"
-          payload="$(find "$extract" -mindepth 1 -maxdepth 1 -type d -print -quit)"
-          test -x "$payload/GoIM"
-          test -x "$payload/goim-snip"
-          test -x "$payload/goim-media"
-          docker run --rm -v "$payload:/payload:ro" ubuntu:20.04 \
-            /bin/sh -eu -c 'apt-get update -qq && apt-get install -y --no-install-recommends libx11-6 libxrandr2 libxinerama1 libfontconfig1 >/dev/null && /payload/goim-media -version >/dev/null && /payload/GoIM -version && /payload/goim-snip -help >/dev/null && /payload/lib/goim/shotlet/shotlet-capture --self-test >/dev/null'
+          # Debian 10 matches UOS V20: dpkg 1.19 and GLIBC 2.28. Install the
+          # .deb with its declared dependencies, then load every helper.
+          docker run --rm -v "$PWD/release:/release:ro" -e PACKAGE="/release/${package##*/}" debian:10 \
+            /bin/bash -euo pipefail -c '
+              printf "%s\n" "deb http://archive.debian.org/debian buster main" > /etc/apt/sources.list
+              apt-get -o Acquire::Retries=3 -o Acquire::Check-Valid-Until=false update -qq
+              ldd --version | head -n 1
+              dpkg-deb --info "$PACKAGE" | grep -F "Depends: libc6 (>= 2.28),"
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$PACKAGE" \
+                libpulse0 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 libxcb-randr0 libxcb-shm0 libxtst6 libxfixes3 >/dev/null
+              dpkg-query -W -f="\${Status} \${Version}\n" goim | grep "^install ok installed "
+              for binary in /usr/lib/goim/remote/goim-rd /usr/lib/goim/shotlet/shotlet-capture; do
+                ldd "$binary" > /tmp/ldd.txt
+                if grep -E "not found|GLIBC_" /tmp/ldd.txt; then echo "::error::$binary cannot load on GLIBC 2.28"; exit 1; fi
+              done
+              /usr/bin/goim-media -version >/dev/null
+              /usr/bin/GoIM -version
+              /usr/bin/goim-snip -help >/dev/null
+              /usr/lib/goim/shotlet/shotlet-capture --self-test >/dev/null
+            '
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: GoIM-checksums-and-report

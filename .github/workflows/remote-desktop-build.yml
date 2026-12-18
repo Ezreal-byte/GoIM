@@ -34,10 +34,10 @@ jobs:
           persist-credentials: false
       - name: Restore pinned RustDesk source
         run: bash packaging/remote-desktop/checkout.sh rustdesk
-      - name: Compile and verify on the GLIBC 2.31 baseline
+      - name: Compile and verify on the GLIBC 2.28 baseline
         if: runner.os == 'Linux'
         run: |
-          docker run --rm -e RUST_VERSION -v "$PWD:/work" -w /work ubuntu:20.04 \
+          docker run --rm -e RUST_VERSION -v "$PWD:/work" -w /work debian:10 \
             bash packaging/remote-desktop/build-linux.sh '${{ matrix.target }}' '${{ matrix.arch }}'
       - name: Install Rust
         if: runner.os != 'Linux'

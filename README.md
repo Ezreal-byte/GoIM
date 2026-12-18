@@ -67,7 +67,7 @@ GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的桌面即时通�
 | macOS 13 或更新版本 | Intel、Apple 芯片 | `.dmg`、`.zip` |
 | Linux（X11 或 XWayland） | x64、ARM64 | `.deb`、`.tar.gz` |
 
-Linux 安装包使用 Viva 的纯 Go 构建路径，不要求 GLIBC 2.32 或 2.34。发布校验只允许基础 libc、libpthread 和 libdl，并拒绝高于 GLIBC 2.31 的符号要求。系统仍需要提供 DEB 依赖中列出的 libc、X11、XKB、Vulkan 和 ALSA（`libasound2`）运行库；银河麒麟与统信系统将使用同一份兼容构建。
+Linux 安装包使用 Viva 的纯 Go 构建路径，不要求 GLIBC 2.32 或 2.34。发布校验只允许基础 libc、libpthread 和 libdl，并拒绝高于 GLIBC 2.28 的符号要求，统信 UOS V20、Debian 10 及更新的系统可以直接安装 .deb。系统仍需要提供 DEB 依赖中列出的 libc、X11、XKB、Vulkan 和 ALSA（`libasound2`）运行库；银河麒麟与统信系统将使用同一份兼容构建。
 
 聊天视频使用 Viva 原生播放器。Linux 按需加载系统 GStreamer 1.10 及以上版本；`.deb` 推荐安装 Base、Good 和 Libav 插件。使用便携包或关闭了推荐依赖时，Debian/Ubuntu 可执行 `sudo apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav`。可播放的格式取决于系统提供的解码器；视频声音使用系统默认输出设备。
 
