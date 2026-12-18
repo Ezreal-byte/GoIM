@@ -32,7 +32,11 @@ GoIM is a desktop messenger built with Go and [Viva](https://github.com/vivaui/v
   </tr>
   <tr>
     <td width="50%"><a href="website/assets/screenshots/print-sharing.png"><img src="website/assets/screenshots/print-sharing.png" alt="Three shared printers with availability, paper sizes, color and duplex options, followed by recent jobs" /></a><strong>Printer sharing</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/localsend.png"><img src="website/assets/screenshots/localsend.png" alt="LocalSend send page listing an iPhone, an Android tablet and a MacBook on the LAN, with one device selected" /></a><strong>LocalSend transfers</strong></td>
+  </tr>
+  <tr>
     <td width="50%"><a href="website/assets/screenshots/chat-light.png"><img src="website/assets/screenshots/chat-light.png" alt="Group chat and the file panel in light mode" /></a><strong>Light appearance</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="Grouped contacts and presence in dark mode" /></a><strong>Contacts in dark mode</strong></td>
   </tr>
 </table>
 
@@ -48,6 +52,8 @@ GoIM is a desktop messenger built with Go and [Viva](https://github.com/vivaui/v
 Direct chats support two-way voice calls with incoming-call acceptance, hang-up, microphone mute, and speaker controls. Choose the default microphone and speaker and adjust input or playback volume in **Settings → Calls**.
 
 **Print Sharing** lets members share local printers and choose a file and print options in a separate window. Pin frequently used printers from their cards. Owners can set, change, or remove an optional password under **My shares → Edit share**. Protected printers require verification on first use and after a password change; a printer-specific authorization is saved locally instead of the plaintext password. Both sides retain print history. Files are not accepted or submitted to the system print queue before authorization succeeds.
+
+Turn on LocalSend in **Settings → Network** to add a **LocalSend** entry to the sidebar. It exchanges files, folders, and text with LocalSend clients on the same LAN, including phones, tablets, and computers. You can pick which incoming files to accept and set a receive PIN.
 
 Use `Alt+A` or the scissors in the composer to capture your screen. Windows and macOS 13.3 or later use the bundled Shotlet helper for annotation, scrolling capture, OCR, and pinning. Confirm a screenshot to paste it into a chat. Shotlet supports recording on Windows and macOS 15 or later. Linux and macOS 13.0–13.2 use GoIM's built-in tool. On macOS, grant screen recording permission for Shotlet on first use.
 
