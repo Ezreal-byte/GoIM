@@ -79,7 +79,10 @@ Description: Native LAN messenger and file sharing
  Direct and group chat, peer-to-peer transfers and browser file sharing.
 EOF
         asset="$name.deb"
-        dpkg-deb --root-owner-group --build "$root" "$output/$asset"
+        # dpkg before 1.21.18 (Debian 11, UOS and Kylin bases) cannot unpack
+        # zstd members, the default of newer build hosts. xz installs everywhere.
+        dpkg-deb --root-owner-group -Zxz -z6 --build "$root" "$output/$asset"
+        [[ $(ar t "$output/$asset" | tr '\n' ' ') == 'debian-binary control.tar.xz data.tar.xz ' ]]
         [[ $(dpkg-deb --field "$output/$asset" Architecture) == "$arch" ]]
         [[ $(dpkg-deb --field "$output/$asset" Version) == "$deb_version" ]]
         [[ $(dpkg-deb --field "$output/$asset" Depends) != *zenity* ]]

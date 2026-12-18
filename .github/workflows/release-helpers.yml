@@ -1,0 +1,134 @@
+name: Release helpers
+# Builds the media decoder and Shotlet capture helper for every release target.
+# A tag run can only restore caches saved by its own ref or the default branch,
+# so main refreshes them when a helper recipe changes and before they expire.
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths:
+      - 'packaging/media/build.sh'
+      - 'packaging/shotlet.cmake'
+      - 'packaging/shotlet/install-zig.sh'
+      - 'cmd/package/shotlet.go'
+      - '.github/workflows/release-helpers.yml'
+  schedule:
+    # Unused caches are evicted after seven days.
+    - cron: '23 3 * * 1,4'
+
+permissions:
+  contents: read
+concurrency:
+  group: release-helpers-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+env:
+  GOWORK: 'off'
+jobs:
+  media:
+    name: Media decoder ${{ matrix.os }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, os: windows, arch: amd64}
+          - {runner: ubuntu-24.04, os: windows, arch: arm64}
+          - {runner: ubuntu-24.04, os: linux, arch: amd64}
+          - {runner: ubuntu-24.04-arm, os: linux, arch: arm64}
+          - {runner: macos-15-intel, os: darwin, arch: amd64}
+          - {runner: macos-15, os: darwin, arch: arm64}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      # The decoder is fully determined by its build script, which pins the
+      # FFmpeg and toolchain archives by SHA-256, and by the runner image.
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: media-bundle
+          key: media-v1-${{ matrix.runner }}-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('packaging/media/build.sh') }}
+      - if: matrix.os == 'linux' && steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash packaging/media/build.sh ${{ matrix.os }} ${{ matrix.arch }} media-bundle
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: media-bundle
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: decoder-${{ matrix.os }}-${{ matrix.arch }}
+          path: media-bundle
+          if-no-files-found: error
+          retention-days: 3
+  shotlet:
+    name: Shotlet helper ${{ matrix.os }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2025, os: windows, arch: amd64, goarch: x64}
+          - {runner: windows-11-arm, os: windows, arch: arm64, goarch: arm64}
+          - {runner: ubuntu-24.04, os: linux, arch: amd64, goarch: x64}
+          - {runner: ubuntu-24.04-arm, os: linux, arch: arm64, goarch: arm64}
+          - {runner: macos-15-intel, os: darwin, arch: amd64, goarch: x64}
+          - {runner: macos-15, os: darwin, arch: arm64, goarch: arm64}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      # packaging/shotlet.cmake pins every source revision; the Zig installer
+      # pins the Linux toolchain. The runner image supplies the native compiler.
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: shotlet-bundle
+          key: shotlet-v1-${{ matrix.runner }}-${{ matrix.arch }}-${{ hashFiles('packaging/shotlet.cmake', 'packaging/shotlet/install-zig.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.3'
+          architecture: ${{ matrix.goarch }}
+          cache-dependency-path: go.sum
+      - name: Linux helper dependencies
+        if: runner.os == 'Linux' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          if [[ "$RUNNER_ARCH" == X64 && -f /etc/apt/apt-mirrors.txt ]]; then
+            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
+          apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends cmake ninja-build pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxfixes-dev libxext-dev libxss-dev libxtst-dev libxkbcommon-dev libdbus-1-dev libfontconfig1-dev libfribidi-dev libthai-dev
+      - name: Install the portable Shotlet toolchain
+        if: runner.os == 'Linux' && steps.cache.outputs.cache-hit != 'true'
+        run: bash packaging/shotlet/install-zig.sh "$RUNNER_TEMP/shotlet-toolchain"
+      - name: Build the helper
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          go run ./cmd/package --stage-shotlet shotlet-bundle
+          if [[ $RUNNER_OS == Linux ]]; then
+            # test-sdk.py drives the packaged helper with this pinned fixture.
+            revision=$(sed -n 's/^set(shotlet_revision \([0-9a-f]*\)).*/\1/p' packaging/shotlet.cmake)
+            install -D -m644 ".runtime/shotlet/shotlet-$revision/tests/test_linux_gui.py" shotlet-bundle/test-source/tests/test_linux_gui.py
+          fi
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: shotlet-bundle
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      # Keep execute bits and the macOS signature: the artifact service drops
+      # file modes, so the bundle travels as a tar archive.
+      - run: tar -cf shotlet-bundle.tar shotlet-bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shotlet-${{ matrix.os }}-${{ matrix.arch }}
+          path: shotlet-bundle.tar
+          if-no-files-found: error
+          retention-days: 3

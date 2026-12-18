@@ -25,7 +25,10 @@ The libraries are ordinary replaceable files. Zenity's source (including the
 one-line relocatable gettext change) is in `sources/`. `packages.tsv` records the
 exact Debian/Ubuntu binary and source package versions of every bundled library;
 `licenses/` contains their distribution copyright/license notices. Release CI
-publishes the corresponding dependency source archives alongside the binaries.
+publishes one `GoIM_<version>_linux-file-dialog-sources.tar.xz` beside the
+binaries. Both architectures use the same source packages; the archive keeps
+each architecture's list as `packages-<arch>.tsv`. Build it from built runtimes
+with `bash packaging/linux/collect-dialog-sources.sh OUTPUT RUNTIME...`.
 
 Validation uses a private Xvfb display without a portal or system zenity/kdialog:
 open, multiple selection, directory selection, save, cancel, Unicode/spaces in

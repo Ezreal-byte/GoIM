@@ -61,7 +61,7 @@ jobs:
           version = os.environ['RELEASE_TAG'].removeprefix('v')
           formats = {'windows': ('.zip', '-Setup.exe'), 'linux': ('.tar.gz', '.deb'), 'darwin': ('.zip', '.dmg')}
           packages = {f'GoIM_{version}_{o}_{a}{ext}' for o in formats for a in ('amd64', 'arm64') for ext in formats[o]}
-          packages.update(f'GoIM_{version}_linux_{a}-file-dialog-sources.tar.xz' for a in ('amd64', 'arm64'))
+          packages.add(f'GoIM_{version}_linux-file-dialog-sources.tar.xz')
           sums = {name: sha for sha, name in (line.split() for line in (root/'SHA256SUMS').read_text().splitlines() if line.strip())}
           assert sums.keys() == packages
           def digest(path):
