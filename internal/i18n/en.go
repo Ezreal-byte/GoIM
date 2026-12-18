@@ -735,6 +735,7 @@ var en = map[string]string{
 	"调整聊天记录和输入框高度":                "Resize chat history and composer",
 	"松开以添加到草稿":                    "Drop to add to draft",
 	"草稿附件":                        "Draft attachment",
+	"移除附件":                        "Remove attachment",
 	"离线":                          "Offline",
 	" 人在线":                        " online",
 	"群聊已解散 · 仅可查看历史":              "Group disbanded · History only",

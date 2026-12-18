@@ -28,6 +28,8 @@ var composedMessages = map[string]string{
 	"飞鸽／飞秋互通: %w":                       "IP Messenger / FeiQ interoperability: %w",
 	"内网通互通: %w":                         "Neiwangtong interoperability: %w",
 	"端口 %d 已用于 GoIM 通信":                 "Port %d is already used by GoIM",
+	"界面字号须在 %d 到 %d 之间":                 "The interface font size must be between %d and %d",
+	"聊天字号须在 %d 到 %d 之间":                 "The chat font size must be between %d and %d",
 	"无效的内网通任务编号: %s":                    "Invalid Neiwangtong task number: %s",
 	"接收目录空间不足：还需写入 %.2f GiB，当前可用 %.2f GiB。请另存到其他磁盘或释放空间后重试": "The download folder is full: %.2f GiB still needed, %.2f GiB free. Save to another disk or free some space, then retry.",
 	"内网通 TCP 文件端口: %w":    "Neiwangtong TCP file port: %w",

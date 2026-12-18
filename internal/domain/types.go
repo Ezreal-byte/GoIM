@@ -477,24 +477,27 @@ type Settings struct {
 	ColorScheme                  string
 	InterfaceFont                string
 	InterfaceFontSize            int
-	Nickname                     string
-	Avatar                       string
-	Signature                    string
-	ProfileDetails               ProfileDetails `json:",omitzero"`
-	Presence                     Presence
-	Background                   string
-	BackgroundTransparency       int
-	HasLockPassword              bool
-	LockOnStartup                bool
-	SystemUnlock                 bool
-	HideNotificationText         bool
-	HideOfflineContacts          bool
-	DisableAutoDepartmentGroup   bool `json:",omitempty"` // zero value groups contacts automatically by profile department
-	DisableAutoDiscovery         bool
-	DNSDiscovery                 DNSDiscoveryConfig `json:",omitzero"`
-	AutoAcceptImages             bool
-	ManualVideoReceive           bool
-	DisableFileRedownload        bool `json:",omitempty"` // zero value allows GoIM chat recipients to download again
+	// ChatFontSize is the size of message text and the composer, before the
+	// interface font scale applies. Zero means ChatFontSizeDefault.
+	ChatFontSize               int
+	Nickname                   string
+	Avatar                     string
+	Signature                  string
+	ProfileDetails             ProfileDetails `json:",omitzero"`
+	Presence                   Presence
+	Background                 string
+	BackgroundTransparency     int
+	HasLockPassword            bool
+	LockOnStartup              bool
+	SystemUnlock               bool
+	HideNotificationText       bool
+	HideOfflineContacts        bool
+	DisableAutoDepartmentGroup bool `json:",omitempty"` // zero value groups contacts automatically by profile department
+	DisableAutoDiscovery       bool
+	DNSDiscovery               DNSDiscoveryConfig `json:",omitzero"`
+	AutoAcceptImages           bool
+	ManualVideoReceive         bool
+	DisableFileRedownload      bool `json:",omitempty"` // zero value allows GoIM chat recipients to download again
 	// DisableAutoUpdateCheck preserves the zero value as the desired default:
 	// existing profiles keep checking for updates unless the user opts out.
 	DisableAutoUpdateCheck bool
@@ -572,6 +575,21 @@ func NormalizeInterfaceFontSize(size int) int {
 		return InterfaceFontSizeDefault
 	}
 	return min(size, InterfaceFontSizeMaximum)
+}
+
+const (
+	ChatFontSizeMinimum = 12
+	ChatFontSizeDefault = 14
+	ChatFontSizeMaximum = 24
+)
+
+// NormalizeChatFontSize returns size within the chat font range, treating an
+// unset or invalid size as the default.
+func NormalizeChatFontSize(size int) int {
+	if size < ChatFontSizeMinimum {
+		return ChatFontSizeDefault
+	}
+	return min(size, ChatFontSizeMaximum)
 }
 
 func ClampVoiceVolume(volume int) int {

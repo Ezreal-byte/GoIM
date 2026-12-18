@@ -131,6 +131,61 @@ func TestMixedChatDraftPersistsPerConversationAndRemovesFile(t *testing.T) {
 	}
 }
 
+func TestDraftAttachmentShowsSizeAndRemovesWithItsButton(t *testing.T) {
+	state := shellTestState(t)
+	directory := t.TempDir()
+	first, second := filepath.Join(directory, "report.pdf"), filepath.Join(directory, "notes.txt")
+	if err := os.WriteFile(first, make([]byte, 3*1024), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(second, []byte("hi"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for index := range state.Conversations {
+		if state.Conversations[index].ID == "conv-alice" {
+			state.Conversations[index].Draft = "前文后文"
+			state.Conversations[index].DraftParts = []domain.ChatDraftPart{{Text: "前文"}, {Path: first}, {Path: second}, {Text: "后文"}}
+		}
+	}
+	h := newShellTestHarness(t, state)
+	h.ui.selectConversation("conv-alice")
+	h.settle()
+	draft := h.ui.mixedDraft("conv-alice")
+	if draft == nil || len(draft.files) != 2 {
+		t.Fatal("the draft attachments were not restored")
+	}
+	if !h.hasText("3.0 KB") || !h.hasText("2 B") {
+		t.Fatal("ordinary draft files do not show their size")
+	}
+	if h.hasHit(draft.files[0].remove) {
+		t.Fatal("the remove button shows before the attachment is hovered or selected")
+	}
+	h.clickID(draft.files[0].id)
+	h.settle()
+	remove := draft.files[0].remove
+	hit, ok := h.findHit(remove)
+	if !ok || hit.Role != gfx.RoleButton {
+		t.Fatalf("selected attachment remove button = %+v, %v", hit, ok)
+	}
+	h.clickID(remove)
+	h.settle()
+	draft = h.ui.mixedDraft("conv-alice")
+	if draft == nil || len(draft.files) != 1 || draft.files[0].file.SourcePath != second {
+		t.Fatal("the remove button did not remove only its attachment")
+	}
+	parts := draft.parts()
+	if len(parts) != 3 || parts[0].Text != "前文" || parts[1].Path != second || parts[2].Text != "后文" {
+		t.Fatalf("draft parts after removal = %+v", parts)
+	}
+	h.clickID(draft.files[0].id)
+	h.settle()
+	h.clickID(draft.files[0].remove)
+	h.settle()
+	if h.ui.mixedDraft("conv-alice") != nil || h.ui.chatEditor.String() != "前文后文" {
+		t.Fatalf("removing the last attachment left %q", h.ui.chatEditor.String())
+	}
+}
+
 func TestMixedChatDraftPastesClipboardFilesInsteadOfFilename(t *testing.T) {
 	h := newShellTestHarness(t, shellTestState(t))
 	h.ui.selectConversation("conv-alice")

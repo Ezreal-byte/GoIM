@@ -17,6 +17,7 @@ func TestMessageTranslatesComposedConnectionErrors(t *testing.T) {
 		"自动连接 18.49.1.2 失败（GoIM: 未完成 GoIM TLS 握手（读取对方身份信息: EOF））: 连接内网通设备 18.49.1.2:9011 失败: 内网通目标不在当前网络接口\n旧版设备 18.49.1.2:2425 未回复 UDP 探测，请检查客户端互通设置和防火墙": "Automatic connection to 18.49.1.2 failed (GoIM: The GoIM TLS handshake did not complete (Reading the peer's identity: EOF)): Could not connect to the Neiwangtong device 18.49.1.2:9011: The Neiwangtong destination is not on the current network adapter\nThe legacy device 18.49.1.2:2425 did not answer the UDP probe. Check its interoperability settings and firewall.",
 		"内网通控制握手 10.0.0.9:9011超时，请检查双方网络、防火墙和目标地址后重试。": "Neiwangtong control handshake with 10.0.0.9:9011 timed out. Check the network, firewalls and destination address, then retry.",
 		"端口 2425 已用于 GoIM 通信":          "Port 2425 is already used by GoIM",
+		"聊天字号须在 12 到 24 之间":            "The chat font size must be between 12 and 24",
 		"飞鸽／飞秋互通: 端口 2425 已用于 GoIM 通信": "IP Messenger / FeiQ interoperability: Port 2425 is already used by GoIM",
 		"dial tcp: i/o timeout":        "dial tcp: i/o timeout",
 		"某个未知的错误":                      "某个未知的错误",

@@ -32,6 +32,7 @@ type panelSettingsExtra struct {
 	passwordRequest                                                                                                       uint64
 	passwordTrigger, passwordScope, passwordDismiss, passwordClose, passwordCancel                                        gfx.ID
 	interfaceFontSizeDown, interfaceFontSizeReset, interfaceFontSizeUp                                                    gfx.ID
+	chatFontSizeDown, chatFontSizeReset, chatFontSizeUp                                                                   gfx.ID
 	interfaceFont                                                                                                         panelInterfaceFontPicker
 	voiceMicrophoneLevel, voiceSpeakerLevel                                                                               panelVoiceLevelState
 	voiceDevices                                                                                                          panelVoiceDeviceState
@@ -189,6 +190,9 @@ func (s *panelSettingsExtra) init(tree *gfx.Tree, scope gfx.Scope) {
 	s.interfaceFontSizeDown = tree.ID(scope, "interface-font-size-down")
 	s.interfaceFontSizeReset = tree.ID(scope, "interface-font-size-reset")
 	s.interfaceFontSizeUp = tree.ID(scope, "interface-font-size-up")
+	s.chatFontSizeDown = tree.ID(scope, "chat-font-size-down")
+	s.chatFontSizeReset = tree.ID(scope, "chat-font-size-reset")
+	s.chatFontSizeUp = tree.ID(scope, "chat-font-size-up")
 	s.resetSecrets()
 }
 
