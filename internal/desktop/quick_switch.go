@@ -23,11 +23,15 @@ type quickSwitchState struct {
 	query    ui.Field
 	filtered string
 	peers    []domain.Peer
+	details  []string
 	groups   []domain.Conversation
 	selected int
 	// reveal asks the next paint to scroll the selected row into view after the
 	// keyboard moved it.
 	reveal bool
+	// keys and keycaps cache the titlebar button's shortcut split into keys.
+	keys    string
+	keycaps []string
 
 	scope, dismiss, close, field gfx.ID
 	peerRows, groupRows          gfx.Scope
@@ -57,6 +61,7 @@ func (u *UI) openQuickSwitch() {
 func (u *UI) closeQuickSwitch() {
 	u.quickSwitch.open = false
 	u.quickSwitch.peers = u.quickSwitch.peers[:0]
+	u.quickSwitch.details = u.quickSwitch.details[:0]
 	u.quickSwitch.groups = u.quickSwitch.groups[:0]
 }
 
@@ -125,6 +130,23 @@ func (u *UI) filterQuickSwitch(reset bool) {
 		}
 	}
 	q.selected = min(q.selected, max(q.count()-1, 0))
+	q.details = q.details[:0]
+	for _, peer := range q.peers {
+		q.details = append(q.details, quickSwitchPeerDetail(peer))
+	}
+}
+
+// quickSwitchPeerDetail is the line under a contact's name: presence, IP and
+// contact group.
+func quickSwitchPeerDetail(peer domain.Peer) string {
+	detail := peerPresenceLabel(peer)
+	if host := peerHost(peer.Address); host != "" {
+		detail += " · " + host
+	}
+	if group := strings.TrimSpace(peer.ContactGroup); group != "" {
+		detail += " · " + group
+	}
+	return detail
 }
 
 // chooseQuickSwitch opens the result at index: a contact's direct chat, which
@@ -212,6 +234,11 @@ func (u *UI) drawTitleSearch(width float32) bool {
 		keys = "Ctrl+K"
 	}
 	keys = strings.TrimSpace(keys)
+	q := &u.quickSwitch
+	if keys != q.keys {
+		q.keys = keys
+		q.keycaps = strings.Split(keys, "+")
+	}
 	label := i18n.T("搜索联系人、群聊或 IP")
 	button := ui.Row().Width(width).Height(30).PadSides(0, 6, 0, 10).Radius(radiusControl).
 		Items(ui.Center).Gap(8).Border(1, u.palette.border).Background(u.palette.sidebar).
@@ -223,7 +250,7 @@ func (u *UI) drawTitleSearch(width float32) bool {
 			ui.Icon(u.iconSearch).Size(14, 14).Color(u.palette.secondaryText)
 			ui.Text(label).FontSize(textSize(12)).Color(u.palette.secondaryText).Ellipsis().Grow(1).Basis(0).MinWidth(0)
 			if keys != "" {
-				ui.Kbd(strings.Split(keys, "+")...)
+				ui.Kbd(q.keycaps...)
 			}
 		})
 	return button.Clicked()
@@ -324,14 +351,7 @@ func (u *UI) quickSwitchPeerRow(index int, peer *domain.Peer, selected bool) boo
 		u.peerAvatarStatus(peer.Name, peer.Avatar, 28, *peer, u.theme.Popover)
 		ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(1).Children(func() {
 			u.peerNameLineColor(name, remarkUsername(*peer), 13, u.theme.Foreground)
-			detail := peerPresenceLabel(*peer)
-			if host := peerHost(peer.Address); host != "" {
-				detail += " · " + host
-			}
-			if group := strings.TrimSpace(peer.ContactGroup); group != "" {
-				detail += " · " + group
-			}
-			ui.Text(detail).FontSize(textSize(11)).Muted().Ellipsis()
+			ui.Text(u.quickSwitch.details[index]).FontSize(textSize(11)).Muted().Ellipsis()
 		})
 		if _, recent := u.directByPeer[peer.ID]; recent {
 			ui.Text(i18n.T("最近联系")).FontSize(textSize(10)).Color(u.palette.selectedText).

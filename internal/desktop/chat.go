@@ -68,9 +68,6 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 		u.timeline = chatTimeline{}
 		u.chatPage.Draw(canvas, bounds, func() {
 			ui.Column().Fill().Children(func() {
-				if u.state.Error != "" {
-					u.drawChatNotice()
-				}
 				u.drawChatEmpty()
 			})
 		})
@@ -93,7 +90,6 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 			}
 			surface.layoutHistory(bounds.Height-(u.textExtent(chatHeaderExtent, 32)-chatHeaderExtent), composerMinimum, searchVisible)
 			ui.Column().Height(surface.history.Pos).Children(func() {
-				u.drawChatNotice()
 				timeline = u.drawChatTimeline(conversation)
 			})
 			ui.Splitter(&surface.history).
@@ -264,23 +260,6 @@ func (u *UI) drawChatHeader(conversation domain.Conversation) ui.Box {
 		u.moreOpen = !u.moreOpen
 	}
 	return moreButton
-}
-
-func (u *UI) drawChatNotice() {
-	if u.state.Error == "" {
-		return
-	}
-	ui.Row().FillWidth().PadSides(8, chatContentInset, 8, chatContentInset).Height(38).Children(func() {
-		ui.Row().Fill().PadSides(8, 10, 8, 12).Radius(8).
-			Background(ui.RGBA(220, 48, 54, 0.08)).Items(ui.Center).Gap(8).Children(func() {
-			ui.Icon(u.iconAlert).Size(16, 16).Color(u.palette.danger)
-			ui.Text(i18n.T(u.state.Error)).FontSize(textSize(12)).Color(u.palette.danger).Grow(1).Ellipsis()
-			dismiss := u.iconButton(u.ids.chatNoticeDismiss, u.iconX, i18n.T("关闭错误提示"), 24)
-			if dismiss.Clicked() {
-				u.submit(domain.Command{Kind: domain.ClearError})
-			}
-		})
-	})
 }
 
 func (u *UI) drawChatTimeline(conversation domain.Conversation) ui.Box {

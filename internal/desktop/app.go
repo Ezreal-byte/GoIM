@@ -239,7 +239,6 @@ type appIDs struct {
 	chatMenuMute                                                                                   gfx.ID
 	chatMenuRead                                                                                   gfx.ID
 	chatMenuLeave                                                                                  gfx.ID
-	chatNoticeDismiss                                                                              gfx.ID
 	chatMenuScope                                                                                  gfx.ID
 	shellMenuDismiss                                                                               gfx.ID
 	shellMenuPin                                                                                   gfx.ID
@@ -671,7 +670,6 @@ type UI struct {
 	iconLogOut          gfx.Icon
 	iconPencil          gfx.Icon
 	iconClock           gfx.Icon
-	iconAlert           gfx.Icon
 	iconWifi            gfx.Icon
 	iconWifiOff         gfx.Icon
 	iconAt              gfx.Icon
@@ -797,7 +795,6 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 		iconLogOut:        LogOut,
 		iconPencil:        Pencil,
 		iconClock:         Clock,
-		iconAlert:         CircleAlert,
 		iconWifi:          Wifi,
 		iconWifiOff:       WifiOff,
 		iconAt:            AtSign,
@@ -1037,8 +1034,26 @@ func (u *UI) refresh() {
 	u.presentContactRefresh()
 	u.presentConnectionFeedback()
 	u.presentStateNotice()
+	u.presentStateError(oldError)
 	u.panels.OnWake(u.state)
 	u.rebuildPresentation(oldError)
+}
+
+// presentStateError shows a new backend error as a toast and clears it, so it
+// does not stay pinned above the chat. Settings and transfers keep showing the
+// error in their own notice, and a dialog waiting on its command reports it
+// itself. A detached chat only takes the error while it is the active window,
+// so one error is not shown once per open conversation.
+func (u *UI) presentStateError(oldError string) {
+	problem := strings.TrimSpace(u.state.Error)
+	if problem == "" || u.state.Error == oldError || u.compose.open && u.compose.pending {
+		return
+	}
+	if u.detachedWindow && !u.windowActive || !u.detachedWindow && (u.section == sectionSettings || u.section == sectionTransfers) {
+		return
+	}
+	u.showToast(i18n.T(problem), "", components.ToastError)
+	u.submit(domain.Command{Kind: domain.ClearError})
 }
 
 func (u *UI) presentStateNotice() {
@@ -1331,7 +1346,6 @@ func (u *UI) initIDs() {
 	u.ids.chatMenuMute = u.tree.ID(u.ids.menu, "chat-mute")
 	u.ids.chatMenuRead = u.tree.ID(u.ids.menu, "chat-read")
 	u.ids.chatMenuLeave = u.tree.ID(u.ids.menu, "chat-leave")
-	u.ids.chatNoticeDismiss = u.tree.ID(u.ids.chat, "notice-dismiss")
 	u.ids.chatMenuScope = u.tree.ID(u.ids.menu, "chat-menu-scope")
 	u.ids.shellMenuDismiss = u.tree.ID(u.ids.menu, "shell-dismiss")
 	u.ids.shellMenuPin = u.tree.ID(u.ids.menu, "shell-pin")
