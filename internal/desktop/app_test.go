@@ -484,7 +484,7 @@ func TestMinimumWindowLayoutsRemainClean(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	harness.clickID(harness.ui.ids.sidebarCreate)
+	harness.clickID(harness.ui.ids.titleCreate)
 	harness.settle()
 	requireShellLayout(t, harness.snapshot())
 	if err := harness.driver.Key(gfx.KeyEscape, 0); err != nil {
@@ -598,7 +598,7 @@ func TestCreateGroupKeepsSelectionAcrossSearchAndSubmitsCommand(t *testing.T) {
 		{ID: "peer-b", Name: "Bob", ContactGroup: "产品与设计", Online: true},
 	}
 	harness := newShellTestHarness(t, state)
-	harness.clickID(harness.ui.ids.sidebarCreate)
+	harness.clickID(harness.ui.ids.titleCreate)
 	if !harness.ui.compose.open {
 		t.Fatal("create-group dialog did not open")
 	}
@@ -654,7 +654,7 @@ func TestCreateNeiwangtongGroupPicksTransportFromContact(t *testing.T) {
 		{ID: "ipmsg", Name: "飞秋同事", Online: true, Transport: domain.TransportIPMSG},
 	}
 	harness := newShellTestHarness(t, state)
-	harness.clickID(harness.ui.ids.sidebarCreate)
+	harness.clickID(harness.ui.ids.titleCreate)
 	if harness.hasHit(harness.ui.groupSelectRows["ipmsg"]) {
 		t.Fatal("a contact with only direct messaging was offered for group chat")
 	}
@@ -759,7 +759,7 @@ func TestChatSendKeyModes(t *testing.T) {
 
 func TestManualConnectDialogSubmitsAddress(t *testing.T) {
 	harness := newShellTestHarness(t, shellMinimalState(t))
-	harness.clickID(harness.ui.ids.sidebarConnect)
+	harness.clickID(harness.ui.ids.titleConnect)
 	if !harness.ui.connectOpen {
 		t.Fatal("manual-connect dialog did not open")
 	}
@@ -1233,7 +1233,7 @@ func TestCreateGroupReconcilesBeforePartialInviteError(t *testing.T) {
 	}
 	harness := newShellTestHarness(t, state)
 
-	harness.clickID(harness.ui.ids.sidebarCreate)
+	harness.clickID(harness.ui.ids.titleCreate)
 	harness.clickID(harness.ui.groupSelectRows["peer-a"])
 	harness.clickID(harness.ui.groupSelectRows["peer-b"])
 	harness.clickID(harness.ui.ids.composeCreate)
@@ -1352,11 +1352,11 @@ func TestFileDropIsRejectedUnderEveryModalOverlay(t *testing.T) {
 			harness.settle()
 		}},
 		{"compose", func(harness *shellTestHarness) {
-			harness.clickID(harness.ui.ids.sidebarCreate)
+			harness.clickID(harness.ui.ids.titleCreate)
 			harness.settle()
 		}},
 		{"connect", func(harness *shellTestHarness) {
-			harness.clickID(harness.ui.ids.sidebarConnect)
+			harness.clickID(harness.ui.ids.titleConnect)
 			harness.settle()
 		}},
 		{"member profile", func(harness *shellTestHarness) {
@@ -1401,7 +1401,7 @@ func TestFileDropIsRejectedUnderEveryModalOverlay(t *testing.T) {
 func TestShortcutsRespectModalsAndWorkFromSettings(t *testing.T) {
 	t.Run("dirty compose", func(t *testing.T) {
 		harness := newShellTestHarness(t, shellTestState(t))
-		harness.clickID(harness.ui.ids.sidebarCreate)
+		harness.clickID(harness.ui.ids.titleCreate)
 		harness.settle()
 		harness.typeInto(harness.ui.ids.composeName, "未提交群名")
 		section := harness.ui.section
@@ -1424,11 +1424,11 @@ func TestShortcutsRespectModalsAndWorkFromSettings(t *testing.T) {
 				harness.settle()
 			}, func(harness *shellTestHarness) bool { return harness.ui.profile.open }},
 			{"compose", func(harness *shellTestHarness) {
-				harness.clickID(harness.ui.ids.sidebarCreate)
+				harness.clickID(harness.ui.ids.titleCreate)
 				harness.settle()
 			}, func(harness *shellTestHarness) bool { return harness.ui.compose.open }},
 			{"connect", func(harness *shellTestHarness) {
-				harness.clickID(harness.ui.ids.sidebarConnect)
+				harness.clickID(harness.ui.ids.titleConnect)
 				harness.settle()
 			}, func(harness *shellTestHarness) bool { return harness.ui.connectOpen }},
 			{"member profile", func(harness *shellTestHarness) {
@@ -1479,9 +1479,17 @@ func TestShortcutsRespectModalsAndWorkFromSettings(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !handled || harness.ui.section != sectionMessages ||
-			harness.snapshot().Focused != harness.ui.ids.sidebarSearch {
-			t.Fatal("Ctrl+K did not leave settings and focus quick find")
+		if !handled || !harness.ui.quickSwitch.open ||
+			harness.snapshot().Focused != harness.ui.quickSwitch.field {
+			t.Fatal("Ctrl+K did not open quick find from settings")
+		}
+		harness.typeInto(harness.ui.quickSwitch.field, "讨论组")
+		if err := harness.driver.Key(gfx.KeyEnter, 0); err != nil {
+			t.Fatal(err)
+		}
+		harness.settle()
+		if harness.ui.quickSwitch.open || harness.ui.section != sectionMessages || harness.ui.selected != "conv-group" {
+			t.Fatal("choosing a quick find result from settings did not open its chat")
 		}
 
 		harness.clickID(harness.ui.ids.navSettings)
@@ -2010,7 +2018,7 @@ func TestShellScreenshotQA(t *testing.T) {
 	click(shell.fileRowIDs["file-1"])
 	shot("file-detail.png")
 	click(shell.ids.fileClose)
-	click(shell.ids.sidebarCreate)
+	click(shell.ids.titleCreate)
 	shot("create-group.png")
 	if err := session.Driver().Key(gfx.KeyEscape, 0); err != nil {
 		t.Fatal(err)
