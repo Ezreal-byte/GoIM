@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -16,7 +17,9 @@ import (
 // in a message with text and in the draft, then with the emoji picker open, whose
 // pictures have the colors the emoji in the text should have. On Linux run it on a
 // desktop that asks for subpixel text, where emoji drawn as text lost their colors.
-// It logs the average color of the emoji in each place.
+// It logs the average color of the emoji in each place and the rows they cover,
+// which show whether they sit in their line. GOIM_EMOJI_QA_SCALE sets the device
+// pixels per logical pixel, 1 by default.
 func TestEmojiScreenshotQA(t *testing.T) {
 	directory := os.Getenv("GOIM_EMOJI_QA_SCREENSHOTS")
 	if directory == "" {
@@ -37,8 +40,11 @@ func TestEmojiScreenshotQA(t *testing.T) {
 	u.insertChatText("好的😂👍🌹")
 	config := chatSurfaceConfig(u)
 	config.Width, config.Height = 1000, 680
-	const scale = 1
-	session, err := vivaheadless.Open(config, nil, vivaheadless.Options{Scale: scale})
+	scale := float32(1)
+	if value, err := strconv.ParseFloat(os.Getenv("GOIM_EMOJI_QA_SCALE"), 32); err == nil && value > 0 {
+		scale = float32(value)
+	}
+	session, err := vivaheadless.Open(config, nil, vivaheadless.Options{Scale: float64(scale)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,8 +97,29 @@ func TestEmojiScreenshotQA(t *testing.T) {
 		{"picker 🥳 (picture)", picker, hit(u.emojiRecentIDs["party"])},
 	} {
 		red, green, blue, count := emojiTint(screenshotRegion(place.picture, place.region, scale, 0))
-		t.Logf("%s: average emoji color rgb(%d,%d,%d) over %d pixels", place.name, red, green, blue, count)
+		top, bottom := emojiRows(screenshotRegion(place.picture, place.region, scale, 0))
+		t.Logf("%s: average emoji color rgb(%d,%d,%d) over %d pixels, rows %d..%d of region %v", place.name, red, green, blue, count, top, bottom, place.region)
 	}
+}
+
+// emojiRows is the first and last row of a picture with strongly colored pixels.
+func emojiRows(picture image.Image) (top, bottom int) {
+	bounds := picture.Bounds()
+	top, bottom = -1, -1
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			r, g, b, _ := picture.At(x, y).RGBA()
+			r8, g8, b8 := int(r>>8), int(g>>8), int(b>>8)
+			if max(r8, g8, b8)-min(r8, g8, b8) >= 60 {
+				if top < 0 {
+					top = y
+				}
+				bottom = y
+				break
+			}
+		}
+	}
+	return top, bottom
 }
 
 func writeQAScreenshot(t *testing.T, path string, picture image.Image) {

@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"encoding/binary"
 	"testing"
 
 	"github.com/vivaui/viva/app"
@@ -32,5 +33,59 @@ func TestLinuxEmojiFallbackRendersColor(t *testing.T) {
 		if !colored {
 			t.Errorf("%q rendered without color", sample)
 		}
+	}
+}
+
+// The fallback keeps its pictures in a CBDT strike whose metrics put the top of
+// each picture at the font's ascent. An sbix strike gives an origin offset that
+// FreeType before 2.12 applies with the opposite sign, which drew the emoji high
+// in their line on Kylin V10 and Ubuntu 20.04.
+func TestEmojiFallbackPlacesPicturesOnTheAscent(t *testing.T) {
+	font := emojiFallbackFont
+	tables := map[string][]byte{}
+	count := int(binary.BigEndian.Uint16(font[4:]))
+	for index := range count {
+		record := font[12+16*index:]
+		offset, length := binary.BigEndian.Uint32(record[8:]), binary.BigEndian.Uint32(record[12:])
+		tables[string(record[:4])] = font[offset : offset+length]
+	}
+	if _, found := tables["sbix"]; found {
+		t.Fatal("the fallback has an sbix strike")
+	}
+	data, locator, head := tables["CBDT"], tables["CBLC"], tables["head"]
+	if data == nil || locator == nil || head == nil {
+		t.Fatal("the fallback has no CBDT/CBLC strike")
+	}
+	unitsPerEm := int(binary.BigEndian.Uint16(head[18:]))
+	ascent := int(int16(binary.BigEndian.Uint16(tables["hhea"][4:])))
+	size := locator[8:]
+	ppem := int(size[44])
+	above := ppem * ascent / unitsPerEm
+	if got := int(int8(size[16])); got != above {
+		t.Errorf("strike ascender = %d, want %d", got, above)
+	}
+	array := locator[binary.BigEndian.Uint32(size):]
+	first, last := int(binary.BigEndian.Uint16(array)), int(binary.BigEndian.Uint16(array[2:]))
+	subtable := array[binary.BigEndian.Uint32(array[4:]):]
+	if format, image := binary.BigEndian.Uint16(subtable), binary.BigEndian.Uint16(subtable[2:]); format != 1 || image != 17 {
+		t.Fatalf("index format %d, image format %d, want 1 and 17", format, image)
+	}
+	imageData := binary.BigEndian.Uint32(subtable[4:])
+	pictures := 0
+	for glyph := range last - first + 1 {
+		start := imageData + binary.BigEndian.Uint32(subtable[8+4*glyph:])
+		end := imageData + binary.BigEndian.Uint32(subtable[12+4*glyph:])
+		if end == start {
+			continue
+		}
+		height, width, bearingY, advance := int(data[start]), int(data[start+1]), int(int8(data[start+3])), int(data[start+4])
+		if height != ppem || width != ppem || bearingY != above || advance != ppem {
+			t.Errorf("glyph %d: %dx%d, top %d above the baseline, advance %d; want %dx%d, %d, %d",
+				first+glyph, width, height, bearingY, advance, ppem, ppem, above, ppem)
+		}
+		pictures++
+	}
+	if pictures != last-first+1 {
+		t.Errorf("%d of glyphs %d..%d have a picture", pictures, first, last)
 	}
 }
