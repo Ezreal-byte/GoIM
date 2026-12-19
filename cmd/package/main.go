@@ -14,7 +14,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -568,21 +567,28 @@ func readLinuxDynamicRequirements(path string) (libraries, versions []string, er
 	if err != nil {
 		return nil, nil, fmt.Errorf("inspect Linux dynamic dependencies: %w", err)
 	}
-	symbols, err := f.ImportedSymbols()
-	if errors.Is(err, elf.ErrNoSymbols) && len(libraries) == 0 {
-		return nil, nil, nil
+	if f.SectionByType(elf.SHT_GNU_VERNEED) == nil {
+		return libraries, nil, nil
 	}
+	needs, err := f.DynamicVersionNeeds()
 	if err != nil {
-		return nil, nil, fmt.Errorf("inspect Linux dynamic symbols: %w", err)
+		return nil, nil, fmt.Errorf("inspect Linux version dependencies: %w", err)
 	}
+	return libraries, linuxGLIBCRequirements(needs), nil
+}
+
+func linuxGLIBCRequirements(needs []elf.DynamicVersionNeed) []string {
+	var versions []string
 	seen := make(map[string]bool)
-	for _, symbol := range symbols {
-		if strings.HasPrefix(symbol.Version, "GLIBC_") && !seen[symbol.Version] {
-			seen[symbol.Version] = true
-			versions = append(versions, symbol.Version)
+	for _, library := range needs {
+		for _, version := range library.Needs {
+			if strings.HasPrefix(version.Dep, "GLIBC_") && !seen[version.Dep] {
+				seen[version.Dep] = true
+				versions = append(versions, version.Dep)
+			}
 		}
 	}
-	return libraries, versions, nil
+	return versions
 }
 
 func verifyLinuxDynamicRequirements(name string, libraries, versions []string) error {

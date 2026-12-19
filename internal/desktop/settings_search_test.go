@@ -46,6 +46,17 @@ func TestSettingsSearchNavigatesToLiveControl(t *testing.T) {
 	if cmd := h.requireLastCommand(); cmd.Kind != domain.SetSetting || cmd.Setting != "show_title_github" || cmd.Bool {
 		t.Fatalf("wrong toggle command: %+v", cmd)
 	}
+	h.typeInto(search, "聊天字号")
+	h.clickLabelRole("聊天字号", gfx.RoleButton)
+	if !h.hasText("聊天字号") {
+		t.Fatal("missing chat font setting")
+	}
+	h.typeInto(search, "主动发送")
+	h.clickLabelRole("允许内网通同事直接发送文件", gfx.RoleButton)
+	h.clickLabelRole("允许内网通同事直接发送文件", gfx.RoleSwitch)
+	if cmd := h.requireLastCommand(); cmd.Kind != domain.SetSetting || cmd.Setting != "native_direct_receive" || cmd.Bool {
+		t.Fatalf("wrong direct receipt command: %+v", cmd)
+	}
 }
 
 func TestMainTitleGitHubAndContactRefresh(t *testing.T) {

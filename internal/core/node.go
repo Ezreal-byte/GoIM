@@ -571,7 +571,7 @@ func (n *Node) commandLoop() {
 	for {
 		select {
 		case c := <-n.commands:
-			if c.Kind == domain.SendChatDraft {
+			if c.Kind == domain.SendChatDraft || c.Kind == domain.RequestDirectSend {
 				if !n.async(func() { n.completeCommand(c, n.execute(c)) }) {
 					n.completeCommand(c, context.Canceled)
 				}

@@ -291,9 +291,9 @@ func (n *Node) receiveNeiwangtongPeer(peer neiwangtong.Peer) {
 	n.observeCompatibilityPeer(domain.Peer{
 		ID: peer.ID, Name: name, Address: peer.Address, Online: peer.Online,
 		Signature: peer.Sign, Presence: presence, Version: peer.Version,
-		NudgeSupported: peer.NudgeSupported,
-		Details:        domain.ProfileDetails{Gender: peer.Gender, Company: peer.Company, Department: peer.Department, Phone: peer.Phone, Mobile: peer.Mobile, Email: peer.Email},
-		Transport:      transportNWT, ClientType: domain.ClientNeiwangtong,
+		NudgeSupported: peer.NudgeSupported, NativeDirectReceive: peer.DirectReceive,
+		Details:   domain.ProfileDetails{Gender: peer.Gender, Company: peer.Company, Department: peer.Department, Phone: peer.Phone, Mobile: peer.Mobile, Email: peer.Email},
+		Transport: transportNWT, ClientType: domain.ClientNeiwangtong,
 	})
 	n.syncLegacyNativePeers()
 }
@@ -445,6 +445,35 @@ func (n *Node) receiveNeiwangtongCancel(peerID string, taskID uint64) {
 	n.receiveNeiwangtongTaskCancel(peerID, strconv.FormatUint(taskID, 10))
 }
 
+func (n *Node) requestNativeDirectSend(transferID string) error {
+	n.mu.Lock()
+	state := &n.data.State
+	index := transferIndex(state, transferID)
+	if index < 0 {
+		n.mu.Unlock()
+		return errors.New("找不到传输任务")
+	}
+	transfer := state.Transfers[index]
+	service := n.neiwangtong
+	allowed := state.CanRequestDirectSend(transfer, state.File(transfer.FileID)) &&
+		transfer.RemotePeerID == wireCompatibilityID(&n.data, transfer.PeerID, transportNWT) &&
+		!n.data.fileMessageRecalled(transfer)
+	n.mu.Unlock()
+	if service == nil {
+		return neiwangtong.ErrNotConnected
+	}
+	taskID, taskErr := strconv.ParseUint(transfer.RemotePacket, 10, 32)
+	fileID, fileErr := strconv.ParseUint(transfer.RemoteFile, 10, 32)
+	if !allowed || taskErr != nil || fileErr != nil || taskID == 0 || fileID == 0 {
+		return errors.New("该文件当前无法主动发送")
+	}
+	if err := service.RequestDirectSend(transfer.RemotePeerID, taskID, fileID); err != nil {
+		return err
+	}
+	n.notice("已请求主动发送，等待对方接收")
+	return nil
+}
+
 // nativeDirectLimit caps both one direct delivery and the sum of direct
 // deliveries still running, so a sender cannot fill the disk unattended.
 const nativeDirectLimit int64 = 2 << 30
@@ -460,8 +489,11 @@ func (n *Node) receiveNeiwangtongDirect(peerID string, taskID uint64) {
 		return
 	}
 	var start string
-	_ = n.durableFromReader(func(p *persisted) []pending {
+	err := n.durableFromReader(func(p *persisted) []pending {
 		state := &p.State
+		if state.Settings.DisableNativeDirectReceive || state.Settings.DownloadDir != s.Settings.DownloadDir {
+			return nil
+		}
 		var running int64
 		var target *domain.Transfer
 		for i := range state.Transfers {
@@ -487,7 +519,7 @@ func (n *Node) receiveNeiwangtongDirect(peerID string, taskID uint64) {
 		start = target.ID
 		return nil
 	})
-	if start != "" {
+	if err == nil && start != "" {
 		n.startReceive(start, "")
 	}
 }

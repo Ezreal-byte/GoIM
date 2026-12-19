@@ -127,6 +127,8 @@ func (n *Node) execute(c domain.Command) error {
 		n.startReceive(c.TransferID, path)
 	case domain.StopFileDownload:
 		return n.stopFileDownload(c.FileID)
+	case domain.RequestDirectSend:
+		return n.requestNativeDirectSend(c.TransferID)
 	case domain.RetryTransfer:
 		if strings.HasPrefix(c.TransferID, "ls-") {
 			return n.executeLocalSend(c)

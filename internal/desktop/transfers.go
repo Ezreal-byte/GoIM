@@ -38,11 +38,14 @@ func drawPanelPageHeading(width float32, title, description string) {
 }
 
 type transferActionIDs struct {
-	more, accept, saveAs, reject, cancel, retry, open, reveal, preview gfx.ID
+	more, accept, direct, saveAs, reject, cancel, retry, open, reveal, preview gfx.ID
 }
 
 func newTransferActionIDs(tree *gfx.Tree, scope gfx.Scope, entry panelTransferEntry) (ids transferActionIDs) {
 	ids.more = tree.ID(scope, "more")
+	if entry.direct {
+		ids.direct = tree.ID(scope, "direct")
+	}
 	if entry.accept {
 		ids.accept = tree.ID(scope, "accept")
 		ids.reject = tree.ID(scope, "reject")
@@ -430,6 +433,9 @@ func (p *Panels) drawTransferMenu(c *gfx.Canvas, theme ui.Theme, viewport ui.Rec
 		return
 	}
 	height := float32(44)
+	if entry.direct {
+		height += 32
+	}
 	if entry.reveal {
 		height += 32
 	}
@@ -445,6 +451,9 @@ func (p *Panels) drawTransferMenu(c *gfx.Canvas, theme ui.Theme, viewport ui.Rec
 		Layer: 64, Scope: p.ids.transferMenuScope, DismissID: p.ids.transferMenuDismiss, Viewport: viewport,
 	})
 	menu.AddItem(components.ContextMenuItem{ID: p.ids.transferMenuCopy, Label: i18n.T("复制文件名"), Icon: Copy})
+	if entry.direct {
+		menu.AddItem(components.ContextMenuItem{ID: entry.ids.direct, Label: i18n.T("主动发送"), Icon: Send})
+	}
 	if entry.reveal {
 		menu.AddItem(components.ContextMenuItem{ID: entry.ids.reveal, Label: i18n.T("打开文件夹"), Icon: FolderOpen})
 	}
@@ -465,6 +474,8 @@ func (p *Panels) drawTransferMenu(c *gfx.Canvas, theme ui.Theme, viewport ui.Rec
 				p.showError(i18n.T("复制失败"), err.Error())
 			}
 		})
+	case entry.direct && c.Clicked(entry.ids.direct):
+		submit(domain.Command{Kind: domain.RequestDirectSend, TransferID: entry.transfer.ID})
 	case entry.reveal && c.Clicked(entry.ids.reveal):
 		p.requestLocalAction(entry.path, true, entry.directory)
 	case entry.saveAs && c.Clicked(entry.ids.saveAs):

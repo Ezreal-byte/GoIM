@@ -986,6 +986,7 @@ func (u *UI) drawTransferRowActions(transfer domain.Transfer) {
 			u.submit(domain.Command{Kind: domain.CancelTransfer, TransferID: transfer.ID})
 		}
 	case transfer.Direction != "receive" && transferNeedsAttention(transfer):
+		u.drawDirectSend(transfer, u.state.File(transfer.FileID))
 		if namedButton(u.fileCancelIDs[transfer.ID], i18n.T("取消发送")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
 			u.submit(domain.Command{Kind: domain.CancelTransfer, TransferID: transfer.ID})
 		}
