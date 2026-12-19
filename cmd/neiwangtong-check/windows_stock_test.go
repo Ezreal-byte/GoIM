@@ -69,7 +69,7 @@ func TestWindowsStockReceiverBoundary(t *testing.T) {
 	if peer.Version != "3.4.3055" || peer.GoIM {
 		t.Fatalf("unexpected peer version %q", peer.Version)
 	}
-	t.Logf("established original client %s on loopback", peer.Version)
+	t.Logf("established original client %s on loopback, direct receive: %t", peer.Version, peer.DirectReceive)
 	if err := s.SendTextWithID(peer.ID, 201, "GoIM QA file transfer"); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestWindowsStockReceiverBoundary(t *testing.T) {
 		t.Fatal("no application text receipt:", err)
 	}
 	t.Log("application text receipt for task 201 confirmed")
-	run := func(size int64, id, selector uint64) {
+	run := func(size int64, id, selector uint64, direct bool) {
 		t.Helper()
 		filename := fmt.Sprintf("GoIM-QA-%d-%x.bin", size, cfg.ID[:4])
 		src := filepath.Join(t.TempDir(), filename)
@@ -90,17 +90,23 @@ func TestWindowsStockReceiverBoundary(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 18*time.Minute)
 		defer cancel()
-		out, err := exec.CommandContext(ctx, driver, stock, "accept-file", name).CombinedOutput()
-		if err != nil {
-			t.Fatalf("stock receive control for %d bytes: %v %s", size, err, out)
+		if direct {
+			if err := s.RequestDirectSend(peer.ID, id, selector); err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("requested direct send for task %d without clicking Accept", id)
+		} else {
+			out, err := exec.CommandContext(ctx, driver, stock, "accept-file", name).CombinedOutput()
+			if err != nil {
+				t.Fatalf("stock receive control for %d bytes: %v %s", size, err, out)
+			}
+			_, err = wait(ctx, 15*time.Second, phase.ops, func(op labOperation) bool {
+				return op.kind == neiwangtong.CmdOperateRecvFile && op.task == id && op.op == 2
+			})
+			if err != nil {
+				t.Fatalf("stock did not acknowledge the receive control for %d bytes: %v", size, err)
+			}
 		}
-		_, err = wait(ctx, 15*time.Second, phase.ops, func(op labOperation) bool {
-			return op.kind == neiwangtong.CmdOperateRecvFile && op.task == id && op.op == 2
-		})
-		if err != nil {
-			t.Fatalf("stock did not acknowledge the receive control for %d bytes: %v", size, err)
-		}
-		t.Logf("original accepted task %d selector %d for %d bytes", id, selector, size)
 		dest := filepath.Join(os.Getenv("PUBLIC"), "Nwt", "cache", "recv", name, filename)
 		progress, err := phase.waitForFileSend(ctx, peer.ID, id, size)
 		if err != nil || progress.err != nil || !progress.complete || progress.done != size {
@@ -125,6 +131,7 @@ func TestWindowsStockReceiverBoundary(t *testing.T) {
 			time.Sleep(150 * time.Millisecond)
 		}
 	}
-	run(sampleSize, 101, 3511)
-	run(largeSize, largeTask, 3513)
+	run(sampleSize, 101, 3511, false)
+	run(sampleSize+1, 102, 3512, true)
+	run(largeSize, largeTask, 3513, false)
 }
