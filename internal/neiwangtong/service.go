@@ -25,9 +25,7 @@ type Peer struct {
 	Gender, Company, Department, Phone, Mobile, Email string
 	Status                                            uint32
 	Online, GoIM, NudgeSupported                      bool
-	// DirectReceive is a local preference. It advertises ACTIVE_SEND, which lets
-	// the original client save a pending file here without a click.
-	DirectReceive bool
+	DirectReceive                                     bool
 }
 
 type Callbacks struct {
@@ -1046,6 +1044,7 @@ func (s *Service) receiveProfile(id string, remote netip.AddrPort, info wireProf
 		p.peer.NudgeSupported = hs.Features.Major == 3 && msgFeature != "" && msgFeature != "0"
 	}
 	p.peer.Name, p.peer.Group, p.peer.Sign = info.Name, info.Group, info.Sign
+	p.peer.DirectReceive = info.ActiveSend == 1
 	p.peer.Company, p.peer.Department, p.peer.Phone, p.peer.Mobile, p.peer.Email = info.Company, info.Department, info.Phone, info.Mobile, info.Email
 	p.peer.Gender = ""
 	switch strings.TrimSpace(info.Sex) {
@@ -1564,6 +1563,26 @@ func (s *Service) HasFileOffer(peer string, task, file uint64) bool {
 	defer s.mu.Unlock()
 	offer, ok := s.files[task]
 	return ok && offer.peerID == peer && offer.fileID == file
+}
+
+func (s *Service) RequestDirectSend(peerID string, taskID, fileID uint64) error {
+	s.mu.Lock()
+	peer := s.peers[peerID]
+	if peer == nil || !peer.peer.Online {
+		s.mu.Unlock()
+		return ErrNotConnected
+	}
+	if !peer.peer.DirectReceive || peer.peer.GoIM {
+		s.mu.Unlock()
+		return errors.New("对方未开启内网通主动接收，请等待对方手动接收")
+	}
+	offer, exists := s.files[taskID]
+	control := peer.control
+	s.mu.Unlock()
+	if !exists || offer.peerID != peerID || offer.fileID != fileID || offer.accepted {
+		return errors.New("该文件当前无法主动发送")
+	}
+	return s.enet.SendAppCommand(control, CmdOperateSendFile, FormatOperateSendFile(taskID, fileSendDirect))
 }
 
 func (s *Service) SendChatImage(ctx context.Context, peerID string, packetID uint64, id string, taskID, fileID uint64, size int64, digest [16]byte, path string) error {
