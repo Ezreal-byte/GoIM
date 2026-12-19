@@ -499,7 +499,7 @@ func (p *Panels) drawSettingsTransfers(theme ui.Theme, state domain.State, submi
 			enabled := ui.State[bool]("allow-file-redownload")
 			*enabled = !settings.DisableFileRedownload
 			ui.Part("allow-file-redownload")
-			if ui.Switch(enabled, i18n.T("允许接收方重复下载")).Changed() {
+			if ui.Switch(enabled, "").Hit(ui.ID(), i18n.T("允许接收方重复下载")).Changed() {
 				p.submitBool(submit, state, "allow_file_redownload", *enabled)
 			}
 		})
@@ -507,7 +507,7 @@ func (p *Panels) drawSettingsTransfers(theme ui.Theme, state domain.State, submi
 			enabled := ui.State[bool]("web-upload-approval")
 			*enabled = state.DeviceShare.AutoAcceptUntil.IsZero()
 			ui.Part("web-upload-approval")
-			if ui.Switch(enabled, i18n.T("网页上传需要确认")).Disabled(state.DeviceShare.URL == "").Changed() {
+			if ui.Switch(enabled, "").Hit(ui.ID(), i18n.T("网页上传需要确认")).Disabled(state.DeviceShare.URL == "").Changed() {
 				submit(domain.Command{Kind: domain.SetWebUploadApproval, Bool: *enabled})
 			}
 		})
@@ -515,7 +515,7 @@ func (p *Panels) drawSettingsTransfers(theme ui.Theme, state domain.State, submi
 			enabled := ui.State[bool]("auto-receive-videos")
 			*enabled = !settings.ManualVideoReceive
 			ui.Part("auto-receive-videos")
-			if ui.Switch(enabled, i18n.T("自动接收聊天视频")).Changed() {
+			if ui.Switch(enabled, "").Hit(ui.ID(), i18n.T("自动接收聊天视频")).Changed() {
 				p.submitBool(submit, state, "auto_receive_videos", *enabled)
 			}
 		})
@@ -523,7 +523,7 @@ func (p *Panels) drawSettingsTransfers(theme ui.Theme, state domain.State, submi
 			enabled := ui.State[bool]("native-direct-receive")
 			*enabled = !settings.DisableNativeDirectReceive
 			ui.Part("native-direct-receive")
-			if ui.Switch(enabled, i18n.T("允许内网通同事直接发送文件")).Changed() {
+			if ui.Switch(enabled, "").Hit(ui.ID(), i18n.T("允许内网通同事直接发送文件")).Changed() {
 				p.submitBool(submit, state, "native_direct_receive", *enabled)
 			}
 		})

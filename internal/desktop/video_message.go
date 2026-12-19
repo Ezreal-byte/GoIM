@@ -58,6 +58,9 @@ func (u *UI) drawVideoMessage(conversation domain.Conversation, message domain.M
 							ui.Progress(transferFraction(transfer)).Height(5)
 						}
 						ui.Text(u.transferProgressLabel(transfer)).FontSize(textSize(11.5)).Muted().MaxLines(2)
+						if own {
+							u.drawDirectSend(transfer, file)
+						}
 						if !own && !transfer.Revoked && transfer.Direction == "receive" && (transfer.Status == "offered" || transfer.Status == "waiting") {
 							if namedButton(u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Small().Clicked() {
 								u.submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: transfer.ID})

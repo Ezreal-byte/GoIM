@@ -92,10 +92,68 @@ func TestNativeDirectReceiveSettingIsOnByDefault(t *testing.T) {
 	state := redownloadUIState(t.TempDir(), "")
 	h := panelTestNewHarness(t, panelModuleSettings, state)
 	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsTransfers)))
+	for _, label := range []string{"允许接收方重复下载", "网页上传需要确认", "自动接收聊天视频", "允许内网通同事直接发送文件"} {
+		count := 0
+		for _, caption := range h.driver.Snapshot().Texts {
+			if caption.Value == label {
+				count++
+			}
+		}
+		if _, found := h.findHitLabelRole(label, gfx.RoleSwitch); !found || count != 1 {
+			t.Errorf("%q: named switch=%t, visible captions=%d", label, found, count)
+		}
+	}
 	h.clickLabelRole("允许内网通同事直接发送文件", gfx.RoleSwitch)
 	command := h.requireLastCommand()
 	if command.Kind != domain.SetSetting || command.Setting != "native_direct_receive" || command.Bool {
 		t.Fatalf("direct receive switch did not turn off from its default: %+v", command)
+	}
+}
+
+func TestNativeDirectSendActions(t *testing.T) {
+	state := redownloadUIState(t.TempDir(), domain.TransportNeiwangtong)
+	state.Files[0].SenderID, state.Messages[0].SenderID = "self", "self"
+	transfer := &state.Transfers[0]
+	transfer.Direction, transfer.Status, transfer.Done, transfer.Path = "send", "offered", 0, ""
+	transfer.RemotePeerID, transfer.RemotePacket, transfer.RemoteFile = "sender", "27", "42"
+	harness := newShellTestHarness(t, state)
+	harness.settle()
+	if _, found := harness.findHitLabel("主动发送"); found {
+		t.Fatal("action shown without permission")
+	}
+	state.Peers[0].NativeDirectReceive = true
+	state.Revision++
+	harness.publish(state)
+	check := func(command domain.Command) {
+		t.Helper()
+		if command.Kind != domain.RequestDirectSend || command.TransferID != transfer.ID {
+			t.Fatalf("wrong action: %+v", command)
+		}
+	}
+	harness.clickLabel("主动发送")
+	commands := harness.backend.commandLog()
+	if len(commands) == 0 {
+		t.Fatal("missing direct send command")
+	}
+	check(commands[len(commands)-1])
+	requireShellLayout(t, harness.snapshot())
+	harness.clickID(harness.ui.fileButtonIDs["file"])
+	harness.clickLabel("主动发送")
+	after := harness.backend.commandLog()
+	if len(after) <= len(commands) {
+		t.Fatal("file details did not submit a request")
+	}
+	check(after[len(after)-1])
+	panels := panelTestNewHarness(t, panelModuleTransfers, state)
+	panels.clickLabelRole("更多传输操作", gfx.RoleButton)
+	panels.clickLabelRole("主动发送", gfx.RoleMenuItem)
+	check(panels.requireLastCommand())
+	panels.requireLayout()
+	transfer.Status = "transferring"
+	state.Revision++
+	harness.publish(state)
+	if _, found := harness.findHitLabel("主动发送"); found {
+		t.Fatal("action shown after acceptance")
 	}
 }
 

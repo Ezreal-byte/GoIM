@@ -226,6 +226,7 @@ func TestNeiwangtongDirectCommunication(t *testing.T) {
 	_ = transferProbe.Close()
 	outgoing := make(chan string, 2)
 	offers := make(chan neiwangtong.XMLSendFile, 2)
+	directRequests := make(chan uint64, 2)
 	folders := make(chan neiwangtong.FolderOffer, 2)
 	groupChat := make(chan neiwangtong.GroupMessage, 2)
 	groupRosters := make(chan neiwangtong.GroupRoster, 2)
@@ -240,7 +241,7 @@ func TestNeiwangtongDirectCommunication(t *testing.T) {
 	folderPaused := make(chan struct{})
 	releaseFolder := sync.OnceFunc(func() { close(folderPaused) })
 	defer releaseFolder()
-	profile := neiwangtong.Peer{Name: "Peer", Sign: "签名", Company: "测试组"}
+	profile := neiwangtong.Peer{Name: "Peer", Sign: "签名", Company: "测试组", DirectReceive: true}
 	remoteCfg := neiwangtong.Config{
 		ID: remoteID, Profile: profile, AvatarPNG: nativeTestAvatar(t, 30), BindIP: remoteIP, DisableBroadcast: true, EnableFolders: true,
 		DiscoveryPort: freeCompatibilityPort(t), ControlPort: 9012, RemoteControlPort: 9012, TransferPort: 9013,
@@ -257,8 +258,9 @@ func TestNeiwangtongDirectCommunication(t *testing.T) {
 					firstFileBlock.Store(true)
 				}
 			},
-			Text:  func(_ string, _ uint64, text string) { outgoing <- text },
-			Files: func(_ string, offer neiwangtong.XMLSendFile) { offers <- offer },
+			Text:       func(_ string, _ uint64, text string) { outgoing <- text },
+			Files:      func(_ string, offer neiwangtong.XMLSendFile) { offers <- offer },
+			FileDirect: func(_ string, task uint64) { directRequests <- task },
 			GroupText: func(_ string, message neiwangtong.GroupMessage) error {
 				groupChat <- message
 				return nil
@@ -290,7 +292,7 @@ func TestNeiwangtongDirectCommunication(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer remote.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	if err := remote.Probe(ctx, netip.AddrPortFrom(localIP, uint16(port)), 9012, 9013); err != nil {
 		t.Fatal(err)
@@ -446,6 +448,24 @@ func TestNeiwangtongDirectCommunication(t *testing.T) {
 	}
 	offer := nextOffer()
 	awaitSentTransfer(offer, "offered")
+	request := domain.Command{Kind: domain.RequestDirectSend}
+	for _, transfer := range n.Snapshot().Transfers {
+		if transfer.Direction == "send" && transfer.RemotePacket == fmt.Sprint(offer.TaskID) {
+			request.TransferID = transfer.ID
+		}
+	}
+	if err := n.execute(request); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case task := <-directRequests:
+		if task != offer.TaskID {
+			t.Fatalf("direct request for %d, want %d", task, offer.TaskID)
+		}
+	case <-ctx.Done():
+		t.Fatal("no direct request for the original offer")
+	}
+	awaitSentTransfer(offer, "offered")
 	peerDest := filepath.Join(t.TempDir(), offer.Name)
 	if err := remote.AcceptFile(ctx, selfID, offer.TaskID, offer.FileID, offer.Size, peerDest, nil); err != nil {
 		t.Fatal(err)
@@ -454,6 +474,9 @@ func TestNeiwangtongDirectCommunication(t *testing.T) {
 		t.Fatalf("peer file SHA-256 mismatch: %v", err)
 	}
 	awaitSentTransfer(offer, "completed")
+	if err := n.execute(request); err == nil {
+		t.Fatal("completed offer allowed another direct request")
+	}
 
 	interrupted := nextOffer()
 	n.receiveNeiwangtongProgress(nativeID, interrupted.TaskID, 1, interrupted.Size, false, errors.New("test connection dropped"))
@@ -478,6 +501,12 @@ func TestNeiwangtongDirectCommunication(t *testing.T) {
 	}
 
 	rejected := nextOffer()
+	profile.DirectReceive = false
+	remote.UpdateProfile(profile, remoteCfg.AvatarPNG)
+	eventually(t, "peer disabled direct receipt", func() bool { return !n.Snapshot().Peer(nativeID).NativeDirectReceive })
+	if err := local.RequestDirectSend(nativeID, rejected.TaskID, rejected.FileID); err == nil {
+		t.Fatal("request allowed after peer disabled direct receipt")
+	}
 	if rejected.TaskID == offer.TaskID || rejected.FileID == offer.FileID {
 		t.Fatalf("new offer reused selectors: %+v", rejected)
 	}

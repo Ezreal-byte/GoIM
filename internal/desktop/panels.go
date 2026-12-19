@@ -224,6 +224,7 @@ type panelTransferEntry struct {
 	updated                                           time.Time
 
 	accept  bool
+	direct  bool
 	saveAs  bool
 	reject  bool
 	cancel  bool
@@ -999,6 +1000,7 @@ func panelBuildTransfer(state domain.State, transfer domain.Transfer, file domai
 		if transfer.Direction == "receive" {
 			entry.accept, entry.saveAs, entry.reject = true, transfer.WebSender == "", true
 		} else {
+			entry.direct = state.CanRequestDirectSend(transfer, file)
 			entry.cancel = true
 		}
 	case "preparing", "transferring", "verifying", "waiting", "retry_requested", "requesting", "queued":

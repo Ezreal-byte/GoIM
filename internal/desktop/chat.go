@@ -646,7 +646,11 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 								Color(u.palette.selectedText)
 						})
 					}
-					if !own {
+					if own {
+						for _, transfer := range u.transfersFor[file.ID] {
+							u.drawDirectSend(transfer, file)
+						}
+					} else {
 						for _, transfer := range u.transfersFor[file.ID] {
 							if !transfer.Revoked && transfer.Direction == "receive" && (transfer.Status == "offered" || transfer.Status == "waiting") {
 								ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
@@ -677,6 +681,16 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 			u.ownMessageAvatar()
 		}
 	})
+}
+
+func (u *UI) drawDirectSend(transfer domain.Transfer, file domain.File) {
+	if !u.state.CanRequestDirectSend(transfer, file) {
+		return
+	}
+	ui.Key(transfer.ID)
+	if ui.Button(i18n.T("主动发送")).Small().Clicked() {
+		u.submit(domain.Command{Kind: domain.RequestDirectSend, TransferID: transfer.ID})
+	}
 }
 
 func (u *UI) drawPrintMessage(conversation domain.Conversation, message domain.Message,

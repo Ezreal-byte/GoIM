@@ -141,7 +141,8 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 	if known && previous.Online == value.Online && previous.Presence == value.Presence &&
 		previous.Name == value.Name && previous.Address == value.Address && previous.ClientType == value.ClientType &&
 		previous.Signature == value.Signature && previous.Details == value.Details && previous.Version == value.Version &&
-		previous.ContactGroup == value.ContactGroup && previous.NudgeSupported == value.NudgeSupported {
+		previous.ContactGroup == value.ContactGroup && previous.NudgeSupported == value.NudgeSupported &&
+		previous.NativeDirectReceive == value.NativeDirectReceive {
 		return
 	}
 	if value.IsLegacyNeiwangtong() {
@@ -232,6 +233,7 @@ func (n *Node) refreshCompatibilityContactLocked(data *persisted, id string) []s
 		if p.Transport == transportNWT || p.Transport == legacyIPMSG {
 			p.Signature, p.Details, p.Version = route.Signature, route.Details, route.Version
 			p.NudgeSupported = route.NudgeSupported
+			p.NativeDirectReceive = route.NativeDirectReceive
 			applyAutoDepartmentGroup(data, p)
 		}
 		replay = append(replay, contactID)

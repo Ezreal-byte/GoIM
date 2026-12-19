@@ -1,9 +1,22 @@
 package main
 
 import (
+	"debug/elf"
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestLinuxGLIBCRequirementsIncludeAllVersionDependencies(t *testing.T) {
+	versions := linuxGLIBCRequirements([]elf.DynamicVersionNeed{
+		{Name: "libc.so.6", Needs: []elf.DynamicVersionDep{{Dep: "GLIBC_2.28"}}},
+		{Name: "libpthread.so.0", Needs: []elf.DynamicVersionDep{{Dep: "GLIBC_2.28"}, {Dep: "GLIBC_2.30", Flags: elf.VER_FLG_WEAK}}},
+		{Name: "libstdc++.so.6", Needs: []elf.DynamicVersionDep{{Dep: "GLIBCXX_3.4"}}},
+	})
+	if !slices.Equal(versions, []string{"GLIBC_2.28", "GLIBC_2.30"}) || verifyLinuxGLIBC("goim-rd", versions) == nil {
+		t.Fatalf("incomplete GLIBC version check: %v", versions)
+	}
+}
 
 func TestVerifyLinuxDynamicRequirementsAllowsPureGoVivaBaseline(t *testing.T) {
 	if err := verifyLinuxDynamicRequirements(

@@ -17,6 +17,7 @@ type Peer struct {
 	VoiceSupported       bool   `json:",omitempty"`
 	VideoSupported       bool   `json:",omitempty"`
 	NudgeSupported       bool   `json:",omitempty"`
+	NativeDirectReceive  bool   `json:",omitempty"`
 	RelaySupported       bool   `json:",omitempty"`
 	ID                   string
 	Name                 string
@@ -326,6 +327,20 @@ type Transfer struct {
 	LocalSendCanRetry  bool                    `json:",omitempty"`
 	LocalSendDirectory bool                    `json:",omitempty"`
 	LocalSendItems     []LocalSendTransferItem `json:",omitempty"`
+}
+
+func (s State) CanRequestDirectSend(transfer Transfer, file File) bool {
+	if transfer.LegacyTransport != TransportNeiwangtong || transfer.Direction != "send" || transfer.Status != "offered" ||
+		transfer.Revoked || transfer.Done != 0 || transfer.FromShare || transfer.RemoteOfferClosed ||
+		transfer.RemotePacket == "" || transfer.RemoteFile == "" || transfer.RemotePeerID == "" ||
+		transfer.RemoteShareID != "" || transfer.RemoteImageMD5 != "" || transfer.PrintJobID != "" ||
+		file.ID == "" || file.ID != transfer.FileID || file.Shared || file.InlineImage || file.Folder {
+		return false
+	}
+	conversation := s.Conversation(transfer.ConversationID)
+	peer := s.Peer(transfer.PeerID)
+	return conversation.Kind == "direct" && conversation.PeerID == peer.ID && peer.Transport == TransportNeiwangtong &&
+		peer.Online && peer.NativeDirectReceive && s.DirectReadOnlyReason(peer) == ""
 }
 
 func (t Transfer) CanRelocateFailedReceive() bool {
@@ -871,6 +886,7 @@ const (
 	RejectTransfer       CommandKind = "reject_transfer"
 	CancelPrintJob       CommandKind = "cancel_print_job"
 	CancelTransfer       CommandKind = "cancel_transfer"
+	RequestDirectSend    CommandKind = "request_direct_send"
 	RetryTransfer        CommandKind = "retry_transfer"
 	StopFileDownload     CommandKind = "stop_file_download"
 	CreateGroup          CommandKind = "create_group"
