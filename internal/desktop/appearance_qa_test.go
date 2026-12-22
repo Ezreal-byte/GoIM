@@ -8,8 +8,25 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/vivaui/viva/components"
+	"github.com/vivaui/viva/gfx"
 	"goim/internal/domain"
 )
+
+func TestClassicThemeKeepsBluePrimaryAndDistinctDarkSwitchTrack(t *testing.T) {
+	light := themeForSettings(domain.Settings{Theme: "light"})
+	if light.Primary != gfx.LightThemeBlue().Primary || light.PrimaryForeground != gfx.LightThemeBlue().PrimaryForeground {
+		t.Fatalf("classic light primary = %+v / %+v, want LightThemeBlue", light.Primary, light.PrimaryForeground)
+	}
+	dark := themeForSettings(domain.Settings{Theme: "dark"})
+	if dark.Primary != gfx.DarkThemeBlue().Primary || dark.PrimaryForeground != gfx.DarkThemeBlue().PrimaryForeground {
+		t.Fatalf("classic dark primary = %+v / %+v, want DarkThemeBlue", dark.Primary, dark.PrimaryForeground)
+	}
+	on := components.SwitchRecipe(dark, gfx.State{}, 1)
+	if on.Track == on.Thumb || (on.Track.Red > 0.8 && on.Track.Green > 0.8 && on.Track.Blue > 0.8) {
+		t.Fatalf("dark classic switch on-track collapsed into white thumb: track=%+v thumb=%+v", on.Track, on.Thumb)
+	}
+}
 
 func TestAppearanceScreenshotQA(t *testing.T) {
 	dir := os.Getenv("GOIM_QA_SCREENSHOTS")
@@ -85,4 +102,11 @@ func TestAppearanceScreenshotQA(t *testing.T) {
 	shellQAClick(t, session, shell.ids.navSettings)
 	shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsGeneral)))
 	shellQAShot(t, session, dir, "appearance-settings.png")
+
+	darkState := shellTestState(t)
+	darkState.Settings.Theme = "dark"
+	darkShell, darkSession := openShellQA(t, darkState, 1100, 760)
+	shellQAClick(t, darkSession, darkShell.ids.navSettings)
+	shellQAClick(t, darkSession, darkShell.panels.ids.settingsCategories.At(int(panelSettingsGeneral)))
+	shellQAShot(t, darkSession, dir, "appearance-settings-dark.png")
 }

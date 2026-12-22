@@ -218,54 +218,55 @@ type appIDs struct {
 	emptyConnect    gfx.ID
 	emptyCompose    gfx.ID
 
-	chatScreenshot                                                                                 gfx.ID
-	chatSend                                                                                       gfx.ID
-	chatImage                                                                                      gfx.ID
-	chatFile, chatFolder, chatCurrentContact                                                       gfx.ID
-	chatEmoji                                                                                      gfx.ID
-	chatEditorField                                                                                gfx.ID
-	mainPin                                                                                        gfx.ID
-	chatHeaderFile                                                                                 gfx.ID
-	chatHeaderSearch                                                                               gfx.ID
-	chatHeaderMembers                                                                              gfx.ID
-	chatHeaderMore                                                                                 gfx.ID
-	chatHeaderCall, chatHeaderVideoCall, chatHeaderNudge, chatRemoteDesktop, chatRemoteDesktopMore gfx.ID
-	chatSearchField                                                                                gfx.ID
-	chatSearchClose                                                                                gfx.ID
-	chatEmptyConnect                                                                               gfx.ID
-	chatEmptyCompose                                                                               gfx.ID
-	chatMenuDismiss                                                                                gfx.ID
-	chatMenuPin                                                                                    gfx.ID
-	chatMenuMute                                                                                   gfx.ID
-	chatMenuRead                                                                                   gfx.ID
-	chatMenuLeave                                                                                  gfx.ID
-	chatMenuScope                                                                                  gfx.ID
-	shellMenuDismiss                                                                               gfx.ID
-	shellMenuPin                                                                                   gfx.ID
-	shellMenuMute                                                                                  gfx.ID
-	shellMenuRead                                                                                  gfx.ID
-	shellMenuDelete                                                                                gfx.ID
-	shellMenuTalk                                                                                  gfx.ID
-	shellMenuOrganize                                                                              gfx.ID
-	shellMenuHideContact                                                                           gfx.ID
-	shellMenuDeleteContact                                                                         gfx.ID
-	shellMenuRemark                                                                                gfx.ID
-	shellMenuProfile                                                                               gfx.ID
-	shellMenuNewGroup                                                                              gfx.ID
-	shellMenuNewContactGroup                                                                       gfx.ID
-	shellMenuRenameContactGroup                                                                    gfx.ID
-	shellMenuDeleteContactGroup                                                                    gfx.ID
-	shellMenuConnect                                                                               gfx.ID
-	shellMenuExpand                                                                                gfx.ID
-	shellMenuCollapse                                                                              gfx.ID
-	shellMenuScope                                                                                 gfx.ID
-	sidebarSurface                                                                                 gfx.ID
-	selfRow                                                                                        gfx.ID
-	mentionScope                                                                                   gfx.ID
-	mentionDismiss                                                                                 gfx.ID
-	emojiScope                                                                                     gfx.ID
-	messageMenuCopy, messageMenuCopyLink, messageMenuSave, messageMenuRecall, messageMenuDelete    gfx.ID
-	emojiDismiss                                                                                   gfx.ID
+	chatScreenshot                                                                                                gfx.ID
+	chatSend                                                                                                      gfx.ID
+	chatImage                                                                                                     gfx.ID
+	chatFile, chatFolder, chatCurrentContact                                                                      gfx.ID
+	chatEmoji                                                                                                     gfx.ID
+	chatEditorField                                                                                               gfx.ID
+	mainPin                                                                                                       gfx.ID
+	chatHeaderFile                                                                                                gfx.ID
+	chatHeaderSearch                                                                                              gfx.ID
+	chatHeaderMembers                                                                                             gfx.ID
+	chatHeaderMore                                                                                                gfx.ID
+	chatHeaderCall, chatHeaderVideoCall, chatHeaderNudge, chatRemoteDesktop, chatRemoteDesktopMore                gfx.ID
+	chatSearchField                                                                                               gfx.ID
+	chatSearchClose                                                                                               gfx.ID
+	chatEmptyConnect                                                                                              gfx.ID
+	chatEmptyCompose                                                                                              gfx.ID
+	chatMenuDismiss                                                                                               gfx.ID
+	chatMenuPin                                                                                                   gfx.ID
+	chatMenuMute                                                                                                  gfx.ID
+	chatMenuRead                                                                                                  gfx.ID
+	chatMenuLeave                                                                                                 gfx.ID
+	chatMenuScope                                                                                                 gfx.ID
+	shellMenuDismiss                                                                                              gfx.ID
+	shellMenuPin                                                                                                  gfx.ID
+	shellMenuMute                                                                                                 gfx.ID
+	shellMenuRead                                                                                                 gfx.ID
+	shellMenuDelete                                                                                               gfx.ID
+	shellMenuTalk                                                                                                 gfx.ID
+	shellMenuOrganize                                                                                             gfx.ID
+	shellMenuHideContact                                                                                          gfx.ID
+	shellMenuDeleteContact                                                                                        gfx.ID
+	shellMenuRemark                                                                                               gfx.ID
+	shellMenuProfile                                                                                              gfx.ID
+	shellMenuNewGroup                                                                                             gfx.ID
+	shellMenuNewContactGroup                                                                                      gfx.ID
+	shellMenuRenameContactGroup                                                                                   gfx.ID
+	shellMenuDeleteContactGroup                                                                                   gfx.ID
+	shellMenuConnect                                                                                              gfx.ID
+	shellMenuExpand                                                                                               gfx.ID
+	shellMenuCollapse                                                                                             gfx.ID
+	shellMenuScope                                                                                                gfx.ID
+	sidebarSurface                                                                                                gfx.ID
+	selfRow                                                                                                       gfx.ID
+	mentionScope                                                                                                  gfx.ID
+	mentionDismiss                                                                                                gfx.ID
+	emojiScope                                                                                                    gfx.ID
+	messageMenuCopy, messageMenuQuote, messageMenuCopyLink, messageMenuSave, messageMenuRecall, messageMenuDelete gfx.ID
+	composerQuoteBar, composerQuoteClose                                                                          gfx.ID
+	emojiDismiss                                                                                                  gfx.ID
 
 	connectScope         gfx.ID
 	titleLAN             gfx.ID
@@ -613,6 +614,10 @@ type UI struct {
 	emojiPanel          ui.Rect
 	messageIDs          map[string]gfx.ID
 	messageTextIDs      map[string]gfx.ID
+	messageQuoteIDs     map[string]gfx.ID
+	messageQuotes       map[string]quotePresentation
+	composerQuote       composerQuotePresentation
+	replyTargets        map[string]string
 	textSelection       messageTextSelection
 	drawMessageText     func(*ui.DrawContext)
 	messageLinks        messageLinks
@@ -705,7 +710,7 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 	u := &UI{
 		backend:             backend,
 		writeClipboardPNG:   setClipboardPNG,
-		theme:               ui.LightTheme(),
+		theme:               gfx.LightThemeBlue(),
 		done:                make(chan struct{}),
 		section:             sectionContacts,
 		sidebarFilter:       "all",
@@ -750,6 +755,9 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 		emojiRecentIDs:      make(map[string]gfx.ID),
 		messageIDs:          make(map[string]gfx.ID),
 		messageTextIDs:      make(map[string]gfx.ID),
+		messageQuoteIDs:     make(map[string]gfx.ID),
+		messageQuotes:       make(map[string]quotePresentation),
+		replyTargets:        make(map[string]string),
 		messageAvatarIDs:    make(map[string]gfx.ID),
 		imageCache:          make(map[string]gfx.Bitmap),
 		avatarCache:         make(map[string]gfx.Bitmap),
@@ -1328,10 +1336,13 @@ func (u *UI) initIDs() {
 	u.ids.mentionDismiss = u.tree.ID(u.ids.chat, "mention-dismiss")
 	u.ids.emojiScope = u.tree.ID(u.ids.chat, "emoji-scope")
 	u.ids.messageMenuCopy = u.tree.ID(u.ids.menu, "message-copy")
+	u.ids.messageMenuQuote = u.tree.ID(u.ids.menu, "message-quote")
 	u.ids.messageMenuCopyLink = u.tree.ID(u.ids.menu, "message-copy-link")
 	u.ids.messageMenuSave = u.tree.ID(u.ids.menu, "message-save")
 	u.ids.messageMenuRecall = u.tree.ID(u.ids.menu, "message-recall")
 	u.ids.messageMenuDelete = u.tree.ID(u.ids.menu, "message-delete")
+	u.ids.composerQuoteBar = u.tree.ID(u.ids.chat, "composer-quote-bar")
+	u.ids.composerQuoteClose = u.tree.ID(u.ids.chat, "composer-quote-close")
 	u.ids.emojiDismiss = u.tree.ID(u.ids.chat, "emoji-dismiss")
 
 	u.ids.chatScreenshot = u.tree.ID(u.ids.chat, "screenshot")
@@ -2648,6 +2659,9 @@ func (u *UI) rebuildSelection() {
 	keepSelection := false
 	for _, m := range u.messages {
 		u.ensureID(u.messageIDs, u.ids.chat, "message:", m.ID)
+		if m.Quote != nil && !m.Recalled {
+			u.ensureID(u.messageQuoteIDs, u.ids.chat, "message-quote:", m.ID)
+		}
 		if m.Text != "" && !m.Recalled {
 			u.ensureID(u.messageTextIDs, u.ids.chat, "message-text:", m.ID)
 			if u.textSelection.id == u.messageTextIDs[m.ID] && u.textSelection.text == m.Text {
@@ -2660,6 +2674,7 @@ func (u *UI) rebuildSelection() {
 		u.textSelection.clear()
 	}
 	u.refreshMessageLinks()
+	u.refreshMessageQuotes()
 	// Keep ChatMessages in local send/receive append order so skewed clocks never scramble bubbles.
 	u.files = u.files[:0]
 	for _, file := range u.state.Files {
@@ -3306,6 +3321,9 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 		case u.chatFind.open:
 			u.closeChatSearch()
 			return gfx.EventResult{Handled: true, Repaint: true}
+		case (u.detachedWindow || u.section == sectionMessages) && u.selected != "" && u.replyTargets[u.selected] != "":
+			u.clearReplyTarget(u.selected)
+			return gfx.EventResult{Handled: true, Repaint: true}
 		}
 	}
 	if u.shellMenu.open {
@@ -3898,7 +3916,7 @@ func (u *UI) isDark() bool { return u.theme.Background.Red < 0.5 }
 
 func themeForName(name string) ui.Theme {
 	if strings.EqualFold(name, "dark") {
-		theme := ui.DarkTheme()
+		theme := gfx.DarkThemeBlue()
 		theme.Background = ui.RGB(33, 39, 46)
 		theme.Card = theme.Background
 		theme.CardElevated = ui.RGB(43, 51, 60)
@@ -3910,7 +3928,7 @@ func themeForName(name string) ui.Theme {
 		theme.MutedForeground = ui.RGB(166, 175, 187)
 		return theme
 	}
-	return ui.LightTheme()
+	return gfx.LightThemeBlue()
 }
 
 func themeForSettings(settings domain.Settings) ui.Theme {

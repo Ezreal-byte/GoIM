@@ -2,7 +2,10 @@ package neiwangtong
 
 import (
 	"encoding/json"
+	"net"
+	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -137,21 +140,31 @@ func hasLinkField(fragment map[string]json.RawMessage) bool {
 	return false
 }
 
-// linkEntry unwraps a link fragment and its immediate value object. A target
-// field wins over the visible label in v, so a label never replaces the URL.
+// linkEntry unwraps a link fragment and its immediate value object. A non-empty
+// target field wins over the visible label in v, so a label never replaces an
+// explicit URL target.
 func linkEntry(value json.RawMessage, explicit bool) chatEntry {
+	var fallback json.RawMessage
+	var fromTarget bool
 	for range 2 {
 		var fragment map[string]json.RawMessage
 		if json.Unmarshal(value, &fragment) != nil {
 			break
 		}
 		key := "v"
+		fromTarget = false
 		if _, ok := fragment["target"]; ok {
 			key = "target"
+			fromTarget = true
+			if v, ok := fragment["v"]; ok {
+				fallback = v
+			}
 		}
 		for _, link := range linkKeys {
 			if _, ok := fragment[link]; ok {
 				key = link
+				fromTarget = false
+				fallback = nil
 				break
 			}
 		}
@@ -159,15 +172,32 @@ func linkEntry(value json.RawMessage, explicit bool) chatEntry {
 		if raw, ok := fragment["t"]; ok {
 			_ = json.Unmarshal(raw, &kind)
 		}
-		explicit = explicit || isLinkKey(key) || isLinkKey(kind)
+		explicit = explicit || key == "target" || isLinkKey(key) || isLinkKey(kind)
 		value = fragment[key]
 	}
 	var address string
-	if json.Unmarshal(value, &address) != nil {
-		return chatEntry{}
+	trimmedRaw := strings.TrimSpace(string(value))
+	if fromTarget && trimmedRaw == "null" {
+		if len(fallback) == 0 || json.Unmarshal(fallback, &address) != nil {
+			return chatEntry{}
+		}
+	} else {
+		if json.Unmarshal(value, &address) != nil {
+			return chatEntry{}
+		}
+		if strings.TrimSpace(address) == "" {
+			if !fromTarget || len(fallback) == 0 || json.Unmarshal(fallback, &address) != nil {
+				return chatEntry{}
+			}
+		}
 	}
 	if address, ok := webAddress(address); ok {
 		return chatEntry{text: address, link: true, known: true}
+	}
+	if explicit {
+		if address, link, ok := plainAddress(address); ok {
+			return chatEntry{text: address, link: link, known: true}
+		}
 	}
 	return chatEntry{}
 }
@@ -193,6 +223,126 @@ func webAddress(value string) (string, bool) {
 		return "", false
 	}
 	return address, true
+}
+
+// plainAddress accepts scheme-less host/IP addresses (such as 192.168.10.1:8080,
+// [::1]:8080, www.example.com, or example.com/path) that the original client
+// auto-wraps as explicit link fragments. Non-HTTP schemes such as javascript:,
+// vbscript:, file:, or data: are rejected.
+func plainAddress(value string) (string, bool, bool) {
+	address := strings.TrimSpace(value)
+	if address == "" || len(address) > maxLinkLength || !utf8.ValidString(address) {
+		return "", false, false
+	}
+	for _, r := range address {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune(`<>"\`, r) {
+			return "", false, false
+		}
+	}
+	authority := address
+	if cut := strings.IndexAny(address, "/?#"); cut >= 0 {
+		authority = address[:cut]
+	}
+	if authority == "" {
+		return "", false, false
+	}
+	if strings.ContainsRune(authority, ':') {
+		if ap, err := netip.ParseAddrPort(authority); err == nil {
+			if ap.Port() == 0 {
+				return "", false, false
+			}
+			// Reject leading zeros on explicit ports such as 192.168.10.1:080.
+			if _, portText, err := net.SplitHostPort(authority); err != nil || !validPlainPort(portText) {
+				return "", false, false
+			}
+			return address, false, true
+		}
+		if strings.HasPrefix(authority, "[") && strings.HasSuffix(authority, "]") {
+			if addr, err := netip.ParseAddr(authority[1 : len(authority)-1]); err == nil && addr.Is6() {
+				return address, false, true
+			}
+			return "", false, false
+		}
+		if addr, err := netip.ParseAddr(authority); err == nil && addr.Is6() && authority == address {
+			return address, false, true
+		}
+		host, portText, err := net.SplitHostPort(authority)
+		if err != nil || !validPlainPort(portText) || isUnsafeSchemeName(host) || !validPlainHost(host, true) {
+			return "", false, false
+		}
+		return address, isWWWHost(host), true
+	}
+	if _, err := netip.ParseAddr(authority); err == nil {
+		return address, false, true
+	}
+	if !validPlainHost(authority, false) {
+		return "", false, false
+	}
+	return address, isWWWHost(authority), true
+}
+
+func isUnsafeSchemeName(host string) bool {
+	switch strings.ToLower(host) {
+	case "javascript", "vbscript", "data", "file", "about", "blob", "tel", "mailto":
+		return true
+	default:
+		return false
+	}
+}
+
+func isWWWHost(host string) bool {
+	return strings.HasPrefix(strings.ToLower(host), "www.") && strings.Count(host, ".") >= 2
+}
+
+func validPlainPort(portText string) bool {
+	if portText == "" || len(portText) > 5 || portText[0] == '0' {
+		return false
+	}
+	for i := range len(portText) {
+		if portText[i] < '0' || portText[i] > '9' {
+			return false
+		}
+	}
+	port, err := strconv.Atoi(portText)
+	return err == nil && port >= 1 && port <= 65535
+}
+
+func validPlainHost(host string, allowSingleLabel bool) bool {
+	if host == "" || len(host) > 253 {
+		return false
+	}
+	if !allowSingleLabel && !strings.ContainsRune(host, '.') {
+		return false
+	}
+	labels := strings.Split(host, ".")
+	for _, label := range labels {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := range len(label) {
+			c := label[i]
+			if !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || c == '-' || c == '_') {
+				return false
+			}
+		}
+	}
+	// Multi-label non-IP domains must have a TLD containing at least one ASCII letter,
+	// rejecting bogus dotted-decimal values like 999.999.999.999 or version numbers like 1.2.
+	if len(labels) > 1 {
+		tld := labels[len(labels)-1]
+		hasLetter := false
+		for i := range len(tld) {
+			c := tld[i]
+			if 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' {
+				hasLetter = true
+				break
+			}
+		}
+		if !hasLetter {
+			return false
+		}
+	}
+	return true
 }
 
 func formatBreak(value json.RawMessage) string {

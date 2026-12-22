@@ -235,6 +235,7 @@ func (n *Node) discoveryLoop() {
 			p.Details, p.Version = domain.ProfileDetails{}, ""
 			p.Address = n.advertisedAddress()
 			p.RecallSupported = false
+			p.QuoteSupported = false
 			p.PrintSupported = false
 			p.RelaySupported = false
 			a := announcement{Version: protocolVersion, Peer: p}

@@ -50,8 +50,9 @@ type draftFile struct {
 }
 
 type pendingMixedChatDraft struct {
-	parts []domain.ChatDraftPart
-	done  <-chan error
+	parts   []domain.ChatDraftPart
+	quoteID string
+	done    <-chan error
 }
 
 func (u *UI) newDraftText(value string) *draftText {
@@ -285,11 +286,12 @@ func (u *UI) sendMixedChatDraft(draft *mixedChatDraft) {
 	parts := draft.parts()
 	u.persistDraft(id, "")
 	done := make(chan error, 1)
-	u.pendingChatDrafts[id] = pendingMixedChatDraft{parts: parts, done: done}
+	quoteID := u.replyTargets[id]
+	u.pendingChatDrafts[id] = pendingMixedChatDraft{parts: parts, quoteID: quoteID, done: done}
 	u.closeMention()
 	u.emojiOpen = false
 	u.submit(domain.Command{
-		Kind: domain.SendChatDraft, ConversationID: id, DraftParts: parts,
+		Kind: domain.SendChatDraft, ConversationID: id, DraftParts: parts, QuoteMessageID: quoteID,
 		OnResult: func(err error) {
 			done <- err
 			u.invalidator.Invalidate()
@@ -310,13 +312,25 @@ func (u *UI) finishMixedChatSubmissions() {
 				if errors.As(err, &failure) {
 					accepted = min(max(failure.Accepted, 0), len(pending.parts))
 				}
-				u.showToast(i18n.T("发送失败"), err.Error(), components.ToastError)
+				u.showToast(i18n.T("发送失败"), i18n.Message(err.Error()), components.ToastError)
 			}
 			if accepted == 0 {
 				if id == u.selected {
 					u.focusChat = true
 				}
 				continue
+			}
+			if pending.quoteID != "" && u.replyTargets[id] == pending.quoteID {
+				quoteConsumed := false
+				for _, sent := range pending.parts[:accepted] {
+					if sent.Path == "" && strings.TrimSpace(sent.Text) != "" {
+						quoteConsumed = true
+						break
+					}
+				}
+				if quoteConsumed {
+					u.clearReplyTarget(id)
+				}
 			}
 			remaining := pending.parts[accepted:]
 			delete(u.draftHistory, id)
