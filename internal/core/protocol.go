@@ -842,6 +842,8 @@ func (n *Node) receiveMessage(peer string, e envelope) error {
 		if direct {
 			ensureDirect(s, s.Peer(peer))
 		}
+		// Stamp receipt with local time so peer clock skew cannot reorder chat history.
+		m.CreatedAt = time.Now()
 		addMessageState(s, m)
 		return nil
 	})

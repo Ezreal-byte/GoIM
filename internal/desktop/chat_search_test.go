@@ -109,13 +109,15 @@ func TestChatSearchUsesAFieldSeparateFromSidebarQuickFind(t *testing.T) {
 func TestChatSearchFiltersMessageTextAndFileNamesAndRestoresScroll(t *testing.T) {
 	state := shellTestState(t)
 	now := time.Now()
+	earlier := make([]domain.Message, 0, 24)
 	for index := 0; index < 24; index++ {
-		state.Messages = append(state.Messages, domain.Message{
+		earlier = append(earlier, domain.Message{
 			ID: fmt.Sprintf("filler-%02d", index), ConversationID: "conv-group",
 			SenderID: "peer-a", Kind: "text", Text: fmt.Sprintf("较早的普通消息 %02d", index),
 			CreatedAt: now.Add(-time.Duration(40-index) * time.Minute), Status: "delivered",
 		})
 	}
+	state.Messages = append(earlier, state.Messages...)
 	harness := newShellTestHarness(t, state)
 
 	chat := harness.ui.lastChat
