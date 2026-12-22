@@ -506,6 +506,13 @@ func (n *Node) receiveOffer(peer string, e envelope) error {
 				requested = true
 			}
 		}
+		receivedAt := time.Now()
+		if isPrint {
+			receivedAt = printJob.CreatedAt
+		}
+		if !f.Shared {
+			f.CreatedAt = receivedAt
+		}
 		if i := fileIndex(s, f.ID); i < 0 {
 			s.Files = append(s.Files, f)
 		} else if s.Files[i].ConversationID == "" {
@@ -520,7 +527,7 @@ func (n *Node) receiveOffer(peer string, e envelope) error {
 				status = "waiting"
 			}
 			transfer := domain.Transfer{ID: e.TransferID, FileID: f.ID, ConversationID: f.ConversationID, PeerID: peer,
-				Direction: "receive", Status: status, FromShare: f.Shared, ShareRequestID: e.ShareRequestID, Name: f.Name, Size: f.Size, UpdatedAt: time.Now()}
+				Direction: "receive", Status: status, FromShare: f.Shared, ShareRequestID: e.ShareRequestID, Name: f.Name, Size: f.Size, UpdatedAt: receivedAt}
 			kind := "file"
 			if f.InlineImage {
 				kind = "image"
@@ -540,12 +547,11 @@ func (n *Node) receiveOffer(peer string, e envelope) error {
 			}
 			if !found {
 				message := domain.Message{ID: f.ID, ConversationID: f.ConversationID, SenderID: peer,
-					Kind: kind, Text: f.Name, FileID: f.ID, Status: "delivered", CreatedAt: f.CreatedAt}
+					Kind: kind, Text: f.Name, FileID: f.ID, Status: "delivered", CreatedAt: receivedAt}
 				if isPrint {
 					message.ID = printJob.MessageID
 					message.PrintJobID = printJob.ID
 					message.Text = "打印 " + f.Name
-					message.CreatedAt = printJob.CreatedAt
 				}
 				addMessageState(s, message)
 				if i := convIndex(s, f.ConversationID); i >= 0 {
@@ -554,7 +560,6 @@ func (n *Node) receiveOffer(peer string, e envelope) error {
 					} else {
 						s.Conversations[i].Preview = attachmentPreview(f)
 					}
-					s.Conversations[i].UpdatedAt = f.CreatedAt
 				}
 			}
 			if isPrint {

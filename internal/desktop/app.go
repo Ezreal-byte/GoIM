@@ -2660,9 +2660,7 @@ func (u *UI) rebuildSelection() {
 		u.textSelection.clear()
 	}
 	u.refreshMessageLinks()
-	sort.SliceStable(u.messages, func(i, j int) bool {
-		return u.messages[i].CreatedAt.Before(u.messages[j].CreatedAt)
-	})
+	// Keep ChatMessages in local send/receive append order so skewed clocks never scramble bubbles.
 	u.files = u.files[:0]
 	for _, file := range u.state.Files {
 		if file.ConversationID == u.selected {

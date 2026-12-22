@@ -42,9 +42,6 @@ func refreshMessagePreview(s *domain.State, conversation string) {
 		if m.SenderID != s.Self.ID && m.Kind != "system" {
 			incoming++
 		}
-		if m.CreatedAt.Before(c.UpdatedAt) {
-			continue
-		}
 		c.UpdatedAt = m.CreatedAt
 		switch {
 		case m.Recalled:

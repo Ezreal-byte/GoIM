@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -193,19 +194,20 @@ func (v *historyWindowView) refresh() {
 			v.senders = append(v.senders, m.SenderID)
 		}
 	}
-	sort.SliceStable(v.all, func(i, j int) bool { return v.all[i].message.CreatedAt.After(v.all[j].message.CreatedAt) })
+	slices.Reverse(v.all)
 	v.dates = append(v.dates[:0], historyDates...)
-	lastDate := ""
+	var days []string
 	for _, r := range v.all {
 		if r.message.CreatedAt.IsZero() {
 			continue
 		}
 		day := r.message.CreatedAt.Local().Format("2006-01-02")
-		if day != lastDate {
-			v.dates = append(v.dates, day)
-			lastDate = day
+		if !slices.Contains(days, day) {
+			days = append(days, day)
 		}
 	}
+	sort.Slice(days, func(i, j int) bool { return days[i] > days[j] })
+	v.dates = append(v.dates, days...)
 	v.title = "“" + name + "”" + i18n.T("的聊天记录") + " (" + intString(len(v.all)) + ")"
 	if !containsString(v.senders, v.sender) {
 		v.sender = ""
