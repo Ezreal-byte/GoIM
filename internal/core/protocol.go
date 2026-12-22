@@ -32,6 +32,7 @@ type envelope struct {
 	RelaySupported               bool         `json:",omitempty"`
 	Relay                        *relayPacket `json:",omitempty"`
 	RecallSupported              bool         `json:",omitempty"`
+	QuoteSupported               bool         `json:",omitempty"`
 	NudgeSupported               bool         `json:",omitempty"`
 	PrintCancelSupported         bool         `json:",omitempty"`
 	PrintSupported               bool         `json:",omitempty"`
@@ -147,6 +148,7 @@ func (n *Node) hello() envelope {
 	e.Type = "hello"
 	e.DNSDirectory = true
 	e.RecallSupported = true
+	e.QuoteSupported = true
 	e.NudgeSupported = true
 	e.PrintSupported = true
 	e.PrintCancelSupported = true
@@ -264,6 +266,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 	hello.Peer.Transport, hello.Peer.ClientType = domain.TransportGoIM, domain.ClientGoIM
 	hello.Peer.Avatar = ""
 	hello.Peer.RecallSupported = hello.RecallSupported
+	hello.Peer.QuoteSupported = hello.QuoteSupported
 	hello.Peer.NudgeSupported = hello.NudgeSupported
 	hello.Peer.PrintSupported = hello.PrintSupported
 	hello.Peer.PrintCancelSupported = hello.PrintCancelSupported
@@ -535,7 +538,16 @@ func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 			if p.Sequence != 0 && p.Sequence <= *nativeSequence {
 				continue
 			}
-			if n.send(peer, p.Envelope) != nil {
+			out := p.Envelope
+			if out.Type == "message" && out.Message.Quote != nil {
+				n.mu.Lock()
+				quoteOK := n.data.State.Peer(peer).QuoteSupported
+				n.mu.Unlock()
+				if !quoteOK {
+					out.Message.Quote = nil
+				}
+			}
+			if n.send(peer, out) != nil {
 				return
 			}
 			*nativeSequence = p.Sequence
@@ -820,6 +832,7 @@ func (n *Node) receiveMessage(peer string, e envelope) error {
 		return errors.New("无效聊天消息")
 	}
 	m.Status = "delivered"
+	m.Quote = sanitizeMessageQuote(m.Quote)
 	var denied error
 	err := n.durable(func(p *persisted) []pending {
 		s := &p.State

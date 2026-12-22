@@ -57,6 +57,7 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	conv := u.state.Conversation(m.ConversationID)
 	peer := u.state.Peer(conv.PeerID)
 	canRecall := !m.Recalled && m.SenderID == u.state.Self.ID && u.canRecallMessage(conv, peer, m)
+	canQuote := !m.Recalled && m.Kind != "system" && u.chatReadOnlyReason(conv) == ""
 	f := u.state.File(m.FileID)
 	isAttachment := !m.Recalled && (m.Kind == "file" || m.Kind == "image")
 	copyFile := isAttachment && !u.shellMenu.messageText
@@ -81,6 +82,9 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	if !m.Recalled {
 		rows++
 	}
+	if canQuote {
+		rows++
+	}
 	var link string
 	if !m.Recalled {
 		link = u.shellMenu.link
@@ -98,6 +102,9 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	if !m.Recalled {
 		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuCopy, Label: i18n.T("复制"), Icon: Copy,
 			Disabled: copyFile && !available || !copyFile && copyText == ""})
+	}
+	if canQuote {
+		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuQuote, Label: i18n.T("引用"), Icon: Reply})
 	}
 	if link != "" {
 		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuCopyLink, Label: i18n.T("复制链接"), Icon: Link})
@@ -121,6 +128,16 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 		}
 		if err != nil {
 			u.submit(domain.Command{Kind: domain.ReportError, Text: i18n.T("复制失败：") + err.Error()})
+		}
+	case c.Clicked(u.ids.messageMenuQuote):
+		u.closeShellMenu()
+		if canQuote {
+			if reason := u.state.QuoteUnsupportedReason(conv); reason != "" {
+				u.showToast(i18n.T("无法引用消息"), i18n.T(reason), components.ToastWarning)
+				break
+			}
+			u.setReplyTarget(m.ConversationID, m.ID)
+			u.focusChat = true
 		}
 	case c.Clicked(u.ids.messageMenuCopyLink):
 		u.closeShellMenu()

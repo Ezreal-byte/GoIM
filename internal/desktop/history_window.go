@@ -14,10 +14,10 @@ import (
 )
 
 type historyResult struct {
-	message                               domain.Message
-	name, username, day, time, text, meta string
-	icon                                  gfx.Icon
-	key                                   int
+	message                                      domain.Message
+	name, username, day, time, text, meta, quote string
+	icon                                         gfx.Icon
+	key                                          int
 }
 
 type historyWindowView struct {
@@ -152,6 +152,12 @@ func (v *historyWindowView) refresh() {
 	if name == "" {
 		name = i18n.T("会话")
 	}
+	convMsgs := make(map[string]domain.Message)
+	for _, m := range v.state.Messages {
+		if m.ConversationID == v.conversationID {
+			convMsgs[m.ID] = m
+		}
+	}
 	for _, m := range v.state.Messages {
 		if m.ConversationID != v.conversationID || m.Deleted {
 			continue
@@ -188,6 +194,9 @@ func (v *historyWindowView) refresh() {
 			r.meta = fileMeta(file, m)
 			file.Name = r.text
 			r.icon = *fileTypeIcon(file)
+		}
+		if !m.Recalled && m.Quote != nil {
+			r.quote = v.formatHistoryQuote(conversation, convMsgs, m.Quote)
 		}
 		v.all = append(v.all, r)
 		if !containsString(v.senders, m.SenderID) {
@@ -256,7 +265,7 @@ func (v *historyWindowView) filter() {
 		if len(v.date) == 10 && m.CreatedAt.Local().Format("2006-01-02") != v.date {
 			continue
 		}
-		if query != "" && !containsFold(r.text, query) && !containsFold(r.meta, query) {
+		if query != "" && !containsFold(r.text, query) && !containsFold(r.meta, query) && !containsFold(r.quote, query) {
 			continue
 		}
 		match := v.tab == "all"
@@ -426,6 +435,13 @@ func (v *historyWindowView) drawResult(row ui.ListRow) {
 						})
 					})
 				} else {
+					if r.quote != "" {
+						ui.Row().FillWidth().PadSides(5, 9, 5, 8).Radius(6).Background(v.palette.incoming).
+							Items(ui.Center).Gap(6).Children(func() {
+							ui.Row().Size(2.5, 14).Radius(2).Background(v.theme.Primary.WithAlpha(0.75))
+							ui.Text(r.quote).FontSize(textSize(12)).Muted().Grow(1).MinWidth(0).Ellipsis()
+						})
+					}
 					ui.Paragraph(r.text, 5).FontSize(textSize(14)).LineHeight(textSize(22)).FillWidth().Highlight(strings.TrimSpace(v.search.Text()), v.theme.Primary.WithAlpha(.18))
 				}
 			})

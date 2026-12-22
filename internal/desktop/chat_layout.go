@@ -14,6 +14,7 @@ const (
 	chatWorkspaceMinWidth    = float32(620)
 	chatHistoryMinHeight     = float32(200)
 	chatComposerToolHeight   = float32(40)
+	chatComposerQuoteHeight  = float32(36)
 	chatComposerFooterHeight = float32(42)
 	chatEditorMinHeight      = float32(64)
 	chatComposerMinHeight    = chatComposerToolHeight + chatEditorMinHeight + chatComposerFooterHeight
@@ -188,8 +189,8 @@ func (s *chatSurface) layoutHistory(chatHeight, composerMinimum float32, searchV
 	preferred := s.composerPreferred
 	if preferred <= 0 {
 		preferred = composerMinimum
-		if composerMinimum == chatComposerMinHeight {
-			preferred = min(chatHeight*0.29, chatComposerDefaultMax)
+		if composerMinimum >= chatComposerMinHeight {
+			preferred = max(composerMinimum, min(chatHeight*0.29, chatComposerDefaultMax))
 		}
 	}
 	s.historySpan = span

@@ -12,6 +12,7 @@ type Peer struct {
 	ContactHidden        bool   `json:"-"` // keeps the original group while hidden locally
 	ContactDeleted       bool   `json:"-"` // retained for history until this peer reappears
 	RecallSupported      bool   `json:"RecallSupported,omitempty"`
+	QuoteSupported       bool   `json:"QuoteSupported,omitempty"`
 	PrintCancelSupported bool   `json:"PrintCancelSupported,omitempty"`
 	PrintSupported       bool   `json:"PrintSupported,omitempty"`
 	VoiceSupported       bool   `json:",omitempty"`
@@ -137,6 +138,64 @@ func (s State) DirectReadOnlyReason(peer Peer) string {
 	return ""
 }
 
+// QuoteUnsupportedReason reports why structured quote replies cannot be viewed
+// by the remote participant(s) in conv, or "" when every recipient supports them.
+func (s State) QuoteUnsupportedReason(conv Conversation) string {
+	switch conv.Kind {
+	case "direct":
+		peer, ok := s.LookupPeer(conv.PeerID)
+		if !ok || peer.ID == "" {
+			return "对方当前不可用，无法引用回复"
+		}
+		switch {
+		case peer.Transport == TransportNeiwangtong || peer.IsLegacyNeiwangtong():
+			return "对方使用内网通客户端，无法查看引用回复"
+		case peer.Transport == TransportIPMSG:
+			return "对方使用飞秋／飞鸽客户端，无法查看引用回复"
+		case !peer.QuoteSupported && !peer.Online:
+			return "对方当前离线，暂无法确认是否支持引用回复"
+		case !peer.QuoteSupported:
+			return "对方 GoIM 版本低于 0.3.4，无法查看引用回复"
+		}
+	case "group":
+		group := s.Group(conv.GroupID)
+		switch group.Transport {
+		case TransportNeiwangtong:
+			return "对方使用内网通群聊，无法查看引用回复"
+		case TransportIPMSG:
+			return "对方使用飞秋群聊，无法查看引用回复"
+		}
+		var hasLegacyOnline, hasUnconfirmedOffline bool
+		for _, id := range group.Members {
+			if id == s.Self.ID {
+				continue
+			}
+			peer, ok := s.LookupPeer(id)
+			if !ok || peer.ID == "" {
+				hasUnconfirmedOffline = true
+				continue
+			}
+			switch {
+			case peer.Transport == TransportNeiwangtong || peer.IsLegacyNeiwangtong():
+				return "群内有内网通成员，对方无法查看引用回复"
+			case peer.Transport == TransportIPMSG:
+				return "群内有飞秋／飞鸽成员，对方无法查看引用回复"
+			case !peer.QuoteSupported && peer.Online:
+				hasLegacyOnline = true
+			case !peer.QuoteSupported:
+				hasUnconfirmedOffline = true
+			}
+		}
+		if hasLegacyOnline {
+			return "群内有成员 GoIM 版本低于 0.3.4，无法查看引用回复"
+		}
+		if hasUnconfirmedOffline {
+			return "群内有离线成员暂未确认支持引用回复，待对方上线后可重试"
+		}
+	}
+	return ""
+}
+
 func (p Peer) ListedContact() bool {
 	return !p.ContactDeleted && p.CompatibilityAliasOf == "" && !p.IsLegacyNeiwangtong()
 }
@@ -178,9 +237,21 @@ type Message struct {
 	PrintJobID     string               `json:",omitempty"`
 	Voice          *VoiceRecord         `json:",omitempty"`
 	RemoteDesktop  *RemoteDesktopRecord `json:",omitempty"`
+	Quote          *MessageQuote        `json:",omitempty"`
 	CreatedAt      time.Time
 	Status         string // pending, sent, delivered, failed
 	Nickname       string
+}
+
+// MessageQuote stores a bounded snapshot of a replied-to message so the reply
+// remains legible even when the original message is missing locally.
+type MessageQuote struct {
+	MessageID  string
+	SenderID   string
+	SenderName string `json:",omitempty"`
+	Kind       string `json:",omitempty"` // text, image, file, print
+	Text       string `json:",omitempty"`
+	FileName   string `json:",omitempty"`
 }
 
 // VoiceRecord retains call facts after the live call has been cleared.
@@ -970,6 +1041,7 @@ type Command struct {
 	Compatibility  CompatibilityConfig
 	DNSDiscovery   DNSDiscoveryConfig
 	MessageID      string
+	QuoteMessageID string
 	Kind           CommandKind
 	PeerID         string
 	ConversationID string

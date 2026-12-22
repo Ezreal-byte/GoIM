@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"slices"
+	"strings"
 
 	"goim/internal/domain"
 )
@@ -39,8 +40,38 @@ func (step chatDraftStep) advance(s *domain.State, id string) {
 }
 
 func (n *Node) sendChatDraft(id string, parts []domain.ChatDraftPart) error {
+	return n.sendChatDraftQuoted(id, parts, "")
+}
+
+func (n *Node) sendChatDraftQuoted(id string, parts []domain.ChatDraftPart, quoteMessageID string) error {
 	if len(parts) == 0 {
 		return nil
+	}
+	if quoteMessageID != "" {
+		hasText := false
+		for _, part := range parts {
+			if part.Path == "" && strings.TrimSpace(part.Text) != "" {
+				hasText = true
+				break
+			}
+		}
+		if !hasText {
+			return errors.New("引用回复需要包含文字内容")
+		}
+		n.mu.Lock()
+		conv := n.data.State.Conversation(id)
+		reason := n.data.State.QuoteUnsupportedReason(conv)
+		var quoteErr error
+		if reason == "" {
+			_, quoteErr = buildMessageQuote(&n.data.State, conv, quoteMessageID)
+		}
+		n.mu.Unlock()
+		if reason != "" {
+			return errors.New(reason)
+		}
+		if quoteErr != nil {
+			return quoteErr
+		}
 	}
 	n.mu.Lock()
 	switch {
@@ -62,13 +93,17 @@ func (n *Node) sendChatDraft(id string, parts []domain.ChatDraftPart) error {
 		n.mu.Unlock()
 	}()
 
+	pendingQuote := quoteMessageID
 	for index, part := range parts {
 		step := chatDraftStep(parts[index:])
 		var err error
 		if part.Path != "" {
 			err = n.sendFileWithLink(id, part.Path, false, "", browserShare{}, step)
 		} else {
-			err = n.sendTextWithDraft(id, part.Text, step)
+			err = n.sendTextWithDraft(id, part.Text, pendingQuote, step)
+			if err == nil && strings.TrimSpace(part.Text) != "" {
+				pendingQuote = ""
+			}
 		}
 		if err != nil {
 			return &domain.ChatDraftSendError{Accepted: index, Cause: err}

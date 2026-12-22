@@ -90,9 +90,9 @@ func (n *Node) execute(c domain.Command) error {
 	case domain.RememberEmoji:
 		return n.rememberEmoji(c.Text)
 	case domain.SendText:
-		return n.sendText(c.ConversationID, c.Text)
+		return n.sendTextQuoted(c.ConversationID, c.Text, c.QuoteMessageID)
 	case domain.SendChatDraft:
-		return n.sendChatDraft(c.ConversationID, c.DraftParts)
+		return n.sendChatDraftQuoted(c.ConversationID, c.DraftParts, c.QuoteMessageID)
 	case domain.SendFiles:
 		n.async(func() {
 			for _, path := range c.Paths {
@@ -522,10 +522,14 @@ func (n *Node) updateContactGroups(c domain.Command) error {
 	return validation
 }
 func (n *Node) sendText(convID, text string) error {
-	return n.sendTextWithDraft(convID, text, nil)
+	return n.sendTextWithDraft(convID, text, "", nil)
 }
 
-func (n *Node) sendTextWithDraft(convID, text string, draft chatDraftStep) error {
+func (n *Node) sendTextQuoted(convID, text, quoteMessageID string) error {
+	return n.sendTextWithDraft(convID, text, quoteMessageID, nil)
+}
+
+func (n *Node) sendTextWithDraft(convID, text, quoteMessageID string, draft chatDraftStep) error {
 	text = strings.TrimSpace(text)
 	if text == "" && draft == nil {
 		return nil
@@ -560,7 +564,18 @@ func (n *Node) sendTextWithDraft(convID, text string, draft chatDraftStep) error
 				}
 			}
 		}
-		m := domain.Message{ID: newID(), ConversationID: convID, SenderID: s.Self.ID, Kind: "text", Text: text, CreatedAt: time.Now(), Status: "pending"}
+		if quoteMessageID != "" {
+			if reason := s.QuoteUnsupportedReason(conv); reason != "" {
+				denied = errors.New(reason)
+				return nil
+			}
+		}
+		quote, err := buildMessageQuote(s, conv, quoteMessageID)
+		if err != nil {
+			denied = err
+			return nil
+		}
+		m := domain.Message{ID: newID(), ConversationID: convID, SenderID: s.Self.ID, Kind: "text", Text: text, Quote: quote, CreatedAt: time.Now(), Status: "pending"}
 		for _, v := range s.GroupNicknames {
 			if v.GroupID == conv.GroupID && v.PeerID == s.Self.ID {
 				m.Nickname = v.Name

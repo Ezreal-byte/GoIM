@@ -78,6 +78,8 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 	composerMinimum := chatComposerMinHeight
 	if readOnlyReason != "" {
 		composerMinimum = chatReadOnlyMinHeight
+	} else if u.hasActiveQuote(conversation.ID) {
+		composerMinimum += u.composerQuoteBarHeight()
 	}
 	var timeline, moreButton ui.Box
 	u.locateMessageBox = ui.Box{}
@@ -412,10 +414,13 @@ func (u *UI) messageBubble(conversation domain.Conversation, message domain.Mess
 	}
 	bubble := ui.Column().MaxWidth(maxWidth).PadSides(10, 13, 9, 13).Radius(radiusControl).
 		HitWith(u.messageIDs[message.ID], i18n.T("聊天消息"), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
-		Background(background).Border(1, u.palette.bubbleBorder).Gap(3).Children(func() {
+		Background(background).Border(1, u.palette.bubbleBorder).Gap(6).Children(func() {
+		if message.Quote != nil {
+			u.drawMessageQuote(conversation, message, own, maxWidth)
+		}
 		if message.Text != "" {
 			size, height := u.chatText(14), u.chatText(21)
-			if emojiOnly(message.Text) {
+			if message.Quote == nil && emojiOnly(message.Text) {
 				size, height = u.chatText(jumboEmojiSize), u.chatText(jumboEmojiHeight)
 			}
 			u.messageParagraph(message, 60, size, height)
@@ -795,6 +800,7 @@ func (u *UI) focusChatComposer(canvas *gfx.Canvas) {
 func (u *UI) drawComposer() {
 	u.composerBox = ui.Column().Fill().Children(func() {
 		u.drawComposerToolbar()
+		u.drawComposerQuoteBar()
 		if draft := u.mixedDraft(u.selected); draft != nil {
 			u.drawMixedChatComposer(draft)
 		} else {
@@ -1225,8 +1231,9 @@ func (u *UI) sendChatText() {
 		u.pendingTexts = make(map[string]pendingChatText)
 	}
 	done := make(chan bool, 1)
-	u.pendingTexts[u.selected] = pendingChatText{raw: raw, done: done}
-	u.submit(domain.Command{Kind: domain.SendText, ConversationID: u.selected, Text: value, OnResult: func(err error) {
+	quoteID := u.replyTargets[u.selected]
+	u.pendingTexts[u.selected] = pendingChatText{raw: raw, quoteID: quoteID, done: done}
+	u.submit(domain.Command{Kind: domain.SendText, ConversationID: u.selected, Text: value, QuoteMessageID: quoteID, OnResult: func(err error) {
 		done <- err == nil
 		u.invalidator.Invalidate()
 	}})
@@ -1234,8 +1241,9 @@ func (u *UI) sendChatText() {
 }
 
 type pendingChatText struct {
-	raw  string
-	done <-chan bool
+	raw     string
+	quoteID string
+	done    <-chan bool
 }
 
 // Called on the window thread, including when a native dialog or a detached chat is active.
@@ -1247,6 +1255,9 @@ func (u *UI) finishChatSubmissions() {
 			delete(u.pendingTexts, id)
 			if !accepted {
 				continue
+			}
+			if pending.quoteID != "" && u.replyTargets[id] == pending.quoteID {
+				u.clearReplyTarget(id)
 			}
 			delete(u.draftHistory, id)
 			if u.mixedDraft(id) != nil {

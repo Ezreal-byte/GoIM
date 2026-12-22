@@ -733,6 +733,7 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			}
 			p.Avatar = ""
 			p.Online = false
+			p.QuoteSupported = false
 			n.change(func(st *domain.State) {
 				if peerIndex(st, p.ID) < 0 {
 					st.Peers = append(st.Peers, p)

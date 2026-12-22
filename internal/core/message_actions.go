@@ -74,7 +74,7 @@ func (n *Node) deleteMessage(conversation, id string) error {
 					s.Conversations[c].Unread--
 				}
 			}
-			m.Deleted, m.Text = true, ""
+			m.Deleted, m.Text, m.Quote = true, "", nil
 			refreshMessagePreview(s, conversation)
 		}
 	})
@@ -209,7 +209,7 @@ func applyMessageRecall(p *persisted, m domain.Message) []string {
 	attachment := m.FileID != "" && (m.Kind == "file" || m.Kind == "image" || m.Kind == "print")
 	p.MessageRecalls[messageRecallKey(m.SenderID, m.ConversationID, m.ID)] = true
 	if i := messageIndex(s, m.ConversationID, m.ID); i >= 0 {
-		s.Messages[i].Recalled, s.Messages[i].Text = true, ""
+		s.Messages[i].Recalled, s.Messages[i].Text, s.Messages[i].Quote = true, "", nil
 	}
 	for key, work := range p.Outbox {
 		e := work.Envelope
