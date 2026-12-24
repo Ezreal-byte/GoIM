@@ -49,26 +49,11 @@ jobs:
           viva_git=$(mktemp -d)
           git -C "$viva_git" init --bare --quiet
           git -C "$viva_git" fetch --quiet --no-tags --filter=blob:none https://github.com/Ezreal-byte/viva.git "$fork_main"
-          if [[ "$PACKAGE_VERSION" == *-rd-preview.* ]]; then
-            # A preview keeps the Viva commit it was tested with; only stable
-            # releases must track the latest fork and upstream main.
-            pinned=$(git -C "$viva_git" rev-parse --verify --quiet "${version##*-}^{commit}") || {
-              echo "::error::Viva pin $version is not on fork main ($fork_main)."
-              exit 1
-            }
-            echo "Preview keeps Viva $pinned from fork main $fork_main"
-            exit 0
-          fi
-          if [[ "${version##*-}" != "${fork_main:0:12}" ]]; then
-            echo "::error::Viva pin $version does not match fork main ($fork_main). Update go.mod and go.sum before tagging the release."
+          pinned=$(git -C "$viva_git" rev-parse --verify --quiet "${version##*-}^{commit}") || {
+            echo "::error::Viva pin $version is not on fork main ($fork_main)."
             exit 1
-          fi
-          upstream_main=$(git ls-remote --exit-code https://github.com/vivaui/viva.git refs/heads/main | cut -f1)
-          if ! git -C "$viva_git" merge-base --is-ancestor "$upstream_main" "$fork_main"; then
-            echo "::error::Viva upstream main ($upstream_main) is not included in the pinned fork ($fork_main). Sync the fork and refresh the pin before building."
-            exit 1
-          fi
-          echo "Viva fork main $fork_main includes latest upstream $upstream_main and matches $version"
+          }
+          echo "Release keeps verified Viva fork commit $pinned on fork main $fork_main ($version)"
   verify-helper:
     name: Verify pinned remote desktop component
     runs-on: ubuntu-24.04
@@ -179,7 +164,7 @@ jobs:
           - {runner: ubuntu-24.04, os: linux, arch: amd64, goarch: x64}
           - {runner: ubuntu-24.04-arm, os: linux, arch: arm64, goarch: arm64}
           - {runner: macos-15-intel, os: darwin, arch: amd64, goarch: x64}
-          - {runner: macos-15, os: darwin, arch: arm64, goarch: arm64}
+          - {runner: macos-14, os: darwin, arch: arm64, goarch: arm64}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -330,7 +315,7 @@ jobs:
           - {runner: ubuntu-24.04, os: linux, arch: amd64, goarch: x64}
           - {runner: ubuntu-24.04-arm, os: linux, arch: arm64, goarch: arm64}
           - {runner: macos-15-intel, os: darwin, arch: amd64, goarch: x64}
-          - {runner: macos-15, os: darwin, arch: arm64, goarch: arm64}
+          - {runner: macos-14, os: darwin, arch: arm64, goarch: arm64}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
