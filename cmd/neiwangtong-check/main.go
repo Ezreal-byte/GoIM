@@ -58,6 +58,7 @@ type options struct {
 	labResume           bool
 	labDirectory        bool
 	labFolderResend     bool
+	labDirectoryScale   bool
 	labDirection        string
 	timeout             time.Duration
 }
@@ -128,6 +129,7 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	flags.BoolVar(&opt.labResume, "lab-resume-receive", false, "Interrupt a real file transfer to the original and verify its resumption offset")
 	flags.BoolVar(&opt.labDirectory, "lab-directory-retry", false, "Measure whether the original can resume a directory after interruption")
 	flags.BoolVar(&opt.labFolderResend, "lab-directory-resend", false, "Verify a fresh directory offer after an interrupted transfer")
+	flags.BoolVar(&opt.labDirectoryScale, "lab-directory-scale", false, "Verify multi-batch (>100 items and >100 MiB) directory transfers with the original client")
 	flags.StringVar(&opt.labDirection, "lab-direction", "", "Direction for a large file or directory retry check: from-reference or to-reference")
 	flags.DurationVar(&opt.timeout, "timeout", 15*time.Second, "Timeout for each requested check")
 	if err := flags.Parse(args); err != nil {
@@ -150,7 +152,7 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	special := 0
 	for _, enabled := range []bool{opt.labLargeFile, opt.labOffline, opt.labOfflineSend, opt.labMultiGroup, opt.labAvatarUpdate,
 		opt.labTextRecall, opt.labGroupRecall, opt.labGroupDismiss, opt.labGroupKick, opt.labGroupFile, opt.labGroupFileResume, opt.labGroupFolder, opt.labEmoticons, opt.labReverseImage, opt.labNudgeReceipt, opt.labGroupSync, opt.labProfile,
-		opt.labGroupFileRetry, opt.labGroupFolderRetry, opt.labStockFolderRetry, opt.labResume, opt.labDirectory, opt.labFolderResend, opt.labGroupPhoto} {
+		opt.labGroupFileRetry, opt.labGroupFolderRetry, opt.labStockFolderRetry, opt.labResume, opt.labDirectory, opt.labFolderResend, opt.labDirectoryScale, opt.labGroupPhoto} {
 		if enabled {
 			special++
 		}
@@ -169,9 +171,9 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 		return options{}, errors.New("-lab-direction requires a large file or directory retry check")
 	}
 	timeoutLimit := time.Minute
-	if opt.labOfflineSend {
-		// A hard stop deliberately has no quit packet. Allow the native
-		// session expiry plus time to restart and verify the replay.
+	if opt.labOfflineSend || opt.labDirectoryScale {
+		// A hard stop deliberately has no quit packet; large multi-batch folder
+		// verification also streams >100 MiB in both directions under Wine.
 		timeoutLimit = 3 * time.Minute
 	}
 	if opt.timeout <= 0 || opt.timeout > timeoutLimit || opt.expectedVersion == "" {

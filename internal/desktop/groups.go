@@ -1161,6 +1161,9 @@ func transferPeerLabel(u *UI, transfer domain.Transfer) string {
 }
 
 func transferStatusText(transfer domain.Transfer) string {
+	if transfer.Status == "failed" && transfer.Error != "" {
+		return i18n.T("失败 · ") + transfer.Error
+	}
 	if transfer.Revoked {
 		return i18n.T("发送方已撤回")
 	}

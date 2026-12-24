@@ -285,6 +285,9 @@ func (l *labChecks) run(ctx context.Context, r *report, service *neiwangtong.Ser
 		}
 		return "matching peer and UTF-8 contents", nil
 	})
+	if l.opt.labDirectoryScale {
+		return text && l.checkDirectoryScale(ctx, r, service, reference.ID)
+	}
 	if l.opt.labReverseImage {
 		return text && l.checkReverseImage(ctx, r, service, reference.ID)
 	}

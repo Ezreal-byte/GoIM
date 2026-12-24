@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 )
 
 type directoryTarget struct {
@@ -13,9 +14,14 @@ type directoryTarget struct {
 	manifest string
 }
 
-func (d directoryTarget) prepare(manifest []byte, items []directoryItem) error {
+// prepareBatch validates the staged directory against the incoming manifest
+// batch. For the first batch (baseIndex == 0), a changed or unversioned
+// manifest wipes the staging tree and any prior batch markers. For subsequent
+// batches (baseIndex > 0), the already-received files from earlier batches are
+// preserved and resume is enabled only when this batch's marker matches.
+func (d directoryTarget) prepareBatch(header []byte, baseIndex int, manifest []byte, items []directoryItem) (bool, error) {
 	if d.manifest == "" {
-		return nil
+		return false, nil
 	}
 	versioned := true
 	for _, item := range items {
@@ -24,28 +30,53 @@ func (d directoryTarget) prepare(manifest []byte, items []directoryItem) error {
 			break
 		}
 	}
-	revision := sha256.Sum256(manifest[folderManifestHead:])
-	saved, err := os.ReadFile(d.manifest)
+	h := sha256.New()
+	if baseIndex == 0 {
+		h.Write(header)
+	}
+	h.Write(manifest[folderManifestHead:])
+	revision := h.Sum(nil)
+	marker := d.manifest
+	if baseIndex > 0 {
+		marker = d.manifest + ".batch." + strconv.Itoa(baseIndex)
+	}
+	saved, err := os.ReadFile(marker)
 	if err != nil && !os.IsNotExist(err) {
-		return err
+		return false, err
 	}
-	if versioned && bytes.Equal(revision[:], saved) {
-		return os.MkdirAll(d.path, 0700)
+	if versioned && bytes.Equal(revision, saved) {
+		if err := os.MkdirAll(d.path, 0700); err != nil {
+			return false, err
+		}
+		return true, nil
 	}
-	// Invalidate the saved version before replacing any part of the tree.
-	if err := os.Remove(d.manifest); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if err := os.RemoveAll(d.path); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(d.path, 0700); err != nil {
-		return err
+	if baseIndex == 0 {
+		// Invalidate the saved version and any prior batch markers before replacing the tree.
+		if err := os.Remove(d.manifest); err != nil && !os.IsNotExist(err) {
+			return false, err
+		}
+		if matches, _ := filepath.Glob(d.manifest + ".batch.*"); len(matches) > 0 {
+			for _, m := range matches {
+				_ = os.Remove(m)
+			}
+		}
+		if err := os.RemoveAll(d.path); err != nil {
+			return false, err
+		}
+		if err := os.MkdirAll(d.path, 0700); err != nil {
+			return false, err
+		}
+	} else {
+		if err := os.Remove(marker); err != nil && !os.IsNotExist(err) {
+			return false, err
+		}
 	}
 	if versioned {
-		return os.WriteFile(d.manifest, revision[:], 0600)
+		if err := os.WriteFile(marker, revision, 0600); err != nil {
+			return false, err
+		}
 	}
-	return nil
+	return false, nil
 }
 
 func (d directoryTarget) offsets(root *os.Root, items []directoryItem) ([]int64, error) {

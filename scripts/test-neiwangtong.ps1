@@ -34,13 +34,14 @@ param(
     [switch]$TextRecall,
     [switch]$ResumeReceive,
     [switch]$DirectoryRetry,
-    [switch]$DirectoryResend
+    [switch]$DirectoryResend,
+    [switch]$DirectoryScale
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $env:GOWORK = 'off'
 $special = @($LargeFile, $StockLargeFile, $OfflineReplay, $OfflineSend, $MultiGroup, $GroupManagement, $GroupPhoto, $GroupFile, $GroupFileResume, $GroupFolder, $GroupFolderRetry, $Emoticons, $ReverseImage, $NudgeReceipt, $GroupSync, $AvatarUpdate, $Profile, $TextRecall,
-    $ResumeReceive, $DirectoryRetry, $DirectoryResend | Where-Object { $_ })
+    $ResumeReceive, $DirectoryRetry, $DirectoryResend, $DirectoryScale | Where-Object { $_ })
 if ($special.Count -gt 1 -or ($special.Count -gt 0 -and $Mode -ne 'Sandbox')) {
     throw 'Each special check requires a separate Sandbox run.'
 }
@@ -183,6 +184,7 @@ function Invoke-ReferenceSandbox {
                       elseif ($GroupSync) { '--group-sync' }
                       elseif ($AvatarUpdate) { '--avatar-update' }
                       elseif ($ResumeReceive) { '--resume-receive' }
+                      elseif ($DirectoryScale) { '--directory-scale' }
                       else { '' }
             @(@{ Name = ''; Option = $option })
         }

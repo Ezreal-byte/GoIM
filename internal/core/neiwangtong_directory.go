@@ -315,7 +315,10 @@ func (n *Node) downloadNeiwangtongDirectory(ctx context.Context, service *neiwan
 			}); saveErr != nil {
 				return saveErr
 			}
-			return errNativeDirectoryResend
+			if errors.Is(err, neiwangtong.ErrFolderConnectTimeout) {
+				return errNativeDirectoryResend
+			}
+			return fmt.Errorf("%s（%w）", errNativeDirectoryResend.Error(), err)
 		}
 		if errors.Is(err, neiwangtong.ErrFolderConnectTimeout) {
 			return errNativeDirectoryResend

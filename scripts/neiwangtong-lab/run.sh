@@ -68,7 +68,7 @@ esac
 [ "$#" -gt 0 ] && [ "$#" -le 2 ] || fail 'Specify the Linux path to the original client directory and at most one check mode.'
 mode=${2:-}
 case "$mode" in
-    ''|--offline-replay|--offline-send|--resume-receive|--large-from-reference|--large-to-reference|--large-stock-control|--large-stock-boundary|--directory-from-reference|--directory-to-reference|--directory-resend-from-reference|--directory-resend-to-reference|--multi-group|--avatar-update|--profile|--text-recall|--group-recall|--group-dismiss|--group-kick|--group-photo|--group-file|--group-file-resume|--group-file-retry|--group-folder|--group-folder-retry|--stock-folder-retry|--emoticons|--reverse-image|--nudge-receipt|--group-sync) ;;
+    ''|--offline-replay|--offline-send|--resume-receive|--large-from-reference|--large-to-reference|--large-stock-control|--large-stock-boundary|--directory-from-reference|--directory-to-reference|--directory-resend-from-reference|--directory-resend-to-reference|--directory-scale|--multi-group|--avatar-update|--profile|--text-recall|--group-recall|--group-dismiss|--group-kick|--group-photo|--group-file|--group-file-resume|--group-file-retry|--group-folder|--group-folder-retry|--stock-folder-retry|--emoticons|--reverse-image|--nudge-receipt|--group-sync) ;;
     *) fail 'Unknown sandbox option.' ;;
 esac
 [ "$(id -u)" -eq 0 ] || fail 'Use root in the dedicated lab distro to create its isolated links.'
@@ -232,6 +232,9 @@ case "$mode" in
     ;;
 --directory-resend-*)
     set -- "$@" -timeout 20s -lab-directory-resend -lab-direction "${mode#--directory-resend-}"
+    ;;
+--directory-scale)
+    set -- "$@" -timeout 3m -lab-directory-scale
     ;;
 --directory-*)
     set -- "$@" -timeout 20s -lab-directory-retry -lab-direction "${mode#--directory-}"
