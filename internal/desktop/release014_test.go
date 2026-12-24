@@ -114,7 +114,7 @@ func TestRelease014ScreenshotQA(t *testing.T) {
 				state.Settings.Theme, state.Settings.Language = theme, language
 				shell, session := openShellQA(t, state, 1440, 1080)
 				shellQAClick(t, session, shell.ids.navSettings)
-				shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsAbout)))
+				shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
 				shellQAClick(t, session, shell.panels.ids.aboutResetData)
 				if err := session.Wait(700 * time.Millisecond); err != nil {
 					t.Fatal(err)

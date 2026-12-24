@@ -200,7 +200,7 @@ func TestFilePickerSupportScreenshotQA(t *testing.T) {
 				state.Settings.Theme, state.Settings.Language = theme, language
 				shell, session := openShellQA(t, state, 1440, 1080)
 				shellQAClick(t, session, shell.ids.navSettings)
-				shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsAbout)))
+				shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
 				if err := session.Expect("text", i18n.T("复制脱敏报告")); err != nil {
 					t.Fatal(err)
 				}
