@@ -170,6 +170,16 @@ Thanks to [t8y2 / Viva](https://github.com/vivaui/viva) for the native Go deskto
 
 Thanks to [imjakey / Shotlet](https://github.com/imjakey/shotlet) for the open-source screenshot tool. GoIM integrates a Shotlet-based capture helper on Windows and macOS.
 
+## Star History
+
+<a href="https://www.star-history.com/#Ezreal-byte/GoIM&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Ezreal-byte/GoIM&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Ezreal-byte/GoIM&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Ezreal-byte/GoIM&type=Date" />
+  </picture>
+</a>
+
 ## License
 
 [Apache License 2.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

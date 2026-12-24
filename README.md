@@ -172,6 +172,16 @@ Windows 和 macOS 打包时，使用 CMake 3.20+ 从固定提交构建 Shotlet �
 
 感谢 [imjakey / Shotlet](https://github.com/imjakey/shotlet) 提供开源截图工具。GoIM 在 Windows 和 macOS 上集成了基于 Shotlet 的截图助手。
 
+## Star History
+
+<a href="https://www.star-history.com/#Ezreal-byte/GoIM&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Ezreal-byte/GoIM&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Ezreal-byte/GoIM&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Ezreal-byte/GoIM&type=Date" />
+  </picture>
+</a>
+
 ## 许可证
 
 [Apache License 2.0](LICENSE) · [第三方许可](THIRD_PARTY_NOTICES.md)
