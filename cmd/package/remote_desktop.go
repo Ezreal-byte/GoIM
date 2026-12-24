@@ -111,8 +111,8 @@ func (bundle *remoteDesktopBundle) read(manifestSHA string) error {
 		return fmt.Errorf("invalid manifest JSON: %w", err)
 	}
 	m := bundle.manifest
-	if m.Protocol != remoteDesktopProtocol || m.Platform != runtime.GOOS || m.Architecture != runtime.GOARCH {
-		return fmt.Errorf("manifest must target protocol %d on %s/%s", remoteDesktopProtocol, runtime.GOOS, runtime.GOARCH)
+	if m.Protocol != remoteDesktopProtocol || m.Platform != runtime.GOOS || m.Architecture != targetArch() {
+		return fmt.Errorf("manifest must target protocol %d on %s/%s", remoteDesktopProtocol, runtime.GOOS, targetArch())
 	}
 	if m.Version == "" || len(m.Version) > 96 || !validLinkerValue(m.Version) || !exactHex(m.SHA256, sha256.Size*2) {
 		return errors.New("invalid remote desktop helper version or SHA-256")

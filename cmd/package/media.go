@@ -40,8 +40,10 @@ func stageMedia(staging, binDir string) error {
 			return err
 		}
 	}
-	if err := run(dest, "-v", "error", "-version"); err != nil {
-		return err
+	if targetArch() == runtime.GOARCH {
+		if err := run(dest, "-v", "error", "-version"); err != nil {
+			return err
+		}
 	}
 	for _, asset := range []string{"ffmpeg-8.1.3.tar.xz", "FFmpeg-LGPL-2.1.txt"} {
 		if err := copyFile(filepath.Join(bundle, asset), filepath.Join(staging, "licenses", "ffmpeg", asset)); err != nil {

@@ -164,7 +164,7 @@ jobs:
           - {runner: ubuntu-24.04, os: linux, arch: amd64, goarch: x64}
           - {runner: ubuntu-24.04-arm, os: linux, arch: arm64, goarch: arm64}
           - {runner: macos-15-intel, os: darwin, arch: amd64, goarch: x64}
-          - {runner: macos-26, os: darwin, arch: arm64, goarch: arm64}
+          - {runner: macos-15-intel, os: darwin, arch: arm64, goarch: x64, cross: true}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -204,12 +204,34 @@ jobs:
           env -u WAYLAND_DISPLAY dbus-run-session -- xvfb-run -a -s '-screen 0 1280x720x24 -noreset' \
             go test ./internal/core -run '^TestRemoteDesktopNativeX11$' -v -count=1 -timeout=60s
       - name: Verify native architecture and dependencies
+        if: ${{ !matrix.cross }}
         run: |
           test "$(go env GOARCH)" = '${{ matrix.arch }}'
           go mod download
           test "$(go list -m -f '{{with .Replace}}{{.Path}}{{end}}' github.com/vivaui/viva)" = 'github.com/Ezreal-byte/viva'
           git diff --exit-code -- go.mod go.sum
+      - name: Verify cross-compiled macOS arm64 binaries
+        if: ${{ matrix.cross }}
+        run: |
+          go mod download
+          test "$(go list -m -f '{{with .Replace}}{{.Path}}{{end}}' github.com/vivaui/viva)" = 'github.com/Ezreal-byte/viva'
+          git diff --exit-code -- go.mod go.sum
+          tmp=$(mktemp -d)
+          GOARCH=arm64 CGO_ENABLED=1 \
+            CGO_CFLAGS="-arch arm64 -mmacosx-version-min=13.0" \
+            CGO_CXXFLAGS="-arch arm64 -mmacosx-version-min=13.0" \
+            CGO_LDFLAGS="-arch arm64 -mmacosx-version-min=13.0" \
+            go build -o "$tmp/GoIM" ./cmd/goim
+          GOARCH=arm64 CGO_ENABLED=1 \
+            CGO_CFLAGS="-arch arm64 -mmacosx-version-min=13.0" \
+            CGO_CXXFLAGS="-arch arm64 -mmacosx-version-min=13.0" \
+            CGO_LDFLAGS="-arch arm64 -mmacosx-version-min=13.0" \
+            go build -o "$tmp/goim-snip" ./cmd/goim-snip
+          test "$(lipo -archs "$tmp/GoIM")" = "arm64"
+          test "$(lipo -archs "$tmp/goim-snip")" = "arm64"
+          rm -rf "$tmp"
       - name: Format, vet and full tests
+        if: ${{ !matrix.cross }}
         run: |
           test -z "$(gofmt -l cmd internal)"
           go vet ./...
@@ -233,12 +255,13 @@ jobs:
           go test -race github.com/vivaui/viva/internal/media -run '^TestGStreamer' -count=1 -timeout=90s -v
           xvfb-run -a go test github.com/vivaui/viva/ui/video -run '^TestLinuxNativeVideoView$' -count=1 -timeout=30s -v
       - name: Upstream system authentication contract
+        if: ${{ !matrix.cross }}
         run: go test github.com/vivaui/viva/app/systemauth -count=1 -timeout=45s
       - name: macOS status item regression
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && !matrix.cross
         run: go test github.com/vivaui/viva/internal/platform/darwin -run '^TestNativeStatusItemMenuDelegateAndSelection$' -count=1 -v
       - name: macOS application startup thread guard
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && !matrix.cross
         run: go test github.com/vivaui/viva/app -run '^TestNativeStartupRejectsNonMainThread$' -count=1 -timeout=45s -v
       - name: Linux tray first frame and exposure regression
         if: runner.os == 'Linux'
@@ -252,6 +275,7 @@ jobs:
         if: matrix.os == 'darwin' && matrix.arch == 'amd64'
         run: go test ./internal/core -run 'TestCatalogRejectsOutOfOrderInitialSnapshot|TestUnsharingPreservesDownloadedMetadata' -count=20 -timeout=120s
       - name: Offscreen UI screenshots
+        if: ${{ !matrix.cross }}
         env:
           GOIM_QA_SCREENSHOTS: ${{ github.workspace }}/artifacts/screenshots
           GOIM_CHAT_QA_SCREENSHOTS: ${{ github.workspace }}/artifacts/screenshots/chat
@@ -263,6 +287,7 @@ jobs:
           go test -tags vivahead ./internal/desktop -run 'TestShellScreenshotQA|TestDesktopScaleMatrix|TestShellContextScreenshotQA|TestShareListDesignScreenshots|TestTransferDesignScreenshots|TestChatLayoutScreenshotQA|TestChatPolishQA|TestProfileAvatarEditorScreenshotQA|TestSettingsInterfaceFontScreenshotQA|TestDesktopFeatureRepairScreenshotQA|TestRelease013ScreenshotQA|TestVoiceCallScreenshotQA|TestFilePickerSupportScreenshotQA|TestRelease014ScreenshotQA|TestMixedDraftScreenshotQA' -count=1 -timeout=180s
           go test -tags vivahead ./cmd/goim-snip -run '^TestEditorScreenshots$' -count=1 -timeout=60s
       - name: Native content resize
+        if: ${{ !matrix.cross }}
         env:
           VIVA_NATIVE_WINDOW_SIZE_TEST: '1'
         run: |
@@ -272,6 +297,7 @@ jobs:
             darwin) go test github.com/vivaui/viva/app -run '^TestWindowSetSize' -count=1 -timeout=45s ;;
           esac
       - name: Native global shortcut lifecycle
+        if: ${{ !matrix.cross }}
         env:
           VIVA_NATIVE_GLOBAL_SHORTCUT_TEST: '1'
         run: |
@@ -291,7 +317,7 @@ jobs:
         shell: pwsh
         run: ./scripts/smoke-headless.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
+        if: always() && !matrix.cross
         with:
           name: QA-tests-${{ matrix.os }}-${{ matrix.arch }}
           path: artifacts/
@@ -315,7 +341,7 @@ jobs:
           - {runner: ubuntu-24.04, os: linux, arch: amd64, goarch: x64}
           - {runner: ubuntu-24.04-arm, os: linux, arch: arm64, goarch: arm64}
           - {runner: macos-15-intel, os: darwin, arch: amd64, goarch: x64}
-          - {runner: macos-26, os: darwin, arch: arm64, goarch: arm64}
+          - {runner: macos-15-intel, os: darwin, arch: arm64, goarch: x64, cross: true}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -368,6 +394,7 @@ jobs:
           HELPER_TARGET: ${{ matrix.os }}-${{ matrix.arch }}
         run: python scripts/remote-helper.py fetch --target "$HELPER_TARGET" --output .runtime/remote-helper
       - name: Verify remote desktop helper
+        if: ${{ !matrix.cross }}
         run: |
           python - <<'PY'
           import os, pathlib, subprocess
@@ -378,6 +405,7 @@ jobs:
           assert proc.returncode == 1, (proc.returncode, proc.stderr)
           PY
       - name: Verify bundled video decoding
+        if: ${{ !matrix.cross }}
         run: |
           chmod +x .runtime/media-bundle/goim-media*
           go test ./internal/media -run '^TestBundledDecoder$' -count=1
@@ -415,13 +443,14 @@ jobs:
           GOIM_SETUP_COMPILER_QA: '1'
         run: go test ./cmd/package -run '^TestWindowsSetup' -count=1 -timeout=90s
       - name: Verify signed update, installation and relaunch
-        if: matrix.os != 'linux'
+        if: matrix.os != 'linux' && !matrix.cross
         env:
           GOIM_NATIVE_UPGRADE_TEST: '1'
         run: go test ./internal/selfupdate -run '^TestNativeUpgrade$' -count=1 -timeout=180s
       - name: Native release package
         env:
           PACKAGE_VERSION: ${{ inputs.version || github.ref_name }}
+          GOIM_TARGET_ARCH: ${{ matrix.arch }}
           # Preview builds are isolated from the stable update channel.
           GOIM_UPDATE_PUBLIC_KEY: ${{ !contains(inputs.version || github.ref_name, '-rd-preview.') && vars.GOIM_UPDATE_PUBLIC_KEY || '' }}
           # Linux desktop releases use Viva's pure-Go path. A cgo build binds
@@ -462,7 +491,7 @@ jobs:
           PACKAGE_ARCH: ${{ matrix.arch }}
         run: bash packaging/unix.sh "${PACKAGE_VERSION#v}" "$PACKAGE_OS" "$PACKAGE_ARCH"
       - name: Verify packaged macOS startup
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && !matrix.cross
         env:
           PACKAGE_VERSION: ${{ inputs.version || github.ref_name }}
           PACKAGE_ARCH: ${{ matrix.arch }}
@@ -471,6 +500,26 @@ jobs:
           python3 packaging/macos/smoke_startup.py \
             "dist/GoIM_${PACKAGE_VERSION#v}_darwin_$PACKAGE_ARCH.zip" \
             "$PACKAGE_ARCH" artifacts/startup
+      - name: Verify cross-packaged macOS arm64 binaries
+        if: runner.os == 'macOS' && matrix.cross
+        env:
+          PACKAGE_VERSION: ${{ inputs.version || github.ref_name }}
+          PACKAGE_ARCH: ${{ matrix.arch }}
+        run: |
+          tmp=$(mktemp -d)
+          unzip -q "dist/GoIM_${PACKAGE_VERSION#v}_darwin_$PACKAGE_ARCH.zip" -d "$tmp"
+          for bin in \
+            "$tmp/GoIM.app/Contents/MacOS/GoIM" \
+            "$tmp/GoIM.app/Contents/MacOS/goim-snip" \
+            "$tmp/GoIM.app/Contents/MacOS/goim-media" \
+            "$tmp/GoIM.app/Contents/Helpers/ShotletCapture.app/Contents/MacOS/ShotletCapture" \
+            "$tmp/GoIM.app/Contents/Helpers/GoIMRemote.app/Contents/MacOS/goim-rd"; do
+            arch=$(lipo -archs "$bin")
+            echo "$bin -> $arch"
+            test "$arch" = "arm64"
+          done
+          codesign --verify --deep --strict "$tmp/GoIM.app"
+          rm -rf "$tmp"
       - name: Linux packaged offline file dialog and clipboard
         if: runner.os == 'Linux'
         env:

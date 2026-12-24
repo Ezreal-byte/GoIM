@@ -64,8 +64,10 @@ func stageShotlet(staging, goExecutable string) error {
 	if err := verifyArchitecture(helper); err != nil {
 		return err
 	}
-	if err := shotlet.SelfTest(helper); err != nil {
-		return fmt.Errorf("verify staged Shotlet capture helper: %w", err)
+	if targetArch() == runtime.GOARCH {
+		if err := shotlet.SelfTest(helper); err != nil {
+			return fmt.Errorf("verify staged Shotlet capture helper: %w", err)
+		}
 	}
 	fmt.Println("Verified Shotlet capture helper:", helper)
 	return nil

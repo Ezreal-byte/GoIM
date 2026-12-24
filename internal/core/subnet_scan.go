@@ -36,14 +36,25 @@ func (n *Node) tickSubnetScan(force bool) {
 	n.mu.Lock()
 	cfg := n.data.State.Settings.SubnetScan
 	enabled := !n.closing && cfg.Enabled && len(cfg.Ranges) > 0 && n.data.State.Self.Presence != domain.PresenceInvisible
+	if !enabled {
+		cancel := n.subnetScanCancel
+		n.subnetScanCancel = nil
+		n.subnetScanSeq++
+		wasScanning := n.subnetScanStatus.Scanning
+		n.subnetScanStatus.Scanning = false
+		n.mu.Unlock()
+		if cancel != nil {
+			cancel()
+		}
+		if wasScanning {
+			n.signal()
+		}
+		return
+	}
 	nextPeriodic := n.subnetScanNextPeriodic
 	scanning := n.subnetScanStatus.Scanning
 	n.mu.Unlock()
 
-	if !enabled {
-		n.stopSubnetScan()
-		return
-	}
 	if force {
 		n.startSubnetScan(true)
 		return

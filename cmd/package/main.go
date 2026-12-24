@@ -38,12 +38,30 @@ import (
 
 const logoAssets = "internal/brand/assets"
 
+func targetArch() string {
+	if runtime.GOOS == "darwin" {
+		if arch := strings.TrimSpace(os.Getenv("GOIM_TARGET_ARCH")); arch == "amd64" || arch == "arm64" {
+			return arch
+		}
+	}
+	return runtime.GOARCH
+}
+
 func run(name string, args ...string) error {
 	c := exec.Command(name, args...)
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr
 	if runtime.GOOS == "darwin" {
-		c.Env = append(os.Environ(), "CGO_ENABLED=1", "CGO_CFLAGS=-mmacosx-version-min=13.0", "CGO_LDFLAGS=-mmacosx-version-min=13.0")
+		arch := targetArch()
+		cflags := "-mmacosx-version-min=13.0"
+		if arch != runtime.GOARCH {
+			macArch := "arm64"
+			if arch == "amd64" {
+				macArch = "x86_64"
+			}
+			cflags = "-arch " + macArch + " " + cflags
+		}
+		c.Env = append(os.Environ(), "GOARCH="+arch, "CGO_ENABLED=1", "CGO_CFLAGS="+cflags, "CGO_CXXFLAGS="+cflags, "CGO_LDFLAGS="+cflags)
 	}
 	return c.Run()
 }
@@ -135,7 +153,7 @@ func build() error {
 			return fmt.Errorf("invalid build metadata")
 		}
 	}
-	name := "GoIM_" + *version + "_" + runtime.GOOS + "_" + runtime.GOARCH
+	name := "GoIM_" + *version + "_" + runtime.GOOS + "_" + targetArch()
 	staging := filepath.Join(*out, name)
 	if remoteBundle != nil {
 		if err := os.MkdirAll(*out, 0755); err != nil {
@@ -287,7 +305,7 @@ func build() error {
 	}
 	info := map[string]string{
 		"version": *version, "commit": sourceCommit, "commit_time": facts.commitTime,
-		"viva": vivaVersion, "go": linked.GoVersion, "os": runtime.GOOS, "arch": runtime.GOARCH,
+		"viva": vivaVersion, "go": linked.GoVersion, "os": runtime.GOOS, "arch": targetArch(),
 		"source": facts.source, "source_ref": facts.ciRef, "run_id": facts.ciRunID,
 		"build_time": facts.buildTime, "ci_url": facts.ciURL, "update_public_key": facts.updateKey,
 		"desktop_validation": "Windows loopback and offscreen tests; native shortcut lifecycle tests; physical multi-device desktop validation pending",
@@ -534,10 +552,11 @@ func verifyArchitecture(path string) error {
 			return err
 		}
 		defer f.Close()
-		valid = runtime.GOARCH == "amd64" && f.Cpu == macho.CpuAmd64 || runtime.GOARCH == "arm64" && f.Cpu == macho.CpuArm64
+		arch := targetArch()
+		valid = arch == "amd64" && f.Cpu == macho.CpuAmd64 || arch == "arm64" && f.Cpu == macho.CpuArm64
 	}
 	if !valid {
-		return fmt.Errorf("binary architecture does not match native target %s/%s", runtime.GOOS, runtime.GOARCH)
+		return fmt.Errorf("binary architecture does not match target %s/%s", runtime.GOOS, targetArch())
 	}
 	return nil
 }
