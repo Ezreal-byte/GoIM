@@ -42,7 +42,7 @@ func TestDesktopFeatureRepairScreenshotQA(t *testing.T) {
 	}
 	shellQAShot(t, session, directory, "settings-general-autostart.png")
 
-	shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsProfile)))
+	shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsGeneral)))
 	shellQAClick(t, session, shell.panels.settingsExtra.profile)
 	if err := session.Expect("text", "个人资料"); err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestDesktopFeatureRepairScreenshotQA(t *testing.T) {
 	shellQAShot(t, session, directory, "profile-dialog-comfortable-actions.png")
 	shellQAEscape(t, session)
 
-	shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsAbout)))
+	shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
 	if err := session.Expect("text", "导出脱敏报告"); err != nil {
 		t.Fatal(err)
 	}

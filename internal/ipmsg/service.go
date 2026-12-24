@@ -115,12 +115,13 @@ type Service struct {
 	presenceMu  sync.Mutex // orders native preference changes with presence writes
 	images      *feiqImageAssembler
 
-	mu          sync.Mutex
-	peers       map[string]*peerState
-	nativePeers map[netip.Addr]bool
-	files       map[fileKey]servingFile
-	probes      map[netip.AddrPort][]chan Peer
-	receipts    map[messageReceiptKey]messageReceipt
+	mu                  sync.Mutex
+	peers               map[string]*peerState
+	nativePeers         map[netip.Addr]bool
+	recentUnicastProbes map[netip.Addr]time.Time
+	files               map[fileKey]servingFile
+	probes              map[netip.AddrPort][]chan Peer
+	receipts            map[messageReceiptKey]messageReceipt
 	// pendingAnswers holds peers whose delayed entry reply is scheduled.
 	pendingAnswers map[string]bool
 	wg             sync.WaitGroup
@@ -706,6 +707,14 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 	state.addr.IP = append(net.IP(nil), from.IP...)
 	state.addr.Port = from.Port
 	state.seen = time.Now()
+	if !probing && s.recentUnicastProbes != nil {
+		if fromAddr, ok := netip.AddrFromSlice(from.IP); ok {
+			fromAddr = fromAddr.Unmap()
+			if probedAt, found := s.recentUnicastProbes[fromAddr]; found && time.Since(probedAt) <= 30*time.Second {
+				probing = true
+			}
+		}
+	}
 	if probing {
 		state.probed = true
 	}
@@ -1147,6 +1156,23 @@ func (s *Service) ProbeUnicast(address netip.AddrPort, feiq bool) {
 		return
 	}
 	target := netip.AddrPortFrom(ip, address.Port())
+	now := time.Now()
+	s.mu.Lock()
+	if s.recentUnicastProbes == nil {
+		s.recentUnicastProbes = make(map[netip.Addr]time.Time)
+	}
+	if len(s.recentUnicastProbes) >= 4096 {
+		for k, ts := range s.recentUnicastProbes {
+			if now.Sub(ts) > 30*time.Second {
+				delete(s.recentUnicastProbes, k)
+			}
+		}
+		if len(s.recentUnicastProbes) >= 4096 {
+			clear(s.recentUnicastProbes)
+		}
+	}
+	s.recentUnicastProbes[ip] = now
+	s.mu.Unlock()
 	var pkt []byte
 	if feiq {
 		pkt = s.feiqPresencePacket(profile, s.feiqStatusCommand(commandEntry, profile))

@@ -8,36 +8,38 @@ import (
 )
 
 type Peer struct {
-	Remark               string `json:"-"` // local presentation only; never sent to another peer
-	ContactHidden        bool   `json:"-"` // keeps the original group while hidden locally
-	ContactDeleted       bool   `json:"-"` // retained for history until this peer reappears
-	RecallSupported      bool   `json:"RecallSupported,omitempty"`
-	QuoteSupported       bool   `json:"QuoteSupported,omitempty"`
-	PrintCancelSupported bool   `json:"PrintCancelSupported,omitempty"`
-	PrintSupported       bool   `json:"PrintSupported,omitempty"`
-	VoiceSupported       bool   `json:",omitempty"`
-	VideoSupported       bool   `json:",omitempty"`
-	NudgeSupported       bool   `json:",omitempty"`
-	NativeDirectReceive  bool   `json:",omitempty"`
-	RelaySupported       bool   `json:",omitempty"`
-	ID                   string
-	Name                 string
-	Address              string
-	Avatar               string
-	ContactGroup         string
-	Online               bool
-	LastSeen             time.Time
-	PublicKey            []byte
-	Signature            string         `json:",omitempty"`
-	Presence             Presence       `json:",omitempty"`
-	Details              ProfileDetails `json:",omitzero"`
-	Version              string         `json:",omitempty"`
-	Transport            string         `json:",omitempty"` // empty for GoIM TLS
-	ClientType           ClientType     `json:",omitempty"`
-	CompatibilityAliasOf string         `json:",omitempty"` // local contact linkage; never an authenticated identity
+	Remark                string `json:"-"` // local presentation only; never sent to another peer
+	ContactHidden         bool   `json:"-"` // keeps the original group while hidden locally
+	ContactDeleted        bool   `json:"-"` // retained for history until this peer reappears
+	RecallSupported       bool   `json:"RecallSupported,omitempty"`
+	QuoteSupported        bool   `json:"QuoteSupported,omitempty"`
+	UpdateMirrorSupported bool   `json:"UpdateMirrorSupported,omitempty"`
+	PrintCancelSupported  bool   `json:"PrintCancelSupported,omitempty"`
+	PrintSupported        bool   `json:"PrintSupported,omitempty"`
+	VoiceSupported        bool   `json:",omitempty"`
+	VideoSupported        bool   `json:",omitempty"`
+	NudgeSupported        bool   `json:",omitempty"`
+	NativeDirectReceive   bool   `json:",omitempty"`
+	RelaySupported        bool   `json:",omitempty"`
+	ID                    string
+	Name                  string
+	Address               string
+	Avatar                string
+	ContactGroup          string
+	Online                bool
+	LastSeen              time.Time
+	PublicKey             []byte
+	Signature             string         `json:",omitempty"`
+	Presence              Presence       `json:",omitempty"`
+	Details               ProfileDetails `json:",omitzero"`
+	Version               string         `json:",omitempty"`
+	Transport             string         `json:",omitempty"` // empty for GoIM TLS
+	ClientType            ClientType     `json:",omitempty"`
+	CompatibilityAliasOf  string         `json:",omitempty"` // local contact linkage; never an authenticated identity
 
-	RemoteDesktopSupported       bool `json:"-"`
-	RemoteDesktopAssistSupported bool `json:"-"`
+	RemoteDesktopSupported       bool              `json:"-"`
+	RemoteDesktopAssistSupported bool              `json:"-"`
+	UpdateMirror                 *PeerUpdateMirror `json:"-"`
 }
 
 func (p Peer) DisplayName() string {
@@ -581,12 +583,16 @@ type Settings struct {
 	DisableAutoDepartmentGroup bool `json:",omitempty"` // zero value groups contacts automatically by profile department
 	DisableAutoDiscovery       bool
 	DNSDiscovery               DNSDiscoveryConfig `json:",omitzero"`
+	SubnetScan                 SubnetScanConfig   `json:",omitzero"`
 	AutoAcceptImages           bool
+	AutoAcceptGroupInvites     bool `json:",omitempty"` // zero value requires manual confirmation before joining invited groups
 	ManualVideoReceive         bool
 	DisableFileRedownload      bool `json:",omitempty"` // zero value allows GoIM chat recipients to download again
 	// DisableAutoUpdateCheck preserves the zero value as the desired default:
 	// existing profiles keep checking for updates unless the user opts out.
 	DisableAutoUpdateCheck bool
+	UpdateSource           UpdateSourceConfig `json:",omitzero"`
+	UpdateMirror           UpdateMirrorConfig `json:",omitzero"`
 	DesktopNotifications   bool
 	Sound                  bool
 	// DisableTaskbarFlash preserves the zero value as the desired default:
@@ -821,6 +827,7 @@ type State struct {
 	ShareFeedback      ShareFeedback      `json:"-"`
 	ConnectionFeedback ConnectionFeedback `json:"-"`
 	DNSDiscoveryStatus string             `json:"-"`
+	SubnetScanStatus   SubnetScanStatus   `json:"-"`
 	DataResetPending   bool               `json:"-"`
 	ListenAddress      string
 	LocalIP            string `json:"-"`
@@ -831,6 +838,7 @@ type State struct {
 	RemoteDesktopAvailable bool                 `json:"-"`
 	RemoteDesktop          RemoteDesktopSession `json:"-"`
 	NudgeEvent             NudgeEvent           `json:"-"`
+	UpdateMirror           UpdateMirrorState    `json:"-"`
 }
 
 type NudgeEvent struct {
@@ -1029,6 +1037,16 @@ const (
 	DeleteMessage CommandKind = "delete_message"
 	RememberEmoji CommandKind = "remember_emoji"
 	SendNudge     CommandKind = "send_nudge"
+
+	SetUpdateSource           CommandKind = "set_update_source"
+	SetUpdateMirrorConfig     CommandKind = "set_update_mirror_config"
+	FetchUpdateMirrorCatalog  CommandKind = "fetch_update_mirror_catalog"
+	PullUpdateMirrorVersion   CommandKind = "pull_update_mirror_version"
+	CancelUpdateMirrorPull    CommandKind = "cancel_update_mirror_pull"
+	ImportUpdateMirrorLocal   CommandKind = "import_update_mirror_local"
+	SetUpdateMirrorLatest     CommandKind = "set_update_mirror_latest"
+	DeleteUpdateMirrorVersion CommandKind = "delete_update_mirror_version"
+	TriggerSubnetScan         CommandKind = "trigger_subnet_scan"
 )
 
 type Command struct {
@@ -1040,6 +1058,7 @@ type Command struct {
 	Transport      string
 	Compatibility  CompatibilityConfig
 	DNSDiscovery   DNSDiscoveryConfig
+	SubnetScan     SubnetScanConfig
 	MessageID      string
 	QuoteMessageID string
 	Kind           CommandKind
@@ -1074,6 +1093,10 @@ type Command struct {
 	RemoteDesktopID    string
 	AllowRemoteControl bool
 	ShareRemoteAudio   bool
+
+	UpdateSource       UpdateSourceConfig
+	UpdateMirrorConfig UpdateMirrorConfig
+	UpdateMirrorPull   UpdateMirrorPullRequest
 }
 
 // Backend snapshots are detached copies. Submit queues work, never blocks the UI.

@@ -507,10 +507,23 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			installGroupState(&p.State, g)
 			for _, v := range p.State.Invitations {
 				if v.ID == e.Invitation.ID {
+					if e.Type == "group_invite" && v.Kind == "join" && v.Status == "accepted" && contains(g.Pending, p.State.Self.ID) {
+						return []pending{{PeerID: v.FromID, Envelope: envelope{Type: "invite_reply", Invitation: e.Invitation, Status: "accepted"}}}
+					}
 					return nil
 				}
 			}
-			p.State.Invitations = append(p.State.Invitations, e.Invitation)
+			inv := e.Invitation
+			if e.Type == "group_invite" && inv.Kind == "join" && p.State.Settings.AutoAcceptGroupInvites {
+				inv.Status = "accepted"
+				p.State.Invitations = append(p.State.Invitations, inv)
+				if i := groupIndex(&p.State, inv.GroupID); i >= 0 {
+					p.State.Groups[i].Left = false
+				}
+				p.State.Notice = "已自动加入群聊"
+				return []pending{{PeerID: inv.FromID, Envelope: envelope{Type: "invite_reply", Invitation: e.Invitation, Status: "accepted"}}}
+			}
+			p.State.Invitations = append(p.State.Invitations, inv)
 			p.State.Notice = "收到群聊邀请"
 			return nil
 		}); err != nil {

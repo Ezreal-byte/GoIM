@@ -28,16 +28,26 @@ const nativeNew = "0.1.5"
 type nativeFixture struct {
 	Key, Feed, Signature, Artifact string
 	Size                           int64
+	Portable                       bool
 }
 
-// TestNativeUpgrade uses real NSIS installers or signed app bundles. The
-// payload is a small test entry point so both launches need no desktop input.
+type nativeUpgradeCase struct {
+	name     string
+	format   string
+	suffix   string
+	portable bool
+	prepare  func(t *testing.T, root, binary string) (string, string)
+}
+
+// TestNativeUpgrade uses real NSIS installers, Windows portable ZIPs, or signed
+// macOS app bundles. The payload is a small test entry point so both launches
+// need no desktop input.
 func TestNativeUpgrade(t *testing.T) {
 	if os.Getenv("GOIM_NATIVE_UPGRADE_TEST") != "1" {
 		t.Skip("enable on an isolated native packaging runner")
 	}
-	root := t.TempDir()
-	binary := filepath.Join(root, "fixture-probe"+nativeExeSuffix())
+	binRoot := t.TempDir()
+	binary := filepath.Join(binRoot, "fixture-probe"+nativeExeSuffix())
 	args := []string{"test", "-c", "-o", binary}
 	if runtime.GOOS == "windows" {
 		args = append(args, "-ldflags=-H=windowsgui")
@@ -46,7 +56,16 @@ func TestNativeUpgrade(t *testing.T) {
 	if output, err := exec.Command("go", args...).CombinedOutput(); err != nil {
 		t.Fatalf("build fixture: %v\n%s", err, output)
 	}
-	installed, artifact := prepareNativeUpgrade(t, root, binary)
+	for _, tc := range nativeUpgradeCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			runNativeUpgradeCase(t, binary, tc)
+		})
+	}
+}
+
+func runNativeUpgradeCase(t *testing.T, binary string, tc nativeUpgradeCase) {
+	root := t.TempDir()
+	installed, artifact := tc.prepare(t, root, binary)
 	payload, err := os.Open(artifact)
 	if err != nil {
 		t.Fatal(err)
@@ -57,17 +76,13 @@ func TestNativeUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	format, suffix := update.FormatZIP, ".zip"
-	if runtime.GOOS == "windows" {
-		format, suffix = update.FormatNSIS, "-Setup.exe"
-	}
 	feed := update.Feed{Schema: update.SchemaVersion, App: AppID, Channel: Channel,
 		Latest: update.Release{Version: nativeNew, Assets: []update.Asset{{
-			OS: runtime.GOOS, Arch: runtime.GOARCH, Format: format, Size: size, SHA256: hex.EncodeToString(hasher.Sum(nil)),
-			URL: AssetURL(nativeNew, runtime.GOOS, runtime.GOARCH, suffix),
+			OS: runtime.GOOS, Arch: runtime.GOARCH, Format: tc.format, Size: size, SHA256: hex.EncodeToString(hasher.Sum(nil)),
+			URL: AssetURL(nativeNew, runtime.GOOS, runtime.GOARCH, tc.suffix),
 		}}}}
 	key, body, sig := signedFixture(t, feed)
-	config, err := json.Marshal(nativeFixture{Key: key, Feed: body, Signature: sig, Artifact: artifact, Size: size})
+	config, err := json.Marshal(nativeFixture{Key: key, Feed: body, Signature: sig, Artifact: artifact, Size: size, Portable: tc.portable})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +115,15 @@ func TestNativeUpgrade(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(root, "user.data")); err != nil || string(data) != "existing GoIM user data" {
 		t.Fatal("unrelated user data changed")
+	}
+	if tc.portable {
+		installDir := filepath.Dir(installed)
+		if notes, err := os.ReadFile(filepath.Join(installDir, "user-notes.txt")); err != nil || string(notes) != "keep my portable notes" {
+			t.Fatalf("portable user file changed: %q, %v", notes, err)
+		}
+		if companion, err := os.ReadFile(filepath.Join(installDir, "companion-version")); err != nil || string(companion) != nativeNew {
+			t.Fatalf("portable companion file = %q, %v, want %q", companion, err, nativeNew)
+		}
 	}
 }
 
@@ -145,15 +169,18 @@ func TestNativeUpgradeChild(t *testing.T) {
 	if err != nil {
 		fail(fmt.Errorf("screenshot companion is missing: %w", err))
 	}
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == "darwin" || fixture.Portable {
 		info, err := os.Stat(snipPath)
-		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 || (runtime.GOOS == "darwin" && info.Mode().Perm()&0111 == 0) {
 			fail(fmt.Errorf("screenshot companion does not match %s", version))
 		}
 	} else if string(snip) != "companion "+version {
 		fail(fmt.Errorf("screenshot companion does not match %s", version))
 	}
 	target := Target{OS: runtime.GOOS, Arch: runtime.GOARCH, Kind: detectInstall(exe)}
+	if fixture.Portable && target.Kind != WindowsZIP {
+		fail(fmt.Errorf("portable fixture detected install kind %d, want WindowsZIP", target.Kind))
+	}
 	if !target.usesVivaInstaller() {
 		fail(fmt.Errorf("native fixture installation type %d is not eligible", target.Kind))
 	}

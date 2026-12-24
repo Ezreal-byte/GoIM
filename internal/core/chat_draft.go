@@ -60,15 +60,8 @@ func (n *Node) sendChatDraftQuoted(id string, parts []domain.ChatDraftPart, quot
 		}
 		n.mu.Lock()
 		conv := n.data.State.Conversation(id)
-		reason := n.data.State.QuoteUnsupportedReason(conv)
-		var quoteErr error
-		if reason == "" {
-			_, quoteErr = buildMessageQuote(&n.data.State, conv, quoteMessageID)
-		}
+		_, quoteErr := buildMessageQuote(&n.data.State, conv, quoteMessageID)
 		n.mu.Unlock()
-		if reason != "" {
-			return errors.New(reason)
-		}
 		if quoteErr != nil {
 			return quoteErr
 		}

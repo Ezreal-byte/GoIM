@@ -88,7 +88,8 @@ func (p *Panels) drawFirewall(theme ui.Theme, s domain.State, submit func(domain
 			}
 		}
 	}
-	panelSection(i18n.T("网络诊断"), "", func() {
+	panelSectionGap()
+	p.settingsCard(theme, i18n.T("网络诊断"), "", func() {
 		description := i18n.T("检查当前网卡上的 IPv4 发现与连接端口。读取部分系统策略需要管理员授权。")
 		if v.pending != nil {
 			description = i18n.T("正在检查本机规则，请留意系统授权窗口…")

@@ -108,16 +108,20 @@ func (u *UI) refreshComposerQuoteFrom(conv domain.Conversation, convMsgs map[str
 		return
 	}
 	target, ok := convMsgs[targetID]
-	if !ok || target.Deleted || target.Recalled || target.Kind == "system" || u.state.QuoteUnsupportedReason(conv) != "" {
+	if !ok || target.Deleted || target.Recalled || target.Kind == "system" {
 		delete(u.replyTargets, u.selected)
 		u.composerQuote = composerQuotePresentation{}
 		return
 	}
 	sender := u.authoritativeQuoteSender(conv, target)
 	summary := u.quoteMessageSummary(target)
+	label := fmt.Sprintf(i18n.T("回复 %s：%s"), sender, summary)
+	if u.state.QuoteUnsupportedReason(conv) != "" {
+		label = fmt.Sprintf(i18n.T("回复 %s：%s（对方将以文本引用查看）"), sender, summary)
+	}
 	u.composerQuote = composerQuotePresentation{
 		targetID: target.ID,
-		label:    fmt.Sprintf(i18n.T("回复 %s：%s"), sender, summary),
+		label:    label,
 	}
 }
 

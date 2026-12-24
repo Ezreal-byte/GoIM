@@ -148,16 +148,18 @@ func (e *compatibilityEditor) init(tree *gfx.Tree, scope gfx.Scope) {
 }
 
 func (p *Panels) drawCompatibility(theme ui.Theme, state domain.State, submit func(domain.Command)) {
-	p.localSendSettings(theme, state, submit)
-	p.compatibilitySection(theme, &p.settingsExtra.compat[0], domain.TransportNeiwangtong,
-		"内网通互通", "UDP 发现端口；控制和传输使用独立端点。", domain.NeiwangtongDiscoveryPort,
-		state.Settings.Neiwangtong, state.NeiwangtongStatus, submit)
-	p.compatibilitySection(theme, &p.settingsExtra.compat[1], domain.TransportIPMSG,
-		"飞鸽／飞秋互通", "文字使用 UDP；文件使用同一端口的 TCP。", domain.IPMSGPort,
-		state.Settings.IPMSG, state.IPMSGStatus, submit)
+	p.settingsCard(theme, i18n.T("跨客户端互通协议"), "", func() {
+		p.localSendSettingsRow(theme, state, submit)
+		p.compatibilityRow(theme, &p.settingsExtra.compat[0], domain.TransportNeiwangtong,
+			"内网通互通", "UDP 发现端口；控制和传输使用独立端点。", domain.NeiwangtongDiscoveryPort,
+			state.Settings.Neiwangtong, state.NeiwangtongStatus, submit)
+		p.compatibilityRow(theme, &p.settingsExtra.compat[1], domain.TransportIPMSG,
+			"飞鸽／飞秋互通", "文字使用 UDP；文件使用同一端口的 TCP。", domain.IPMSGPort,
+			state.Settings.IPMSG, state.IPMSGStatus, submit)
+	})
 }
 
-func (p *Panels) compatibilitySection(theme ui.Theme, editor *compatibilityEditor,
+func (p *Panels) compatibilityRow(theme ui.Theme, editor *compatibilityEditor,
 	transport, title, description string, defaultPort int, cfg domain.CompatibilityConfig,
 	status domain.CompatibilityStatus, submit func(domain.Command)) {
 	if cfg.Port == 0 {
@@ -167,43 +169,40 @@ func (p *Panels) compatibilitySection(theme ui.Theme, editor *compatibilityEdito
 		editor.ready, editor.source = true, cfg
 		editor.field.SetText(strconv.Itoa(cfg.Port))
 	}
-	panelSection(i18n.T(title), i18n.T(description), func() {
-		stateText := i18n.T("已关闭")
-		if status.Active {
-			stateText = i18n.T("运行中")
-		}
-		if status.Pending != nil {
-			stateText = i18n.T("传输结束后生效")
-		}
-		if status.Problem != "" {
-			stateText += " · " + i18n.Message(status.Problem)
-		}
-		p.settingsRow(theme, i18n.T("启用")+i18n.T(title), stateText, func() {
-			p.settingsControl(84, func() {
-				enabled := ui.State[bool]("compatibility-enabled")
+	badgeText := fmt.Sprintf("UDP %d", cfg.Port)
+	badgeTone := theme.MutedForeground
+	if status.Active {
+		badgeText = fmt.Sprintf("UDP %d · %s", cfg.Port, i18n.T("运行中"))
+		badgeTone = theme.Primary
+	} else if status.Pending != nil {
+		badgeText = i18n.T("传输结束后生效")
+		badgeTone = theme.Warning
+	}
+	desc := i18n.T(description)
+	if status.Problem != "" {
+		desc = desc + " " + i18n.Message(status.Problem)
+	}
+	p.settingsRowTagged(theme, i18n.T(title), badgeText, badgeTone, desc, func() {
+		p.settingsControl(248, func() {
+			ui.Row().FillWidth().Gap(8).Items(ui.Center).Justify(ui.End).Children(func() {
+				port, err := strconv.Atoi(strings.TrimSpace(editor.field.Text()))
+				valid := err == nil && port >= 1 && port <= 65535
+				next := domain.CompatibilityConfig{Enabled: cfg.Enabled, Port: port}
+				changed := next != cfg || cfg.Enabled && !status.Active || status.Pending != nil
+				field := ui.TextField(&editor.field, i18n.T(title)+" · "+i18n.T("端口"), strconv.Itoa(defaultPort), ui.WithID(editor.portID)).Width(84)
+				if namedButton(editor.saveID, i18n.T("保存")).Small().Outline().Disabled(!valid || !changed || status.Unavailable && transport == domain.TransportIPMSG).Clicked() ||
+					field.Submitted() && valid && changed && !(status.Unavailable && transport == domain.TransportIPMSG) {
+					submit(domain.Command{Kind: domain.SetCompatibility, Transport: transport, Compatibility: next})
+				}
+				enabled := ui.State[bool]("compatibility-enabled-" + transport)
 				*enabled = cfg.Enabled
 				if ui.Switch(enabled, "").Hit(editor.toggleID, i18n.T(title)).Disabled(status.Unavailable).Changed() {
-					next := domain.CompatibilityConfig{
+					toggleNext := domain.CompatibilityConfig{
 						Enabled: *enabled,
 						Port:    compatibilitySavedPort(cfg, defaultPort),
 					}
-					submit(domain.Command{Kind: domain.SetCompatibility, Transport: transport, Compatibility: next})
+					submit(domain.Command{Kind: domain.SetCompatibility, Transport: transport, Compatibility: toggleNext})
 				}
-			})
-		})
-		p.settingsRow(theme, i18n.T("端口"), fmt.Sprintf("%s %d", i18n.T("默认端口"), defaultPort), func() {
-			p.settingsControl(220, func() {
-				ui.Row().FillWidth().Gap(8).Items(ui.Center).Children(func() {
-					port, err := strconv.Atoi(strings.TrimSpace(editor.field.Text()))
-					valid := err == nil && port >= 1 && port <= 65535
-					next := domain.CompatibilityConfig{Enabled: cfg.Enabled, Port: port}
-					changed := next != cfg || cfg.Enabled && !status.Active || status.Pending != nil
-					field := ui.TextField(&editor.field, i18n.T(title)+" · "+i18n.T("端口"), strconv.Itoa(defaultPort), ui.WithID(editor.portID)).Grow(1)
-					if namedButton(editor.saveID, i18n.T("保存")).Small().Outline().Disabled(!valid || !changed || status.Unavailable && transport == domain.TransportIPMSG).Clicked() ||
-						field.Submitted() && valid && changed && !(status.Unavailable && transport == domain.TransportIPMSG) {
-						submit(domain.Command{Kind: domain.SetCompatibility, Transport: transport, Compatibility: next})
-					}
-				})
 			})
 		})
 	})

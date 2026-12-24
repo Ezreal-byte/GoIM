@@ -35,7 +35,7 @@ func (choice panelVoiceChoice) title() string { return choice.label }
 func (p *Panels) drawSettingsVoice(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	settings := state.Settings
 	devices := &p.settingsExtra.voiceDevices
-	panelSection(i18n.T("通话设备"), i18n.T("设备在通话接通后打开；设备修改从下一次通话生效，音量会立即生效。"), func() {
+	p.settingsCard(theme, i18n.T("通话设备"), i18n.T("设备在通话接通后打开；设备修改从下一次通话生效，音量会立即生效。"), func() {
 		p.settingsRow(theme, i18n.T("麦克风"), p.voiceDeviceSummary(devices.devices.Microphones, "麦克风"), func() {
 			p.settingsControl(340, func() {
 				choices, selected := p.voiceDeviceChoices(settings.VoiceMicrophone, devices.devices.Microphones, "麦克风")
@@ -84,7 +84,7 @@ func (p *Panels) drawSettingsVoice(theme ui.Theme, state domain.State, submit fu
 		})
 	})
 	panelSectionGap()
-	panelSection(i18n.T("音频处理"), i18n.T("在语音和视频通话中自动处理麦克风采集的声音，修改会立即生效。"), func() {
+	p.settingsCard(theme, i18n.T("音频处理"), i18n.T("在语音和视频通话中自动处理麦克风采集的声音，修改会立即生效。"), func() {
 		echoLabel := i18n.T("回声消除")
 		p.settingsRow(theme, echoLabel, i18n.T("抑制扬声器外放回传到麦克风的对方声音，减少通话回音"), func() {
 			p.settingsControl(80, func() {

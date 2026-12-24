@@ -10,12 +10,74 @@ import (
 )
 
 const (
-	maxQuoteIDRunes   = 128
-	maxQuoteNameRunes = 160
-	maxQuoteFileRunes = 256
-	maxQuoteTextRunes = 160
-	maxWireQuoteRunes = 512
+	maxQuoteIDRunes       = 128
+	maxQuoteNameRunes     = 160
+	maxQuoteFileRunes     = 256
+	maxQuoteTextRunes     = 160
+	maxWireQuoteRunes     = 512
+	maxFallbackQuoteRunes = 30
+	maxFallbackNameRunes  = 24
 )
+
+// formatQuoteFallbackText prepends a single-line plain-text reference prefix
+// for peers that do not support structured quote replies (Neiwangtong, FeiQ/IPMSG,
+// or GoIM < 0.3.4). Local GoIM state always retains the structured Quote and clean Text.
+func formatQuoteFallbackText(m domain.Message) string {
+	if m.Quote == nil {
+		return m.Text
+	}
+	q := m.Quote
+	summary := stripNestedQuotePrefix(q.Text)
+	if summary == "" {
+		switch normalizeQuoteKind(q.Kind) {
+		case "image":
+			summary = "[图片]"
+		case "file":
+			if name := cleanQuoteText(q.FileName, maxFallbackQuoteRunes); name != "" {
+				summary = "[文件] " + name
+			} else {
+				summary = "[文件]"
+			}
+		case "print":
+			if name := cleanQuoteText(q.FileName, maxFallbackQuoteRunes); name != "" {
+				summary = "[打印] " + name
+			} else {
+				summary = "[打印]"
+			}
+		}
+	}
+	summary = cleanQuoteText(summary, maxFallbackQuoteRunes)
+	if summary == "" {
+		return m.Text
+	}
+	sender := cleanQuoteText(q.SenderName, maxFallbackNameRunes)
+	var prefix string
+	if sender != "" {
+		prefix = "[引用 " + sender + "：" + summary + "]"
+	} else {
+		prefix = "[引用：" + summary + "]"
+	}
+	if m.Text == "" {
+		return prefix
+	}
+	return prefix + " " + m.Text
+}
+
+func stripNestedQuotePrefix(value string) string {
+	s := strings.TrimSpace(value)
+	for strings.HasPrefix(s, "[引用 ") || strings.HasPrefix(s, "[引用：") {
+		end := strings.Index(s, "]")
+		if end < 0 {
+			break
+		}
+		rest := strings.TrimSpace(s[end+1:])
+		if rest == "" {
+			break
+		}
+		s = rest
+	}
+	return s
+}
 
 func buildMessageQuote(s *domain.State, conv domain.Conversation, targetID string) (*domain.MessageQuote, error) {
 	if targetID == "" {

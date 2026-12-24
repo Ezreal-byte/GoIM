@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"fmt"
 	"net"
 	"strconv"
 	"strings"
@@ -21,12 +22,22 @@ const (
 	localSendPINModal
 )
 
-func (p *Panels) localSendSettings(theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) localSendSettingsRow(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	cfg := state.Settings.LocalSend
 	status := state.LocalSend
-	panelSection(i18n.T("LocalSend 互通"), i18n.T("开启后，可在同一局域网和手机 LocalSend 双向传送文件。默认关闭。"), func() {
-		label := i18n.T("启用 LocalSend")
-		p.settingsRow(theme, label, "", func() {
+	label := i18n.T("启用 LocalSend")
+	port := cfg.Port
+	if port <= 0 {
+		port = domain.LocalSendDefaultPort
+	}
+	badgeText := fmt.Sprintf("%s %d", i18n.T("端口"), port)
+	badgeTone := theme.MutedForeground
+	if status.Active {
+		badgeText = fmt.Sprintf("%s %d · %s", i18n.T("端口"), port, i18n.T("运行中"))
+		badgeTone = theme.Success
+	}
+	p.settingsRowTagged(theme, i18n.T("LocalSend 互通"), badgeText, badgeTone,
+		i18n.T("开启后，可在同一局域网和手机 LocalSend 双向传送文件。默认关闭。"), func() {
 			p.settingsControl(84, func() {
 				value := ui.State[bool]("localsend-enabled")
 				*value = cfg.Enabled
@@ -36,7 +47,6 @@ func (p *Panels) localSendSettings(theme ui.Theme, state domain.State, submit fu
 				}
 			})
 		})
-	})
 }
 
 func (v *localSendPanel) openSettings(cfg domain.LocalSendConfig) {

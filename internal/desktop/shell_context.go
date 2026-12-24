@@ -297,6 +297,7 @@ func (u *UI) drawSidebarContextMenu(canvas *gfx.Canvas, viewport ui.Rect) {
 			u.hiddenCollapsed = false
 			return
 		}
+		u.groupsCollapsed = false
 		for name := range u.collapsed {
 			delete(u.collapsed, name)
 		}
@@ -306,6 +307,7 @@ func (u *UI) drawSidebarContextMenu(canvas *gfx.Canvas, viewport ui.Rect) {
 			u.hiddenCollapsed = true
 			return
 		}
+		u.groupsCollapsed = true
 		for _, group := range u.contacts {
 			u.collapsed[group.Name] = true
 		}

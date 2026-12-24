@@ -377,13 +377,14 @@ func (n *Node) legacyPending(wireID string, value pending) error {
 	e := value.Envelope
 	switch e.Type {
 	case "message":
+		wireText := formatQuoteFallbackText(e.Message)
 		if qunID, ok := strings.CutPrefix(e.Message.ConversationID, "group:feiq-"); ok && qunID != "" {
-			return service.SendQunMessage([]string{wireID}, qunID, e.Message.Text)
+			return service.SendQunMessage([]string{wireID}, qunID, wireText)
 		}
 		// Outbox sequence numbers survive restarts; a lost receipt must not
 		// turn the next attempt into a different message on the remote client.
 		packet := uint64(max(uint32(value.Sequence), 1))
-		return service.SendTextConfirmed(n.ctx, wireID, packet, e.Message.Text)
+		return service.SendTextConfirmed(n.ctx, wireID, packet, wireText)
 	case "file_offer":
 		return n.sendLegacyOffer(service, wireID, value)
 	case "file_status":

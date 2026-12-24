@@ -368,8 +368,12 @@ func (n *Node) shareHandler(local net.IP, address string, membersOnly bool) http
 			http.NotFound(w, r)
 			return
 		}
-		if membersOnly && (!(strings.HasPrefix(r.URL.Path, "/m/") || strings.HasPrefix(r.URL.Path, "/s/") || r.URL.Path == "/assets/share-live.js" || r.URL.Path == "/assets/share-select.js") || !n.hasMemberOnInterface(local, host)) {
+		if membersOnly && (!(strings.HasPrefix(r.URL.Path, "/m/") || strings.HasPrefix(r.URL.Path, "/s/") || r.URL.Path == "/u" || strings.HasPrefix(r.URL.Path, "/u/") || r.URL.Path == "/assets/share-live.js" || r.URL.Path == "/assets/share-select.js") || !n.hasMemberOnInterface(local, host)) {
 			http.NotFound(w, r)
+			return
+		}
+		if r.URL.Path == "/u" || strings.HasPrefix(r.URL.Path, "/u/") {
+			n.handleUpdateMirrorHTTP(w, r)
 			return
 		}
 		n.handleShare(w, r)

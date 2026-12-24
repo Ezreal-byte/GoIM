@@ -48,7 +48,7 @@ func TestAboutCopyContainsOnlyBuildFacts(t *testing.T) {
 	state.Version = "1.2.3 (fedcba987654)"
 	state.Settings.DownloadDir = t.TempDir()
 	h := aboutTestOpen(t, state, ui.LightTheme(), i18n.Chinese, ui.Rect{
-		X: 68, Y: 0, Width: 1372, Height: 1500,
+		X: 68, Y: 0, Width: 1372, Height: 1750,
 	})
 
 	h.click(h.panels.ids.aboutCopyVersion)
@@ -102,7 +102,7 @@ func TestAboutUnknownFactsAreExplicitAndCommitTimeIsNotBuildTime(t *testing.T) {
 func TestAboutExternalLinksAndCommunityAvailability(t *testing.T) {
 	state := panelTestDefaultState(t)
 	h := aboutTestOpen(t, state, ui.LightTheme(), i18n.Chinese, ui.Rect{
-		X: 68, Y: 0, Width: 1372, Height: 1500,
+		X: 68, Y: 0, Width: 1372, Height: 1750,
 	})
 
 	h.click(aboutTestID(h, "project-repository"))
@@ -128,6 +128,7 @@ func TestAboutExternalLinksAndCommunityAvailability(t *testing.T) {
 	if h.hasText("CI 运行") || !h.hasText("加入交流") || !h.hasText("项目") {
 		t.Fatal("about page sections were not updated")
 	}
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
 	if h.hasText("系统诊断报告") || !h.hasText("导出脱敏报告") || !h.hasText("不含聊天内容") {
 		t.Fatal("diagnostics and feedback were not merged into one redacted report row")
 	}
@@ -237,6 +238,7 @@ func TestAboutExportsPrivacySafeDiagnostics(t *testing.T) {
 	h := aboutTestOpen(t, state, ui.LightTheme(), i18n.Chinese, ui.Rect{
 		X: 68, Y: 0, Width: 1372, Height: 1800,
 	})
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
 	h.panels.diagnosticDataDir = func() string { return t.TempDir() }
 	destination := t.TempDir() + string(os.PathSeparator) + "goim-diagnostics.txt"
 	if err := h.driver.QueueSaveFile(destination, nil); err != nil {

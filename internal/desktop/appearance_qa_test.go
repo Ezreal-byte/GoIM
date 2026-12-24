@@ -100,13 +100,13 @@ func TestAppearanceScreenshotQA(t *testing.T) {
 		}
 	}
 	shellQAClick(t, session, shell.ids.navSettings)
-	shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsGeneral)))
+	shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 	shellQAShot(t, session, dir, "appearance-settings.png")
 
 	darkState := shellTestState(t)
 	darkState.Settings.Theme = "dark"
 	darkShell, darkSession := openShellQA(t, darkState, 1100, 760)
 	shellQAClick(t, darkSession, darkShell.ids.navSettings)
-	shellQAClick(t, darkSession, darkShell.panels.ids.settingsCategories.At(int(panelSettingsGeneral)))
+	shellQAClick(t, darkSession, darkShell.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 	shellQAShot(t, darkSession, dir, "appearance-settings-dark.png")
 }

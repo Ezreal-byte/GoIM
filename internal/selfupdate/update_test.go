@@ -30,6 +30,8 @@ func fixtureFeed(data string) update.Feed {
 		Latest: update.Release{Version: "0.1.5", Assets: []update.Asset{
 			{OS: "windows", Arch: "amd64", Format: update.FormatNSIS, Size: int64(len(data)), SHA256: hex.EncodeToString(sum[:]),
 				URL: AssetURL("0.1.5", "windows", "amd64", "-Setup.exe")},
+			{OS: "windows", Arch: "amd64", Format: update.FormatZIP, Size: int64(len(data)), SHA256: hex.EncodeToString(sum[:]),
+				URL: AssetURL("0.1.5", "windows", "amd64", ".zip")},
 			{OS: "darwin", Arch: "arm64", Format: update.FormatZIP, Size: int64(len(data)), SHA256: hex.EncodeToString(sum[:]),
 				URL: AssetURL("0.1.5", "darwin", "arm64", ".zip")},
 		}}}
@@ -146,7 +148,9 @@ func TestUpgradeUsesOnlyItsInstallationType(t *testing.T) {
 		{Target{"windows", "amd64", WindowsSetup}, "-Setup.exe", true},
 		{Target{"windows", "arm64", WindowsSetup}, "-Setup.exe", false},
 		{Target{"windows", "amd64", WindowsMSI}, ".msi", false},
-		{Target{"windows", "amd64", WindowsZIP}, ".zip", false},
+		{Target{"windows", "amd64", WindowsZIP}, ".zip", true},
+		{Target{"windows", "arm64", WindowsZIP}, ".zip", false},
+		{Target{"windows", "amd64", windowsZIPManual}, ".zip", false},
 		{Target{"darwin", "arm64", MacApp}, ".dmg", true},
 		{Target{"darwin", "arm64", MacDownload}, ".dmg", false},
 		{Target{"linux", "amd64", LinuxDeb}, ".deb", false},
@@ -165,6 +169,10 @@ func TestUpgradeUsesOnlyItsInstallationType(t *testing.T) {
 	feed.Latest.Assets[0].URL = "https://example.test/installer.exe"
 	if _, err := selectOffer(&feed, Target{"windows", "amd64", WindowsSetup}); err == nil {
 		t.Fatal("a signed but unrelated installer URL was accepted")
+	}
+	feed.Latest.Assets[1].URL = "https://example.test/portable.zip"
+	if _, err := selectOffer(&feed, Target{"windows", "amd64", WindowsZIP}); err == nil {
+		t.Fatal("a signed but unrelated portable ZIP URL was accepted")
 	}
 }
 

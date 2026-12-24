@@ -87,6 +87,7 @@ func TestAboutDiagnosticsFallsBackWithoutFilePicker(t *testing.T) {
 				if err := h.driver.QueueSaveFile("", fmt.Errorf("no file chooser: %w", app.ErrUnsupported)); err != nil {
 					t.Fatal(err)
 				}
+				h.click(h.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
 				h.click(h.panels.ids.aboutDiagnostics)
 				files, err := filepath.Glob(filepath.Join(directory, "goim-diagnostics-*.txt"))
 				if err != nil || len(files) != count || len(failures) != 0 || h.panels.diagnosticPickerOpen {
@@ -116,6 +117,7 @@ func TestAboutDiagnosticsCancelDoesNotExport(t *testing.T) {
 	state := panelTestDefaultState(t)
 	state.Settings.DownloadDir = t.TempDir()
 	h := aboutTestOpen(t, state, ui.LightTheme(), i18n.Chinese, ui.Rect{X: 68, Width: 1372, Height: 1800})
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
 	var failures []string
 	h.panels.toast = func(title, detail string, tone components.ToastType) {
 		if tone == components.ToastError {
@@ -136,6 +138,7 @@ func TestAboutCopiesReportWithoutFilePicker(t *testing.T) {
 	state := panelTestDefaultState(t)
 	state.Messages = []domain.Message{{Text: "Do not copy private chat"}}
 	h := aboutTestOpen(t, state, ui.LightTheme(), i18n.Chinese, ui.Rect{X: 68, Width: 1372, Height: 1800})
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
 	h.click(h.panels.ids.aboutCopyDiagnostics)
 	report := h.driver.Clipboard()
 	if !strings.Contains(report, "== GoIM diagnostics ==") || strings.Contains(report, "Do not copy private chat") {
@@ -153,6 +156,7 @@ func TestAboutDiagnosticsFailureStillAllowsCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := aboutTestOpen(t, state, ui.LightTheme(), i18n.Chinese, ui.Rect{X: 68, Width: 1372, Height: 1800})
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
 	var failures []string
 	h.panels.toast = func(title, detail string, tone components.ToastType) {
 		if tone == components.ToastError {

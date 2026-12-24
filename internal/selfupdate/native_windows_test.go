@@ -1,6 +1,7 @@
 package selfupdate
 
 import (
+	"archive/zip"
 	"errors"
 	"os"
 	"os/exec"
@@ -11,10 +12,77 @@ import (
 	"time"
 
 	"github.com/vivaui/viva/tools/winpkg"
+	"github.com/vivaui/viva/update"
 	"golang.org/x/sys/windows/registry"
 )
 
 func nativeExeSuffix() string { return ".exe" }
+
+func nativeUpgradeCases() []nativeUpgradeCase {
+	return []nativeUpgradeCase{
+		{name: "Setup", format: update.FormatNSIS, suffix: "-Setup.exe", prepare: prepareNativeUpgrade},
+		{name: "Portable", format: update.FormatZIP, suffix: ".zip", portable: true, prepare: prepareNativePortableUpgrade},
+	}
+}
+
+func prepareNativePortableUpgrade(t *testing.T, root, binary string) (string, string) {
+	t.Helper()
+	exeBytes, err := os.ReadFile(binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldDir := filepath.Join(root, "GoIM portable fixture")
+	if err := os.MkdirAll(filepath.Join(oldDir, "shotlet"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldFiles := map[string][]byte{
+		"GoIM.exe":                    exeBytes,
+		"goim-snip.exe":               exeBytes,
+		"shotlet/shotlet-capture.exe": exeBytes,
+		"build-info.json":             []byte(`{"version":"` + nativeOld + `","os":"windows","arch":"` + runtime.GOARCH + `"}`),
+		"fixture-version":             []byte(nativeOld),
+		"companion-version":           []byte(nativeOld),
+		"user-notes.txt":              []byte("keep my portable notes"),
+	}
+	for rel, data := range oldFiles {
+		path := filepath.Join(oldDir, filepath.FromSlash(rel))
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	archive := filepath.Join(root, AssetName(nativeNew, "windows", runtime.GOARCH, ".zip"))
+	file, err := os.Create(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z := zip.NewWriter(file)
+	top := AssetName(nativeNew, "windows", runtime.GOARCH, "")
+	newFiles := map[string][]byte{
+		"GoIM.exe":                    exeBytes,
+		"goim-snip.exe":               exeBytes,
+		"shotlet/shotlet-capture.exe": exeBytes,
+		"build-info.json":             []byte(`{"version":"` + nativeNew + `","os":"windows","arch":"` + runtime.GOARCH + `"}`),
+		"fixture-version":             []byte(nativeNew),
+		"companion-version":           []byte(nativeNew),
+	}
+	for rel, data := range newFiles {
+		w, err := z.Create(top + "/" + rel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(oldDir, "GoIM.exe"), archive
+}
 
 func prepareNativeUpgrade(t *testing.T, root, binary string) (string, string) {
 	t.Helper()

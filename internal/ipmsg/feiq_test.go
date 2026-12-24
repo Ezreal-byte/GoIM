@@ -420,3 +420,66 @@ func TestCrossSubnetKeepaliveSendsUnicastToProbedPeer(t *testing.T) {
 		t.Fatalf("unexpected keepalive packet: %+v, %v", pkt, err)
 	}
 }
+
+func TestProbeUnicastMarksRemoteForCrossSubnetKeepalive(t *testing.T) {
+	remote, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remote.Close()
+	port := freeIPMSGPort(t)
+	online := make(chan Peer, 4)
+	svc, err := Start(Config{
+		Host: "goim-host", User: "goim", Name: "网段扫描保活",
+		Port: port, BindIP: netip.MustParseAddr("127.0.0.1"),
+		DisableBroadcast: true, RequireFiles: true,
+		Callbacks: Callbacks{Peer: func(p Peer) {
+			if p.Online {
+				select {
+				case online <- p:
+				default:
+				}
+			}
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	// Subnet scanner calls fire-and-forget ProbeUnicast (not blocking Probe).
+	svc.ProbeUnicast(remote.LocalAddr().(*net.UDPAddr).AddrPort(), true)
+	var buf [4096]byte
+	_ = remote.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, from, err := remote.ReadFromUDP(buf[:])
+	if err != nil {
+		t.Fatalf("remote never received ProbeUnicast: %v", err)
+	}
+	gbkName, _ := simplifiedchinese.GBK.NewEncoder().String("远端扫描飞秋")
+	_, _ = remote.WriteToUDP([]byte("1_lbt6_0#128#AABBCCDDEEFF#0#0#0#4001#9:2:u2:h2:3:"+gbkName+"\x00\x00"), from)
+	select {
+	case p := <-online:
+		if !p.FeiQ || p.Name != "远端扫描飞秋" {
+			t.Fatalf("unexpected peer: %+v", p)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for peer online callback")
+	}
+	// Drain optional follow-up packet before checking keepalive.
+	_ = remote.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
+	for {
+		if _, _, err := remote.ReadFromUDP(buf[:]); err != nil {
+			break
+		}
+	}
+	svc.keepaliveCrossSubnetPeers()
+	_ = remote.SetReadDeadline(time.Now().Add(2 * time.Second))
+	n, _, err := remote.ReadFromUDP(buf[:])
+	if err != nil {
+		t.Fatalf("expected unicast keepalive after ProbeUnicast discovery: %v", err)
+	}
+	pkt, err := parsePacket(buf[:n])
+	if err != nil || !pkt.isFeiQ() || pkt.baseCommand() != commandEntry {
+		t.Fatalf("unexpected keepalive packet: %+v, %v", pkt, err)
+	}
+}

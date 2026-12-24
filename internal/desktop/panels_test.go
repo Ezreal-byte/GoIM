@@ -321,7 +321,7 @@ func TestPanelSettingsLayoutAndCategorySwitch(t *testing.T) {
 	state := panelTestDefaultState(t)
 	h := panelTestNewHarness(t, panelModuleSettings, state)
 
-	if !h.hasText("自定义背景") || !h.hasText("主题") {
+	if !h.hasText("界面语言") || !h.hasText("关闭主窗口") {
 		t.Fatal("general settings are not visible")
 	}
 	snapshot := h.driver.Snapshot()
@@ -348,7 +348,7 @@ func TestPanelSettingsLayoutAndCategorySwitch(t *testing.T) {
 	}
 	contentFound := false
 	for _, label := range snapshot.Labels {
-		if label.Value == "主题" {
+		if label.Value == "界面语言" {
 			contentFound = true
 			if label.Bounds.X <= h.bounds.X+panelSettingsWidth {
 				t.Fatalf("settings content starts inside the category rail: %+v", label.Bounds)
@@ -357,7 +357,7 @@ func TestPanelSettingsLayoutAndCategorySwitch(t *testing.T) {
 		}
 	}
 	if !contentFound {
-		t.Fatal("theme row is not visible")
+		t.Fatal("language row is not visible")
 	}
 	fullHeight := h.bounds.Height
 	h.bounds.Height = 420
@@ -379,21 +379,36 @@ func TestPanelSettingsLayoutAndCategorySwitch(t *testing.T) {
 	if !h.hasText("恢复默认") || !h.hasText("点击键帽录制组合键") {
 		t.Fatal("shortcuts page did not replace the general page")
 	}
-	if h.hasText("自定义背景") {
+	if h.hasText("界面语言") {
 		t.Fatal("general settings remained visible after switching category")
 	}
 
 	h.click(h.panels.ids.settingsCategories.At(2))
-	if !h.hasText("应用版本") || !h.hasText("复制版本信息") || !h.hasText("开源许可") {
+	if !h.hasText("软件更新与局域网更新源") || !h.hasText("复制版本信息") || !h.hasText("开源许可") {
 		t.Fatal("about page is incomplete")
 	}
-	if h.hasText("自定义背景") {
+	if h.hasText("界面语言") {
 		t.Fatal("general settings remained visible on the about page")
 	}
 	h.click(h.panels.ids.aboutCopyVersion)
 	if clipboard := h.driver.Clipboard(); !strings.Contains(clipboard, "GoIM test-build") ||
 		!strings.Contains(clipboard, "Go ") || !strings.Contains(clipboard, "Viva ") {
 		t.Fatalf("version copy = %q", clipboard)
+	}
+	if err := h.driver.Scroll(gfx.ScrollEvent{
+		X: h.bounds.X + panelSettingsWidth + 400, Y: h.bounds.Y + 300,
+		DeltaY: 320, Precise: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !h.hasText("应用版本") {
+		t.Fatal("about page build info is incomplete after scrolling")
+	}
+	if err := h.driver.Scroll(gfx.ScrollEvent{
+		X: h.bounds.X + panelSettingsWidth + 400, Y: h.bounds.Y + 300,
+		DeltaY: -320, Precise: true,
+	}); err != nil {
+		t.Fatal(err)
 	}
 	h.click(h.panels.ids.aboutLicense)
 	if !h.hasText("GoIM 应用许可证") {
@@ -414,6 +429,7 @@ func TestPanelSettingsSubmitsSettingCommands(t *testing.T) {
 		X: 68, Y: 0, Width: 1372, Height: 1500,
 	})
 
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 	h.clickLabelRole("暗黑", gfx.RoleRadio)
 	command := h.requireLastCommand()
 	if command.Kind != domain.SetSetting || command.Setting != "theme" || command.Value != "dark" {
@@ -437,7 +453,7 @@ func TestPanelSettingsSubmitsSettingCommands(t *testing.T) {
 	}
 
 	h.clearCommands()
-	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsGeneral)))
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsChat)))
 	h.clickLabelRole("Ctrl+Enter 发送", gfx.RoleRadio)
 	command = h.requireLastCommand()
 	if command.Kind != domain.SetSetting || command.Setting != "send_key" || command.Value != "Ctrl+Enter" {

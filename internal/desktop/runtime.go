@@ -170,10 +170,13 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 		r.geometry = loadWindowGeometry(dataDir.DataDir())
 		shell.panels.diagnosticDataDir = dataDir.DataDir
 	}
+	initialSource, initialAnnounced := resolveUpdateSource(shell.state)
 	shell.updater = newUpdateController(
 		buildinfo.Current().Version,
 		buildinfo.UpdatePublicKey,
 		!shell.state.Settings.DisableAutoUpdateCheck,
+		initialSource,
+		initialAnnounced,
 		shell.invalidator.Invalidate,
 	)
 	shell.screenshotActive = r.screenshotRunning.Load

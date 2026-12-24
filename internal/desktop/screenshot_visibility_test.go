@@ -159,8 +159,8 @@ func TestScreenshotButtonAndMenuFollowOppositeWindowPolicies(t *testing.T) {
 				break
 			}
 		}
-		if h.ui.section != sectionSettings || h.ui.panels.settingsTab != panelSettingsGeneral {
-			t.Fatal("menu did not open general settings")
+		if h.ui.section != sectionSettings || h.ui.panels.settingsTab != panelSettingsChat {
+			t.Fatal("menu did not open chat settings")
 		}
 	}
 }

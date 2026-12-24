@@ -25,6 +25,7 @@ func TestSettingsInterfaceFontScreenshotQA(t *testing.T) {
 			state.Settings.Theme = theme
 			shell, session := openShellQA(t, state, 1200, 900)
 			shellQAClick(t, session, shell.ids.navSettings)
+			shellQAClick(t, session, shell.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 			shellQAClick(t, session, shell.panels.settingsExtra.interfaceFont.trigger)
 			var family string
 			if err := session.WaitFor(func(snapshot app.Snapshot) bool {

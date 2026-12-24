@@ -84,6 +84,7 @@ func TestSecuritySettingsRejectsUnsupportedSystemUnlockUpfront(t *testing.T) {
 func TestClearUserDataRequiresSecondConfirmation(t *testing.T) {
 	state := panelTestDefaultState(t)
 	h := aboutTestOpen(t, state, ui.LightTheme(), i18n.Chinese, ui.Rect{X: 68, Width: 1372, Height: 1800})
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
 	h.click(h.panels.ids.aboutResetData)
 	if !h.panels.resetDataOpen || len(h.commands) != 0 {
 		t.Fatal("clear-data action skipped confirmation")

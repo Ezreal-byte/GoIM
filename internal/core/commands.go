@@ -27,6 +27,11 @@ func (n *Node) execute(c domain.Command) error {
 	switch c.Kind {
 	case domain.LocalSendConfigure, domain.LocalSendRefresh, domain.LocalSendAddDevice, domain.LocalSendSend, domain.LocalSendAnswer:
 		return n.executeLocalSend(c)
+	case domain.SetUpdateSource, domain.SetUpdateMirrorConfig, domain.FetchUpdateMirrorCatalog, domain.PullUpdateMirrorVersion,
+		domain.CancelUpdateMirrorPull, domain.ImportUpdateMirrorLocal, domain.SetUpdateMirrorLatest, domain.DeleteUpdateMirrorVersion:
+		return n.executeUpdateMirror(c)
+	case domain.TriggerSubnetScan:
+		return n.triggerSubnetScanCommand()
 	case domain.RefreshContacts:
 		n.mu.Lock()
 		if !n.contactRefresh.Pending {
@@ -564,12 +569,6 @@ func (n *Node) sendTextWithDraft(convID, text, quoteMessageID string, draft chat
 				}
 			}
 		}
-		if quoteMessageID != "" {
-			if reason := s.QuoteUnsupportedReason(conv); reason != "" {
-				denied = errors.New(reason)
-				return nil
-			}
-		}
 		quote, err := buildMessageQuote(s, conv, quoteMessageID)
 		if err != nil {
 			denied = err
@@ -660,6 +659,12 @@ func (n *Node) setting(c domain.Command) error {
 			return err
 		}
 		settings.DNSDiscovery = cfg
+	case "subnet_scan":
+		cfg, err := c.SubnetScan.Normalized()
+		if err != nil {
+			return err
+		}
+		settings.SubnetScan = cfg
 	case "auto_receive_videos":
 		settings.ManualVideoReceive = !c.Bool
 	case "allow_file_redownload":
@@ -670,6 +675,8 @@ func (n *Node) setting(c domain.Command) error {
 		settings.PrintSharingEnabled = c.Bool
 	case "auto_accept_images":
 		settings.AutoAcceptImages = c.Bool
+	case "auto_accept_group_invites":
+		settings.AutoAcceptGroupInvites = c.Bool
 	case "disable_auto_update_check":
 		settings.DisableAutoUpdateCheck = c.Bool
 	case "language":
@@ -689,7 +696,7 @@ func (n *Node) setting(c domain.Command) error {
 		settings.Theme = c.Value
 	case "last_section":
 		switch c.Value {
-		case "messages", "contacts", "transfers", "shares", "print", "localsend", "settings":
+		case "messages", "contacts", "transfers", "shares", "print", "localsend", "update_mirror", "settings":
 			settings.LastSection = c.Value
 		default:
 			return errors.New("无效的启动页面")
@@ -854,6 +861,13 @@ func (n *Node) setting(c domain.Command) error {
 		select {
 		case n.discoveryWake <- struct{}{}:
 		default:
+		}
+	}
+	if c.Setting == "subnet_scan" && !settings.SubnetScan.Equal(s.Settings.SubnetScan) {
+		if !settings.SubnetScan.Enabled || len(settings.SubnetScan.Ranges) == 0 {
+			n.stopSubnetScan()
+		} else {
+			n.startSubnetScan(true)
 		}
 	}
 	if c.Setting == "print_sharing_enabled" && settings.PrintSharingEnabled != s.Settings.PrintSharingEnabled {

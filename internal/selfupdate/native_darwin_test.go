@@ -8,9 +8,16 @@ import (
 	"testing"
 
 	"github.com/vivaui/viva/tools/appbundle"
+	"github.com/vivaui/viva/update"
 )
 
 func nativeExeSuffix() string { return "" }
+
+func nativeUpgradeCases() []nativeUpgradeCase {
+	return []nativeUpgradeCase{
+		{name: "App", format: update.FormatZIP, suffix: ".zip", prepare: prepareNativeUpgrade},
+	}
+}
 
 func prepareNativeUpgrade(t *testing.T, root, binary string) (string, string) {
 	t.Helper()

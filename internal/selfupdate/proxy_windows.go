@@ -51,17 +51,31 @@ func manualWindowsProxy(destination *url.URL, server, bypass string) *url.URL {
 		}
 	}
 	if strings.Contains(server, "=") {
-		var selected string
+		var selected, socksFallback string
 		for _, entry := range strings.Split(server, ";") {
 			protocol, address, ok := strings.Cut(entry, "=")
-			if ok && strings.EqualFold(strings.TrimSpace(protocol), destination.Scheme) {
-				selected = address
+			if !ok {
+				continue
+			}
+			proto := strings.ToLower(strings.TrimSpace(protocol))
+			addr := strings.TrimSpace(address)
+			if proto == strings.ToLower(destination.Scheme) {
+				selected = addr
 				break
 			}
+			if proto == "socks" && socksFallback == "" && addr != "" {
+				socksFallback = "socks5://" + strings.TrimPrefix(strings.TrimPrefix(addr, "socks5://"), "socks://")
+			}
+		}
+		if selected == "" {
+			selected = socksFallback
 		}
 		server = selected
 	}
 	server = strings.TrimSpace(server)
+	if server == "" {
+		return nil
+	}
 	if !strings.Contains(server, "://") {
 		server = "http://" + server
 	}

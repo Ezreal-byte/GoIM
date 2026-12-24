@@ -678,18 +678,19 @@ func (n *Node) neiwangtongPending(peer string, value pending) error {
 		}
 		return service.SendGroupRoster(peer, roster)
 	case "message":
+		wireText := formatQuoteFallbackText(e.Message)
 		if groupID, ok := strings.CutPrefix(e.Message.ConversationID, "group:"); ok {
 			room, err := n.activeNativeGroup(groupID, value.PeerID)
 			if err != nil {
 				return err
 			}
-			return service.SendGroupText(peer, room, nativeMessagePacket(value), e.Message.ID, e.Message.Text)
+			return service.SendGroupText(peer, room, nativeMessagePacket(value), e.Message.ID, wireText)
 		}
 		var queuedAt time.Time
 		if value.QueuedOffline {
 			queuedAt = e.Message.CreatedAt
 		}
-		return service.SendTextConfirmed(n.ctx, peer, nativeMessagePacket(value), e.Message.ID, e.Message.Text, queuedAt)
+		return service.SendTextConfirmed(n.ctx, peer, nativeMessagePacket(value), e.Message.ID, wireText, queuedAt)
 	case "file_offer", "file_retry":
 		s := n.snapshot(false)
 		index := transferIndex(&s, e.TransferID)

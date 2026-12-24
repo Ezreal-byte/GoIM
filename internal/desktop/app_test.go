@@ -523,7 +523,7 @@ func TestSettingsRoundTripPreservesSelectedConversationAndDraft(t *testing.T) {
 	if harness.ui.section != sectionSettings {
 		t.Fatalf("section = %q, want settings", harness.ui.section)
 	}
-	if !harness.hasText("自定义背景") {
+	if !harness.hasText("界面语言") {
 		t.Fatal("settings content did not replace contacts and chat")
 	}
 
@@ -1849,7 +1849,7 @@ func TestBackgroundPickerAndResetAreSingleShot(t *testing.T) {
 	h := newShellTestHarness(t, state)
 	h.clickID(h.ui.ids.navSettings)
 	h.settle()
-	h.clickID(h.ui.panels.ids.settingsCategories.At(0))
+	h.clickID(h.ui.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 	h.settle()
 	if err := h.driver.QueueOpenFiles([]string{background}, nil); err != nil {
 		t.Fatal(err)

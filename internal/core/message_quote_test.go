@@ -129,42 +129,48 @@ func TestQuoteReplyRejectedForLegacyGoIMAndCompatPeers(t *testing.T) {
 	eventually(t, "A receives B text", func() bool { return len(a.Snapshot().ChatMessages(conv)) == 1 })
 	orig := a.Snapshot().ChatMessages(conv)[0]
 
-	// Legacy GoIM (< 0.3.4): rejected with clear version message.
+	// Legacy GoIM (< 0.3.4): sender retains structured Quote and clean Text,
+	// while the legacy peer receives single-line plain-text prefix fallback without Quote.
 	a.mu.Lock()
 	if i := peerIndex(&a.data.State, peerB); i >= 0 {
 		a.data.State.Peers[i].QuoteSupported = false
 	}
 	a.mu.Unlock()
-	err := a.sendTextQuoted(conv, "尝试引用", orig.ID)
-	if err == nil || !strings.Contains(err.Error(), "低于 0.3.4") {
-		t.Fatalf("legacy GoIM quote err = %v, want version unsupported error", err)
+	if err := a.sendTextQuoted(conv, "好的，我先汇总", orig.ID); err != nil {
+		t.Fatalf("legacy GoIM quote fallback failed: %v", err)
+	}
+	eventually(t, "legacy GoIM receives plain-text fallback prefix", func() bool {
+		msgs := b.Snapshot().ChatMessages(conv)
+		return len(msgs) == 2 && msgs[1].Quote == nil && msgs[1].Text == "[引用 旧版：旧版本原文] 好的，我先汇总"
+	})
+	senderMsgs := a.Snapshot().ChatMessages(conv)
+	if len(senderMsgs) != 2 || senderMsgs[1].Quote == nil || senderMsgs[1].Text != "好的，我先汇总" {
+		t.Fatalf("sender lost structured quote or polluted local text: %+v", senderMsgs)
 	}
 
-	// Neiwangtong peer: rejected with Neiwangtong reason.
-	a.mu.Lock()
-	if i := peerIndex(&a.data.State, peerB); i >= 0 {
-		a.data.State.Peers[i].Transport = transportNWT
+	// Verify fallback formatter handles truncation, newlines, media placeholders, and single-level stripping.
+	longMsg := domain.Message{
+		Text: "收到",
+		Quote: &domain.MessageQuote{
+			MessageID:  "m-1",
+			SenderName: "张三",
+			Kind:       "text",
+			Text:       "[引用 李四：嵌套内容] 第一行\n第二行\t" + strings.Repeat("字", 40),
+		},
 	}
-	a.mu.Unlock()
-	err = a.sendTextQuoted(conv, "尝试引用内网通", orig.ID)
-	if err == nil || !strings.Contains(err.Error(), "内网通") {
-		t.Fatalf("neiwangtong quote err = %v, want neiwangtong unsupported error", err)
+	formatted := formatQuoteFallbackText(longMsg)
+	if strings.Contains(formatted, "李四") || strings.Contains(formatted, "\n") || strings.Contains(formatted, "\t") {
+		t.Fatalf("fallback did not strip nesting or control whitespace: %q", formatted)
 	}
-
-	// IPMSG/FeiQ peer: rejected with FeiQ/IPMSG reason.
-	a.mu.Lock()
-	if i := peerIndex(&a.data.State, peerB); i >= 0 {
-		a.data.State.Peers[i].Transport = legacyIPMSG
+	if !strings.HasPrefix(formatted, "[引用 张三：第一行 第二行 ") || !strings.HasSuffix(formatted, "…] 收到") {
+		t.Fatalf("unexpected fallback format: %q", formatted)
 	}
-	a.mu.Unlock()
-	err = a.sendTextQuoted(conv, "尝试引用飞秋", orig.ID)
-	if err == nil || !strings.Contains(err.Error(), "飞秋") {
-		t.Fatalf("ipmsg quote err = %v, want feiq/ipmsg unsupported error", err)
-	}
-
-	// Ensure none of the rejected replies were persisted or delivered.
-	if got := len(a.Snapshot().ChatMessages(conv)); got != 1 {
-		t.Fatalf("rejected replies polluted sender history: got %d messages", got)
+	imgFallback := formatQuoteFallbackText(domain.Message{
+		Text:  "这张不错",
+		Quote: &domain.MessageQuote{MessageID: "m-2", SenderName: "王五", Kind: "image"},
+	})
+	if imgFallback != "[引用 王五：[图片]] 这张不错" {
+		t.Fatalf("image fallback = %q", imgFallback)
 	}
 }
 
@@ -255,15 +261,14 @@ func TestQuoteReplyMixedDraftOfflineAndRecallClear(t *testing.T) {
 		t.Fatalf("recalled reply retained Quote: %+v", recalled.Quote)
 	}
 
-	// Offline GoIM peer without QuoteSupported reports the offline unconfirmed reason.
+	// Offline GoIM peer without QuoteSupported can still be quoted locally (falls back on wire if needed).
 	b.mu.Lock()
 	if i := peerIndex(&b.data.State, peerA); i >= 0 {
 		b.data.State.Peers[i].Online = false
 		b.data.State.Peers[i].QuoteSupported = false
 	}
 	b.mu.Unlock()
-	err = b.sendTextQuoted(conv, "离线引用", orig.ID)
-	if err == nil || !strings.Contains(err.Error(), "当前离线") {
-		t.Fatalf("offline unconfirmed peer quote err = %v, want offline reason", err)
+	if err = b.sendTextQuoted(conv, "离线引用", orig.ID); err != nil {
+		t.Fatalf("offline peer quote err = %v, want nil with fallback support", err)
 	}
 }

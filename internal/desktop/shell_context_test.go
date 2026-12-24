@@ -357,6 +357,84 @@ func TestSidebarContextMenuCollapsesAndExpandsContactGroups(t *testing.T) {
 	}
 }
 
+func TestContactsGroupChatsHeaderCanCollapseAndExpand(t *testing.T) {
+	state := shellMinimalState(t)
+	state.Groups = append(state.Groups, domain.Group{
+		ID:      "group-abc",
+		Name:    "test_abc",
+		OwnerID: state.Self.ID,
+		Members: []string{state.Self.ID, "peer-a", "peer-b"},
+	})
+	state.Conversations = append(state.Conversations, domain.Conversation{
+		ID:      "group:group-abc",
+		Kind:    "group",
+		GroupID: "group-abc",
+		Title:   "test_abc",
+	})
+	harness := newShellTestHarness(t, state)
+	harness.clickID(harness.ui.ids.navContacts)
+	harness.settle()
+
+	groupRowID := harness.ui.convRowIDs["group:group-abc"]
+	if !harness.hasHit(harness.ui.ids.groupChatsHead) {
+		t.Fatal("my group chats header hit target is missing")
+	}
+	if !harness.hasHit(groupRowID) {
+		t.Fatal("group chat row should be visible before collapsing")
+	}
+
+	// Click header to collapse.
+	harness.clickID(harness.ui.ids.groupChatsHead)
+	harness.settle()
+	if !harness.ui.groupsCollapsed {
+		t.Fatal("clicking group chats header did not collapse it")
+	}
+	if harness.hasHit(groupRowID) {
+		t.Fatal("collapsed group chats section still showed group rows")
+	}
+
+	// Searching temporarily expands matching group chats.
+	harness.typeInto(harness.ui.ids.sidebarSearch, "test_abc")
+	if !harness.hasHit(groupRowID) {
+		t.Fatal("searching should temporarily show matching group chat while collapsed")
+	}
+	harness.replaceFieldText(harness.ui.ids.sidebarSearch, "test_abc", "")
+	if harness.hasHit(groupRowID) {
+		t.Fatal("clearing search did not restore collapsed group chats state")
+	}
+
+	// Click header again to expand.
+	harness.clickID(harness.ui.ids.groupChatsHead)
+	harness.settle()
+	if harness.ui.groupsCollapsed {
+		t.Fatal("clicking collapsed group chats header did not expand it")
+	}
+	if !harness.hasHit(groupRowID) {
+		t.Fatal("expanded group chats section did not restore group rows")
+	}
+
+	// Sidebar right-click collapse/expand all also toggles my group chats.
+	surface, ok := harness.findHit(harness.ui.ids.sidebarSurface)
+	if !ok {
+		t.Fatal("sidebar surface is missing")
+	}
+	x, y := surface.Bounds.X+24, surface.Bounds.Y+surface.Bounds.Height-4
+	harness.rightClick(x, y)
+	harness.settle()
+	harness.clickID(harness.ui.ids.shellMenuCollapse)
+	harness.settle()
+	if !harness.ui.groupsCollapsed || harness.hasHit(groupRowID) {
+		t.Fatal("collapse-all did not collapse my group chats")
+	}
+	harness.rightClick(x, y)
+	harness.settle()
+	harness.clickID(harness.ui.ids.shellMenuExpand)
+	harness.settle()
+	if harness.ui.groupsCollapsed || !harness.hasHit(groupRowID) {
+		t.Fatal("expand-all did not expand my group chats")
+	}
+}
+
 func TestShellMenusAndOrganizerStayCleanAtBothSizesAndThemes(t *testing.T) {
 	sizes := []struct {
 		name string

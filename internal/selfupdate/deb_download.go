@@ -16,12 +16,16 @@ import (
 )
 
 func (c *Client) debOffer(ctx context.Context, offer Offer) (Offer, error) {
+	return c.debOfferWithClient(ctx, offer, c.notesClient)
+}
+
+func (c *Client) debOfferWithClient(ctx context.Context, offer Offer, httpClient *http.Client) (Offer, error) {
 	url := Releases + "/download/v" + offer.Version + "/" + debupdate.MetadataName(c.target.Arch)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return Offer{}, err
 	}
-	res, err := c.notesClient.Do(req)
+	res, err := httpClient.Do(req)
 	if err != nil {
 		return Offer{}, err
 	}
@@ -59,6 +63,10 @@ func (p *debProgress) Write(b []byte) (int, error) {
 }
 
 func (c *Client) downloadDeb(ctx context.Context, p debupdate.Package, report func(int64, int64)) (string, error) {
+	return c.downloadDebWithClient(ctx, p, c.notesClient, report)
+}
+
+func (c *Client) downloadDebWithClient(ctx context.Context, p debupdate.Package, httpClient *http.Client, report func(int64, int64)) (string, error) {
 	if err := p.Verify(c.publicKey, p.Version, c.target.Arch); err != nil {
 		return "", update.ErrSignature
 	}
@@ -115,7 +123,7 @@ func (c *Client) downloadDeb(ctx context.Context, p debupdate.Package, report fu
 			_ = os.Rename(tmp, part)
 		}
 	}
-	res, err := c.notesClient.Do(req)
+	res, err := httpClient.Do(req)
 	if err != nil {
 		keep()
 		return "", errors.Join(update.ErrInterrupted, err)

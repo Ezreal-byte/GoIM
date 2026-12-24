@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -203,12 +204,30 @@ func (n *Node) discoveryLoop() {
 		}
 		for _, iface := range n.discoveryInterfaces() {
 			c, err := net.ListenMulticastUDP("udp4", &iface, address)
-			if err != nil {
-				continue
+			if err == nil {
+				connections = append(connections, c)
+				_ = c.SetReadBuffer(64 << 10)
+				n.async(func() { n.readDiscovery(c) })
 			}
-			connections = append(connections, c)
-			_ = c.SetReadBuffer(64 << 10)
-			n.async(func() { n.readDiscovery(c) })
+			// On Linux/macOS, ListenMulticastUDP binds the multicast group address
+			// and does not receive unicast UDP announcements for cross-subnet scans.
+			// Binding each active IPv4 interface address enables unicast reception.
+			// (On Windows, ListenMulticastUDP already binds 0.0.0.0:47841.)
+			if runtime.GOOS != "windows" {
+				if addrs, err := iface.Addrs(); err == nil {
+					for _, a := range addrs {
+						if ipNet, ok := a.(*net.IPNet); ok {
+							if ip4 := ipNet.IP.To4(); ip4 != nil {
+								if uc, err := net.ListenUDP("udp4", &net.UDPAddr{IP: ip4, Port: discoveryPort}); err == nil {
+									connections = append(connections, uc)
+									_ = uc.SetReadBuffer(64 << 10)
+									n.async(func() { n.readDiscovery(uc) })
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 		if len(connections) == 0 {
 			networkName = "__initial__"
@@ -224,24 +243,12 @@ func (n *Node) discoveryLoop() {
 		previousNetwork = network
 		refresh(enabled, network)
 		n.tickDNSDiscovery(network, force)
+		n.tickSubnetScan(force)
 		if service := n.localSend.Load(); service != nil {
 			service.UpdateProfile(s.Settings.Nickname, s.Settings.Network)
 		}
 		if enabled {
-			p := s.Self
-			p.Avatar = ""
-			// Keep the signed announcement compatible with previous clients.
-			p.Signature, p.Presence = "", ""
-			p.Details, p.Version = domain.ProfileDetails{}, ""
-			p.Address = n.advertisedAddress()
-			p.RecallSupported = false
-			p.QuoteSupported = false
-			p.PrintSupported = false
-			p.RelaySupported = false
-			a := announcement{Version: protocolVersion, Peer: p}
-			raw, _ := json.Marshal(a)
-			a.Signature = ed25519.Sign(n.key, raw)
-			raw, _ = json.Marshal(a)
+			raw := n.signedAnnouncement(s)
 			for _, iface := range n.discoveryInterfaces() {
 				addresses, _ := iface.Addrs()
 				for _, local := range addresses {
@@ -323,6 +330,24 @@ func (n *Node) discoveryLoop() {
 			return
 		}
 	}
+}
+
+func (n *Node) signedAnnouncement(s domain.State) []byte {
+	p := s.Self
+	p.Avatar = ""
+	// Keep the signed announcement compatible with previous clients.
+	p.Signature, p.Presence = "", ""
+	p.Details, p.Version = domain.ProfileDetails{}, ""
+	p.Address = n.advertisedAddress()
+	p.RecallSupported = false
+	p.QuoteSupported = false
+	p.PrintSupported = false
+	p.RelaySupported = false
+	a := announcement{Version: protocolVersion, Peer: p}
+	raw, _ := json.Marshal(a)
+	a.Signature = ed25519.Sign(n.key, raw)
+	raw, _ = json.Marshal(a)
+	return raw
 }
 
 func (n *Node) discoveryInterfaces() []net.Interface {

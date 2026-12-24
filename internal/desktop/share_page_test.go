@@ -64,7 +64,7 @@ func TestShareDownloadStatsAreOptInAndShowFolderFiles(t *testing.T) {
 	}
 	h := panelTestNewHarness(t, panelModuleSettings, state)
 	p := h.panels
-	h.click(p.ids.settingsCategories.At(int(panelSettingsShares)))
+	h.click(p.ids.settingsCategories.At(int(panelSettingsTransfers)))
 	const settingLabel = "统计共享文件下载次数"
 	count := 0
 	for _, label := range h.driver.Snapshot().Labels {

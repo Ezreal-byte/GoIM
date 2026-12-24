@@ -254,11 +254,11 @@ func TestMessageQuoteUnsupportedPeerShowsWarningToast(t *testing.T) {
 			h.settle()
 			h.rightClickID(h.ui.messageIDs[tc.messageID])
 			h.clickID(h.ui.ids.messageMenuQuote)
-			if got := h.ui.replyTargets[tc.convID]; got != "" {
-				t.Fatalf("unsupported conversation unexpectedly set reply target: %q", got)
+			if got := h.ui.replyTargets[tc.convID]; got != tc.messageID {
+				t.Fatalf("unsupported conversation reply target = %q, want %q (plain-text fallback mode)", got, tc.messageID)
 			}
-			if !h.hasText(i18n.T("无法引用消息")) || !h.hasText(i18n.T(tc.wantText)) {
-				t.Fatalf("missing expected warning toast %q", tc.wantText)
+			if !strings.Contains(h.ui.composerQuote.label, "对方将以文本引用查看") {
+				t.Fatalf("composer quote label = %q, want plain-text fallback hint", h.ui.composerQuote.label)
 			}
 		})
 	}

@@ -62,48 +62,34 @@ func (p *Panels) drawSettingsAbout(theme ui.Theme, state domain.State, submit fu
 		return
 	}
 	version := panelDisplayVersion(state.Version, p.build.version)
-	ui.Row().FillWidth().PadY(12).Gap(16).Items(ui.Center).Children(func() {
-		ui.Stack().Size(64, 64).Radius(16).Clip().Children(func() {
-			ui.Image(titleMark).Fill()
+	heroBg := panelTint(theme.Primary, 0.06, panelTint(theme.Muted, 0.55, theme.Background))
+	ui.Column().FillWidth().PadSides(16, 18, 16, 18).Gap(12).
+		Radius(radiusCard).Background(heroBg).Border(1, theme.Border).Children(func() {
+		ui.Row().FillWidth().Gap(16).Items(ui.Center).Children(func() {
+			ui.Stack().Size(56, 56).Radius(14).Clip().Shrink(0).Children(func() {
+				ui.Image(titleMark).Fill()
+			})
+			ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
+				ui.Row().Items(ui.Center).Gap(8).Children(func() {
+					ui.Text("GoIM").FontSize(textSize(21)).Weight(gfx.WeightSemibold)
+					panelPill(theme, version, theme.Primary)
+				})
+				ui.Paragraph(i18n.T("局域网内的原生即时通讯与文件传输工具。"), 2).Muted().
+					FontSize(theme.Metrics.FontSizeS + 1)
+			})
 		})
-		ui.Column().Grow(1).Gap(4).Children(func() {
-			ui.Text("GoIM").FontSize(textSize(23)).Weight(gfx.WeightSemibold)
-			ui.Paragraph(i18n.T("局域网内的原生即时通讯与文件传输工具。"), 2).Muted().
-				FontSize(theme.Metrics.FontSizeS + 1)
-			ui.Text(version).Mono().FontSize(theme.Metrics.FontSizeS).Muted()
+		ui.Row().FillWidth().Gap(10).Items(ui.Center).Children(func() {
+			if namedButton(p.ids.aboutCopyVersion, i18n.T("复制版本信息")).Small().Outline().Clicked() {
+				panelCopy(ui.Canvas(), p, panelVersionReport(state, p.build))
+			}
+			if namedButton(p.ids.aboutLicense, i18n.T("开源许可")).Small().Outline().Clicked() {
+				p.aboutLicense = true
+			}
 		})
-	})
-	ui.Row().FillWidth().PadSides(0, 0, 8, 0).Gap(10).Items(ui.Center).Children(func() {
-		if namedButton(p.ids.aboutCopyVersion, i18n.T("复制版本信息")).Small().Outline().Clicked() {
-			panelCopy(ui.Canvas(), p, panelVersionReport(state, p.build))
-		}
-		if namedButton(p.ids.aboutLicense, i18n.T("开源许可")).Small().Outline().Clicked() {
-			p.aboutLicense = true
-		}
 	})
 
 	panelSectionGap()
 	p.drawUpdateSettings(theme, state, submit)
-	panelSectionGap()
-	p.settingsRow(theme, i18n.T("诊断与反馈"),
-		i18n.T("遇到问题时导出脱敏报告，仅保留版本、协议状态、适配器和数据计数，不含聊天内容、联系人、完整地址、文件路径或凭据。"),
-		func() {
-			ui.Column().Shrink(0).Gap(6).Items(ui.End).Children(func() {
-				if namedButton(p.ids.aboutDiagnostics, i18n.T("导出脱敏报告")).Small().Outline().Clicked() {
-					p.exportDiagnostics(ui.Canvas(), state)
-				}
-				if namedButton(p.ids.aboutCopyDiagnostics, i18n.T("复制脱敏报告")).Small().Outline().Clicked() {
-					p.copyDiagnostics(ui.Canvas(), state)
-				}
-			})
-		})
-	panelSectionGap()
-	p.settingsRow(theme, i18n.T("清除所有用户数据"),
-		i18n.T("清除本机身份、联系人、聊天记录、密码、设置及应用缓存，不删除已下载或分享的原始文件。清除后需重新启动 GoIM。"), func() {
-			if namedButton(p.ids.aboutResetData, i18n.T("清除用户数据…")).Small().Outline().Disabled(state.DataResetPending).Clicked() {
-				p.resetDataOpen = true
-			}
-		})
 	panelSectionGap()
 	panelSection(i18n.T("构建信息"), i18n.T("点击任一卡片可复制完整的构建信息。"), func() {
 		facts := []aboutFact{

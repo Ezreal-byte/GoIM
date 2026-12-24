@@ -14,7 +14,7 @@ import (
 )
 
 type updateControls struct {
-	chrome, scope, dismiss, close, action, notes, download, cancel gfx.ID
+	chrome, scope, dismiss, close, action, notes, download, lanPage, cancel gfx.ID
 }
 
 type updateNotesView struct {
@@ -25,7 +25,7 @@ type updateNotesView struct {
 	fontSize, lineHeight float32
 }
 
-const updateDialogWidth = float32(540)
+const updateDialogWidth = float32(640)
 
 func (c *updateControls) init(tree *gfx.Tree, scope gfx.Scope) {
 	c.chrome = tree.ID(scope, "update-titlebar")
@@ -35,6 +35,7 @@ func (c *updateControls) init(tree *gfx.Tree, scope gfx.Scope) {
 	c.action = tree.ID(scope, "update-primary")
 	c.notes = tree.ID(scope, "update-notes")
 	c.download = tree.ID(scope, "update-manual")
+	c.lanPage = tree.ID(scope, "update-lan-page")
 	c.cancel = tree.ID(scope, "update-secondary")
 }
 
@@ -89,6 +90,33 @@ func (u *UI) drawUpdateTitlebar(wide bool) {
 	}
 }
 
+func (v updateView) isLANSource() bool {
+	return v.offer.SourceLabel != "" || v.sourceLAN
+}
+
+func (v updateView) sourceBadge() (label string, isLAN bool) {
+	if v.offer.SourceLabel != "" {
+		return fmt.Sprintf(i18n.T("局域网更新源 · %s"), v.offer.SourceLabel), true
+	}
+	if v.sourceLAN {
+		if v.sourceLabel != "" {
+			return fmt.Sprintf(i18n.T("局域网更新源 · %s"), v.sourceLabel), true
+		}
+		return i18n.T("局域网更新源"), true
+	}
+	return i18n.T("GitHub 官方"), false
+}
+
+func (v updateView) lanDownloadPageURL() string {
+	if v.offer.ManualPageURL != "" && v.offer.SourceLabel != "" {
+		return v.offer.ManualPageURL
+	}
+	if v.sourceLAN && v.sourceBaseURL != "" {
+		return v.sourceBaseURL + "/u/"
+	}
+	return ""
+}
+
 func (v updateView) status() string {
 	if v.problem != "" {
 		return i18n.T(v.problem)
@@ -104,11 +132,20 @@ func (v updateView) status() string {
 		if v.offer.FeedUnavailable {
 			return i18n.T("检测到新版本，签名更新清单暂不可用。可前往发布页下载。")
 		}
+		if v.offer.PlatformUncached {
+			return i18n.T("局域网更新源暂未缓存当前平台的安装包，请联系管理员在「更新源」页面补充拉取后重试，或点击下方打开内网下载页查看已有安装包。")
+		}
 		if !v.offer.Automatic {
+			if v.isLANSource() {
+				return i18n.T("当前安装方式不支持自动原地升级，可通过浏览器直接从局域网更新源下载安装包，安装前须退出 GoIM（包括系统托盘）。")
+			}
 			return i18n.T("请下载与当前安装方式对应的软件包，安装前须退出 GoIM（包括系统托盘）。")
 		}
 		return i18n.T("下载完成后可安装并重启 GoIM。")
 	case updateDownloading:
+		if v.queueWaitSeconds > 0 {
+			return fmt.Sprintf(i18n.T("内网更新源并发已满，排队等待 %d 秒后自动继续…"), v.queueWaitSeconds)
+		}
 		return i18n.T("正在下载更新…")
 	case updateReady:
 		return i18n.T("更新已下载。安装时将退出当前 GoIM，完成后自动重新启动；其他运行中的实例也须退出。")
@@ -120,7 +157,7 @@ func (v updateView) status() string {
 }
 
 func (p *Panels) drawUpdateSettings(theme ui.Theme, state domain.State, submit func(domain.Command)) {
-	panelSection(i18n.T("软件更新"), "", func() {
+	p.settingsCard(theme, i18n.T("软件更新与局域网更新源"), "", func() {
 		p.settingsRow(theme, i18n.T("自动检查更新"), i18n.T("默认开启；启动及每 6 小时检查，失败后 30 分钟重试"), func() {
 			p.settingsControl(80, func() {
 				enabled := ui.State[bool]("auto-update-check")
@@ -141,17 +178,38 @@ func (p *Panels) drawUpdateSettings(theme ui.Theme, state domain.State, submit f
 				p.openUpdates(check)
 			}
 		})
+		p.drawUpdateSourceSettings(theme, state, submit)
 	})
 }
 
 func (u *UI) drawUpdateDialog(c *gfx.Canvas, viewport gfx.Rect) {
 	view, ids := u.update, u.updateIDs
 	installBlocked := u.updateBlocked()
+	lanPageURL := view.lanDownloadPageURL()
 	u.dialogPage.Draw(c, viewport, func() {
-		dialog := ui.Dialog(ui.DialogSpec{Title: i18n.T("软件更新"), Layer: 77, Width: updateDialogWidth,
+		dialog := ui.Dialog(ui.DialogSpec{Layer: 77, Width: updateDialogWidth,
 			Scope: ids.scope, DismissID: ids.dismiss, CloseID: ids.close,
 			InitialFocusID: ids.action, NoClose: view.phase == updateInstalling})
 		open := func(url string) { u.panels.openAboutURL(c, url) }
+		dialog.Header(func() {
+			ui.Row().Fill().Items(ui.Center).Gap(10).PadSides(0, 34, 0, 0).Children(func() {
+				ui.Text(i18n.T("软件更新")).FontSize(u.theme.Metrics.FontSizeL).Weight(gfx.WeightSemibold)
+				badgeText, isLAN := view.sourceBadge()
+				if badgeText != "" {
+					bg := u.theme.Muted
+					border := u.theme.Border
+					fg := u.theme.MutedForeground
+					if isLAN {
+						bg = u.theme.Primary.WithAlpha(0.14)
+						border = u.theme.Primary.WithAlpha(0.32)
+						fg = u.theme.Primary
+					}
+					ui.Row().PadSides(3, 10, 3, 10).Radius(999).Background(bg).Border(1, border).Items(ui.Center).Children(func() {
+						ui.Text(badgeText).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(fg).Ellipsis()
+					})
+				}
+			})
+		})
 		dialog.Body(func() {
 			ui.Column().FillWidth().Gap(10).Children(func() {
 				if view.offer.Version != "" {
@@ -159,14 +217,18 @@ func (u *UI) drawUpdateDialog(c *gfx.Canvas, viewport gfx.Rect) {
 					if view.offer.Bytes > 0 {
 						title += " · " + formatBytes(view.offer.Bytes)
 					}
-					ui.Text(title).Weight(gfx.WeightSemibold)
+					ui.Text(title).FontSize(textSize(15)).Weight(gfx.WeightSemibold)
+					if view.offer.SourceLabel != "" {
+						ui.Text(fmt.Sprintf(i18n.T("来源：局域网更新源 · %s（已通过官方签名验证）"), view.offer.SourceLabel)).
+							FontSize(textSize(12)).Color(u.theme.Primary)
+					}
 				}
 				ui.Paragraph(view.status(), 3).Muted()
 				if view.offer.Version != "" && (view.notesLoading || view.notes != "" || view.notesProblem != "") {
 					ui.Text(i18n.T("更新说明")).Weight(gfx.WeightMedium)
 					switch {
 					case view.notes != "":
-						ui.Column().FillWidth().Height(190).Shrink(0).PadSides(12, 12, 10, 10).
+						ui.Column().FillWidth().Height(260).Shrink(0).PadSides(12, 12, 10, 10).
 							Background(u.theme.Muted).Border(1, u.theme.Border).
 							Radius(u.theme.Metrics.RadiusControl).Children(func() {
 							u.drawUpdateNotes(c, viewport)
@@ -187,13 +249,33 @@ func (u *UI) drawUpdateDialog(c *gfx.Canvas, viewport gfx.Rect) {
 					ui.Paragraph(i18n.T("请等文件传输或截图结束，再安装更新。"), 2).Muted()
 				}
 				if view.phase == updateCheckFailed {
-					if namedButton(ids.notes, i18n.T("打开发布页")).Small().Ghost().Clicked() {
-						open(selfupdate.Releases + "/latest")
-					}
+					ui.Row().Gap(6).Children(func() {
+						if view.isLANSource() {
+							if namedButton(ids.notes, i18n.T("重新检查")).Small().Ghost().Clicked() {
+								u.updater.checkNow()
+							}
+							if lanPageURL != "" && namedButton(ids.lanPage, i18n.T("打开内网下载页")).Small().Ghost().Clicked() {
+								open(lanPageURL)
+							}
+						} else if namedButton(ids.notes, i18n.T("打开发布页")).Small().Ghost().Clicked() {
+							open(selfupdate.Releases + "/latest")
+						}
+					})
 				} else if view.offer.FeedUnavailable {
 					if namedButton(ids.notes, i18n.T("重新检查")).Small().Ghost().Clicked() {
 						u.updater.checkNow()
 					}
+				} else if view.offer.SourceLabel != "" {
+					ui.Row().Gap(6).Children(func() {
+						if view.offer.Automatic && (view.phase == updateOffered || view.phase == updateDownloadFailed) && view.offer.DownloadURL != "" &&
+							namedButton(ids.download, i18n.T("浏览器从内网下载")).Small().Ghost().Clicked() {
+							open(view.offer.DownloadURL)
+						}
+						if lanPageURL != "" && (view.offer.Automatic || view.offer.PlatformUncached || view.offer.DownloadURL != lanPageURL) &&
+							namedButton(ids.lanPage, i18n.T("打开内网下载页")).Small().Ghost().Clicked() {
+							open(lanPageURL)
+						}
+					})
 				} else if view.offer.NotesURL != "" {
 					ui.Row().Gap(6).Children(func() {
 						if namedButton(ids.notes, i18n.T("发布说明")).Small().Ghost().Clicked() {
@@ -214,17 +296,35 @@ func (u *UI) drawUpdateDialog(c *gfx.Canvas, viewport gfx.Rect) {
 			switch view.phase {
 			case updateChecking, updateInstalling:
 			case updateDisabled:
-				if dialogActionButton(ids.action, i18n.T("打开发布页")).Clicked() {
+				if view.isLANSource() && lanPageURL != "" {
+					if dialogActionButton(ids.action, i18n.T("打开内网下载页")).Clicked() {
+						open(lanPageURL)
+					}
+				} else if dialogActionButton(ids.action, i18n.T("打开发布页")).Clicked() {
 					open(selfupdate.Releases + "/latest")
 				}
 			case updateOffered, updateDownloadFailed:
-				if !view.offer.Automatic {
+				if view.offer.PlatformUncached {
+					if dialogActionButton(ids.action, i18n.T("重新检查")).Clicked() {
+						u.updater.checkNow()
+					}
+				} else if !view.offer.Automatic {
+					target := view.offer.DownloadURL
 					label := "官方下载"
-					if view.offer.FeedUnavailable {
+					if view.isLANSource() {
+						if target == "" {
+							target = lanPageURL
+						}
+						if target != "" && target != lanPageURL {
+							label = "从内网下载安装包"
+						} else {
+							label = "打开内网下载页"
+						}
+					} else if view.offer.FeedUnavailable {
 						label = "打开发布页"
 					}
-					if dialogActionButton(ids.action, i18n.T(label)).Clicked() {
-						open(view.offer.DownloadURL)
+					if target != "" && dialogActionButton(ids.action, i18n.T(label)).Clicked() {
+						open(target)
 					}
 				} else {
 					label := i18n.T("下载更新")

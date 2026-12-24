@@ -184,6 +184,83 @@ func TestPromoScreenshots(t *testing.T) {
 	}
 	clickLabel("林晚的 iPhone")
 	shot("localsend")
+
+	// Capture redesigned Network & Interoperability settings with Cross-Subnet IP Scan expanded.
+	click(shell.ids.navSettings)
+	click(shell.panels.ids.settingsCategories.At(int(panelSettingsNetwork)))
+	shell.panels.settingsExtra.subnetScan.open = true
+	shell.panels.settingsScroll[panelSettingsNetwork] = 380
+	shell.panels.scrollTabSet = false
+	shell.invalidator.Invalidate()
+	waitText("跨网段 IP 扫描")
+	waitText("172.16.10.1 - 172.16.10.254")
+	shot("settings-network")
+
+	// Enable LAN Update Mirror admin console for its dedicated screenshot.
+	{
+		st := backend.Snapshot()
+		st.Settings.UpdateMirror = domain.UpdateMirrorConfig{Enabled: true, MaxConcurrent: 6, Port: 18080}
+		st.UpdateMirror = domain.UpdateMirrorState{
+			Running:         true,
+			Endpoint:        "http://192.168.50.18:18080/u",
+			LatestVersion:   "0.3.5",
+			ActiveDownloads: 2,
+			MaxConcurrent:   6,
+			TotalDownloads:  86,
+			BytesServed:     3612 * 1024 * 1024,
+			Versions: []domain.UpdateMirrorVersion{
+				{
+					Version:      "0.3.5",
+					Date:         time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC),
+					NotesSummary: "新增飞秋风格跨网段 IP 扫描、局域网内网更新源、Windows 便携版在线自更新及设置页分组重构。",
+					HasNotes:     true,
+					CachedCount:  5,
+					TotalCount:   6,
+					CachedBytes:  214 * 1024 * 1024,
+					Downloads:    86,
+					Assets: []domain.UpdateMirrorAsset{
+						{Name: "GoIM_0.3.5_windows_amd64-Setup.exe", OS: "windows", Arch: "amd64", Format: "nsis", Size: 42 * 1024 * 1024, Cached: true, Downloads: 48},
+						{Name: "GoIM_0.3.5_windows_amd64.zip", OS: "windows", Arch: "amd64", Format: "zip", Size: 40 * 1024 * 1024, Cached: true, Downloads: 21},
+						{Name: "GoIM_0.3.5_darwin_arm64.zip", OS: "darwin", Arch: "arm64", Format: "zip", Size: 44 * 1024 * 1024, Cached: true, Downloads: 7},
+						{Name: "goim_0.3.5_amd64.deb", OS: "linux", Arch: "amd64", Format: "deb", Size: 43 * 1024 * 1024, Cached: true, Downloads: 6},
+						{Name: "goim_0.3.5_arm64.deb", OS: "linux", Arch: "arm64", Format: "deb", Size: 45 * 1024 * 1024, Cached: true, Downloads: 4},
+						{Name: "GoIM_0.3.5_windows_arm64-Setup.exe", OS: "windows", Arch: "arm64", Format: "nsis", Size: 41 * 1024 * 1024, Cached: false},
+					},
+				},
+				{
+					Version:      "0.3.4",
+					Date:         time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC),
+					NotesSummary: "新增单聊与群聊引用回复功能，修复暗黑经典蓝配色下开关与未读徽章显示。",
+					HasNotes:     true,
+					CachedCount:  3,
+					TotalCount:   6,
+					CachedBytes:  125 * 1024 * 1024,
+					Downloads:    112,
+					Assets: []domain.UpdateMirrorAsset{
+						{Name: "GoIM_0.3.4_windows_amd64-Setup.exe", OS: "windows", Arch: "amd64", Format: "nsis", Size: 42 * 1024 * 1024, Cached: true, Downloads: 76},
+						{Name: "GoIM_0.3.4_windows_amd64.zip", OS: "windows", Arch: "amd64", Format: "zip", Size: 40 * 1024 * 1024, Cached: true, Downloads: 24},
+						{Name: "goim_0.3.4_amd64.deb", OS: "linux", Arch: "amd64", Format: "deb", Size: 43 * 1024 * 1024, Cached: true, Downloads: 12},
+						{Name: "GoIM_0.3.4_darwin_arm64.zip", OS: "darwin", Arch: "arm64", Format: "zip", Size: 44 * 1024 * 1024, Cached: false},
+					},
+				},
+			},
+		}
+		st.Revision++
+		backend.setState(st)
+		shell.invalidator.Invalidate()
+		waitText("更新源")
+		click(shell.ids.navUpdateMirror)
+		waitText("局域网更新源")
+		shot("update-mirror")
+
+		st = backend.Snapshot()
+		st.Settings.UpdateMirror.Enabled = false
+		st.UpdateMirror = domain.UpdateMirrorState{}
+		st.Revision++
+		backend.setState(st)
+		shell.invalidator.Invalidate()
+	}
+
 	click(shell.ids.navShares)
 	setTheme("dark")
 	shot("shares-dark")
@@ -208,8 +285,23 @@ func promoState(t *testing.T) domain.State {
 	settings.DesktopNotifications = false
 	settings.PrintSharingEnabled = true
 	settings.LocalSend.Enabled = true
+	settings.SubnetScan = domain.SubnetScanConfig{
+		Enabled: true,
+		Ranges: []domain.SubnetScanRange{
+			{Start: "172.16.10.1", End: "172.16.10.254"},
+			{Start: "172.16.11.1", End: "172.16.11.254"},
+		},
+		BatchSize:       64,
+		IntervalSeconds: 2,
+		PeriodicRefresh: true,
+	}
 	state := domain.State{
 		Settings: settings, Revision: 1, ListenAddress: "192.168.50.18:47842",
+		SubnetScanStatus: domain.SubnetScanStatus{
+			TotalIPs:   508,
+			ScannedIPs: 508,
+			LastScanAt: at(-2),
+		},
 		ContactGroups: []string{"设计与产品", "内容制作", "活动执行"},
 		Self: domain.Peer{
 			ID: "self", Name: "周予安", Online: true, Presence: domain.PresenceOnline,
@@ -395,17 +487,24 @@ func promoState(t *testing.T) domain.State {
 	for i, m := range []struct {
 		sender, kind, text, file string
 		minutes                  int
+		quote                    *domain.MessageQuote
 	}{
-		{"lin", "text", "北岭的主视觉出来了，大家看看这版日落配色。", "", -24},
-		{"lin", "image", "", "poster", -23},
-		{"xu", "text", "这个橘色刚好。首页就用这张，竖版我也排好了。", "", -16},
-		{"self", "text", "好，我把发布前要确认的事项放到清单里。", "", -11},
-		{"self", "file", checklist.Name, "checklist", -5},
-		{"su", "text", "清单收到了，下午按这版走。", "", 0},
+		{"lin", "text", "北岭的主视觉出来了，大家看看这版日落配色。", "", -24, nil},
+		{"lin", "image", "", "poster", -23, nil},
+		{"xu", "text", "这个橘色刚好。首页就用这张，竖版我也排好了。", "", -16, nil},
+		{"self", "text", "好，我把发布前要确认的事项放到清单里。", "", -11, nil},
+		{"self", "file", checklist.Name, "checklist", -5, nil},
+		{"su", "text", "清单收到了，下午按这版走。", "", 0, &domain.MessageQuote{
+			MessageID:  "north-4",
+			SenderID:   "self",
+			SenderName: "周予安",
+			Kind:       "file",
+			FileName:   checklist.Name,
+		}},
 	} {
 		state.Messages = append(state.Messages, domain.Message{
 			ID: fmt.Sprintf("north-%d", i), ConversationID: "north", SenderID: m.sender, Kind: m.kind,
-			Text: m.text, FileID: m.file, Status: "delivered", CreatedAt: at(m.minutes),
+			Text: m.text, FileID: m.file, Quote: m.quote, Status: "delivered", CreatedAt: at(m.minutes),
 		})
 	}
 	capabilities := domain.PrintCapabilities{

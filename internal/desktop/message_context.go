@@ -132,10 +132,6 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	case c.Clicked(u.ids.messageMenuQuote):
 		u.closeShellMenu()
 		if canQuote {
-			if reason := u.state.QuoteUnsupportedReason(conv); reason != "" {
-				u.showToast(i18n.T("无法引用消息"), i18n.T(reason), components.ToastWarning)
-				break
-			}
 			u.setReplyTarget(m.ConversationID, m.ID)
 			u.focusChat = true
 		}

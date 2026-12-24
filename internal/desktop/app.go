@@ -28,20 +28,22 @@ import (
 	"goim/internal/buildinfo"
 	"goim/internal/domain"
 	"goim/internal/i18n"
+	"goim/internal/selfupdate"
 )
 
 const (
-	sectionMessages   = "messages"
-	sectionContacts   = "contacts"
-	sectionTransfers  = "transfers"
-	sectionShares     = "shares"
-	sectionPrint      = "print"
-	sectionLocalSend  = "localsend"
-	sectionSettings   = "settings"
-	titlebarHeight    = float32(42)
-	railWidth         = float32(68)
-	sidebarWidth      = float32(300)
-	minimumWindowSize = float32(1000)
+	sectionMessages     = "messages"
+	sectionContacts     = "contacts"
+	sectionTransfers    = "transfers"
+	sectionShares       = "shares"
+	sectionPrint        = "print"
+	sectionLocalSend    = "localsend"
+	sectionUpdateMirror = "update_mirror"
+	sectionSettings     = "settings"
+	titlebarHeight      = float32(42)
+	railWidth           = float32(68)
+	sidebarWidth        = float32(300)
+	minimumWindowSize   = float32(1000)
 
 	sidebarConversationHeight = float32(64)
 	sidebarContactHeight      = float32(54)
@@ -194,17 +196,18 @@ type appIDs struct {
 	dialog gfx.Scope
 	menu   gfx.Scope
 
-	navMessages   gfx.ID
-	navContacts   gfx.ID
-	navTransfers  gfx.ID
-	navShares     gfx.ID
-	navPrint      gfx.ID
-	navLocalSend  gfx.ID
-	navLock       gfx.ID
-	navTheme      gfx.ID
-	navSettings   gfx.ID
-	profileAvatar gfx.ID
-	detachedPin   gfx.ID
+	navMessages     gfx.ID
+	navContacts     gfx.ID
+	navTransfers    gfx.ID
+	navShares       gfx.ID
+	navPrint        gfx.ID
+	navLocalSend    gfx.ID
+	navUpdateMirror gfx.ID
+	navLock         gfx.ID
+	navTheme        gfx.ID
+	navSettings     gfx.ID
+	profileAvatar   gfx.ID
+	detachedPin     gfx.ID
 
 	titleCreate     gfx.ID
 	titleConnect    gfx.ID
@@ -215,6 +218,7 @@ type appIDs struct {
 	filterOnline    gfx.ID
 	filterHidden    gfx.ID
 	hiddenGroupHead gfx.ID
+	groupChatsHead  gfx.ID
 	emptyConnect    gfx.ID
 	emptyCompose    gfx.ID
 
@@ -451,6 +455,7 @@ type UI struct {
 	pendingGroup       string
 	sidebarFilter      string
 	hiddenCollapsed    bool
+	groupsCollapsed    bool
 	collapsed          map[string]bool
 	sidebarSearch      ui.Field
 	connectOpen        bool
@@ -858,6 +863,9 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 	u.panels.showIncoming = func() { u.setSection(sectionTransfers) }
 	u.panels.settingsExtra.openProfile = u.openProfile
 	u.panels.openUpdates = u.showUpdates
+	u.panels.updateMirror.openMirrorSection = func() {
+		u.setSection(sectionUpdateMirror)
+	}
 	u.panels.previewTransfer = u.openTransferMedia
 	u.panels.setMediaSubmit(u.media.submitOne)
 	u.panels.setToast(u.showToast)
@@ -875,6 +883,9 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 		}
 		if u.section == sectionLocalSend && !u.state.Settings.LocalSend.Enabled {
 			u.section = sectionContacts
+		}
+		if u.section == sectionUpdateMirror && !u.state.Settings.UpdateMirror.Enabled {
+			u.section = sectionSettings
 		}
 		u.recentEmoji = append([]string(nil), u.state.Settings.RecentEmoji...)
 		u.queueMediaJobs()
@@ -992,6 +1003,7 @@ func (u *UI) onWake() {
 		u.showToast(i18n.T("语音通话"), notice, tone)
 	}
 	u.collectSystemUnlock()
+	u.syncUpdateSource()
 	u.updater.setAutomatic(!u.state.Settings.DisableAutoUpdateCheck)
 	u.observeUpdate()
 	u.applyMediaResults()
@@ -1034,6 +1046,9 @@ func (u *UI) refresh() {
 	}
 	if u.section == sectionLocalSend && !u.state.Settings.LocalSend.Enabled {
 		u.section = sectionContacts
+	}
+	if u.section == sectionUpdateMirror && !u.state.Settings.UpdateMirror.Enabled {
+		u.section = sectionSettings
 	}
 	u.finishChatSubmissions()
 	u.lanEndpoint = displayLANEndpoint(u.state)
@@ -1316,6 +1331,7 @@ func (u *UI) initIDs() {
 	u.ids.navShares = u.tree.ID(u.ids.nav, "shares")
 	u.ids.navPrint = u.tree.ID(u.ids.nav, "print")
 	u.ids.navLocalSend = u.tree.ID(u.ids.nav, "localsend")
+	u.ids.navUpdateMirror = u.tree.ID(u.ids.nav, "update-mirror")
 	u.ids.navLock = u.tree.ID(u.ids.nav, "lock")
 	u.ids.navTheme = u.tree.ID(u.ids.nav, "appearance")
 	u.ids.navSettings = u.tree.ID(u.ids.nav, "settings")
@@ -1328,6 +1344,7 @@ func (u *UI) initIDs() {
 	u.ids.filterOnline = u.tree.ID(u.ids.side, "filter-online")
 	u.ids.filterHidden = u.tree.ID(u.ids.side, "filter-hidden")
 	u.ids.hiddenGroupHead = u.tree.ID(u.ids.side, "hidden-contacts")
+	u.ids.groupChatsHead = u.tree.ID(u.ids.side, "group-chats")
 	u.ids.emptyConnect = u.tree.ID(u.ids.side, "empty-connect")
 	u.ids.emptyCompose = u.tree.ID(u.ids.side, "empty-compose")
 	u.ids.sidebarSurface = u.tree.ID(u.ids.side, "surface")
@@ -1584,7 +1601,8 @@ func (u *UI) paint(canvas *gfx.Canvas, size ui.Size) {
 
 func (u *UI) isPanelSection() bool {
 	return u.section == sectionSettings || u.section == sectionTransfers ||
-		u.section == sectionShares || u.section == sectionPrint || u.section == sectionLocalSend
+		u.section == sectionShares || u.section == sectionPrint || u.section == sectionLocalSend ||
+		u.section == sectionUpdateMirror
 }
 
 func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
@@ -1656,11 +1674,49 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 
 func restoreMainSection(section string) string {
 	switch section {
-	case sectionMessages, sectionContacts, sectionTransfers, sectionShares, sectionPrint, sectionLocalSend, sectionSettings:
+	case sectionMessages, sectionContacts, sectionTransfers, sectionShares, sectionPrint, sectionLocalSend, sectionUpdateMirror, sectionSettings:
 		return section
 	default:
 		return sectionContacts
 	}
+}
+
+func resolveUpdateSource(state domain.State) (selfupdate.Source, string) {
+	cfg := state.Settings.UpdateSource
+	switch cfg.Mode {
+	case domain.UpdateSourceLANPeer:
+		src := selfupdate.Source{
+			Mode:  domain.UpdateSourceLANPeer,
+			Label: cfg.PeerName,
+		}
+		announced := ""
+		if peer, ok := state.LookupPeer(cfg.PeerID); ok {
+			if peer.DisplayName() != "" {
+				src.Label = peer.DisplayName()
+			}
+			if peer.UpdateMirror != nil && peer.UpdateMirror.Enabled {
+				src.BaseURL = peer.UpdateMirror.Endpoint
+				announced = peer.UpdateMirror.LatestVersion
+			}
+		}
+		return src, announced
+	case domain.UpdateSourceLANManual:
+		return selfupdate.Source{
+			Mode:    domain.UpdateSourceLANManual,
+			BaseURL: cfg.ManualURL,
+			Label:   cfg.ManualURL,
+		}, ""
+	default:
+		return selfupdate.Source{Mode: domain.UpdateSourceGitHub}, ""
+	}
+}
+
+func (u *UI) syncUpdateSource() {
+	if u.updater == nil {
+		return
+	}
+	src, announced := resolveUpdateSource(u.state)
+	u.updater.setSource(src, announced)
 }
 
 func (u *UI) toggleMainPinned() {
@@ -1681,7 +1737,7 @@ func (u *UI) toggleMainPinned() {
 func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 	canvas.Fill(bounds, u.palette.rail)
 	var avatarSlot ui.Box
-	var messages, contacts, transfers, shares, printShare, localSend, lock, themeToggle, settings ui.Box
+	var messages, contacts, transfers, shares, printShare, localSend, updateMirror, lock, themeToggle, settings ui.Box
 	itemHeight, itemGap, railPadding, avatarSize, avatarGap := float32(58), float32(5), float32(14), float32(42), float32(10)
 	if bounds.Height < 660 {
 		itemHeight, itemGap, railPadding, avatarSize, avatarGap = 48, 2, 8, 36, 4
@@ -1723,6 +1779,15 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 				}
 				localSend = u.railItemBadged(u.ids.navLocalSend, gfx.Icon{}, "LocalSend", u.section == sectionLocalSend, pendingLocalSend, i18n.T("待接收"), itemHeight)
 			}
+			if u.state.Settings.UpdateMirror.Enabled {
+				activeBadge, activeHint := "", ""
+				if active := u.state.UpdateMirror.ActiveDownloads; active > 0 {
+					activeBadge = compactCount(active)
+					activeHint = intString(active) + i18n.T(" 台正在下载")
+				}
+				updateMirror = u.railItemBadged(u.ids.navUpdateMirror, u.iconDownload, i18n.T("更新源"),
+					u.section == sectionUpdateMirror, activeBadge, activeHint, itemHeight)
+			}
 			ui.Spacer()
 			lock = u.railItem(u.ids.navLock, u.iconLock, i18n.T("锁定应用"), false, itemHeight)
 			themeIcon, themeLabel := u.iconMoon, "切换到暗色外观"
@@ -1750,6 +1815,9 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 	}
 	if u.state.Settings.LocalSend.Enabled && localSend.Clicked() {
 		u.setSection(sectionLocalSend)
+	}
+	if u.state.Settings.UpdateMirror.Enabled && updateMirror.Clicked() {
+		u.setSection(sectionUpdateMirror)
 	}
 	if lock.Clicked() {
 		u.requestLock()
@@ -2246,15 +2314,40 @@ func (u *UI) drawGroupChats() {
 	if len(u.groupChats) == 0 {
 		return
 	}
+	query := strings.TrimSpace(u.sidebarSearch.Text())
+	shown := u.groupChats
+	if query != "" {
+		shown = make([]domain.Conversation, 0, len(u.groupChats))
+		for _, conversation := range u.groupChats {
+			if containsFold(u.conversationTitle(conversation), query) {
+				shown = append(shown, conversation)
+			}
+		}
+		if len(shown) == 0 {
+			return
+		}
+	}
+	collapsed := u.groupsCollapsed && query == ""
+	icon := u.iconChevronDown
+	if collapsed {
+		icon = u.iconChevronRight
+	}
+	label := i18n.T("我的群聊")
 	ui.Row().Height(6)
-	ui.Row().Height(u.textExtent(32, 10)).Items(ui.Center).Gap(6).Children(func() {
-		ui.Icon(u.iconChevronDown).Size(15, 15).Color(u.palette.secondaryText)
-		ui.Text(i18n.T("我的群聊")).FontSize(textSize(13)).Weight(gfx.WeightSemibold)
-		ui.Spacer()
-		ui.Text(intString(len(u.groupChats))).FontSize(textSize(11)).Muted()
-	})
-	for _, conversation := range u.groupChats {
-		if q := strings.TrimSpace(u.sidebarSearch.Text()); q == "" || containsFold(u.conversationTitle(conversation), q) {
+	header := ui.Row().Height(u.textExtent(32, 10)).Items(ui.Center).Gap(6).Radius(radiusControl).
+		Hover(ui.Look{}.Background(u.palette.hover)).
+		HitWith(u.ids.groupChatsHead, label, gfx.HitOptions{Role: gfx.RoleButton, Expanded: !collapsed}).
+		Children(func() {
+			ui.Icon(icon).Size(15, 15).Color(u.palette.secondaryText)
+			ui.Text(label).FontSize(textSize(13)).Weight(gfx.WeightSemibold).Ellipsis()
+			ui.Spacer()
+			ui.Text(intString(len(shown))).FontSize(textSize(11)).Muted()
+		})
+	if header.Clicked() && query == "" {
+		u.groupsCollapsed = !collapsed
+	}
+	if !collapsed {
+		for _, conversation := range shown {
 			u.contactGroupRow(conversation)
 		}
 	}

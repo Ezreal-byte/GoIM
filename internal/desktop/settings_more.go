@@ -27,6 +27,7 @@ type panelSettingsExtra struct {
 	compat                                                                                                                [2]compatibilityEditor
 	address, old, password, repeat                                                                                        ui.Field
 	dns                                                                                                                   dnsSettingsEditor
+	subnetScan                                                                                                            subnetScanEditor
 	passwordError                                                                                                         string
 	passwordOpen, passwordPending, passwordRefocus, passwordSystem                                                        bool
 	passwordRequest                                                                                                       uint64
@@ -158,6 +159,20 @@ var panelSettingsBellIcon = gfx.Icon{ViewBox: 24, Stroke: 1.8, Cap: gfx.CapRound
 	gfx.LineTo(7, 14), gfx.LineTo(5, 17), gfx.ClosePath(), gfx.MoveTo(10, 21), gfx.QuadTo(12, 23, 14, 21),
 }}
 
+var panelIconAppearance = gfx.Icon{ViewBox: 24, Stroke: 1.8, Cap: gfx.CapRound, Join: gfx.JoinRound, Commands: []gfx.PathCommand{
+	gfx.MoveTo(12, 3), gfx.CubicTo(7, 3, 3, 7, 3, 12), gfx.CubicTo(3, 17, 7, 21, 12, 21),
+	gfx.CubicTo(13.5, 21, 14.5, 20, 14.5, 18.8), gfx.CubicTo(14.5, 17.7, 15.2, 17, 16.3, 17),
+	gfx.LineTo(18, 17), gfx.CubicTo(20, 17, 21, 15.5, 21, 13.5), gfx.CubicTo(21, 7.8, 17, 3, 12, 3), gfx.ClosePath(),
+	gfx.MoveTo(8, 10), gfx.LineTo(8.1, 10), gfx.MoveTo(11, 7.5), gfx.LineTo(11.1, 7.5),
+	gfx.MoveTo(15.5, 9), gfx.LineTo(15.6, 9), gfx.MoveTo(17, 12.5), gfx.LineTo(17.1, 12.5),
+}}
+
+var panelIconChat = gfx.Icon{ViewBox: 24, Stroke: 1.8, Cap: gfx.CapRound, Join: gfx.JoinRound, Commands: []gfx.PathCommand{
+	gfx.MoveTo(21, 11.5), gfx.CubicTo(21, 6.8, 17, 3, 12, 3), gfx.CubicTo(7, 3, 3, 6.8, 3, 11.5),
+	gfx.CubicTo(3, 13.5, 3.8, 15.3, 5, 16.7), gfx.LineTo(3.5, 21), gfx.LineTo(8.2, 19.3),
+	gfx.CubicTo(9.4, 19.7, 10.7, 20, 12, 20), gfx.CubicTo(17, 20, 21, 16.2, 21, 11.5), gfx.ClosePath(),
+}}
+
 func (s *panelSettingsExtra) init(tree *gfx.Tree, scope gfx.Scope) {
 	s.background = tree.ID(scope, "background-choose")
 	s.clearBackground = tree.ID(scope, "background-clear")
@@ -166,9 +181,11 @@ func (s *panelSettingsExtra) init(tree *gfx.Tree, scope gfx.Scope) {
 	s.offline = tree.ID(scope, "offline-contacts")
 	s.autoDepartmentGroup = tree.ID(scope, "auto-department-group")
 	s.discovery = tree.ID(scope, "auto-discovery")
+	s.dns.toggleID = tree.ID(scope, "discovery-dns-toggle")
 	s.dns.serverID = tree.ID(scope, "discovery-dns-server")
 	s.dns.domainID = tree.ID(scope, "discovery-dns-domain")
 	s.dns.saveID = tree.ID(scope, "discovery-dns-save")
+	s.subnetScan.init(tree, scope)
 	s.acceptImages = tree.ID(scope, "auto-accept-images")
 	s.profile = tree.ID(scope, "open-profile")
 	s.connect = tree.ID(scope, "manual-connect")
@@ -245,31 +262,63 @@ func (p *Panels) drawBackgroundSettings(theme ui.Theme, state domain.State, subm
 	})
 }
 
-func (p *Panels) drawSettingsProfile(theme ui.Theme, state domain.State, submit func(domain.Command)) {
+func (p *Panels) drawProfileCard(theme ui.Theme, state domain.State) {
 	s := &p.settingsExtra
-	panelSection(i18n.T("个人资料"), "", func() {
-		p.settingsRow(theme, state.Self.Name, i18n.T("本机昵称和头像"), func() {
-			if namedButton(s.profile, i18n.T("编辑资料")).Small().Outline().Clicked() && s.openProfile != nil {
-				s.openProfile()
+	name := strings.TrimSpace(state.Self.Name)
+	if name == "" {
+		name = i18n.T("本机用户")
+	}
+	sub := i18n.T("在局域网内展示的昵称、头像与个性签名")
+	if dept := strings.TrimSpace(state.Settings.ProfileDetails.Department); dept != "" {
+		if sig := strings.TrimSpace(state.Settings.Signature); sig != "" {
+			sub = dept + " · " + sig
+		} else {
+			sub = dept + " · " + i18n.T("在局域网内展示的昵称与头像")
+		}
+	} else if sig := strings.TrimSpace(state.Settings.Signature); sig != "" {
+		sub = sig
+	}
+	bg := panelTint(theme.Primary, 0.06, panelTint(theme.Muted, 0.55, theme.Background))
+	row := ui.Row().FillWidth().PadSides(14, 16, 14, 16).Gap(14).Items(ui.Center).
+		Radius(radiusCard).Background(bg).Border(1, theme.Border).Children(func() {
+		ui.Stack().Size(44, 44).Radius(gfx.RadiusFull).Background(theme.Primary).
+			Items(ui.Center).Justify(ui.Center).Shrink(0).Children(func() {
+			initial := "G"
+			for _, r := range name {
+				initial = strings.ToUpper(string(r))
+				break
+			}
+			ui.Text(initial).FontSize(textSize(17)).Weight(gfx.WeightSemibold).Color(theme.PrimaryForeground)
+		})
+		ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
+			ui.Text(name).FontSize(textSize(16)).Weight(gfx.WeightSemibold).Ellipsis()
+			ui.Text(sub).FontSize(theme.Metrics.FontSizeS).Muted().Ellipsis()
+		})
+		if namedButton(s.profile, i18n.T("编辑资料")).Small().Outline().Clicked() && s.openProfile != nil {
+			s.openProfile()
+		}
+	})
+	p.settingAnchor(i18n.T("编辑资料"), row)
+}
+
+func (p *Panels) drawContactListSettings(theme ui.Theme, state domain.State, submit func(domain.Command)) {
+	s := &p.settingsExtra
+	p.settingsRow(theme, i18n.T("隐藏离线联系人"), i18n.T("联系人列表仅显示自己和在线联系人"), func() {
+		p.settingsControl(80, func() {
+			hidden := ui.State[bool]("hide-offline")
+			*hidden = state.Settings.HideOfflineContacts
+			if ui.Switch(hidden, "").Hit(s.offline, i18n.T("隐藏离线联系人")).Changed() {
+				p.submitBool(submit, state, "hide_offline_contacts", *hidden)
 			}
 		})
-		p.settingsRow(theme, i18n.T("隐藏离线联系人"), i18n.T("联系人列表仅显示自己和在线联系人"), func() {
-			p.settingsControl(80, func() {
-				hidden := ui.State[bool]("hide-offline")
-				*hidden = state.Settings.HideOfflineContacts
-				if ui.Switch(hidden, "").Hit(s.offline, i18n.T("隐藏离线联系人")).Changed() {
-					p.submitBool(submit, state, "hide_offline_contacts", *hidden)
-				}
-			})
-		})
-		p.settingsRow(theme, i18n.T("按部门自动分组"), i18n.T("自动按对方个人资料中的部门字段归类联系人，已手动调整的分组不受影响"), func() {
-			p.settingsControl(80, func() {
-				enabled := ui.State[bool]("auto-department-group")
-				*enabled = !state.Settings.DisableAutoDepartmentGroup
-				if ui.Switch(enabled, "").Hit(s.autoDepartmentGroup, i18n.T("按部门自动分组")).Changed() {
-					p.submitBool(submit, state, "auto_department_group", *enabled)
-				}
-			})
+	})
+	p.settingsRow(theme, i18n.T("按部门自动分组"), i18n.T("自动按对方个人资料中的部门字段归类联系人，已手动调整的分组不受影响"), func() {
+		p.settingsControl(80, func() {
+			enabled := ui.State[bool]("auto-department-group")
+			*enabled = !state.Settings.DisableAutoDepartmentGroup
+			if ui.Switch(enabled, "").Hit(s.autoDepartmentGroup, i18n.T("按部门自动分组")).Changed() {
+				p.submitBool(submit, state, "auto_department_group", *enabled)
+			}
 		})
 	})
 }
@@ -311,7 +360,13 @@ func (p *Panels) drawDiscoverySettings(theme ui.Theme, state domain.State, submi
 func (p *Panels) drawSettingsSecurity(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	s := &p.settingsExtra
 	settings := state.Settings
-	panelSection(i18n.T("应用锁定"), i18n.T("锁定后需要输入密码才能查看会话。消息与文件仍在后台接收。"), func() {
+	p.settingsCard(theme, i18n.T("应用锁定"), i18n.T("锁定后需要输入密码才能查看会话。消息与文件仍在后台接收。"), func() {
+		p.settingsRow(theme, i18n.T("锁定密码"), i18n.T("用于验证 GoIM 的应用锁定。"), func() {
+			if namedButton(s.passwordTrigger, lockPasswordAction(settings.HasLockPassword)).Small().Outline().Clicked() {
+				s.resetSecrets()
+				s.passwordOpen = true
+			}
+		})
 		p.settingsRow(theme, i18n.T("启动时锁定"), i18n.T("下次启动 GoIM 时先验证密码"), func() {
 			p.settingsControl(80, func() {
 				enabled := ui.State[bool]("lock-on-startup")
@@ -339,12 +394,30 @@ func (p *Panels) drawSettingsSecurity(theme ui.Theme, state domain.State, submit
 				}
 			})
 		})
-		p.settingsRow(theme, i18n.T("锁定密码"), i18n.T("用于验证 GoIM 的应用锁定。"), func() {
-			if namedButton(s.passwordTrigger, lockPasswordAction(settings.HasLockPassword)).Small().Outline().Clicked() {
-				s.resetSecrets()
-				s.passwordOpen = true
-			}
-		})
+	})
+	panelSectionGap()
+	p.settingsCard(theme, i18n.T("诊断与反馈"), "", func() {
+		p.settingsRow(theme, i18n.T("诊断与反馈"),
+			i18n.T("遇到问题时导出脱敏报告，仅保留版本、协议状态、适配器和数据计数，不含聊天内容、联系人、完整地址、文件路径或凭据。"),
+			func() {
+				ui.Column().Shrink(0).Gap(6).Items(ui.End).Children(func() {
+					if namedButton(p.ids.aboutDiagnostics, i18n.T("导出脱敏报告")).Small().Outline().Clicked() {
+						p.exportDiagnostics(ui.Canvas(), state)
+					}
+					if namedButton(p.ids.aboutCopyDiagnostics, i18n.T("复制脱敏报告")).Small().Outline().Clicked() {
+						p.copyDiagnostics(ui.Canvas(), state)
+					}
+				})
+			})
+	})
+	panelSectionGap()
+	p.settingsDangerCard(theme, i18n.T("危险操作"), "", func() {
+		p.settingsRow(theme, i18n.T("清除所有用户数据"),
+			i18n.T("清除本机身份、联系人、聊天记录、密码、设置及应用缓存，不删除已下载或分享的原始文件。清除后需重新启动 GoIM。"), func() {
+				if namedButton(p.ids.aboutResetData, i18n.T("清除用户数据…")).Small().DangerOutline().Disabled(state.DataResetPending).Clicked() {
+					p.resetDataOpen = true
+				}
+			})
 	})
 }
 

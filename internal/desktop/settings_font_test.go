@@ -40,6 +40,7 @@ func TestInterfaceFontPickerPreviewsSearchesAppliesAndResets(t *testing.T) {
 	h := panelTestNewHarnessBounds(t, panelModuleSettings, state, ui.Rect{
 		X: 68, Y: 0, Width: 1372, Height: 1500,
 	})
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 	font := &h.panels.settingsExtra.interfaceFont
 	h.panels.fontFamilies = func() []string {
 		return []string{"Microsoft YaHei UI", "Noto Sans", "Segoe UI"}
@@ -100,6 +101,7 @@ func TestInterfaceFontPickerExplainsAMissingSavedFamily(t *testing.T) {
 	h := panelTestNewHarnessBounds(t, panelModuleSettings, state, ui.Rect{
 		X: 68, Y: 0, Width: 1372, Height: 1500,
 	})
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 	font := &h.panels.settingsExtra.interfaceFont
 	h.panels.fontFamilies = func() []string { return []string{"Segoe UI", "Noto Sans"} }
 
@@ -121,6 +123,7 @@ func TestInterfaceFontPickerUsesNativeWheelAndDraggableScrollbar(t *testing.T) {
 	h := panelTestNewHarnessBounds(t, panelModuleSettings, state, ui.Rect{
 		X: 68, Y: 0, Width: 1372, Height: 1500,
 	})
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 	font := &h.panels.settingsExtra.interfaceFont
 	families := make([]string, 80)
 	for index := range families {
@@ -223,6 +226,7 @@ func TestInterfaceFontSizeSettingSubmitsWholePointRange(t *testing.T) {
 	t.Run("chat", func(t *testing.T) {
 		state := panelTestDefaultState(t)
 		h := panelTestNewHarnessBounds(t, panelModuleSettings, state, ui.Rect{X: 68, Width: 1372, Height: 1500})
+		h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 		extra := &h.panels.settingsExtra
 		if !h.hasText("聊天字号") {
 			t.Fatal("the chat font size row is missing")
@@ -249,6 +253,7 @@ func TestInterfaceFontSizeSettingSubmitsWholePointRange(t *testing.T) {
 	h := panelTestNewHarnessBounds(t, panelModuleSettings, state, ui.Rect{
 		X: 68, Y: 0, Width: 1372, Height: 1500,
 	})
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 	extra := &h.panels.settingsExtra
 	if !h.hasText("14 pt") {
 		t.Fatal("the default interface font size is not displayed")

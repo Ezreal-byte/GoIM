@@ -17,12 +17,15 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/vivaui/viva/update"
 	"goim/internal/buildinfo"
 	"goim/internal/debupdate"
 )
+
+type ed25519Key = ed25519.PublicKey
 
 const (
 	AppID    = "dev.goim.desktop"
@@ -49,6 +52,7 @@ const (
 	WindowsSetup
 	WindowsMSI
 	WindowsZIP
+	windowsZIPManual
 	MacApp
 	MacDownload
 	LinuxDeb
@@ -62,7 +66,7 @@ type Target struct {
 }
 
 func (t Target) usesVivaInstaller() bool {
-	return t.OS == "windows" && t.Kind == WindowsSetup || t.OS == "darwin" && t.Kind == MacApp
+	return t.OS == "windows" && (t.Kind == WindowsSetup || t.Kind == WindowsZIP) || t.OS == "darwin" && t.Kind == MacApp
 }
 
 func ReleaseURL(version string) string { return Releases + "/tag/v" + version }
@@ -85,7 +89,7 @@ func (t Target) downloadSuffix() string {
 		return "-Setup.exe"
 	case WindowsMSI:
 		return ".msi"
-	case WindowsZIP:
+	case WindowsZIP, windowsZIPManual:
 		return ".zip"
 	case MacApp, MacDownload:
 		return ".dmg"
@@ -101,16 +105,26 @@ func (t Target) downloadSuffix() string {
 // Offer was obtained from a verified GoIM stable feed.
 type Offer struct {
 	Version, NotesURL, DownloadURL string
-	Bytes                          int64
-	Automatic                      bool
+	// ManualPageURL points to the release/download page suitable for opening in
+	// a browser (GitHub release tag for official source, /u/releases/v<ver>/ for LAN mirror).
+	ManualPageURL string
+	Bytes         int64
+	Automatic     bool
 	// FeedUnavailable means the release was found but the signed feed could not be reached.
 	FeedUnavailable bool
-	asset           update.Asset
-	deb             *debupdate.Package
+	// SourceLabel identifies a LAN mirror source (empty for official GitHub).
+	SourceLabel string
+	// PlatformUncached reports that the LAN mirror has a newer signed release,
+	// but has not cached the package for this machine's OS/arch/install kind.
+	PlatformUncached bool
+	lanBaseURL       string
+	asset            update.Asset
+	deb              *debupdate.Package
 }
 
 func manualOffer(version string, target Target) Offer {
-	offer := Offer{Version: version, NotesURL: ReleaseURL(version), DownloadURL: ReleaseURL(version)}
+	releaseURL := ReleaseURL(version)
+	offer := Offer{Version: version, NotesURL: releaseURL, DownloadURL: releaseURL, ManualPageURL: releaseURL}
 	if (target.Arch == "amd64" || target.Arch == "arm64") && target.downloadSuffix() != "" {
 		offer.DownloadURL = AssetURL(version, target.OS, target.Arch, target.downloadSuffix())
 	}
@@ -127,7 +141,7 @@ func selectOffer(feed *update.Feed, target Target) (Offer, error) {
 		return offer, nil
 	}
 	format, suffix := update.FormatZIP, ".zip"
-	if target.OS == "windows" {
+	if target.OS == "windows" && target.Kind == WindowsSetup {
 		format, suffix = update.FormatNSIS, "-Setup.exe"
 	}
 	for _, asset := range feed.Latest.Assets {
@@ -143,6 +157,8 @@ func selectOffer(feed *update.Feed, target Target) (Offer, error) {
 }
 
 type Client struct {
+	mu          sync.Mutex
+	src         Source
 	client      *update.Client
 	notesClient *http.Client
 	publicKey   ed25519.PublicKey
@@ -228,6 +244,9 @@ func (c *Client) ReleaseNotes(ctx context.Context, offer Offer) (string, error) 
 	if !ok || version != offer.Version || c == nil || c.notesClient == nil {
 		return "", errors.New("invalid release notes request")
 	}
+	if offer.lanBaseURL != "" {
+		return c.releaseNotesLAN(ctx, offer)
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, ReleaseNotesURL(version), nil)
 	if err != nil {
 		return "", err
@@ -255,6 +274,10 @@ func (c *Client) ReleaseNotes(ctx context.Context, offer Offer) (string, error) 
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return "", err
 	}
+	return sanitizeReleaseNotes(payload.Body), nil
+}
+
+func sanitizeReleaseNotes(raw string) string {
 	notes := strings.Map(func(r rune) rune {
 		switch {
 		case r == '\n' || r == '\r' || r == '\t':
@@ -264,14 +287,32 @@ func (c *Client) ReleaseNotes(ctx context.Context, offer Offer) (string, error) 
 		default:
 			return r
 		}
-	}, strings.TrimSpace(payload.Body))
+	}, strings.TrimSpace(raw))
 	if utf8.RuneCountInString(notes) > 32_000 {
 		notes = string([]rune(notes)[:32_000]) + "…"
 	}
-	return notes, nil
+	return notes
 }
 
 func (c *Client) Download(ctx context.Context, offer Offer, progress func(done, total int64)) (string, error) {
+	if offer.lanBaseURL != "" {
+		base, err := validateLANBaseURL(offer.lanBaseURL)
+		if err != nil {
+			return "", err
+		}
+		lanHTTP := c.lanHTTPClient(base, offer.Version)
+		if offer.Automatic && offer.deb != nil {
+			return c.downloadDebWithClient(ctx, *offer.deb, lanHTTP, progress)
+		}
+		if !offer.Automatic || offer.asset.URL == "" {
+			return "", update.ErrManagedExternally
+		}
+		dlClient, err := c.signedClient(Releases+"/download/v"+offer.Version+"/"+FeedName, lanHTTP)
+		if err != nil {
+			return "", err
+		}
+		return dlClient.Download(ctx, offer.asset, filepath.Join(c.cache, offer.Version), progress)
+	}
 	if offer.Automatic && offer.deb != nil {
 		return c.downloadDeb(ctx, *offer.deb, progress)
 	}
@@ -301,6 +342,8 @@ func (c *Client) Install(offer Offer, artifact string, args []string, quit func(
 	}
 	if c.target.Kind == LinuxDeb && offer.deb != nil {
 		err = installDeb(*offer.deb, artifact, args, quit)
+	} else if c.target.OS == "windows" && c.target.Kind == WindowsZIP {
+		err = installWindowsZIP(offer, artifact, args, quit)
 	} else {
 		err = update.Install(update.InstallOptions{
 			Artifact: artifact, Asset: offer.asset, Version: offer.Version, App: AppID, Args: args,

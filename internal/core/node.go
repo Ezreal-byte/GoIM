@@ -19,12 +19,14 @@ import (
 
 	"github.com/vivaui/viva/app/systemauth"
 	bolt "go.etcd.io/bbolt"
+	"goim/internal/buildinfo"
 	"goim/internal/domain"
 	ipmsgproto "goim/internal/ipmsg"
 	"goim/internal/localsend"
 	"goim/internal/neiwangtong"
 	"goim/internal/printing"
 	"goim/internal/remotedesktop"
+	"goim/internal/updatemirror"
 )
 
 type Options struct {
@@ -37,6 +39,7 @@ type Options struct {
 	Version              string
 	DownloadDir          string
 	PrintBackend         printing.Backend
+	UpdatePublicKey      string
 }
 type Node struct {
 	connectionFeedback       domain.ConnectionFeedback
@@ -145,6 +148,19 @@ type Node struct {
 	localSend                      atomic.Pointer[localsend.Service]
 	localSendMu                    sync.Mutex
 	localSendPIN, localSendProblem string
+
+	updateMirrorKey    string
+	updateMirror       *updatemirror.Store
+	updateMirrorServer *http.Server
+	updateMirrorAddr   string
+	updateMirrorPort   uint16
+	peerUpdateMirrors  map[string]domain.PeerUpdateMirror
+
+	subnetScanCancel       context.CancelFunc
+	subnetScanSeq          uint64
+	subnetScanStatus       domain.SubnetScanStatus
+	subnetScanNextPeriodic time.Time
+	subnetScanPort         int
 }
 
 func New(opts Options) (*Node, error) {
@@ -259,6 +275,7 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 	n.data.State.Self = domain.Peer{ID: keyID(key.Public().(ed25519.PublicKey)), Name: n.data.State.Settings.Nickname, Avatar: n.data.State.Settings.Avatar, PublicKey: append([]byte(nil), key.Public().(ed25519.PublicKey)...), Address: listener.Addr().String(), Online: true, VoiceSupported: true, VideoSupported: true}
 	n.data.State.Self.PrintSupported = true
 	n.data.State.Self.QuoteSupported = true
+	n.data.State.Self.UpdateMirrorSupported = true
 	n.data.State.Self.Signature = n.data.State.Settings.Signature
 	n.data.State.Self.Presence = n.data.State.Settings.Presence
 	n.data.State.Self.Details = n.data.State.Settings.ProfileDetails
@@ -272,6 +289,11 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 	n.data.WebAutoUntil = time.Time{}
 	n.data.State.ListenAddress = listener.Addr().String()
 	n.data.State.Version = opts.Version
+	n.peerUpdateMirrors = make(map[string]domain.PeerUpdateMirror)
+	n.updateMirrorKey = opts.UpdatePublicKey
+	if n.updateMirrorKey == "" {
+		n.updateMirrorKey = buildinfo.UpdatePublicKey
+	}
 	for i := range n.data.State.Peers {
 		n.data.State.Peers[i].Online = false
 	}
@@ -320,8 +342,15 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 		db.Close()
 		return nil, err
 	}
-	if len(n.data.BrowserShares) != 0 || n.data.BrowserHomeToken != "" {
+	if len(n.data.BrowserShares) != 0 || n.data.BrowserHomeToken != "" || (settings.UpdateMirror.Enabled && settings.UpdateMirror.Port == 0) {
 		if err := n.startShareServer(); err != nil {
+			n.report(err)
+		}
+	}
+	if settings.UpdateMirror.Enabled {
+		if _, err := n.ensureUpdateMirror(); err != nil {
+			n.report(err)
+		} else if err := n.ensureUpdateMirrorServer(settings.UpdateMirror); err != nil {
 			n.report(err)
 		}
 	}
@@ -419,6 +448,8 @@ func (n *Node) snapshot(urls bool) domain.State {
 	if urls {
 		n.attachMemberProjects(&s)
 	}
+	n.attachUpdateMirrors(&s)
+	s.SubnetScanStatus = n.subnetScanStatus
 	if n.voice != nil {
 		s.VoiceCall = n.voice.call
 	}
@@ -516,6 +547,10 @@ func (n *Node) Close() error {
 	n.listener.Close()
 	web := n.webServer
 	memberServers := n.memberWebServers
+	mirrorServer := n.updateMirrorServer
+	n.updateMirrorServer = nil
+	n.updateMirrorAddr = ""
+	n.updateMirrorPort = 0
 	for _, c := range n.connections {
 		c.conn.Close()
 	}
@@ -548,7 +583,17 @@ func (n *Node) Close() error {
 	for _, server := range memberServers {
 		_ = server.Close()
 	}
+	if mirrorServer != nil {
+		_ = mirrorServer.Close()
+	}
 	n.stopLocalSend()
+	n.mu.Lock()
+	um := n.updateMirror
+	n.mu.Unlock()
+	if um != nil {
+		um.CancelPull()
+	}
+	n.stopSubnetScan()
 	n.wg.Wait()
 	n.workers.Wait()
 	n.mu.Lock()

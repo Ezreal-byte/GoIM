@@ -29,6 +29,7 @@ func TestSettingsLayoutCapsWidthAndUses38DPControls(t *testing.T) {
 	if h.panels.settingsWidth != panelSettingsContentMax {
 		t.Fatalf("settings content width = %.1f, want %.1f", h.panels.settingsWidth, panelSettingsContentMax)
 	}
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 	themeHit, ok := h.findHitLabelRole(i18n.T("明亮"), gfx.RoleRadio)
 	if !ok {
 		t.Fatal("theme choice is not visible")
@@ -92,6 +93,7 @@ func TestSettingsLayoutStacksRowsWhenNarrow(t *testing.T) {
 	if !h.panels.settingsNarrow || h.panels.settingsWidth >= panelSettingsNarrowAt {
 		t.Fatalf("narrow layout state = narrow:%v width:%.1f", h.panels.settingsNarrow, h.panels.settingsWidth)
 	}
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
 	label, ok := h.findLabel("主题")
 	if !ok {
 		t.Fatal("theme label is not visible")
@@ -383,4 +385,73 @@ func TestGeneralSettingsToggleHardwareAcceleration(t *testing.T) {
 		t.Fatal("English hardware acceleration switch is not visible")
 	}
 	h.requireLayout()
+}
+
+func TestSettingsRedesignAllTenTabsLayoutAndSearch(t *testing.T) {
+	state := panelTestDefaultState(t)
+	state.Settings.UpdateMirror.Enabled = true
+	state.UpdateMirror = domain.UpdateMirrorState{
+		Running:       true,
+		Endpoint:      "http://192.168.10.12:55556",
+		LatestVersion: "0.3.4",
+		MaxConcurrent: 6,
+	}
+
+	// Verify all 3 sidebar groups and all 10 tabs render cleanly without layout errors
+	// across wide/narrow and light/dark combinations.
+	combos := []struct {
+		name  string
+		w, h  float32
+		theme ui.Theme
+	}{
+		{name: "wide-light", w: 1372, h: 960, theme: ui.LightTheme()},
+		{name: "wide-dark", w: 1372, h: 960, theme: ui.DarkTheme()},
+		{name: "minimum-light", w: 932, h: 700, theme: ui.LightTheme()},
+		{name: "minimum-dark", w: 932, h: 700, theme: ui.DarkTheme()},
+	}
+	for _, combo := range combos {
+		t.Run(combo.name, func(t *testing.T) {
+			h := panelTestNewHarnessBounds(t, panelModuleSettings, state, ui.Rect{
+				X: 68, Y: 0, Width: combo.w, Height: combo.h,
+			})
+			h.theme = combo.theme
+			h.publish(state)
+			for _, grp := range panelSettingsGroups {
+				if !h.hasText(grp.title) {
+					t.Fatalf("missing sidebar group heading %q at %.0fx%.0f", grp.title, combo.w, combo.h)
+				}
+			}
+			for _, tab := range panelSettingsOrder {
+				id := h.panels.ids.settingsCategories.At(int(tab))
+				if _, ok := h.findHit(id); !ok {
+					t.Fatalf("settings tab %q is not visible on screen at %.0fx%.0f", panelSettingsLabels[tab], combo.w, combo.h)
+				}
+				h.click(id)
+				h.requireLayout()
+			}
+		})
+	}
+
+	// Verify representative keywords across every reorganized category jump to the right tab.
+	queries := []struct {
+		query string
+		want  panelSettingsTab
+		title string
+	}{
+		{query: "壁纸", want: panelSettingsAppearance, title: "自定义背景"},
+		{query: "自动入群", want: panelSettingsChat, title: "自动同意群聊邀请"},
+		{query: "打印", want: panelSettingsTransfers, title: "启用打印共享"},
+		{query: "更新源", want: panelSettingsAbout, title: "更新源"},
+		{query: "清除数据", want: panelSettingsSecurity, title: "清除所有用户数据"},
+	}
+	for _, tc := range queries {
+		h := panelTestNewHarnessBounds(t, panelModuleSettings, state, ui.Rect{
+			X: 68, Y: 0, Width: 1372, Height: 900,
+		})
+		h.typeInto(h.panels.ids.settingsSearch, tc.query)
+		h.clickLabelRole(tc.title, gfx.RoleButton)
+		if h.panels.settingsTab != tc.want {
+			t.Fatalf("search %q -> %q opened tab %v, want %v", tc.query, tc.title, h.panels.settingsTab, tc.want)
+		}
+	}
 }

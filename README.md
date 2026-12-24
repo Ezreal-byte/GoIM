@@ -7,7 +7,8 @@
     <a href="https://ytltt.cn/goim/">官网</a> ·
     <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">下载</a> ·
     <a href="#快速开始">快速开始</a> ·
-    <a href="#旧版客户端兼容">兼容进度</a>
+    <a href="#防火墙放行端口清单">放行端口</a> ·
+    <a href="#跨客户端互通与兼容">兼容进度</a>
   </p>
   <p>
     <a href="https://qm.qq.com/cgi-bin/qm/qr?k=&amp;group_code=1084364974"><img src="docs/assets/community/qq.svg" alt="QQ 群 1084364974" /></a>
@@ -15,15 +16,15 @@
     <a href="https://linux.do/"><img src="docs/assets/community/linuxdo.svg" alt="LINUX DO 首页" /></a>
   </p>
   <a href="website/assets/screenshots/chat-dark.png">
-    <img src="website/assets/screenshots/chat-dark.png" alt="暗色外观下的 GoIM 群聊、图片消息与聊天文件" width="100%" />
+    <img src="website/assets/screenshots/chat-dark.png" alt="暗色外观下的 GoIM 群聊、图片消息、引用回复与聊天文件" width="100%" />
   </a>
 </div>
 
-GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的桌面即时通讯工具。同一局域网内的设备可以直接发现彼此、聊天和传文件，聊天记录保存在本机。浏览器也可以打开分享链接，无需安装客户端。
+GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的原生桌面即时通讯与文件共享工具。同一局域网（或互通跨网段）内的设备可直接发现彼此、聊天、语音通话和传输文件，聊天记录保存在本机；浏览器无需安装客户端即可打开局域网分享目录或上传文件。
 
 <table>
   <tr>
-    <td width="50%"><a href="website/assets/screenshots/contacts-light.png"><img src="website/assets/screenshots/contacts-light.png" alt="联系人分组与在线状态" /></a><strong>联系人与分组</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/contacts-light.png"><img src="website/assets/screenshots/contacts-light.png" alt="联系人分组、可折叠群聊与在线状态" /></a><strong>联系人与分组</strong></td>
     <td width="50%"><a href="website/assets/screenshots/transfers-dark.png"><img src="website/assets/screenshots/transfers-dark.png" alt="文件传输列表显示聊天、文件分享和网页接收的来源、进度与状态" /></a><strong>文件传输</strong></td>
   </tr>
   <tr>
@@ -35,27 +36,31 @@ GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的桌面即时通�
     <td width="50%"><a href="website/assets/screenshots/localsend.png"><img src="website/assets/screenshots/localsend.png" alt="LocalSend 发送页列出局域网内的 iPhone、Android 平板和 MacBook，已选中一台设备" /></a><strong>LocalSend 互传</strong></td>
   </tr>
   <tr>
-    <td width="50%"><a href="website/assets/screenshots/chat-light.png"><img src="website/assets/screenshots/chat-light.png" alt="浅色外观下的群聊和聊天文件" /></a><strong>浅色外观</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/settings-network.png"><img src="website/assets/screenshots/settings-network.png" alt="网络与互通设置页：跨客户端互通协议与跨网段 IP 扫描配置" /></a><strong>跨客户端互通与跨网段 IP 扫描</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/update-mirror.png"><img src="website/assets/screenshots/update-mirror.png" alt="局域网内网更新源管理控制台，展示版本缓存、平台安装包与内网分发统计" /></a><strong>局域网内网更新源</strong></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="website/assets/screenshots/chat-light.png"><img src="website/assets/screenshots/chat-light.png" alt="浅色外观下的群聊、引用回复和聊天文件" /></a><strong>浅色外观</strong></td>
     <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="暗色外观下的联系人分组与在线状态" /></a><strong>暗色联系人</strong></td>
   </tr>
 </table>
 
 ## 功能
 
-| 聊天 | 传输与分享 |
+| 聊天与协作 | 传输、共享与运维 |
 | --- | --- |
-| 单聊、群聊、邀请和成员管理 | 普通附件由接收方确认，支持另存、取消、重试和续传 |
-| 文字、表情和聊天图片，图片可在独立窗口缩放、旋转和保存 | GoIM 设备之间使用 TLS，并校验文件的 SHA-256 |
-| 本地记录、会话搜索、未读、置顶与离线补发 | 文件和文件夹可生成链接及二维码，按项目设置访问密码 |
-| 联系人分组、个人资料、应用锁与系统验证、两种主题与中英界面 | 设备分享主页可展示公开分享项目，并接收浏览器上传 |
+| 单聊、群聊、引用回复、邀请（支持配置自动同意入群）与成员管理 | 附件支持确认接收、另存、取消、重试与断点续传，聊天视频内置原生播放 |
+| 文字、表情、聊天图片与文件，图片支持独立窗口缩放、旋转和保存 | GoIM 节点间全程 mTLS 加密，并校验文件 SHA-256 |
+| 本地记录、全文搜索、未读统计、会话置顶、离线补发与消息撤回 | 文件和文件夹可生成局域网链接与二维码，支持独立访问密码与浏览器上传 |
+| 联系人分组、按部门自动分组、可折叠群聊、多配色明暗主题与中英界面 | 跨网段 IP 扫描 / DNS-SD 发现、打印共享、LocalSend 互传与局域网内网更新源 |
 
-单聊支持双向语音通话，包括来电接听、挂断、麦克风静音和扬声器开关；可在设置的「通话」页选择默认麦克风与扬声器，并分别调节输入和播放音量。
+单聊支持双向语音通话，包括来电接听、挂断、麦克风静音、扬声器开关、回声消除与智能降噪；可在「设置 → 音视频通话」选择默认麦克风与扬声器并调节音量。
 
-「打印共享」可分享本机打印机，其他成员在独立打印窗口选择文件和打印参数。常用打印机可在卡片上置顶；共享人可在「我的共享 → 编辑共享」设置、更换或关闭打印密码。首次使用受保护的打印机时验证一次，此后使用本机保存的专用授权；共享人改密后需重新验证。双方保留打印记录，验证通过前不会接收打印文件或提交系统打印队列。
+「打印共享」可分享本机打印机，其他成员在独立打印窗口选择文件和打印参数。常用打印机可在卡片上置顶；共享人可在「我的共享 → 编辑共享」设置、更换或关闭打印密码。受保护的打印机首次验证通过后在本地保存专用授权，改密后需重新验证。双方均保留打印记录，验证通过前不会接收打印文件或提交系统打印队列。
 
-在「设置 → 网络」开启 LocalSend 后，左侧会出现「LocalSend」入口，可与同一局域网内的 LocalSend 客户端（手机、平板、电脑）互传文件、文件夹和文字。接收时可按文件勾选，并可设置接收 PIN。
+在「设置 → 网络与互通」开启 LocalSend 后，左侧会出现「LocalSend」入口，可与同一局域网内的 LocalSend 客户端（手机、平板、电脑）互传文件、文件夹和文字，接收时支持按文件勾选与接收 PIN。
 
-使用 `Alt+A` 或聊天输入框里的剪刀截图。Windows 和 macOS 13.3 及以上使用随包提供的 Shotlet，支持标注、滚动截图、OCR 和贴图。确认截图后可直接粘贴到聊天。Shotlet 在 Windows 和 macOS 15 及以上提供录屏功能。Linux 和 macOS 13.0–13.2 使用 GoIM 内置的截图工具。macOS 首次使用 Shotlet 需允许屏幕录制。
+使用 `Alt+A` 或聊天输入框里的剪刀截图。Windows 和 macOS 13.3 及以上使用随包提供的 Shotlet，支持标注、滚动截图、OCR 和贴图，确认后可直接粘贴到聊天；Shotlet 在 Windows 和 macOS 15 及以上还提供录屏功能。Linux 和 macOS 13.0–13.2 使用 GoIM 内置截图工具。macOS 首次使用 Shotlet 需允许屏幕录制。
 
 ## 安装
 
@@ -63,78 +68,83 @@ GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的桌面即时通�
 
 | 系统 | 架构 | 下载格式 |
 | --- | --- | --- |
-| Windows | x64、ARM64 | `Setup.exe`、`.zip` |
+| Windows | x64、ARM64 | `Setup.exe`、`.zip`（便携版） |
 | macOS 13 或更新版本 | Intel、Apple 芯片 | `.dmg`、`.zip` |
 | Linux（X11 或 XWayland） | x64、ARM64 | `.deb`、`.tar.gz` |
 
-Linux 安装包使用 Viva 的纯 Go 构建路径，不要求 GLIBC 2.32 或 2.34。发布校验只允许基础 libc、libpthread 和 libdl，并拒绝高于 GLIBC 2.28 的符号要求，统信 UOS V20、Debian 10 及更新的系统可以直接安装 .deb。系统仍需要提供 DEB 依赖中列出的 libc、X11、XKB、Vulkan 和 ALSA（`libasound2`）运行库；银河麒麟与统信系统将使用同一份兼容构建。
+Linux 安装包使用 Viva 的纯 Go 构建路径，不要求 GLIBC 2.32 或 2.34。发布校验只允许基础 libc、libpthread 和 libdl，并拒绝高于 GLIBC 2.28 的符号要求，统信 UOS V20、银河麒麟 V10、Debian 10 及更新的系统可以直接安装 `.deb`。系统仍需要提供 DEB 依赖中列出的 libc、X11、XKB、Vulkan 和 ALSA（`libasound2`）运行库。
 
-聊天视频使用 Viva 原生播放器。Linux 按需加载系统 GStreamer 1.10 及以上版本；`.deb` 推荐安装 Base、Good 和 Libav 插件。使用便携包或关闭了推荐依赖时，Debian/Ubuntu 可执行 `sudo apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav`。可播放的格式取决于系统提供的解码器；视频声音使用系统默认输出设备。
+聊天视频使用 Viva 原生播放器。Linux 按需加载系统 GStreamer 1.10 及以上版本；`.deb` 推荐安装 Base、Good 和 Libav 插件。使用便携包或关闭了推荐依赖时，Debian/Ubuntu 可执行 `sudo apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav`。可播放的格式取决于系统提供的解码器，视频声音使用系统默认输出设备。
 
-Linux 文件选择器优先使用桌面的 XDG Portal 或已安装的 zenity/kdialog。`.deb` 和 `.tar.gz` 均随包提供文件选择器及其运行库，系统未安装上述选择器时会自动使用，无需联网补装 zenity/kdialog。便携包请完整解压并保留 `lib/goim/file-dialog` 目录。遇到问题可在 **设置 → 关于** 中复制脱敏报告；导出时若选择器不可用，会自动保存到默认下载目录并提示路径（未配置下载目录时保存到应用数据目录的 `diagnostics` 子目录）。
+Linux 文件选择器优先使用桌面的 XDG Portal 或已安装的 zenity/kdialog。`.deb` 和 `.tar.gz` 均随包提供文件选择器及其运行库，系统未安装时会自动回退使用，无需联网补装。便携包请完整解压并保留 `lib/goim/file-dialog` 目录。遇到问题可在 **设置 → 安全与数据** 中复制或导出脱敏诊断报告；导出时若选择器不可用，会自动保存到默认下载目录并提示路径。
 
-Windows 使用 Viva 安装向导 `Setup.exe`，默认只给当前用户安装。从使用独立 MSI 的旧版本换用 Setup 时，请先卸载旧程序。GoIM 的本地资料和聊天记录保存在独立的用户数据目录。
+Windows 使用 Viva 安装向导 `Setup.exe`，默认只给当前用户安装；便携版 `.zip` 解压到可写目录即可直接运行。压缩包需完整解压并保留 GoIM 与截图工具的相对位置。Windows 包未使用商业证书签名，macOS 应用使用 ad-hoc 签名且未经 Apple 公证。可用发布附带的 `SHA256SUMS` 校验下载。
 
-压缩包需完整解压，保留 GoIM 与截图工具的相对位置。Windows 包未使用商业证书签名，macOS 应用使用 ad-hoc 签名且未经 Apple 公证。可用发布附带的 `SHA256SUMS` 校验下载。
+### 软件更新与局域网内网更新源
 
-### 软件更新
+GoIM 默认在启动时及每 6 小时检查稳定版（检查失败后 30 分钟重试），可在「设置 → 更新与关于」关闭自动检查或手动检查。Windows 当前用户 `Setup.exe` 安装版、可写目录内的 **Windows 便携版（`.zip`）**，以及可写目录内的 macOS `GoIM.app`，均支持在应用内下载经官方 Ed25519 签名与 SHA-256 校验的更新包并在确认后原地安装重启；Linux `.deb` 可在提示更新后下载对应架构安装包交由系统包管理器升级。
 
-GoIM 默认在启动时及每 6 小时通过 GitHub Releases 检查稳定版，检查失败后 30 分钟重试。可在「设置 → 关于」关闭自动检查或随时手动检查；重新开启会立即检查。Windows 的当前用户 Setup 安装版，以及复制到可写目录的 macOS `GoIM.app`，可下载经签名校验的更新并在确认后安装重启。macOS 请先把 `.app` 从磁盘映像拖到可写的「应用程序」目录（如 `~/Applications`）。
-
-Linux `.deb` 由系统包管理器更新。GoIM 提示新版本后，可下载对应架构的 `.deb` 并通过系统安装器升级。Windows 与 Linux 安装器会检查运行中的 GoIM；请先从系统托盘退出所有实例，再重试安装，避免新旧版本同时运行。应用内安装更新会先退出当前实例，再由更新助手完成安装和重启。
+**无外网局域网批量升级**：管理员可在「设置 → 更新与关于」开启「将本机作为局域网更新源」（支持指定固定监听端口，如 `18080`），在左侧新出现的「更新源」控制台里从 GitHub 按平台拉取或离线导入官方签名安装包并设为 `Latest`。其他内网成员只需在「设置 → 更新与关于 → 更新源」选择该管理员节点（或手填内网地址），即可完全脱离外网检测并错峰排队下载更新；所有安装包依然强制通过官方 Ed25519 公钥签名与 SHA-256 校验，不支持原地自更新的形态亦可直接打开更新源内置的 `/u/` 网页下载对应安装包。
 
 ### 清除本机数据
 
-「设置 → 关于 → 清除所有用户数据」会再次确认。选择「清除并退出」后，GoIM 先停止网络和后台任务、关闭数据库，再清除本机身份密钥、联系人、聊天记录、密码、设置和应用数据目录内的缓存。请重新启动软件；新建身份会被其他设备视为新用户。已下载、分享的原始文件及截图文件不会删除，不影响其他设备的数据。中途退出时，下次启动会继续完成已确认的清除。
+「设置 → 安全与数据 → 清除所有用户数据」会再次确认。选择「清除并退出」后，GoIM 先停止网络和后台任务、关闭数据库，再清除本机身份密钥、联系人、聊天记录、密码、设置和应用数据目录内的缓存。已下载、分享的原始文件及截图文件不会删除，不影响其他设备的数据。
 
 ## 快速开始
 
-1. 两台设备连入同一个可互通的局域网并运行 GoIM。
-2. 在「联系人」顶部搜索框筛选设备。自动发现受限时，点击侧栏底部的「手动连接」，输入对方 IP 或 `IP:47842`。
-3. 发送文字、图片或文件。普通文件可在聊天或「传输」中接收。
-4. 已安装 GoIM 的同事可以在「文件共享 → 成员共享」打开目录、输入密码并选择文件下载。小于 500 MiB 的聊天视频默认自动接收，点击视频卡片可在独立窗口播放。
-5. 在「文件共享」添加文件或文件夹后，可以复制项目链接或出示二维码。要让对方一次浏览多个分享，选择「设备分享主页 → 启用设备主页」，再复制主页链接。对方在同一局域网用浏览器打开目录，即可查看和下载文件。点击右上角「上传文件」，或将文件拖入目录，即可上传给你。
-6. 要使用同事共享的打印机，打开「打印共享」，按纸张、彩色和双面能力选一台可用设备，点击「打印」选择文件。「最近打印」会显示任务状态。
+1. 两台设备连入同一局域网（或互通内网）并运行 GoIM。
+2. 在「联系人」顶部搜索框筛选设备。自动发现受限时，点击侧栏底部的「手动连接」，输入对方 IP 或 `IP:47842`（自动识别 GoIM／内网通／飞秋协议）。
+3. 发送文字、图片、视频或文件，右键消息气泡可引用回复或撤回。普通文件可在聊天或「传输」中接收，小于 500 MiB 的聊天视频默认自动接收并可直接点击播放。
+4. 在「文件共享」添加文件或文件夹后，可复制局域网链接或二维码，或开启「设备分享主页」供局域网浏览器免客户端浏览、下载与上传文件。
+5. 需要跨机打印时，打开「打印共享」按纸张、彩色和双面能力选择打印机提交文件，并在「最近打印」查看状态。
 
-原生通信默认使用 TCP 47842，自动发现使用 IPv4 多播 `239.192.77.77:47841`。网页分享通过局域网 HTTP 提供，适用于可信网络。
+### 跨网段发现
 
-### 通过内网 DNS 跨网段发现 GoIM
+当办公网划分了多个可互访的子网（路由可达但组播／广播无法跨网段）时，GoIM 提供两种跨网段发现方式，可按需任选或同时启用：
 
-两个网段能够互访、但组播到不了对方时，可以指定一台常在线的 GoIM 作为发现入口。管理员只需为入口维护 DNS 记录。以发现域 `office.example` 为例，以下是 DNS 区域文件中的完整记录（地址换成入口的实际 IP）：
+#### 方式一：跨网段 IP 扫描（免 DNS，飞秋风格）
+
+在「设置 → 网络与互通 → 跨网段 IP 扫描」展开卡片，开启开关并添加需要探测的私网段（支持起止 IP 如 `172.16.10.1 - 172.16.10.254`、CIDR 如 `172.16.10.0/24`、单个 IP 及多行文本导入导出），点击「保存」即可按批次限速单播探测目标网段内的 **GoIM、内网通与飞鸽／飞秋** 设备。支持自定义每批 IP 数与批次间隔、自动跳过本机及已在线设备，并可开启每 5 分钟定时后台静默补扫。仅允许私网 IPv4 地址（单段上限 1024 IP，总计上限 4096 IP）。
+
+#### 方式二：通过内网 DNS-SD 跨网段发现（适合大规模 GoIM 原生部署）
+
+指定一台常在线的 GoIM 作为发现入口，管理员只需在内网 DNS 维护以下记录（地址换成入口的实际 IP）：
 
 ```dns
 _goim._tcp.office.example.  60 IN SRV 0 0 47842 entry.office.example.
 entry.office.example.       60 IN A   10.10.1.20
 ```
 
-跨网段发现默认关闭。需要使用时，在入口和客户端的「设置 → 网络 → 高级网络设置 → 跨网段发现」填写相同发现域和能解析上述记录的内网 DNS 地址，保存并开启「自动发现联系人」。仅填写服务器时，默认查询 `_goim._tcp.goim.internal.`。服务器接受 IP 或 `IP:端口`，默认端口为 53。此设置只影响 GoIM。入口显示「本机是发现入口」，客户端显示「已连接发现入口」后，会自动发现同一域中在线登记的其他 GoIM，并通过原生 TLS 连接对方。入口和参与设备均需使用支持此功能的版本。
+在入口和各客户端的「设置 → 网络与互通 → 高级网络设置 · 跨网段 DNS-SD 发现」填写相同发现域与内网 DNS 地址（默认端口 53，默认域名 `goim.internal`）并保存。入口仅负责介绍在线地址，聊天与文件仍在设备间直连传输。
 
-各设备需要能访问 DNS 和对方实际的 GoIM TCP 监听端口。入口只介绍地址，聊天与文件直接在设备之间传输。清空 DNS 地址并保存可退出发现域，隐身时暂停登记。此机制面向 GoIM 原生客户端。
+## 防火墙放行端口清单
 
-## 应用锁与系统验证
+在启用了主机防火墙（Windows Defender 防火墙、UFW、firewalld）或跨网段 ACL 策略的内网环境中，请按实际启用的功能放行下表端口（亦可在「设置 → 网络与互通」使用内置防火墙检查查看本机监听状态）：
 
-先在「设置 → 安全 → 应用锁定」设置 GoIM 锁定密码，再开启「使用系统验证解锁」。开启时会要求输入当前 GoIM 密码；锁屏后可以点「使用系统验证」，也可以随时改用 GoIM 密码。系统验证取消或失败时应用保持锁定。
+| 功能模块 | 端口 | 协议 | 方向 | 默认状态 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| **GoIM 主通信** | `47842` | TCP | 入站 / 出站 | 默认启用 | mTLS 加密通道，承载聊天、文件、群聊、语音通话、远程桌面、打印共享与更新源广播（可通过 `--listen` 修改） |
+| **GoIM 自动发现** | `47841` | UDP | 入站 / 出站 | 默认启用 | 同网段 IPv4 组播发现（`239.192.77.77:47841`）及跨网段 IP 单播扫描发现 |
+| **Web 文件分享 / 局域网更新源** | 随机高端口（可固定） | TCP | 入站 | 按需启动 | 局域网浏览器文件共享与内网更新源 `/u/` HTTP 分发；管理员可在更新源「服务设置」中为更新源指定固定端口（如 `18080`）以便跨网段放行 |
+| **跨网段 DNS-SD 发现** | `53`（可自定义） | UDP / TCP | 出站 | 默认关闭 | 仅在配置了内网 DNS 跨网段发现时访问所填 DNS 服务器 |
+| **内网通互通** | `9011`（可配置） | UDP | 入站 / 出站 | 默认启用 | 内网通广播发现与跨网段单播探测 |
+| **内网通控制通道** | `9012` | UDP | 入站 / 出站 | 默认启用 | 内网通 ENet 资料握手、单聊与群聊消息控制连接 |
+| **内网通文件与头像** | `9013` | TCP | 入站 / 出站 | 默认启用 | 内网通单聊／群聊文件与头像传输（发送目录或反向媒体时会另起临时 TCP 端口） |
+| **飞鸽／飞秋（IPMSG）互通** | `2425`（可配置） | UDP + TCP | 入站 / 出站 | 默认启用 | UDP 用于发现、跨网段保活、消息、抖动与内联图片；TCP 同端口用于普通文件与文件夹下载 |
+| **LocalSend 互通** | `53317` | UDP + TCP | 入站 / 出站 | 默认关闭 | UDP 用于组播发现（`224.0.0.167` / `ff02::114`）；TCP 用于 HTTPS/HTTP 互传文件与文字 |
 
-| 系统 | 可用的系统验证 |
-| --- | --- |
-| Windows 11 | Windows Hello，支持已配置的 PIN、指纹或人脸 |
-| Windows 10 | 桌面 Hello 验证需要 Windows 11；系统验证不可用时继续使用 GoIM 密码 |
-| macOS | Touch ID；没有 Touch ID 时使用当前 macOS 登录密码 |
-| Linux | 当前版本暂不提供系统验证，开关禁用并显示原因；请使用 GoIM 锁定密码 |
+> 仅使用 GoIM 原生客户端（通过 `--no-compatibility` 或在设置中关闭旧协议互通）时，只需放行 **TCP `47842`** 与 **UDP `47841`**（如开启 Web 分享或更新源，再放行对应 HTTP 端口）。
 
-GoIM 只接收系统验证成功或失败的结果，不读取、保存或传输系统密码和生物特征。Linux 旧设置中的系统验证会自动关闭，已有 GoIM 锁定密码保留；安装包内保留的 polkit 策略不代表该功能已启用。Windows Hello 必须先在系统中启用，不能把 Windows 账户密码当作 Hello 凭据直接交给 GoIM。
+## 跨客户端互通与兼容
 
-## 旧版客户端兼容
-
-GoIM 会按对端自动选择协议。以下互通能力随 `0.1.17` 发布，均已使用原版客户端验证。
+GoIM 会按对端自动选择协议，支持与主流局域网客户端无缝互通，可在「设置 → 网络与互通」按需开关或调整端口，也可用 `--no-compatibility` 启动仅使用 GoIM 协议的实例。
 
 | 客户端 | 已验证的能力 | 详细进度 |
 | --- | --- | --- |
-| 内网通 `3.4.3055` | 自动发现，单聊与群聊双向收发文字、图片、文件和文件夹。单聊普通文件已验证超过 4 GiB。 | [内网通适配进度](docs/neiwangtong-compatibility-progress.md) |
-| 飞鸽 IP Messenger `5.9.1` | 自动发现、双向中文消息和普通文件收发。 | [飞鸽适配进度](docs/ipmsg-compatibility-progress.md) |
-| 飞秋 2013（`3.0.0.2`） | 指定回环地址时可发现对方，双向收发中文消息和中文名文件。跨机器广播发现仍待验证。 | [飞秋原版验证与限制](docs/ipmsg-compatibility-progress.md#windows-飞秋联调) |
-
-可在「设置 → 网络」管理旧版客户端互通，也可用 `--no-compatibility` 启动仅使用 GoIM 协议的实例。
+| **内网通 `3.4.3055`** | 自动发现与跨网段扫描发现；单聊与群聊双向文字、内置表情、图片、普通文件、文件夹、撤回、离线补投、个人/群头像同步与可选自动同意入群；单聊普通文件已实测突破 4 GiB。 | [内网通适配进度](docs/neiwangtong-compatibility-progress.md) |
+| **飞秋 2013（`3.0.0.2`）** | Windows 原版与 WSL Wine 10.0 全项端到端通过：自动发现与跨网段单播保活、扩展头协商、双向中文与 80+ 表情、窗口抖动、双向内联图片（含 LZW 大图）、普通文件与嵌套文件夹直传、拒收同步与基础群消息。 | [飞秋适配与实测](docs/ipmsg-compatibility-progress.md) |
+| **飞鸽 IP Messenger `5.9.1`** | 12 项原版自动验收通过：自动发现、双向中文消息、普通文件收发、中断恢复与离线文字补投。 | [飞鸽适配进度](docs/ipmsg-compatibility-progress.md) |
+| **LocalSend `v2.2`** | 与 Android / iOS / macOS / Windows / Linux 版 LocalSend 双向互传文件、文件夹与文字，支持按文件勾选和接收 PIN。 | 内置启用（设置 → 网络与互通） |
 
 ## 从源码构建
 

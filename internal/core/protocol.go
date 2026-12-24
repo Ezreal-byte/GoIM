@@ -33,6 +33,7 @@ type envelope struct {
 	Relay                        *relayPacket `json:",omitempty"`
 	RecallSupported              bool         `json:",omitempty"`
 	QuoteSupported               bool         `json:",omitempty"`
+	UpdateMirrorSupported        bool         `json:",omitempty"`
 	NudgeSupported               bool         `json:",omitempty"`
 	PrintCancelSupported         bool         `json:",omitempty"`
 	PrintSupported               bool         `json:",omitempty"`
@@ -45,7 +46,8 @@ type envelope struct {
 	Invitation                   domain.Invitation
 	File                         domain.File
 	Files                        []domain.File
-	MemberCatalog                *memberCatalog `json:",omitempty"`
+	MemberCatalog                *memberCatalog           `json:",omitempty"`
+	UpdateMirror                 *domain.PeerUpdateMirror `json:",omitempty"`
 	CatalogRevision              uint64
 	Printers                     []domain.PrinterShare
 	PrinterRevision              uint64
@@ -149,6 +151,7 @@ func (n *Node) hello() envelope {
 	e.DNSDirectory = true
 	e.RecallSupported = true
 	e.QuoteSupported = true
+	e.UpdateMirrorSupported = true
 	e.NudgeSupported = true
 	e.PrintSupported = true
 	e.PrintCancelSupported = true
@@ -267,6 +270,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 	hello.Peer.Avatar = ""
 	hello.Peer.RecallSupported = hello.RecallSupported
 	hello.Peer.QuoteSupported = hello.QuoteSupported
+	hello.Peer.UpdateMirrorSupported = hello.UpdateMirrorSupported
 	hello.Peer.NudgeSupported = hello.NudgeSupported
 	hello.Peer.PrintSupported = hello.PrintSupported
 	hello.Peer.PrintCancelSupported = hello.PrintCancelSupported
@@ -359,6 +363,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		if current {
 			delete(n.connections, pc.peer.ID)
 			delete(n.relayRoutes, pc.peer.ID)
+			delete(n.peerUpdateMirrors, pc.peer.ID)
 			n.remotePeerDisconnectedLocked(pc)
 		}
 		n.mu.Unlock()
@@ -391,6 +396,14 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		n.replay(pc.peer.ID)
 		n.refreshShareSources(n.ownedShareIDs(), checkShareRoot)
 		n.sendCatalog(pc.peer.ID)
+		if pc.peer.UpdateMirrorSupported {
+			n.mu.Lock()
+			mirrorOn := n.data.State.Settings.UpdateMirror.Enabled
+			n.mu.Unlock()
+			if mirrorOn {
+				n.sendUpdateMirror(pc.peer.ID)
+			}
+		}
 		if pc.peer.PrintSupported {
 			n.sendPrinterCatalog(pc.peer.ID)
 			n.sendPrintStatuses(pc.peer.ID)
@@ -544,6 +557,7 @@ func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 				quoteOK := n.data.State.Peer(peer).QuoteSupported
 				n.mu.Unlock()
 				if !quoteOK {
+					out.Message.Text = formatQuoteFallbackText(out.Message)
 					out.Message.Quote = nil
 				}
 			}
@@ -727,6 +741,8 @@ func (n *Node) receiveFrom(peer string, e envelope, source *peerConn) error {
 		err = n.receiveGoIMNudge(peer)
 	case "profile":
 		err = n.receiveProfile(peer, e)
+	case "update_mirror":
+		n.receiveUpdateMirror(peer, e.UpdateMirror)
 	case "group_invite", "group_state", "invite_reply", "group_leave", "ownership_offer", "ownership_accept", "ownership_result", "group_nickname":
 		err = n.receiveGroup(peer, e)
 	case "file_offer":

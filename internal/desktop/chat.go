@@ -860,7 +860,7 @@ func (u *UI) drawComposerToolbar() {
 			menu.Separator()
 			if menu.Item(i18n.T("设置")).Clicked() {
 				u.setSection(sectionSettings)
-				u.panels.settingsTab = panelSettingsGeneral
+				u.panels.settingsTab = panelSettingsChat
 				u.panels.search.field.SetText("")
 			}
 		})

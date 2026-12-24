@@ -29,6 +29,9 @@ var (
 func (c *Client) Check(ctx context.Context) (Offer, error) {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
+	if src := c.currentSource(); src.IsLAN() {
+		return c.checkLANMirror(ctx, src)
+	}
 	version, lookupErr := c.latestRelease(ctx)
 	feedURL := FeedURL
 	if lookupErr == nil {

@@ -151,7 +151,8 @@ func (n *Node) receiveNeiwangtongGroupInvite(peerID string, info neiwangtong.Gro
 	if info.OwnerID != peerID {
 		return
 	}
-	_ = n.durableFromReader(func(p *persisted) []pending {
+	var fetchPhotoOwner string
+	err := n.durableFromReader(func(p *persisted) []pending {
 		s := &p.State
 		owner := n.compatibilitySenderLocked(transportNWT, peerID)
 		if owner.ID == "" {
@@ -164,14 +165,25 @@ func (n *Node) receiveNeiwangtongGroupInvite(peerID string, info neiwangtong.Gro
 			!current.SelfLeft && contains(currentGroup.Members, s.Self.ID) {
 			return nil
 		}
-		upsertNativeGroupInviteLocked(p, owner.ID, id, info.Name, nativeGroupInvite{
+		meta := nativeGroupInvite{
 			GroupID:  id,
 			WireID:   info.ID,
 			Owner:    peerID,
 			Explicit: true,
-		})
+		}
+		if s.Settings.AutoAcceptGroupInvites {
+			cancelPendingNativeGroupInvitesLocked(p, id, peerID)
+			var out []pending
+			out, fetchPhotoOwner = n.acceptNativeGroupInviteLocked(p, owner.ID, info.Name, meta)
+			s.Notice = "已自动加入群聊"
+			return out
+		}
+		upsertNativeGroupInviteLocked(p, owner.ID, id, info.Name, meta)
 		return nil
 	})
+	if err == nil && fetchPhotoOwner != "" {
+		n.fetchNativeGroupAvatar(fetchPhotoOwner, nativeGroupID(info.ID))
+	}
 }
 
 func (n *Node) receiveNeiwangtongGroupInviteReply(peerID string, reply neiwangtong.GroupInviteReply) {
@@ -281,48 +293,9 @@ func (n *Node) answerNativeGroupInvite(inv domain.Invitation, accept bool) (bool
 			p.NativeGroups = make(map[string]nativeGroup)
 		}
 		if accept {
-			if current.PendingRoster != nil {
-				out := n.applyNativeGroupRosterLocked(p, current.Owner, *current.PendingRoster, true)
-				fetchPhotoOwner = current.Owner
-				if current.Explicit {
-					out = append(out, pending{
-						PeerID: inv.FromID, WireTransport: transportNWT, WirePeerID: current.Owner,
-						Envelope: envelope{Type: nativeGroupInviteReplyDelivery, Target: current.WireID, Status: "accepted"},
-					})
-				}
-				return out
-			}
-			// Explicit 3000 invitation without a cached 3003 roster yet: install an
-			// active group placeholder so the ensuing 3007/3003 roster applies directly.
-			existing := p.NativeGroups[current.GroupID]
-			existing.WireID = current.WireID
-			existing.Owner = current.Owner
-			existing.SelfLeft = false
-			existing.KickedAtMembersVersion = 0
-			p.NativeGroups[current.GroupID] = existing
-			if idx := groupIndex(s, current.GroupID); idx < 0 {
-				g := domain.Group{
-					ID: current.GroupID, Name: inv.GroupName, OwnerID: inv.FromID,
-					Transport: transportNWT, Members: []string{inv.FromID, s.Self.ID},
-				}
-				s.Groups = append(s.Groups, g)
-				ensureGroup(s, g)
-			} else {
-				g := s.Groups[idx]
-				g.Left = false
-				g.Dissolved = false
-				if !contains(g.Members, s.Self.ID) {
-					g.Members = append(g.Members, s.Self.ID)
-				}
-				s.Groups[idx] = g
-				ensureGroup(s, g)
-			}
-			return []pending{
-				{PeerID: inv.FromID, WireTransport: transportNWT, WirePeerID: current.Owner,
-					Envelope: envelope{Type: nativeGroupInviteReplyDelivery, Target: current.WireID, Status: "accepted"}},
-				{PeerID: inv.FromID, WireTransport: transportNWT, WirePeerID: current.Owner,
-					Envelope: envelope{Type: nativeGroupQueryUserDelivery, Target: current.WireID}},
-			}
+			var out []pending
+			out, fetchPhotoOwner = n.acceptNativeGroupInviteLocked(p, inv.FromID, inv.GroupName, current)
+			return out
 		}
 		// Declined invitation.
 		if current.Explicit {
@@ -349,6 +322,54 @@ func (n *Node) answerNativeGroupInvite(inv domain.Invitation, accept bool) (bool
 		n.fetchNativeGroupAvatar(fetchPhotoOwner, meta.GroupID)
 	}
 	return true, err
+}
+
+func (n *Node) acceptNativeGroupInviteLocked(p *persisted, fromID, groupName string, current nativeGroupInvite) ([]pending, string) {
+	s := &p.State
+	if p.NativeGroups == nil {
+		p.NativeGroups = make(map[string]nativeGroup)
+	}
+	if current.PendingRoster != nil {
+		out := n.applyNativeGroupRosterLocked(p, current.Owner, *current.PendingRoster, true)
+		if current.Explicit {
+			out = append(out, pending{
+				PeerID: fromID, WireTransport: transportNWT, WirePeerID: current.Owner,
+				Envelope: envelope{Type: nativeGroupInviteReplyDelivery, Target: current.WireID, Status: "accepted"},
+			})
+		}
+		return out, current.Owner
+	}
+	// Explicit 3000 invitation without a cached 3003 roster yet: install an
+	// active group placeholder so the ensuing 3007/3003 roster applies directly.
+	existing := p.NativeGroups[current.GroupID]
+	existing.WireID = current.WireID
+	existing.Owner = current.Owner
+	existing.SelfLeft = false
+	existing.KickedAtMembersVersion = 0
+	p.NativeGroups[current.GroupID] = existing
+	if idx := groupIndex(s, current.GroupID); idx < 0 {
+		g := domain.Group{
+			ID: current.GroupID, Name: groupName, OwnerID: fromID,
+			Transport: transportNWT, Members: []string{fromID, s.Self.ID},
+		}
+		s.Groups = append(s.Groups, g)
+		ensureGroup(s, g)
+	} else {
+		g := s.Groups[idx]
+		g.Left = false
+		g.Dissolved = false
+		if !contains(g.Members, s.Self.ID) {
+			g.Members = append(g.Members, s.Self.ID)
+		}
+		s.Groups[idx] = g
+		ensureGroup(s, g)
+	}
+	return []pending{
+		{PeerID: fromID, WireTransport: transportNWT, WirePeerID: current.Owner,
+			Envelope: envelope{Type: nativeGroupInviteReplyDelivery, Target: current.WireID, Status: "accepted"}},
+		{PeerID: fromID, WireTransport: transportNWT, WirePeerID: current.Owner,
+			Envelope: envelope{Type: nativeGroupQueryUserDelivery, Target: current.WireID}},
+	}, ""
 }
 
 func (n *Node) receiveNeiwangtongGroupRoster(peerID string, roster neiwangtong.GroupRoster) {
@@ -393,13 +414,21 @@ func (n *Node) handleNativeGroupRoster(peerID string, roster neiwangtong.GroupRo
 			found && roster.MembersVersion > max(current.MembersVersion, current.KickedAtMembersVersion)
 		if !fromSync && ((!known && found) || reinvitedAfterLeave) {
 			rosterCopy := roster
-			upsertNativeGroupInviteLocked(p, owner.ID, id, roster.Name, nativeGroupInvite{
+			meta := nativeGroupInvite{
 				GroupID:       id,
 				WireID:        roster.ID,
 				Owner:         peerID,
 				Explicit:      false,
 				PendingRoster: &rosterCopy,
-			})
+			}
+			if s.Settings.AutoAcceptGroupInvites {
+				cancelPendingNativeGroupInvitesLocked(p, id, peerID)
+				out, photoOwner := n.acceptNativeGroupInviteLocked(p, owner.ID, roster.Name, meta)
+				shouldFetchAvatar = photoOwner != ""
+				s.Notice = "已自动加入群聊"
+				return out
+			}
+			upsertNativeGroupInviteLocked(p, owner.ID, id, roster.Name, meta)
 			return nil
 		}
 		if !known {

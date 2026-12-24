@@ -20,11 +20,12 @@ import (
 )
 
 const (
-	panelModuleSettings  = "settings"
-	panelModuleTransfers = "transfers"
-	panelModuleShares    = "shares"
-	panelModulePrint     = "print"
-	panelModuleLocalSend = "localsend"
+	panelModuleSettings     = "settings"
+	panelModuleTransfers    = "transfers"
+	panelModuleShares       = "shares"
+	panelModulePrint        = "print"
+	panelModuleLocalSend    = "localsend"
+	panelModuleUpdateMirror = "update_mirror"
 
 	panelSettingsWidth = 300
 )
@@ -35,13 +36,13 @@ const (
 	panelSettingsGeneral panelSettingsTab = iota
 	panelSettingsShortcuts
 	panelSettingsAbout
-	panelSettingsProfile
+	panelSettingsAppearance
 	panelSettingsNotifications
 	panelSettingsVoice
 	panelSettingsNetwork
 	panelSettingsTransfers
 	panelSettingsSecurity
-	panelSettingsShares
+	panelSettingsChat
 	panelSettingsCount
 )
 
@@ -71,10 +72,49 @@ var transferFilters = [...]transferFilter{
 }
 var shareFilters = [...]shareFilter{panelSharesRemote, panelSharesMine}
 
+type panelSettingsGroup struct {
+	title string
+	tabs  []panelSettingsTab
+}
+
 var (
-	panelSettingsLabels = [...]string{"常规", "快捷键", "关于", "个人资料", "通知", "通话", "网络", "文件传输", "安全", "文件共享"}
-	panelSettingsOrder  = [...]panelSettingsTab{panelSettingsProfile, panelSettingsGeneral, panelSettingsNotifications,
-		panelSettingsVoice, panelSettingsNetwork, panelSettingsTransfers, panelSettingsShares, panelSettingsShortcuts, panelSettingsSecurity, panelSettingsAbout}
+	panelSettingsLabels = [...]string{
+		"常规与资料", "快捷键", "更新与关于", "外观显示", "消息通知",
+		"音视频通话", "网络与互通", "文件与共享", "安全与数据", "聊天与联系人",
+	}
+	panelSettingsGroups = [...]panelSettingsGroup{
+		{
+			title: "个性与交互",
+			tabs: []panelSettingsTab{
+				panelSettingsGeneral,
+				panelSettingsAppearance,
+				panelSettingsChat,
+				panelSettingsNotifications,
+				panelSettingsVoice,
+				panelSettingsShortcuts,
+			},
+		},
+		{
+			title: "文件与连接",
+			tabs: []panelSettingsTab{
+				panelSettingsTransfers,
+				panelSettingsNetwork,
+			},
+		},
+		{
+			title: "安全与系统",
+			tabs: []panelSettingsTab{
+				panelSettingsSecurity,
+				panelSettingsAbout,
+			},
+		},
+	}
+	panelSettingsOrder = [...]panelSettingsTab{
+		panelSettingsGeneral, panelSettingsAppearance, panelSettingsChat,
+		panelSettingsNotifications, panelSettingsVoice, panelSettingsShortcuts,
+		panelSettingsTransfers, panelSettingsNetwork,
+		panelSettingsSecurity, panelSettingsAbout,
+	}
 )
 
 type panelIDs struct {
@@ -291,21 +331,23 @@ type Panels struct {
 
 	module string
 
-	search         settingsSearch
-	settingsTab    panelSettingsTab
-	settingsScroll [panelSettingsCount]float32
-	settingsExtra  panelSettingsExtra
-	openUpdates    func(bool)
-	update         updateView
-	settingsWidth  float32
-	settingsNarrow bool
-	scrollTab      panelSettingsTab
-	scrollTabSet   bool
-	aboutLicense   bool
-	resetShortcuts bool
-	shortcutEdit   int
-	shortcutKeys   string
-	shortcutError  string
+	search             settingsSearch
+	settingsTab        panelSettingsTab
+	settingsScroll     [panelSettingsCount]float32
+	settingsExtra      panelSettingsExtra
+	openUpdates        func(bool)
+	update             updateView
+	settingsWidth      float32
+	settingsNarrow     bool
+	settingsCardActive bool
+	settingsCardHasRow bool
+	scrollTab          panelSettingsTab
+	scrollTabSet       bool
+	aboutLicense       bool
+	resetShortcuts     bool
+	shortcutEdit       int
+	shortcutKeys       string
+	shortcutError      string
 
 	transferSort       panelTableSort
 	shareSort          panelTableSort
@@ -373,6 +415,8 @@ type Panels struct {
 	print        printPanel
 	printAvatar  func(peerID, name, path string, size float32, online bool)
 	presentPrint func(shareID string) bool
+
+	updateMirror updateMirrorPanel
 
 	listRevision uint64
 	listLanguage string
@@ -523,6 +567,7 @@ func (p *Panels) Init(tree *gfx.Tree, wake *app.Invalidator) {
 	p.ids.shareQRDismissButton = tree.ID(shares, "share-qr-dismiss-button")
 	p.ids.shareQRCopy = tree.ID(shares, "share-qr-copy")
 	p.print.init(tree)
+	p.updateMirror.init(tree)
 
 	p.build = panelReadBuildInfo()
 	p.refreshNetworks()
@@ -549,6 +594,7 @@ func (p *Panels) Draw(canvas *gfx.Canvas, theme ui.Theme, bounds ui.Rect, module
 		p.settingsExtra.resetSecrets()
 		p.localSend.closeModal()
 		p.print.resetInteractions()
+		p.updateMirror.closeModal()
 	}
 	p.module = module
 	p.search.anchor = ui.Box{}
@@ -579,6 +625,9 @@ func (p *Panels) Draw(canvas *gfx.Canvas, theme ui.Theme, bounds ui.Rect, module
 			case panelModuleLocalSend:
 				p.drawLocalSend(theme, bounds.Width, state, submit)
 				p.drawLocalSendDialog(theme, state, submit)
+			case panelModuleUpdateMirror:
+				p.drawUpdateMirror(theme, bounds.Width, state, submit)
+				p.drawUpdateMirrorDialogs(theme, state, submit)
 			}
 		})
 	})
@@ -1509,6 +1558,8 @@ func (pending *panelPendingSetting) matches(settings domain.Settings) bool {
 			return settings.ShareDownloadStats == pending.boolean
 		case "auto_accept_images":
 			return settings.AutoAcceptImages == pending.boolean
+		case "auto_accept_group_invites":
+			return settings.AutoAcceptGroupInvites == pending.boolean
 		case "lock_on_startup":
 			return settings.LockOnStartup == pending.boolean
 		}
