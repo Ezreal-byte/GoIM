@@ -14,4 +14,4 @@
 
 前三节没有对应变更时写「本版无」。构建信息放在安装之后、感谢贡献者之前。根据本版实际产物更新安装表，避免照搬旧版本的包格式。
 
-发布时推送与源码对应的 `v<版本号>` 标签触发 [Release CI](https://github.com/Ezreal-byte/GoIM/actions/workflows/release.yml)。CI 校验各平台安装包与 `SHA256SUMS`，并为配置了签名密钥的正式版本生成签名更新源。校验成功后，以 CI 产出的 `RELEASE_NOTES.md` 为 GitHub Release 正文，随发布附上安装包、校验值和签名更新源。
+发布时推送与源码对应的 `v<版本号>` 标签触发 [Release CI](https://github.com/Ezreal-byte/GoIM/actions/workflows/release.yml)。CI 校验各平台安装包与 `SHA256SUMS`，并为配置了签名密钥的正式版本生成签名更新源。校验成功后，先创建对应 tag 的草稿 Release，再通过 [Stage draft release](https://github.com/Ezreal-byte/GoIM/actions/workflows/stage-draft-release.yml) 自动核验并上传全部安装包、校验值、签名更新源及 `RELEASE_NOTES.md`，确认无误后将草稿转为 Latest。发版图可使用 [`scripts/release-poster/`](../../scripts/release-poster/README.md) 模板生成。
