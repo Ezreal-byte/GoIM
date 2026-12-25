@@ -378,7 +378,9 @@ func TestFolderReceiveEmitsIntermediateProgressAcks(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if err := sendDirectoryItem(server, root, 0, tree.items[0], 0, func(int64) {}); err != nil {
+	if err := sendDirectoryItem(server, root, 0, tree.items[0], 0, func(int64) {
+		time.Sleep(20 * time.Millisecond)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-ackReader; err != nil {
