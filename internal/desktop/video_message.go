@@ -26,13 +26,11 @@ func (u *UI) drawVideoMessage(conversation domain.Conversation, message domain.M
 	ui.Row().FillWidth().Justify(justify).Items(ui.Start).Gap(10).Children(func() {
 		if !own {
 			peer := u.state.Peer(message.SenderID)
-			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 34)
+			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 32)
 		}
 		ui.Column().Gap(4).Items(align).Children(func() {
-			if !own && conversation.Kind == "group" {
-				ui.Text(u.messageSenderName(conversation, message)).FontSize(textSize(11.5)).Muted().Ellipsis()
-			}
-			preview := ui.Stack().Size(width, height).Radius(radiusControl).Clip().
+			u.drawMessageHeader(conversation, message, own)
+			preview := ui.Stack().Size(width, height).Radius(radiusBubble).Clip().Border(1, u.palette.border).
 				HitWith(u.fileButtonIDs[file.ID], i18n.T("播放视频")+" · "+displayFileName(file, message), gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(file.Name).
 				Children(func() { u.drawVideoPreview(u.fileButtonIDs[file.ID], key, path, width, height) })
 			u.messageContextPointer(ui.Canvas(), u.fileButtonIDs[file.ID], message)
@@ -69,7 +67,6 @@ func (u *UI) drawVideoMessage(conversation domain.Conversation, message domain.M
 					})
 				}
 			}
-			u.messageTime(message, own)
 		})
 		if own {
 			u.ownMessageAvatar()

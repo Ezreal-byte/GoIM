@@ -249,14 +249,14 @@ func (u *UI) drawTitleSearch(width float32) bool {
 	}
 	label := i18n.T("搜索联系人、群聊或 IP")
 	button := ui.Row().Width(width).Height(30).PadSides(0, 6, 0, 10).Radius(radiusControl).
-		Items(ui.Center).Gap(8).Border(1, u.palette.border).Background(u.palette.sidebar).
-		Hover(ui.Look{}.Background(u.palette.hover)).
+		Items(ui.Center).Gap(8).Border(1, u.palette.chromeBorder).Background(u.palette.railActiveBg).
+		Hover(ui.Look{}.Background(u.palette.railHoverBg)).
 		HitWith(u.ids.titleSearch, i18n.T("快速查找"), gfx.HitOptions{
 			Role: gfx.RoleButton, Hint: label, Cursor: gfx.PointerCursorHand, SkipFocus: true,
 		}).
 		Children(func() {
-			ui.Icon(u.iconSearch).Size(14, 14).Color(u.palette.secondaryText)
-			ui.Text(label).FontSize(textSize(12)).Color(u.palette.secondaryText).Ellipsis().Grow(1).Basis(0).MinWidth(0)
+			ui.Icon(u.iconSearch).Size(14, 14).Color(u.palette.railText)
+			ui.Text(label).FontSize(textSize(12)).Color(u.palette.railText).Ellipsis().Grow(1).Basis(0).MinWidth(0)
 			if keys != "" {
 				ui.Kbd(q.keycaps...)
 			}

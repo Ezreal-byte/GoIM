@@ -52,26 +52,31 @@ const (
 )
 
 type palette struct {
-	rail          ui.Color
-	sidebar       ui.Color
-	chat          ui.Color
-	header        ui.Color
-	border        ui.Color
-	hover         ui.Color
-	selected      ui.Color
-	selectedText  ui.Color
-	icon          ui.Color
-	secondaryText ui.Color
-	mutedAvatar   ui.Color
-	avatarText    ui.Color
-	incoming      ui.Color
-	own           ui.Color
-	bubbleBorder  ui.Color
-	fileCard      ui.Color
-	fileBorder    ui.Color
-	invite        ui.Color
-	success       ui.Color
-	danger        ui.Color
+	rail           ui.Color
+	railText       ui.Color
+	railTextActive ui.Color
+	railActiveBg   ui.Color
+	railHoverBg    ui.Color
+	chromeBorder   ui.Color
+	sidebar        ui.Color
+	chat           ui.Color
+	header         ui.Color
+	border         ui.Color
+	hover          ui.Color
+	selected       ui.Color
+	selectedText   ui.Color
+	icon           ui.Color
+	secondaryText  ui.Color
+	mutedAvatar    ui.Color
+	avatarText     ui.Color
+	incoming       ui.Color
+	own            ui.Color
+	bubbleBorder   ui.Color
+	fileCard       ui.Color
+	fileBorder     ui.Color
+	invite         ui.Color
+	success        ui.Color
+	danger         ui.Color
 }
 
 type contactGroupView struct {
@@ -121,6 +126,7 @@ type conversationCardData struct {
 	avatarName string
 	avatarPath string
 	preview    string
+	draft      string
 	updatedAt  time.Time
 	online     bool
 	presence   domain.Presence
@@ -209,18 +215,27 @@ type appIDs struct {
 	profileAvatar   gfx.ID
 	detachedPin     gfx.ID
 
-	titleCreate     gfx.ID
-	titleConnect    gfx.ID
-	titleSearch     gfx.ID
-	sidebarSearch   gfx.ID
-	sidebarRefresh  gfx.ID
-	filterAll       gfx.ID
-	filterOnline    gfx.ID
-	filterHidden    gfx.ID
-	hiddenGroupHead gfx.ID
-	groupChatsHead  gfx.ID
-	emptyConnect    gfx.ID
-	emptyCompose    gfx.ID
+	titleCreate         gfx.ID
+	titleConnect        gfx.ID
+	titleTheme          gfx.ID
+	titleSearch         gfx.ID
+	themePopoverDismiss gfx.ID
+	themeModeLight      gfx.ID
+	themeModeDark       gfx.ID
+	themeTiles          [5]gfx.ID
+	sidebarSearch       gfx.ID
+	sidebarRefresh      gfx.ID
+	convFilterAll       gfx.ID
+	convFilterUnread    gfx.ID
+	convFilterDirect    gfx.ID
+	convFilterGroup     gfx.ID
+	filterAll           gfx.ID
+	filterOnline        gfx.ID
+	filterHidden        gfx.ID
+	hiddenGroupHead     gfx.ID
+	groupChatsHead      gfx.ID
+	emptyConnect        gfx.ID
+	emptyCompose        gfx.ID
 
 	chatScreenshot                                                                                                gfx.ID
 	chatSend                                                                                                      gfx.ID
@@ -454,12 +469,15 @@ type UI struct {
 	pendingPeer        string
 	pendingGroup       string
 	sidebarFilter      string
+	convFilter         string
 	hiddenCollapsed    bool
 	groupsCollapsed    bool
 	collapsed          map[string]bool
 	sidebarSearch      ui.Field
 	connectOpen        bool
 	connectPending     bool
+	themePopoverOpen   bool
+	themeAnchor        ui.Rect
 	connectionSequence uint64
 	connectField       ui.Field
 	connectRoute       connectionRoute
@@ -719,6 +737,7 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 		done:                make(chan struct{}),
 		section:             sectionContacts,
 		sidebarFilter:       "all",
+		convFilter:          "all",
 		collapsed:           make(map[string]bool),
 		chatEditor:          text.NewEditor(""),
 		drafts:              make(map[string]string),
@@ -1279,7 +1298,7 @@ func (u *UI) markSelectedConversationRead() {
 func (u *UI) modalOpen() bool {
 	return u.confirm.open || u.compose.open || u.connectOpen || u.updateOpen ||
 		u.quickSwitch.open || u.profile.open || u.groupAvatar.open || u.memberProfile != "" || u.organize.open ||
-		u.shellMenu.open || u.panels.resetDataOpen || u.lockVisible() || u.voiceVisible()
+		u.shellMenu.open || u.themePopoverOpen || u.panels.resetDataOpen || u.lockVisible() || u.voiceVisible()
 }
 
 func (u *UI) unreadTotal() int {
@@ -1320,7 +1339,14 @@ func (u *UI) initIDs() {
 	u.ids.titleLAN = u.tree.ID(u.ids.page, "lan-status")
 	u.ids.titleCreate = u.tree.ID(u.ids.page, "title-create")
 	u.ids.titleConnect = u.tree.ID(u.ids.page, "title-connect")
+	u.ids.titleTheme = u.tree.ID(u.ids.page, "title-theme")
 	u.ids.titleSearch = u.tree.ID(u.ids.page, "title-search")
+	u.ids.themePopoverDismiss = u.tree.ID(u.ids.dialog, "theme-popover-dismiss")
+	u.ids.themeModeLight = u.tree.ID(u.ids.dialog, "theme-mode-light")
+	u.ids.themeModeDark = u.tree.ID(u.ids.dialog, "theme-mode-dark")
+	for i, preset := range themePresets {
+		u.ids.themeTiles[i] = u.tree.ID(u.ids.dialog, "theme-tile-"+preset.id)
+	}
 	u.quickSwitch.init(&u.tree, u.ids.dialog)
 	u.ids.toastScope = u.tree.Sub(u.ids.page, u.tree.Name("notices"))
 	u.updateIDs.init(&u.tree, u.ids.page)
@@ -1340,6 +1366,10 @@ func (u *UI) initIDs() {
 
 	u.ids.sidebarSearch = u.tree.ID(u.ids.side, "search")
 	u.ids.sidebarRefresh = u.tree.ID(u.ids.side, "refresh")
+	u.ids.convFilterAll = u.tree.ID(u.ids.side, "conv-filter-all")
+	u.ids.convFilterUnread = u.tree.ID(u.ids.side, "conv-filter-unread")
+	u.ids.convFilterDirect = u.tree.ID(u.ids.side, "conv-filter-direct")
+	u.ids.convFilterGroup = u.tree.ID(u.ids.side, "conv-filter-group")
 	u.ids.filterAll = u.tree.ID(u.ids.side, "filter-all")
 	u.ids.filterOnline = u.tree.ID(u.ids.side, "filter-online")
 	u.ids.filterHidden = u.tree.ID(u.ids.side, "filter-hidden")
@@ -1612,7 +1642,7 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	}
 	canvas.Fill(bounds, u.palette.rail)
 	locked := u.lockConcealsShell()
-	var status, pin ui.Box
+	var status, themeBtn, pin ui.Box
 	var githubClicked, searchClicked, connectClicked, createClicked bool
 	searchWidth := min(380, max(0, bounds.Width-760))
 	u.titlePage.Draw(canvas, bounds, func() {
@@ -1624,7 +1654,7 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 			})
 			if !locked {
 				ui.Row().Width(5).Height(1)
-				ui.Text("GoIM").FontSize(textSize(16)).Weight(gfx.WeightSemibold)
+				ui.Text("GoIM").FontSize(textSize(16)).Weight(gfx.WeightSemibold).Color(u.palette.railTextActive)
 			}
 			ui.Row().Width(10).Height(1)
 			status = u.drawLANStatus(bounds.Width >= 480)
@@ -1635,26 +1665,34 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 			}
 			if !locked {
 				u.drawUpdateTitlebar(bounds.Width >= 650)
-				connectClicked = u.iconButton(u.ids.titleConnect, u.iconUserPlus, i18n.T("手动连接"), 30).Clicked()
-				createClicked = u.iconButton(u.ids.titleCreate, u.iconPlus, i18n.T("创建群聊"), 30).Clicked()
+				connectClicked = u.titleIconButton(u.ids.titleConnect, u.iconUserPlus, i18n.T("手动连接"), false).Clicked()
+				createClicked = u.titleIconButton(u.ids.titleCreate, u.iconPlus, i18n.T("创建群聊"), false).Clicked()
+				themeBtn = u.titleIconButton(u.ids.titleTheme, paletteIcon, i18n.T("切换主题"), u.themePopoverOpen)
 			}
 			pinLabel := i18n.T("窗口置顶")
 			if u.mainPinned {
 				pinLabel = i18n.T("取消窗口置顶")
 			}
-			pin = u.iconButton(u.ids.mainPin, u.iconPin, pinLabel, 30)
-			if u.mainPinned {
-				pin = pin.Background(u.palette.selected)
-			}
+			pin = u.titleIconButton(u.ids.mainPin, u.iconPin, pinLabel, u.mainPinned)
 			if !u.state.Settings.HideTitleGitHub {
-				githubClicked = u.iconButton(u.ids.titleGitHub, AboutGithub, i18n.T("GoIM 项目主页"), 30).Clicked()
+				githubClicked = u.titleIconButton(u.ids.titleGitHub, AboutGithub, i18n.T("GoIM 项目主页"), false).Clicked()
 			}
 		})
 	})
 	if status.Valid() {
 		u.lanAnchor = status.Rect()
 	}
+	if themeBtn.Valid() {
+		u.themeAnchor = themeBtn.Rect()
+		if themeBtn.Clicked() {
+			u.closeShellMenu()
+			u.closeChatPickers()
+			u.moreOpen = false
+			u.themePopoverOpen = !u.themePopoverOpen
+		}
+	}
 	if githubClicked {
+		u.themePopoverOpen = false
 		openLink(canvas, buildinfo.RepositoryURL, func(report func()) { u.postUI(report) }, func(err error) {
 			u.showToast(i18n.T("无法打开链接"), err.Error(), components.ToastError)
 		})
@@ -1664,12 +1702,32 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	}
 	switch {
 	case searchClicked:
+		u.themePopoverOpen = false
 		u.openQuickSwitch()
 	case connectClicked:
+		u.themePopoverOpen = false
 		u.openConnect()
 	case createClicked:
+		u.themePopoverOpen = false
 		u.openCompose("create", "")
 	}
+}
+
+func (u *UI) titleIconButton(id gfx.ID, icon gfx.Icon, label string, active bool) ui.Box {
+	background := ui.Color{}
+	foreground := u.palette.railText
+	if active {
+		background = u.palette.railActiveBg
+		foreground = u.palette.railTextActive
+	}
+	return ui.Row().Size(30, 30).Radius(6).Center().
+		Background(background).
+		Hover(ui.Look{}.Background(u.palette.railHoverBg)).
+		Focus(ui.Look{}.Ring(1.5, u.theme.Ring)).
+		HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active, Hint: label}).
+		Children(func() {
+			ui.Icon(icon).Size(16, 16).Color(foreground)
+		})
 }
 
 func restoreMainSection(section string) string {
@@ -1789,6 +1847,9 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 					u.section == sectionUpdateMirror, activeBadge, activeHint, itemHeight)
 			}
 			ui.Spacer()
+			ui.Row().Height(8).Items(ui.Center).Children(func() {
+				ui.Row().Width(u.railExtent() - 24).Height(1).Background(u.palette.chromeBorder)
+			})
 			lock = u.railItem(u.ids.navLock, u.iconLock, i18n.T("锁定应用"), false, itemHeight)
 			themeIcon, themeLabel := u.iconMoon, "切换到暗色外观"
 			if u.isDark() {
@@ -1840,12 +1901,12 @@ func (u *UI) railItem(id gfx.ID, icon gfx.Icon, label string, active bool, heigh
 func (u *UI) railItemBadged(id gfx.ID, icon gfx.Icon, label string,
 	active bool, badge, badgeHint string, height float32) ui.Box {
 	background := ui.Color{}
-	foreground := u.palette.icon
+	foreground := u.palette.railText
 	if active {
-		background = u.palette.selected
-		foreground = u.palette.selectedText
+		background = u.palette.railActiveBg
+		foreground = u.palette.railTextActive
 	}
-	hover := u.palette.hover
+	hover := u.palette.railHoverBg
 	if active {
 		hover = background
 	}
@@ -1898,20 +1959,27 @@ func (u *UI) drawSidebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	var refresh bool
 	var list ui.Box
 	u.sidebarPage.Draw(canvas, bounds, func() {
-		bottom := float32(10)
+		bottom := float32(6)
 		if u.section == sectionContacts {
 			bottom = 4
 		}
 		ui.Column().Fill().PadSides(10, 8, bottom, 8).Children(func() {
 			ui.TextField(&u.sidebarSearch, i18n.T("搜索"), u.searchPlaceholder(), ui.WithID(u.ids.sidebarSearch)).
-				Icon(u.iconSearch).FillWidth().Height(38)
+				Icon(u.iconSearch).FillWidth().Height(36)
 			ui.Row().Height(6)
-			if u.section == sectionContacts {
+			if u.section == sectionMessages {
+				u.drawConversationFilters()
+				ui.Row().Height(4)
+			} else if u.section == sectionContacts {
 				u.drawContactFilters()
 				ui.Row().Height(4)
 			}
 			ui.Key(u.section)
-			list = ui.Scroll().Grow(1).Gap(4).
+			listGap := float32(2)
+			if u.section == sectionContacts {
+				listGap = 4
+			}
+			list = ui.Scroll().Grow(1).Gap(listGap).
 				HitWith(u.ids.sidebarSurface, i18n.T("侧栏列表"),
 					gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 				Children(func() {
@@ -2354,11 +2422,92 @@ func (u *UI) drawGroupChats() {
 	ui.Row().Height(8)
 }
 
+func (u *UI) drawConversationFilters() {
+	if u.convFilter == "" {
+		u.convFilter = "all"
+	}
+	unreadConvs := 0
+	for _, conv := range u.conversations {
+		if conv.Unread > 0 {
+			unreadConvs++
+		}
+	}
+	english := i18n.Language() == i18n.English
+	allLabel, unreadLabel, directLabel, groupLabel := i18n.T("全部"), i18n.T("未读"), i18n.T("单聊"), i18n.T("群聊")
+	if english {
+		allLabel, unreadLabel, directLabel, groupLabel = "All", "Unread", "Direct", "Groups"
+	}
+	items := []struct {
+		id    gfx.ID
+		label string
+		value string
+		badge string
+	}{
+		{u.ids.convFilterAll, allLabel, "all", ""},
+		{u.ids.convFilterUnread, unreadLabel, "unread", func() string {
+			if unreadConvs > 0 {
+				return intString(unreadConvs)
+			}
+			return ""
+		}()},
+		{u.ids.convFilterDirect, directLabel, "direct", ""},
+		{u.ids.convFilterGroup, groupLabel, "group", ""},
+	}
+	maxFont := float32(16)
+	padX := float32(9)
+	if english {
+		maxFont = 13.5
+		padX = 7
+	}
+	fontSize := min(textSize(11.5), maxFont)
+	pillHeight := max(float32(26), fontSize+14)
+	ui.Row().FillWidth().Height(pillHeight + 2).Gap(4).Items(ui.Center).Children(func() {
+		for _, item := range items {
+			active := u.convFilter == item.value
+			bg := ui.Color{}
+			fg := u.palette.secondaryText
+			weight := gfx.WeightMedium
+			if active {
+				bg = u.palette.selected
+				fg = u.theme.Foreground
+				weight = gfx.WeightSemibold
+			}
+			label := item.label
+			if item.badge != "" {
+				label += " " + item.badge
+			}
+			pill := ui.Row().Height(pillHeight).PadX(padX).Radius(7).Items(ui.Center).
+				Background(bg).Hover(ui.Look{}.Background(u.palette.hover)).
+				HitWith(item.id, item.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active}).
+				Children(func() {
+					ui.Text(label).FontSize(fontSize).Weight(weight).Color(fg)
+				})
+			if pill.Clicked() {
+				u.convFilter = item.value
+			}
+		}
+	})
+}
+
 func (u *UI) drawConversationList() {
 	u.drawInvitations()
 	query := strings.TrimSpace(u.sidebarSearch.Text())
 	shown := 0
 	for _, conversation := range u.conversations {
+		switch u.convFilter {
+		case "unread":
+			if conversation.Unread <= 0 {
+				continue
+			}
+		case "direct":
+			if conversation.Kind != "direct" {
+				continue
+			}
+		case "group":
+			if conversation.Kind != "group" {
+				continue
+			}
+		}
 		title := u.conversationTitle(conversation)
 		if query != "" && !containsFold(title, query) && !containsFold(conversation.Preview, query) {
 			if conversation.Kind != "direct" || !peerMatches(u.state.Peer(conversation.PeerID), query) {
@@ -2373,7 +2522,7 @@ func (u *UI) drawConversationList() {
 		return
 	}
 	if shown == 0 {
-		u.emptyListMessage(i18n.T("没有匹配的会话"), i18n.T("换一个昵称或消息内容试试。"))
+		u.emptyListMessage(i18n.T("没有匹配的会话"), i18n.T("换一个昵称或筛选条件试试。"))
 	}
 }
 
@@ -2381,10 +2530,10 @@ func (u *UI) conversationRow(conversation domain.Conversation) {
 	id := u.convRowIDs[conversation.ID]
 	selected := conversation.ID == u.selected
 	card := u.conversationCard(conversation)
-	row := u.sidebarRow(selected).Height(u.textExtent(sidebarConversationHeight, 30)).PadSides(8, 7, 8, 7).
+	row := u.sidebarRow(selected).Height(u.textExtent(sidebarConversationHeight, 30)).PadSides(8, 9, 8, 9).
 		HitWith(id, card.title, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
 		Children(func() {
-			u.conversationCardBody(card)
+			u.conversationCardBody(card, selected)
 		})
 	if event, ok := ui.Canvas().PointerOn(id); ok &&
 		event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonSecondary {
@@ -2399,7 +2548,6 @@ func (u *UI) conversationRow(conversation domain.Conversation) {
 		}
 		u.selectConversation(conversation.ID)
 	}
-	u.drawSidebarDivider()
 }
 
 func (u *UI) drawSidebarDivider() {
@@ -2408,32 +2556,40 @@ func (u *UI) drawSidebarDivider() {
 	})
 }
 
-func (u *UI) conversationCardBody(card conversationCardData) {
-	u.avatarPresence(card.avatarName, card.avatarPath, 38, card.presence, card.personal, u.palette.sidebar)
-	ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(3).Justify(ui.Center).Children(func() {
-		ui.Row().FillWidth().Items(ui.Center).Gap(5).Children(func() {
+func (u *UI) conversationCardBody(card conversationCardData, selected bool) {
+	ringColor := u.palette.sidebar
+	if selected {
+		ringColor = u.palette.selected
+	}
+	u.avatarPresence(card.avatarName, card.avatarPath, 38, card.presence, card.personal, ringColor)
+	ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(4).Justify(ui.Center).Children(func() {
+		ui.Row().FillWidth().Items(ui.Center).Gap(6).Children(func() {
 			ui.Column().Grow(1).Basis(0).MinWidth(0).Children(func() {
 				color := u.theme.Foreground
 				if card.personal && !card.online {
 					color = u.palette.secondaryText
 				}
-				u.peerNameLineColor(card.title, card.username, 14, color)
+				u.peerNameLineColor(card.title, card.username, 13.5, color)
 			})
-			if card.pinned {
-				ui.Icon(u.iconPin).Size(12, 12).Color(u.palette.secondaryText)
+			if !card.updatedAt.IsZero() {
+				ui.Text(shortTime(card.updatedAt)).FontSize(textSize(10.5)).Muted()
+			}
+		})
+		ui.Row().FillWidth().Items(ui.Center).Gap(5).Children(func() {
+			if card.draft != "" {
+				ui.Text(i18n.T("[草稿]")).FontSize(textSize(11.5)).Weight(gfx.WeightSemibold).Color(u.palette.danger)
+				ui.Text(card.draft).FontSize(textSize(11.5)).Muted().Grow(1).Basis(0).Ellipsis()
+			} else {
+				ui.Text(card.preview).FontSize(textSize(11.5)).Muted().Grow(1).Basis(0).Ellipsis()
 			}
 			if card.muted {
 				ui.Icon(u.iconBellOff).Size(12, 12).Color(u.palette.secondaryText)
 			}
-			if !card.updatedAt.IsZero() {
-				ui.Text(shortTime(card.updatedAt)).FontSize(textSize(10)).Muted()
+			if card.pinned {
+				ui.Icon(u.iconPin).Size(11.5, 11.5).Color(u.palette.secondaryText)
 			}
-		})
-		ui.Row().Items(ui.Center).Gap(6).Children(func() {
-			ui.Text(card.preview).FontSize(textSize(11.5)).Muted().Ellipsis()
-			ui.Spacer()
 			if card.unread > 0 {
-				u.badgeText(intString(card.unread), true)
+				u.badgeText(intString(card.unread), !card.muted)
 			}
 		})
 	})
@@ -2538,6 +2694,11 @@ func (u *UI) conversationCard(conversation domain.Conversation) conversationCard
 		card.username = remarkUsername(peer)
 		if peer.Name != "" {
 			card.avatarName = peer.Name
+		}
+	}
+	if conversation.ID != u.selected {
+		if draft := strings.TrimSpace(u.drafts[conversation.ID]); draft != "" {
+			card.draft = compactSingleLine(draft)
 		}
 	}
 	if card.preview == "" {
@@ -3003,11 +3164,7 @@ func (u *UI) toggleTheme() {
 	if u.isDark() {
 		next = "light"
 	}
-	u.state.Settings.Theme = next
-	u.theme = themeForSettings(u.state.Settings)
-	u.palette = paletteFor(u.theme, u.state.Settings.ColorScheme)
-	u.textMenu = localizedTextMenuLabels()
-	u.submit(domain.Command{Kind: domain.SetSetting, Setting: "theme", Value: next})
+	u.applyThemeMode(next)
 }
 
 func (u *UI) openConnect() {
@@ -3161,6 +3318,9 @@ func (u *UI) drawOverlays(canvas *gfx.Canvas, viewport ui.Rect) {
 		u.drawEmojiPicker(canvas, viewport)
 	}
 	u.drawShellMenu(canvas, viewport)
+	if u.themePopoverOpen {
+		u.drawThemePopover(canvas, viewport)
+	}
 	if u.memberProfile != "" && !u.isPanelSection() {
 		u.drawMemberProfile(canvas, viewport)
 	}
@@ -3428,6 +3588,10 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 		if result.Handled {
 			return result
 		}
+	}
+	if u.themePopoverOpen && !event.Release && event.Key == gfx.KeyEscape {
+		u.themePopoverOpen = false
+		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if u.modalOpen() {
 		return u.dialogPage.Key(event)
@@ -4008,87 +4172,35 @@ func (u *UI) pendingBitmap(path string) gfx.Bitmap {
 func (u *UI) isDark() bool { return u.theme.Background.Red < 0.5 }
 
 func themeForName(name string) ui.Theme {
-	if strings.EqualFold(name, "dark") {
-		theme := gfx.DarkThemeBlue()
-		theme.Background = ui.RGB(33, 39, 46)
-		theme.Card = theme.Background
-		theme.CardElevated = ui.RGB(43, 51, 60)
-		theme.Popover = ui.RGB(40, 47, 56)
-		theme.Muted = theme.CardElevated
-		theme.Secondary = theme.CardElevated
-		theme.Hover = ui.RGB(48, 57, 67)
-		theme.Accent = theme.Hover
-		theme.MutedForeground = ui.RGB(166, 175, 187)
-		return theme
+	dark := isDarkThemeSetting(name)
+	variant := variantFor("classic", dark)
+	theme := gfx.LightThemeBlue()
+	if dark {
+		theme = gfx.DarkThemeBlue()
 	}
-	return gfx.LightThemeBlue()
+	variant.apply(&theme)
+	return theme
 }
 
 func themeForSettings(settings domain.Settings) ui.Theme {
-	theme := themeForName(settings.Theme)
-	if pair, ok := schemeColors[settings.ColorScheme]; ok {
-		colors := pair.light
-		if settings.Theme == "dark" {
-			colors = pair.dark
-		}
-		colors.apply(&theme)
+	dark := isDarkThemeSetting(settings.Theme)
+	variant := variantFor(effectiveThemeScheme(settings), dark)
+	theme := gfx.LightThemeBlue()
+	if dark {
+		theme = gfx.DarkThemeBlue()
 	}
+	variant.apply(&theme)
 	theme.Metrics.RadiusSurface = radiusCard
 	return theme.WithRadius(radiusControl).
 		WithTextScale(float32(domain.NormalizeInterfaceFontSize(settings.InterfaceFontSize)) / domain.InterfaceFontSizeDefault)
 }
 
 func paletteFor(theme ui.Theme, scheme string) palette {
-	if _, ok := schemeColors[scheme]; ok {
-		return colorSchemePalette(theme)
-	}
 	dark := theme.Background.Red < 0.5
-	if dark {
-		return palette{
-			rail:          ui.RGB(24, 29, 36),
-			sidebar:       theme.Background,
-			chat:          ui.RGB(40, 47, 56),
-			header:        theme.Background,
-			border:        ui.RGBA(255, 255, 255, 0.09),
-			hover:         theme.Hover,
-			selected:      ui.RGB(44, 66, 98),
-			selectedText:  ui.RGB(152, 195, 255),
-			icon:          ui.RGB(205, 210, 220),
-			secondaryText: theme.MutedForeground,
-			mutedAvatar:   theme.CardElevated,
-			avatarText:    ui.RGB(225, 231, 241),
-			incoming:      ui.RGB(53, 62, 73),
-			own:           ui.RGB(35, 56, 82),
-			bubbleBorder:  ui.RGBA(255, 255, 255, 0.06),
-			fileCard:      ui.RGB(42, 50, 63),
-			fileBorder:    ui.RGBA(172, 196, 230, 0.15),
-			invite:        theme.Popover,
-			success:       ui.RGB(55, 197, 118),
-			danger:        ui.RGB(255, 112, 116),
-		}
+	if domain.ValidColorScheme(scheme) {
+		return variantFor(scheme, dark).toPalette()
 	}
-	return palette{
-		rail:          ui.RGB(227, 233, 241),
-		sidebar:       ui.RGB(240, 243, 248),
-		chat:          ui.RGB(251, 252, 254),
-		header:        ui.RGB(251, 252, 254),
-		border:        ui.RGB(231, 235, 241),
-		hover:         ui.RGB(231, 236, 244),
-		selected:      ui.RGB(215, 230, 253),
-		selectedText:  ui.RGB(31, 80, 191),
-		icon:          ui.RGB(78, 86, 100),
-		secondaryText: ui.RGB(96, 107, 124),
-		mutedAvatar:   ui.RGB(233, 238, 246),
-		avatarText:    ui.RGB(60, 72, 92),
-		incoming:      ui.RGB(237, 241, 247),
-		own:           ui.RGB(229, 239, 255),
-		bubbleBorder:  ui.RGBA(30, 64, 120, 0.05),
-		fileCard:      ui.RGB(242, 247, 255),
-		fileBorder:    ui.RGB(208, 224, 250),
-		invite:        ui.RGB(247, 249, 253),
-		success:       ui.RGB(34, 176, 94),
-		danger:        ui.RGB(220, 48, 54),
-	}
+	return variantFor("classic", dark).toPalette()
 }
 
 func (u *UI) windowControls() app.WindowControlsStyle {
@@ -4097,9 +4209,9 @@ func (u *UI) windowControls() app.WindowControlsStyle {
 
 func windowControlsFor(colors palette) app.WindowControlsStyle {
 	return app.WindowControlsStyle{
-		Foreground:      colors.icon,
-		Hover:           colors.hover,
-		Pressed:         colors.selected,
+		Foreground:      colors.railText,
+		Hover:           colors.railHoverBg,
+		Pressed:         colors.railActiveBg,
 		Close:           ui.RGB(218, 54, 51),
 		CloseForeground: ui.RGB(255, 255, 255),
 		Minimize:        i18n.T("最小化"),

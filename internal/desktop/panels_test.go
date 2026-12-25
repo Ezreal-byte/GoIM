@@ -435,6 +435,12 @@ func TestPanelSettingsSubmitsSettingCommands(t *testing.T) {
 	if command.Kind != domain.SetSetting || command.Setting != "theme" || command.Value != "dark" {
 		t.Fatalf("theme command = %+v", command)
 	}
+	h.clearCommands()
+	h.click(h.panels.ids.settingsThemeTiles[1])
+	command = h.requireLastCommand()
+	if command.Kind != domain.SetSetting || command.Setting != "color_scheme" || command.Value != "cobalt" {
+		t.Fatalf("color_scheme command = %+v", command)
+	}
 
 	h.clearCommands()
 	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsNotifications)))

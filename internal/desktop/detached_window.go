@@ -300,8 +300,8 @@ func (u *UI) paintConversationDragCard(canvas *gfx.Canvas, card ui.Rect, data co
 	canvas.Rounded(card, radiusCard, fill)
 	canvas.RoundedOutline(card, radiusCard, 1, u.palette.border)
 	u.previewPage.Draw(canvas, card, func() {
-		ui.Row().Fill().PadSides(8, 7, 8, 7).Items(ui.Center).Gap(9).Children(func() {
-			u.conversationCardBody(data)
+		ui.Row().Fill().PadSides(8, 9, 8, 9).Items(ui.Center).Gap(9).Children(func() {
+			u.conversationCardBody(data, selected)
 		})
 	})
 }

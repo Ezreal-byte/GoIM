@@ -281,15 +281,23 @@ func (p *Panels) drawProfileCard(theme ui.Theme, state domain.State) {
 	bg := panelTint(theme.Primary, 0.06, panelTint(theme.Muted, 0.55, theme.Background))
 	row := ui.Row().FillWidth().PadSides(14, 16, 14, 16).Gap(14).Items(ui.Center).
 		Radius(radiusCard).Background(bg).Border(1, theme.Border).Children(func() {
-		ui.Stack().Size(44, 44).Radius(gfx.RadiusFull).Background(theme.Primary).
-			Items(ui.Center).Justify(ui.Center).Shrink(0).Children(func() {
-			initial := "G"
-			for _, r := range name {
-				initial = strings.ToUpper(string(r))
-				break
-			}
-			ui.Text(initial).FontSize(textSize(17)).Weight(gfx.WeightSemibold).Color(theme.PrimaryForeground)
-		})
+		avatarPath := state.Self.Avatar
+		if avatarPath == "" {
+			avatarPath = state.Settings.Avatar
+		}
+		if p.printAvatar != nil {
+			p.printAvatar(state.Self.ID, name, avatarPath, 44, true)
+		} else {
+			ui.Stack().Size(44, 44).Radius(gfx.RadiusFull).Background(theme.Primary).
+				Items(ui.Center).Justify(ui.Center).Shrink(0).Children(func() {
+				initial := "G"
+				for _, r := range name {
+					initial = strings.ToUpper(string(r))
+					break
+				}
+				ui.Text(initial).FontSize(textSize(17)).Weight(gfx.WeightSemibold).Color(theme.PrimaryForeground)
+			})
+		}
 		ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
 			ui.Text(name).FontSize(textSize(16)).Weight(gfx.WeightSemibold).Ellipsis()
 			ui.Text(sub).FontSize(theme.Metrics.FontSizeS).Muted().Ellipsis()

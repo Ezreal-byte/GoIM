@@ -67,8 +67,9 @@ func TestTitlebarHoldsStatusSearchAndShellActions(t *testing.T) {
 	if middle := search.X + search.Width/2; middle < 1440/2-120 || middle > 1440/2+120 {
 		t.Fatalf("search %v is not near the middle of the titlebar", search)
 	}
-	if create.X < connect.Right() || pin.X < create.Right() || pin.X-create.Right() > 8 {
-		t.Fatalf("connect %v and create %v must sit just left of the pin %v", connect, create, pin)
+	themeBtn := bounds(ids.titleTheme)
+	if create.X < connect.Right() || themeBtn.X < create.Right() || pin.X < themeBtn.Right() || pin.X-themeBtn.Right() > 8 {
+		t.Fatalf("connect %v, create %v and theme %v must sit just left of the pin %v", connect, create, themeBtn, pin)
 	}
 	if h.hasHit(ids.sidebarRefresh) {
 		t.Fatal("the messages sidebar kept a footer action")

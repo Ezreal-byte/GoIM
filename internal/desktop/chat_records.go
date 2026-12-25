@@ -54,13 +54,14 @@ func (u *UI) drawVoiceRecord(message domain.Message) {
 		}
 	}
 	ui.Row().FillWidth().Justify(ui.Center).Children(func() {
-		card := ui.Row().MaxWidthPercent(90).PadSides(10, 14, 10, 14).Radius(10).Gap(10).Items(ui.Center).
+		card := ui.Row().MaxWidthPercent(90).PadSides(8, 13, 8, 13).Radius(radiusCard).Gap(9).Items(ui.Center).
 			HitWith(u.messageIDs[message.ID], i18n.T("查看通话记录"), gfx.HitOptions{Role: gfx.RoleButton}).
-			Background(u.palette.incoming).Children(func() {
-			ui.Icon(icon).Size(18, 18).Color(color)
-			ui.Wrap(voiceRecordLabel(message)).FontSize(textSize(13)).Color(color)
+			Background(u.palette.fileCard).Border(1, u.palette.fileBorder).
+			Hover(ui.Look{}.Background(u.palette.hover)).Children(func() {
+			ui.Icon(icon).Size(16, 16).Color(color)
+			ui.Wrap(voiceRecordLabel(message)).FontSize(textSize(12.5)).Color(color)
 			ui.Text(shortTime(message.CreatedAt)).FontSize(textSize(11)).Muted()
-			ui.Icon(u.iconChevronRight).Size(14, 14).Color(u.palette.secondaryText)
+			ui.Icon(u.iconChevronRight).Size(13, 13).Color(u.palette.secondaryText)
 		})
 		if card.Clicked() {
 			u.closeDrawer()
@@ -116,10 +117,10 @@ func (u *UI) drawRemoteDesktopRecord(message domain.Message) {
 		color = u.palette.success
 	}
 	ui.Row().FillWidth().Justify(ui.Center).Children(func() {
-		ui.Row().MaxWidthPercent(90).PadSides(10, 14, 10, 14).Radius(10).Gap(10).Items(ui.Center).
-			Background(u.palette.incoming).Children(func() {
-			ui.Icon(remoteDesktopIcon).Size(18, 18).Color(color)
-			ui.Wrap(remoteDesktopRecordLabel(record)).FontSize(textSize(13)).Color(color)
+		ui.Row().MaxWidthPercent(90).PadSides(8, 13, 8, 13).Radius(radiusCard).Gap(9).Items(ui.Center).
+			Background(u.palette.fileCard).Border(1, u.palette.fileBorder).Children(func() {
+			ui.Icon(remoteDesktopIcon).Size(16, 16).Color(color)
+			ui.Wrap(remoteDesktopRecordLabel(record)).FontSize(textSize(12.5)).Color(color)
 			ui.Text(shortTime(message.CreatedAt)).FontSize(textSize(11)).Muted()
 		})
 	})

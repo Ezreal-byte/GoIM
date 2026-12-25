@@ -30,7 +30,7 @@ func (u *UI) drawChat(canvas *gfx.Canvas, bounds ui.Rect) {
 		// On compact windows the inspector occupies the workspace, with a clear
 		// close action. Keep hidden chat controls out of the hit tree entirely.
 		if bounds.Width >= 800 {
-			panel.Width = min(u.theme.Metrics.ScaledText(400), bounds.Width*.46)
+			panel.Width = min(u.theme.Metrics.ScaledText(324), bounds.Width*.38)
 			panel.X = bounds.Right() - panel.Width
 			bounds.Width -= panel.Width
 			u.drawChatSurface(canvas, bounds, conversation)
@@ -203,41 +203,48 @@ func (u *UI) drawChatHeader(conversation domain.Conversation) ui.Box {
 
 	var searchButton, fileButton, memberButton, moreButton ui.Box
 	memberShown := false
-	ui.Row().Height(u.textExtent(chatHeaderExtent, 32)).FillWidth().PadX(chatContentInset).Items(ui.Center).Gap(10).Children(func() {
-		if conversation.Kind == "direct" {
-			peer := u.state.Peer(conversation.PeerID)
-			avatar = peer.Avatar
-			if peer.Name != "" {
-				avatarName = peer.Name
-			}
-		}
-		if conversation.Kind == "direct" {
-			u.chatPeerAvatar(u.ids.chatHeaderAvatar, conversation.PeerID, avatarName, avatar, 38)
-		} else {
-			u.avatarWithPresence(avatarName, avatar, 38, online, false, u.palette.chat)
-		}
-		ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(1).Justify(ui.Center).Children(func() {
-			username := ""
+	headerHeight := u.textExtent(chatHeaderExtent, 32)
+	ui.Column().Height(headerHeight).FillWidth().Children(func() {
+		ui.Row().Grow(1).FillWidth().PadX(chatContentInset).Items(ui.Center).Gap(10).Children(func() {
 			if conversation.Kind == "direct" {
-				username = remarkUsername(u.state.Peer(conversation.PeerID))
-			}
-			u.peerNameLine(title, username, 17)
-			ui.Row().Items(ui.Center).Gap(7).Children(func() {
-				ui.Text(subtitle).FontSize(textSize(11.5)).Muted().Ellipsis()
-			})
-		})
-		ui.Row().Items(ui.Center).Gap(3).Children(func() {
-			searchButton = u.sizedIconButton(u.ids.chatHeaderSearch, u.iconSearch, i18n.T("搜索当前会话"), 34, 20)
-			fileButton = u.sizedIconButton(u.ids.chatHeaderFile, u.iconFolder, i18n.T("聊天文件"), 34, 20)
-			if conversation.Kind == "group" {
-				group := u.state.Group(conversation.GroupID)
-				if group.ID == "" || (!group.Left && !group.Dissolved) {
-					memberButton = u.sizedIconButton(u.ids.chatHeaderMembers, u.iconUsers, i18n.T("群聊成员"), 34, 20)
-					memberShown = true
+				peer := u.state.Peer(conversation.PeerID)
+				avatar = peer.Avatar
+				if peer.Name != "" {
+					avatarName = peer.Name
 				}
 			}
-			moreButton = u.sizedIconButton(u.ids.chatHeaderMore, u.iconMore, i18n.T("更多会话操作"), 34, 20)
+			if conversation.Kind == "direct" {
+				u.chatPeerAvatar(u.ids.chatHeaderAvatar, conversation.PeerID, avatarName, avatar, 34)
+			} else {
+				u.avatarWithPresence(avatarName, avatar, 34, online, false, u.palette.chat)
+			}
+			ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(1).Justify(ui.Center).Children(func() {
+				username := ""
+				if conversation.Kind == "direct" {
+					username = remarkUsername(u.state.Peer(conversation.PeerID))
+				}
+				u.peerNameLine(title, username, 15)
+				ui.Row().Items(ui.Center).Gap(6).Children(func() {
+					if online && conversation.Kind == "direct" {
+						ui.Row().Size(6, 6).Radius(3).Background(u.palette.success)
+					}
+					ui.Text(subtitle).FontSize(textSize(11.5)).Muted().Ellipsis()
+				})
+			})
+			ui.Row().Items(ui.Center).Gap(3).Children(func() {
+				searchButton = u.chatHeaderIconButton(u.ids.chatHeaderSearch, u.iconSearch, i18n.T("搜索当前会话"), u.chatFind.open)
+				fileButton = u.chatHeaderIconButton(u.ids.chatHeaderFile, u.iconFolder, i18n.T("聊天文件"), u.drawer == "files")
+				if conversation.Kind == "group" {
+					group := u.state.Group(conversation.GroupID)
+					if group.ID == "" || (!group.Left && !group.Dissolved) {
+						memberButton = u.chatHeaderIconButton(u.ids.chatHeaderMembers, u.iconUsers, i18n.T("群聊成员"), u.drawer == "members")
+						memberShown = true
+					}
+				}
+				moreButton = u.chatHeaderIconButton(u.ids.chatHeaderMore, u.iconMore, i18n.T("更多会话操作"), u.moreOpen)
+			})
 		})
+		ui.Row().FillWidth().Height(1).Background(u.palette.border)
 	})
 	if searchButton.Clicked() {
 		u.moreOpen = false
@@ -262,6 +269,23 @@ func (u *UI) drawChatHeader(conversation domain.Conversation) ui.Box {
 		u.moreOpen = !u.moreOpen
 	}
 	return moreButton
+}
+
+func (u *UI) chatHeaderIconButton(id gfx.ID, icon gfx.Icon, label string, active bool) ui.Box {
+	background := ui.Color{}
+	iconColor := u.palette.icon
+	if active {
+		background = u.palette.selected
+		iconColor = u.palette.selectedText
+	}
+	return ui.Row().Size(32, 32).Radius(7).Center().
+		Background(background).
+		Hover(ui.Look{}.Background(u.palette.hover)).
+		Focus(ui.Look{}.Ring(1.5, u.theme.Ring)).
+		HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active, Hint: label}).
+		Children(func() {
+			ui.Icon(icon).Size(18, 18).Color(iconColor)
+		})
 }
 
 func (u *UI) drawChatTimeline(conversation domain.Conversation) ui.Box {
@@ -304,7 +328,7 @@ func (u *UI) drawChatTimeline(conversation domain.Conversation) ui.Box {
 		scroll.ScrollToEnd()
 	}
 	area.Children(func() {
-		ui.Column().FillWidth().PadSides(10, chatContentInset, 2, chatContentInset).Gap(14).Children(func() {
+		ui.Column().FillWidth().PadSides(14, chatContentInset, 6, chatContentInset).Gap(16).Children(func() {
 			lastDay := ""
 			for _, message := range messages {
 				day := message.CreatedAt.Local().Format("2006-01-02")
@@ -337,8 +361,10 @@ func (u *UI) drawChatTimeline(conversation domain.Conversation) ui.Box {
 }
 
 func (u *UI) drawDateSeparator(at time.Time) {
-	ui.Row().FillWidth().Height(26).Items(ui.Center).Justify(ui.Center).Children(func() {
-		ui.Text(friendlyDay(at)).FontSize(textSize(12)).Muted().Ellipsis()
+	ui.Row().FillWidth().PadY(2).Items(ui.Center).Justify(ui.Center).Children(func() {
+		ui.Row().PadSides(3, 10, 3, 10).Radius(99).Background(u.palette.mutedAvatar).Items(ui.Center).Children(func() {
+			ui.Text(friendlyDay(at)).FontSize(textSize(11)).Muted().Ellipsis()
+		})
 	})
 }
 
@@ -357,7 +383,7 @@ func (u *UI) drawMessage(conversation domain.Conversation, message domain.Messag
 	}
 	if message.Kind == "system" {
 		ui.Row().FillWidth().Justify(ui.Center).Children(func() {
-			ui.Column().MaxWidthPercent(80).PadSides(7, 12, 7, 12).Radius(8).
+			ui.Column().MaxWidthPercent(80).PadSides(4, 12, 4, 12).Radius(99).
 				Background(u.palette.mutedAvatar).Children(func() {
 				ui.Text(message.Text).FontSize(textSize(11)).Muted().TextCenter().MaxLines(3)
 			})
@@ -368,7 +394,7 @@ func (u *UI) drawMessage(conversation domain.Conversation, message domain.Messag
 	if conversation.Kind == "direct" && message.SenderID == "" {
 		own = false
 	}
-	bubbleWidth := min(float32(620), max(float32(250), ui.PageBounds().Width*0.61))
+	bubbleWidth := min(float32(620), max(float32(250), ui.PageBounds().Width*0.64))
 
 	switch message.Kind {
 	case "image":
@@ -382,27 +408,39 @@ func (u *UI) drawMessage(conversation domain.Conversation, message domain.Messag
 	}
 }
 
+func (u *UI) drawMessageHeader(conversation domain.Conversation, message domain.Message, own bool) {
+	ui.Row().Items(ui.Center).Gap(6).Children(func() {
+		if own {
+			u.messageTime(message, true)
+			ui.Text(i18n.T("我")).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.secondaryText)
+			return
+		}
+		name := u.messageSenderName(conversation, message)
+		if name != "" {
+			ui.Text(name).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.secondaryText).Ellipsis()
+		}
+		u.messageTime(message, false)
+	})
+}
+
 func (u *UI) drawTextMessage(conversation domain.Conversation, message domain.Message, own bool, maxWidth float32) {
 	if own {
-		ui.Row().FillWidth().Justify(ui.End).Items(ui.End).Gap(9).Children(func() {
-			u.messageTime(message, true)
-			u.messageBubble(conversation, message, true, maxWidth)
+		ui.Row().FillWidth().Justify(ui.End).Items(ui.Start).Gap(10).Children(func() {
+			ui.Column().Gap(4).Items(ui.End).Children(func() {
+				u.drawMessageHeader(conversation, message, true)
+				u.messageBubble(conversation, message, true, maxWidth)
+			})
 			u.ownMessageAvatar()
 		})
 		return
 	}
-	ui.Row().FillWidth().Justify(ui.Start).Items(ui.End).Gap(10).Children(func() {
+	ui.Row().FillWidth().Justify(ui.Start).Items(ui.Start).Gap(10).Children(func() {
 		peer := u.state.Peer(message.SenderID)
 		name := u.messageSenderName(conversation, message)
-		u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, name, peer.Avatar, 34)
+		u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, name, peer.Avatar, 32)
 		ui.Column().Gap(4).Items(ui.Start).Children(func() {
-			if conversation.Kind == "group" {
-				ui.Text(name).FontSize(textSize(11.5)).Muted().Ellipsis()
-			}
-			ui.Row().Items(ui.End).Gap(9).Children(func() {
-				u.messageBubble(conversation, message, false, maxWidth)
-				u.messageTime(message, false)
-			})
+			u.drawMessageHeader(conversation, message, false)
+			u.messageBubble(conversation, message, false, maxWidth)
 		})
 	})
 }
@@ -412,7 +450,7 @@ func (u *UI) messageBubble(conversation domain.Conversation, message domain.Mess
 	if own {
 		background = u.palette.own
 	}
-	bubble := ui.Column().MaxWidth(maxWidth).PadSides(10, 13, 9, 13).Radius(radiusControl).
+	bubble := ui.Column().MaxWidth(maxWidth).PadSides(9, 13, 9, 13).Radius(radiusBubble).
 		HitWith(u.messageIDs[message.ID], i18n.T("聊天消息"), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 		Background(background).Border(1, u.palette.bubbleBorder).Gap(6).Children(func() {
 		if message.Quote != nil {
@@ -446,21 +484,25 @@ func (u *UI) messageTime(message domain.Message, own bool) {
 	label := shortTime(message.CreatedAt)
 	if status != "" {
 		if label != "" {
-			label += " · "
+			label = status + " · " + label
+		} else {
+			label = status
 		}
-		label += status
 	}
 	if label == "" {
 		return
 	}
-	ui.Column().PadX(1).Children(func() {
-		ui.Text(label).FontSize(textSize(10.5)).Muted()
-	})
+	t := ui.Text(label).FontSize(textSize(10.5))
+	if own && message.Status == "failed" {
+		t.Color(u.palette.danger)
+	} else {
+		t.Muted()
+	}
 }
 
 func (u *UI) ownMessageAvatar() {
 	self := u.state.Self
-	u.avatarPresence(self.Name, self.Avatar, 34, self.Presence, true, u.palette.chat)
+	u.avatarPresence(self.Name, self.Avatar, 32, self.Presence, true, u.palette.chat)
 }
 
 func (u *UI) drawImageMessage(conversation domain.Conversation, message domain.Message, own bool, maxWidth float32) {
@@ -480,14 +522,12 @@ func (u *UI) drawImageMessage(conversation domain.Conversation, message domain.M
 	ui.Row().FillWidth().Justify(justify).Items(ui.Start).Gap(10).Children(func() {
 		if !own {
 			peer := u.state.Peer(message.SenderID)
-			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 34)
+			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 32)
 		}
 		ui.Column().Gap(4).Items(align).Children(func() {
-			if !own && conversation.Kind == "group" {
-				ui.Text(u.messageSenderName(conversation, message)).FontSize(textSize(11.5)).Muted().Ellipsis()
-			}
-			picture := ui.Stack().Width(width).Height(height).Radius(radiusControl).Clip().
-				Background(u.palette.mutedAvatar)
+			u.drawMessageHeader(conversation, message, own)
+			picture := ui.Stack().Width(width).Height(height).Radius(radiusBubble).Clip().
+				Background(u.palette.mutedAvatar).Border(1, u.palette.border)
 			if file.ID != "" {
 				picture = picture.HitWith(u.fileButtonIDs[file.ID], i18n.T("查看图片 ")+displayFileName(file, message),
 					gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("打开图片查看器")})
@@ -500,8 +540,8 @@ func (u *UI) drawImageMessage(conversation domain.Conversation, message domain.M
 				u.openImageViewer(file.ID)
 			}
 			if u.hasImageCaption(message, file) {
-				ui.Column().MaxWidth(width).PadSides(8, 12, 7, 12).Radius(radiusControl).
-					Background(u.palette.incoming).Children(func() {
+				ui.Column().MaxWidth(width).PadSides(8, 12, 7, 12).Radius(radiusBubble).
+					Background(u.palette.incoming).Border(1, u.palette.bubbleBorder).Children(func() {
 					u.messageParagraph(message, 4, u.chatText(13), u.chatText(19))
 				})
 			}
@@ -523,9 +563,6 @@ func (u *UI) drawImageMessage(conversation domain.Conversation, message domain.M
 					}
 				}
 			}
-			ui.Row().Items(ui.Center).Gap(6).Children(func() {
-				u.messageTime(message, own)
-			})
 		})
 		if own {
 			u.ownMessageAvatar()
@@ -569,32 +606,30 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 	if file.Name == "" {
 		file.Name = displayFileName(file, message)
 	}
-	justify := ui.Start
+	justify, align := ui.Start, ui.Start
 	if own {
-		justify = ui.End
+		justify, align = ui.End, ui.End
 	}
 	ui.Row().FillWidth().Justify(justify).Items(ui.Start).Gap(10).Children(func() {
 		if !own {
 			peer := u.state.Peer(message.SenderID)
-			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 34)
+			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 32)
 		}
-		ui.Column().Gap(4).Children(func() {
-			if !own && conversation.Kind == "group" {
-				ui.Text(u.messageSenderName(conversation, message)).FontSize(textSize(11.5)).Muted().Ellipsis()
-			}
+		ui.Column().Gap(4).Items(align).Children(func() {
+			u.drawMessageHeader(conversation, message, own)
 			action := "查看详情"
-			cardWidth := min(float32(380), maxWidth)
-			card := ui.Column().Width(cardWidth).Pad(14).Radius(radiusControl).
-				Background(u.palette.fileCard).Border(1, u.palette.fileBorder).Gap(10).
+			cardWidth := min(float32(340), maxWidth)
+			card := ui.Column().Width(cardWidth).Pad(13).Radius(radiusBubble).
+				Background(u.palette.fileCard).Border(1, u.palette.fileBorder).Gap(9).
 				HitWith(u.fileButtonIDs[file.ID], i18n.T("查看 ")+displayFileName(file, message)+i18n.T(" 详情"),
 					gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("查看文件详情")}).
 				Children(func() {
 					ui.Row().Items(ui.Center).Gap(11).Children(func() {
-						drawFileIcon(u.theme, fileTypeIcon(file), 40, 21)
-						ui.Column().Grow(1).Gap(3).Children(func() {
-							ui.Text(displayFileName(file, message)).FontSize(textSize(14)).
+						drawFileIcon(u.theme, fileTypeIcon(file), 38, 20)
+						ui.Column().Grow(1).Gap(2).Children(func() {
+							ui.Text(displayFileName(file, message)).FontSize(textSize(13.5)).
 								Weight(gfx.WeightSemibold).MaxLines(2)
-							ui.Text(fileMeta(file, message)).FontSize(textSize(12)).Muted().Ellipsis()
+							ui.Text(fileMeta(file, message)).FontSize(textSize(11.5)).Muted().Ellipsis()
 						})
 					})
 					if len(u.transfersFor[file.ID]) > 1 {
@@ -605,7 +640,7 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 						activeShown = true
 						ui.Progress(transferFraction(shared)).Height(5)
 						ui.Row().Items(ui.Center).Children(func() {
-							ui.Text(preparingProgressLabel(shared)).FontSize(textSize(12)).Muted().Ellipsis()
+							ui.Text(preparingProgressLabel(shared)).FontSize(textSize(11.5)).Muted().Ellipsis()
 							ui.Spacer()
 							ui.Text(i18n.T(action)).FontSize(textSize(11)).Weight(gfx.WeightMedium).
 								Color(u.palette.selectedText)
@@ -620,7 +655,7 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 								ui.Progress(transferFraction(transfer)).Height(5)
 							}
 							ui.Row().Items(ui.Center).Children(func() {
-								ui.Text(u.transferProgressLabel(transfer)).FontSize(textSize(12)).Muted().Ellipsis()
+								ui.Text(u.transferProgressLabel(transfer)).FontSize(textSize(11.5)).Muted().Ellipsis()
 								ui.Spacer()
 								ui.Text(i18n.T(action)).FontSize(textSize(11)).Weight(gfx.WeightMedium).
 									Color(u.palette.selectedText)
@@ -640,7 +675,7 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 							}
 						}
 						ui.Row().Items(ui.Center).Children(func() {
-							label := ui.Text(statusText).FontSize(textSize(12)).Ellipsis()
+							label := ui.Text(statusText).FontSize(textSize(11.5)).Ellipsis()
 							if failedSend {
 								label.Color(u.palette.danger)
 							} else {
@@ -659,16 +694,16 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 						for _, transfer := range u.transfersFor[file.ID] {
 							if !transfer.Revoked && transfer.Direction == "receive" && (transfer.Status == "offered" || transfer.Status == "waiting") {
 								ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
-									if namedButton(u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Height(u.textExtent(40, 18)).FontSize(textSize(14)).Clicked() {
+									if namedButton(u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Height(u.textExtent(30, 12)).FontSize(textSize(12)).Clicked() {
 										u.submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: transfer.ID})
 									}
-									ui.Text(i18n.T("更多操作 ›")).FontSize(textSize(12)).Color(u.palette.selectedText)
+									ui.Text(i18n.T("更多操作 ›")).FontSize(textSize(11.5)).Color(u.palette.selectedText)
 								})
 								break
 							}
 						}
 						if t := u.redownloadCandidate(file); t.ID != "" {
-							if namedButton(u.fileRetryIDs[t.ID], i18n.T("重新下载")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
+							if namedButton(u.fileRetryIDs[t.ID], i18n.T("重新下载")).Height(u.textExtent(30, 12)).FontSize(textSize(12)).Outline().Clicked() {
 								u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: t.ID})
 							}
 						}
@@ -678,9 +713,6 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 			if card.Clicked() {
 				u.openFileDetail(file.ID, "chat")
 			}
-			ui.Row().Items(ui.Center).Gap(6).Children(func() {
-				u.messageTime(message, own)
-			})
 		})
 		if own {
 			u.ownMessageAvatar()
@@ -705,9 +737,9 @@ func (u *UI) drawPrintMessage(conversation domain.Conversation, message domain.M
 		u.drawFileMessage(conversation, message, own, maxWidth)
 		return
 	}
-	justify := ui.Start
+	justify, align := ui.Start, ui.Start
 	if own {
-		justify = ui.End
+		justify, align = ui.End, ui.End
 	}
 	status, kind := printJobPresentation(job)
 	statusColor := u.palette.secondaryText
@@ -723,30 +755,29 @@ func (u *UI) drawPrintMessage(conversation domain.Conversation, message domain.M
 		if !own {
 			peer := u.state.Peer(message.SenderID)
 			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID,
-				u.messageSenderName(conversation, message), peer.Avatar, 34)
+				u.messageSenderName(conversation, message), peer.Avatar, 32)
 		}
-		ui.Column().Gap(4).Children(func() {
-			if !own && conversation.Kind == "group" {
-				ui.Text(u.messageSenderName(conversation, message)).FontSize(textSize(11.5)).Muted().Ellipsis()
-			}
-			cardWidth := min(float32(380), maxWidth)
-			card := ui.Column().Width(cardWidth).Pad(14).Radius(radiusControl).
-				Background(u.palette.fileCard).Border(1, u.palette.fileBorder).Gap(9).
+		ui.Column().Gap(4).Items(align).Children(func() {
+			u.drawMessageHeader(conversation, message, own)
+			cardWidth := min(float32(340), maxWidth)
+			card := ui.Column().Width(cardWidth).Pad(13).Radius(radiusBubble).
+				Background(u.palette.fileCard).Border(1, u.palette.fileBorder).Gap(8).
 				HitWith(u.messageIDs[message.ID], i18n.T("打印记录 ")+job.FileName,
 					gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("查看打印详情")}).
 				Children(func() {
 					ui.Row().Items(ui.Center).Gap(11).Children(func() {
-						ui.Row().Size(40, 40).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
+						ui.Row().Size(38, 38).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
 							Background(panelTint(u.theme.Primary, .10, u.palette.fileCard)).Children(func() {
-							ui.Icon(panelPrintIcon).Size(21, 21).Color(u.theme.Primary)
+							ui.Icon(panelPrintIcon).Size(20, 20).Color(u.theme.Primary)
 						})
-						ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
-							ui.Text(job.FileName).FontSize(textSize(14)).Weight(gfx.WeightSemibold).Ellipsis()
+						ui.Column().Grow(1).MinWidth(0).Gap(2).Children(func() {
+							ui.Text(job.FileName).FontSize(textSize(13.5)).Weight(gfx.WeightSemibold).Ellipsis()
 							ui.Text(i18n.T("打印机 ") + job.PrinterName).FontSize(textSize(11)).Muted().Ellipsis()
 						})
-						ui.Row().Gap(6).Items(ui.Center).Children(func() {
-							ui.Row().Size(7, 7).Radius(4).Background(statusColor)
-							ui.Text(status).FontSize(textSize(11)).Color(statusColor)
+						ui.Row().PadSides(3, 8, 3, 8).Radius(99).Gap(5).Items(ui.Center).
+							Background(panelTint(statusColor, .12, u.palette.fileCard)).Children(func() {
+							ui.Row().Size(6, 6).Radius(3).Background(statusColor)
+							ui.Text(status).FontSize(textSize(10.5)).Weight(gfx.WeightMedium).Color(statusColor)
 						})
 					})
 					ui.Row().Items(ui.Center).Gap(7).Children(func() {
@@ -764,9 +795,6 @@ func (u *UI) drawPrintMessage(conversation domain.Conversation, message domain.M
 				u.drawer = "files"
 			}
 			u.messageContextPointer(ui.Canvas(), u.messageIDs[message.ID], message)
-			ui.Row().Items(ui.Center).Gap(6).Children(func() {
-				u.messageTime(message, own)
-			})
 		})
 		if own {
 			u.ownMessageAvatar()
@@ -822,7 +850,7 @@ func (u *UI) drawComposer() {
 }
 
 func (u *UI) drawComposerToolbar() {
-	ui.Row().FillWidth().Height(chatComposerToolHeight).PadX(8).Items(ui.Center).Gap(2).Children(func() {
+	ui.Row().FillWidth().Height(chatComposerToolHeight).PadX(14).Items(ui.Center).Gap(2).Children(func() {
 		u.emojiButton = u.composerActionButton(u.ids.chatEmoji, u.iconSmile, i18n.T("插入表情"), "")
 		if u.emojiButton.Clicked() {
 			u.emojiOpen = !u.emojiOpen
@@ -932,8 +960,8 @@ func (u *UI) composerActionButton(id gfx.ID, icon gfx.Icon, label, shortcut stri
 	if id == u.ids.chatEmoji && u.emojiOpen {
 		background = u.palette.selected
 	}
-	return ui.Row().Size(34, 34).Radius(radiusControl).Background(background).Center().
-		Hover(ui.Look{}.Background(u.palette.chat.Mix(u.theme.Foreground, 0.09))).
+	return ui.Row().Size(34, 34).Radius(7).Background(background).Center().
+		Hover(ui.Look{}.Background(u.palette.chat.Mix(u.theme.Foreground, 0.08))).
 		Focus(ui.Look{}.Ring(1.5, u.theme.Ring)).
 		HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Selected: background.Alpha > 0, Hint: hint}).
 		Children(func() {

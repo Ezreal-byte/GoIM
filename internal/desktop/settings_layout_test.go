@@ -30,12 +30,10 @@ func TestSettingsLayoutCapsWidthAndUses38DPControls(t *testing.T) {
 		t.Fatalf("settings content width = %.1f, want %.1f", h.panels.settingsWidth, panelSettingsContentMax)
 	}
 	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
-	themeHit, ok := h.findHitLabelRole(i18n.T("明亮"), gfx.RoleRadio)
-	if !ok {
-		t.Fatal("theme choice is not visible")
-	}
-	if themeHit.Bounds.Height != panelSettingsControlH {
-		t.Fatalf("theme choice height = %.1f, want %.1f", themeHit.Bounds.Height, panelSettingsControlH)
+	for i, preset := range themePresets {
+		if _, ok := h.findHit(h.panels.ids.settingsThemeTiles[i]); !ok {
+			t.Fatalf("theme preset tile %q is not visible", preset.id)
+		}
 	}
 
 	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsTransfers)))
@@ -93,14 +91,14 @@ func TestSettingsLayoutStacksRowsWhenNarrow(t *testing.T) {
 	if !h.panels.settingsNarrow || h.panels.settingsWidth >= panelSettingsNarrowAt {
 		t.Fatalf("narrow layout state = narrow:%v width:%.1f", h.panels.settingsNarrow, h.panels.settingsWidth)
 	}
-	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
-	label, ok := h.findLabel("主题")
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsTransfers)))
+	label, ok := h.findLabel("同名文件")
 	if !ok {
-		t.Fatal("theme label is not visible")
+		t.Fatal("duplicate-policy label is not visible")
 	}
-	control, ok := h.findHitLabelRole(i18n.T("明亮"), gfx.RoleRadio)
+	control, ok := h.findHitLabelRole(i18n.T("同名文件"), gfx.RoleCombobox)
 	if !ok {
-		t.Fatal("theme control is not visible")
+		t.Fatal("duplicate-policy control is not visible")
 	}
 	if control.Bounds.Y <= label.Bounds.Y {
 		t.Fatalf("narrow row did not stack: label %+v, control %+v", label.Bounds, control.Bounds)

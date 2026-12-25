@@ -43,3 +43,54 @@ func TestSidebarConversationAndContactCardsUseCompactHeights(t *testing.T) {
 			sidebarSelfHeight, sidebarContactHeight, sidebarGroupHeight)
 	}
 }
+
+func TestConversationFiltersNarrowSidebarList(t *testing.T) {
+	state := shellTestState(t)
+	state.Invitations = nil
+	h := newShellTestHarnessAtSize(t, state, 1200, 760)
+	h.clickID(h.ui.ids.navMessages)
+	h.settle()
+
+	if _, ok := h.findHit(h.ui.convRowIDs["conv-group"]); !ok {
+		t.Fatal("expected group conversation under 'all' filter")
+	}
+	if _, ok := h.findHit(h.ui.convRowIDs["conv-alice"]); !ok {
+		t.Fatal("expected direct conversation under 'all' filter")
+	}
+
+	h.clickID(h.ui.ids.convFilterUnread)
+	h.settle()
+	if _, ok := h.findHit(h.ui.convRowIDs["conv-group"]); !ok {
+		t.Fatal("unread group conversation missing under 'unread' filter")
+	}
+	if _, ok := h.findHit(h.ui.convRowIDs["conv-alice"]); ok {
+		t.Fatal("read conversation should be hidden under 'unread' filter")
+	}
+
+	h.clickID(h.ui.ids.convFilterDirect)
+	h.settle()
+	if _, ok := h.findHit(h.ui.convRowIDs["conv-group"]); ok {
+		t.Fatal("group conversation should be hidden under 'direct' filter")
+	}
+	if _, ok := h.findHit(h.ui.convRowIDs["conv-alice"]); !ok {
+		t.Fatal("direct conversation missing under 'direct' filter")
+	}
+
+	h.clickID(h.ui.ids.convFilterGroup)
+	h.settle()
+	if _, ok := h.findHit(h.ui.convRowIDs["conv-group"]); !ok {
+		t.Fatal("group conversation missing under 'group' filter")
+	}
+	if _, ok := h.findHit(h.ui.convRowIDs["conv-alice"]); ok {
+		t.Fatal("direct conversation should be hidden under 'group' filter")
+	}
+
+	h.clickID(h.ui.ids.convFilterAll)
+	h.settle()
+	if _, ok := h.findHit(h.ui.convRowIDs["conv-group"]); !ok {
+		t.Fatal("group conversation should return under 'all' filter")
+	}
+	if _, ok := h.findHit(h.ui.convRowIDs["conv-alice"]); !ok {
+		t.Fatal("direct conversation should return under 'all' filter")
+	}
+}

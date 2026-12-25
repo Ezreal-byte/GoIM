@@ -27,9 +27,9 @@ func (u *UI) drawMemberPane(canvas *gfx.Canvas, panel ui.Rect) {
 	canvas.Fill(panel, u.palette.sidebar)
 	canvas.Fill(ui.Rect{X: panel.X, Y: panel.Y, Width: 1, Height: panel.Height}, u.palette.border)
 	owner := group.OwnerID != "" && group.OwnerID == u.state.Self.ID
-	body := ui.Rect{X: panel.X + 16, Y: panel.Y + 10, Width: max(0, panel.Width-32), Height: max(0, panel.Height-70)}
+	body := ui.Rect{X: panel.X, Y: panel.Y, Width: panel.Width, Height: max(0, panel.Height-60)}
 	anchor, avatar := u.drawMemberContent(canvas, body, conversation, group, owner)
-	footer := ui.Rect{X: body.X, Y: panel.Bottom() - 56, Width: body.Width, Height: 48}
+	footer := ui.Rect{X: panel.X + 16, Y: panel.Bottom() - 56, Width: max(0, panel.Width-32), Height: 48}
 	paintDialogActions(canvas, u.theme, footer, u.membershipAction(owner))
 	u.handleMemberActions(canvas, panel, group, owner, anchor, avatar)
 }
@@ -45,159 +45,164 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 
 	var menuAnchor ui.Box
 	var avatarClicked bool
+	headerHeight := u.textExtent(chatHeaderExtent, 32)
 	u.drawerPage.Draw(canvas, body, func() {
-		ui.Column().Fill().Gap(11).Children(func() {
-			ui.Row().FillWidth().Height(38).Items(ui.Center).Children(func() {
-				ui.Text(i18n.T("群聊信息")).FontSize(textSize(16)).Weight(gfx.WeightSemibold).Grow(1)
-				if u.iconButton(u.ids.memberClose, u.iconX, i18n.T("关闭详情"), 32).Clicked() {
-					u.requestCloseDrawer()
-				}
-			})
-			ui.Divider()
-			ui.Row().Items(ui.Center).Gap(12).Children(func() {
-				avatar := ui.Row().Size(46, 46).Radius(23).Items(ui.Center).Justify(ui.Center)
-				if owner {
-					avatar = avatar.Hover(ui.Look{}.Background(u.palette.hover)).
-						HitWith(u.ids.memberAvatar, i18n.T("更换群头像"), gfx.HitOptions{
-							Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand,
-							Hint: i18n.T("选择图片并调整裁切"),
-						})
-				}
-				avatar.Children(func() {
-					u.avatarStatus(group.Name, group.Avatar, 46, true)
-				})
-				if owner && avatar.Clicked() {
-					avatarClicked = true
-				}
-				ui.Column().Grow(1).Gap(3).Children(func() {
-					ui.Text(group.Name).FontSize(textSize(17)).Weight(gfx.WeightSemibold).Ellipsis()
-					note := i18n.T("群主可修改群名")
-					if !owner {
-						note = i18n.T("群成员可查看成员信息")
-					}
-					if native {
-						note = i18n.T("内网通群聊")
-					}
-					ui.Text(note).FontSize(textSize(11)).Muted()
-				})
-				if owner && !u.renameOpen {
-					edit := u.iconButton(u.ids.memberStartRename, u.iconPencil, i18n.T("修改群名"), 30)
-					if edit.Clicked() {
-						u.renameOpen = true
-						u.renameGroupID = group.ID
-						u.renameField.SetText(group.Name)
-						u.memberMenu = ""
-					}
-				}
-			})
-			if owner && u.renameOpen {
-				ui.Row().Height(38).Items(ui.Center).Gap(8).Children(func() {
-					field := ui.TextField(&u.renameField, i18n.T("群名称"), i18n.T("群名称"), ui.WithID(u.ids.memberRename)).Height(36).Grow(1)
-					if namedButton(u.ids.memberCancelRename, i18n.T("取消")).XSmall().Outline().Clicked() {
-						u.resetGroupRename()
-					}
-					if namedButton(u.ids.memberSaveRename, i18n.T("保存")).XSmall().Clicked() ||
-						field.Submitted() {
-						u.saveGroupName(group)
+		ui.Column().Fill().Children(func() {
+			ui.Column().FillWidth().Height(headerHeight).Children(func() {
+				ui.Row().FillWidth().Grow(1).PadX(16).Items(ui.Center).Children(func() {
+					ui.Text(i18n.T("群聊信息")).FontSize(textSize(14.5)).Weight(gfx.WeightSemibold).Grow(1)
+					if u.iconButton(u.ids.memberClose, u.iconX, i18n.T("关闭详情"), 32).Clicked() {
+						u.requestCloseDrawer()
 					}
 				})
-			}
-			ui.Row().Height(26).Items(ui.Center).Children(func() {
-				total, _ := u.groupCounts(group)
-				ui.Text(i18n.T("成员 (") + intString(total) + ")").FontSize(textSize(14)).
-					Weight(gfx.WeightSemibold)
-				ui.Spacer()
-				if owner {
-					label := i18n.T("邀请成员")
-					if native {
-						label = i18n.T("添加成员")
-					}
-					invite := namedButton(u.ids.memberInvite, label).XSmall().Outline()
-					if invite.Clicked() {
-						u.openCompose("invite", group.ID)
-					}
-				}
+				ui.Row().FillWidth().Height(1).Background(u.palette.border)
 			})
-			ui.TextField(&u.memberSearch, i18n.T("搜索群成员"), i18n.T("搜索群成员"), ui.WithID(u.ids.memberSearch)).Height(36)
-			ui.Part("members")
-			ui.Scroll().Grow(1).Gap(3).Children(func() {
-				query := strings.TrimSpace(u.memberSearch.Text())
-				members := orderedMembers(u, group)
-				shown := 0
-				for _, peer := range members {
-					name := u.groupMemberName(group.ID, peer.ID)
-					if peer.ID == u.state.Self.ID && u.groupNickname(group.ID, peer.ID) == "" {
-						name = i18n.T("我")
-					}
-					if query != "" && !containsFold(peer.Name, query) && !containsFold(name, query) {
-						continue
-					}
-					shown++
-					row := ui.Row().FillWidth().Height(58).PadSides(7, 8, 7, 8).Radius(radiusControl).
-						Gap(10).Background(func() ui.Color {
-						if peer.ID == u.memberMenu {
-							return u.palette.selected
-						}
-						return ui.Color{}
-					}()).Hover(ui.Look{}.Background(u.palette.hover))
-					if peer.ID != u.state.Self.ID {
-						row = row.HitWith(u.memberMenuIDs[peer.ID], peer.Name,
-							gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("成员操作")})
-					}
-					if peer.ID == u.memberMenu {
-						menuAnchor = row
-					}
-					row.Children(func() {
-						u.avatarStatus(name, peer.Avatar, 36, peerOnline(u, peer.ID))
-						ui.Column().Grow(1).Gap(3).Justify(ui.Center).Children(func() {
-							ui.Row().Items(ui.Center).Gap(6).Children(func() {
-								ui.Text(name).FontSize(textSize(13.5)).Weight(gfx.WeightMedium).Ellipsis()
-								if peer.ID == group.OwnerID {
-									ui.Row().PadSides(2, 7, 2, 7).Radius(8).
-										Background(u.palette.mutedAvatar).Children(func() {
-										ui.Text(i18n.T("群主")).FontSize(textSize(9.5)).Muted()
-									})
-								}
+			ui.Column().Grow(1).FillWidth().PadSides(12, 16, 8, 16).Gap(11).Children(func() {
+				ui.Row().Items(ui.Center).Gap(12).Children(func() {
+					avatar := ui.Row().Size(46, 46).Radius(23).Items(ui.Center).Justify(ui.Center)
+					if owner {
+						avatar = avatar.Hover(ui.Look{}.Background(u.palette.hover)).
+							HitWith(u.ids.memberAvatar, i18n.T("更换群头像"), gfx.HitOptions{
+								Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand,
+								Hint: i18n.T("选择图片并调整裁切"),
 							})
-							status := i18n.T("离线")
-							if peerOnline(u, peer.ID) {
-								status = i18n.T("在线")
-							}
-							ui.Text(status).FontSize(textSize(10.5)).Muted()
-						})
-						if peer.ID != u.state.Self.ID {
-							ui.Icon(u.iconMore).Size(17, 17).Color(u.palette.secondaryText)
+					}
+					avatar.Children(func() {
+						u.avatarStatus(group.Name, group.Avatar, 46, true)
+					})
+					if owner && avatar.Clicked() {
+						avatarClicked = true
+					}
+					ui.Column().Grow(1).Gap(3).Children(func() {
+						ui.Text(group.Name).FontSize(textSize(17)).Weight(gfx.WeightSemibold).Ellipsis()
+						note := i18n.T("群主可修改群名")
+						if !owner {
+							note = i18n.T("群成员可查看成员信息")
+						}
+						if native {
+							note = i18n.T("内网通群聊")
+						}
+						ui.Text(note).FontSize(textSize(11)).Muted()
+					})
+					if owner && !u.renameOpen {
+						edit := u.iconButton(u.ids.memberStartRename, u.iconPencil, i18n.T("修改群名"), 30)
+						if edit.Clicked() {
+							u.renameOpen = true
+							u.renameGroupID = group.ID
+							u.renameField.SetText(group.Name)
+							u.memberMenu = ""
+						}
+					}
+				})
+				if owner && u.renameOpen {
+					ui.Row().Height(38).Items(ui.Center).Gap(8).Children(func() {
+						field := ui.TextField(&u.renameField, i18n.T("群名称"), i18n.T("群名称"), ui.WithID(u.ids.memberRename)).Height(36).Grow(1)
+						if namedButton(u.ids.memberCancelRename, i18n.T("取消")).XSmall().Outline().Clicked() {
+							u.resetGroupRename()
+						}
+						if namedButton(u.ids.memberSaveRename, i18n.T("保存")).XSmall().Clicked() ||
+							field.Submitted() {
+							u.saveGroupName(group)
 						}
 					})
-					if row.Clicked() {
-						u.memberMenu = peer.ID
-						menuAnchor = row
+				}
+				ui.Row().Height(26).Items(ui.Center).Children(func() {
+					total, _ := u.groupCounts(group)
+					ui.Text(i18n.T("成员 (") + intString(total) + ")").FontSize(textSize(14)).
+						Weight(gfx.WeightSemibold)
+					ui.Spacer()
+					if owner {
+						label := i18n.T("邀请成员")
+						if native {
+							label = i18n.T("添加成员")
+						}
+						invite := namedButton(u.ids.memberInvite, label).XSmall().Outline()
+						if invite.Clicked() {
+							u.openCompose("invite", group.ID)
+						}
 					}
+				})
+				ui.TextField(&u.memberSearch, i18n.T("搜索群成员"), i18n.T("搜索群成员"), ui.WithID(u.ids.memberSearch)).Height(36)
+				ui.Part("members")
+				ui.Scroll().Grow(1).Gap(3).Children(func() {
+					query := strings.TrimSpace(u.memberSearch.Text())
+					members := orderedMembers(u, group)
+					shown := 0
+					for _, peer := range members {
+						name := u.groupMemberName(group.ID, peer.ID)
+						if peer.ID == u.state.Self.ID && u.groupNickname(group.ID, peer.ID) == "" {
+							name = i18n.T("我")
+						}
+						if query != "" && !containsFold(peer.Name, query) && !containsFold(name, query) {
+							continue
+						}
+						shown++
+						row := ui.Row().FillWidth().Height(58).PadSides(7, 8, 7, 8).Radius(radiusControl).
+							Gap(10).Background(func() ui.Color {
+							if peer.ID == u.memberMenu {
+								return u.palette.selected
+							}
+							return ui.Color{}
+						}()).Hover(ui.Look{}.Background(u.palette.hover))
+						if peer.ID != u.state.Self.ID {
+							row = row.HitWith(u.memberMenuIDs[peer.ID], peer.Name,
+								gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("成员操作")})
+						}
+						if peer.ID == u.memberMenu {
+							menuAnchor = row
+						}
+						row.Children(func() {
+							u.avatarStatus(name, peer.Avatar, 36, peerOnline(u, peer.ID))
+							ui.Column().Grow(1).Gap(3).Justify(ui.Center).Children(func() {
+								ui.Row().Items(ui.Center).Gap(6).Children(func() {
+									ui.Text(name).FontSize(textSize(13.5)).Weight(gfx.WeightMedium).Ellipsis()
+									if peer.ID == group.OwnerID {
+										ui.Row().PadSides(2, 7, 2, 7).Radius(8).
+											Background(u.palette.mutedAvatar).Children(func() {
+											ui.Text(i18n.T("群主")).FontSize(textSize(9.5)).Muted()
+										})
+									}
+								})
+								status := i18n.T("离线")
+								if peerOnline(u, peer.ID) {
+									status = i18n.T("在线")
+								}
+								ui.Text(status).FontSize(textSize(10.5)).Muted()
+							})
+							if peer.ID != u.state.Self.ID {
+								ui.Icon(u.iconMore).Size(17, 17).Color(u.palette.secondaryText)
+							}
+						})
+						if row.Clicked() {
+							u.memberMenu = peer.ID
+							menuAnchor = row
+						}
+					}
+					if shown == 0 && query != "" {
+						u.emptyListMessage(i18n.T("没有匹配的成员"), i18n.T("换一个昵称试试。"))
+					}
+					u.drawGroupInvitations(group, owner)
+				})
+				ui.Divider()
+				if !native {
+					u.drawGroupNicknameEditor(group)
 				}
-				if shown == 0 && query != "" {
-					u.emptyListMessage(i18n.T("没有匹配的成员"), i18n.T("换一个昵称试试。"))
-				}
-				u.drawGroupInvitations(group, owner)
-			})
-			ui.Divider()
-			if !native {
-				u.drawGroupNicknameEditor(group)
-			}
-			ui.Row().Height(36).Items(ui.Center).Children(func() {
-				ui.Text(i18n.T("消息免打扰")).FontSize(textSize(13)).Grow(1)
-				muted := ui.State[bool]("muted")
-				*muted = conversation.Muted
-				if ui.Switch(muted, "").Hit(u.ids.memberMuteToggle, i18n.T("消息免打扰")).Changed() {
-					u.submit(domain.Command{Kind: domain.ToggleMute, ConversationID: conversation.ID})
-				}
-			})
-			ui.Row().Height(36).Items(ui.Center).Children(func() {
-				ui.Text(i18n.T("置顶聊天")).FontSize(textSize(13)).Grow(1)
-				pinned := ui.State[bool]("pinned")
-				*pinned = conversation.Pinned
-				if ui.Switch(pinned, "").Hit(u.ids.memberPinToggle, i18n.T("置顶聊天")).Changed() {
-					u.submit(domain.Command{Kind: domain.TogglePin, ConversationID: conversation.ID})
-				}
+				ui.Row().Height(36).Items(ui.Center).Children(func() {
+					ui.Text(i18n.T("消息免打扰")).FontSize(textSize(13)).Grow(1)
+					muted := ui.State[bool]("muted")
+					*muted = conversation.Muted
+					if ui.Switch(muted, "").Hit(u.ids.memberMuteToggle, i18n.T("消息免打扰")).Changed() {
+						u.submit(domain.Command{Kind: domain.ToggleMute, ConversationID: conversation.ID})
+					}
+				})
+				ui.Row().Height(36).Items(ui.Center).Children(func() {
+					ui.Text(i18n.T("置顶聊天")).FontSize(textSize(13)).Grow(1)
+					pinned := ui.State[bool]("pinned")
+					*pinned = conversation.Pinned
+					if ui.Switch(pinned, "").Hit(u.ids.memberPinToggle, i18n.T("置顶聊天")).Changed() {
+						u.submit(domain.Command{Kind: domain.TogglePin, ConversationID: conversation.ID})
+					}
+				})
 			})
 		})
 	})
@@ -785,17 +790,20 @@ func (u *UI) drawChatFilesPane(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 	canvas.Fill(viewport, u.palette.sidebar)
 	canvas.Fill(ui.Rect{X: viewport.X, Y: viewport.Y, Width: 1, Height: viewport.Height}, u.palette.border)
+	headerHeight := u.textExtent(chatHeaderExtent, 32)
 	u.drawerPage.Draw(canvas, viewport, func() {
 		ui.Column().Fill().Children(func() {
-			ui.Row().FillWidth().Height(u.textExtent(60, 32)).PadX(20).Items(ui.Center).Gap(12).Children(func() {
-				ui.Text(title).FontSize(textSize(16)).Weight(gfx.WeightSemibold).Grow(1)
-				if u.iconButton(u.ids.fileClose, u.iconX, i18n.T("关闭详情"), 36).Clicked() {
-					u.closeDrawer()
-					u.activePrintID = ""
-				}
+			ui.Column().FillWidth().Height(headerHeight).Children(func() {
+				ui.Row().FillWidth().Grow(1).PadX(16).Items(ui.Center).Gap(10).Children(func() {
+					ui.Text(title).FontSize(textSize(14.5)).Weight(gfx.WeightSemibold).Grow(1)
+					if u.iconButton(u.ids.fileClose, u.iconX, i18n.T("关闭详情"), 32).Clicked() {
+						u.closeDrawer()
+						u.activePrintID = ""
+					}
+				})
+				ui.Row().FillWidth().Height(1).Background(u.palette.border)
 			})
-			ui.Divider()
-			ui.Column().FillWidth().Height(max(viewport.Height-u.textExtent(60, 32)-1, 0)).Pad(20).Children(func() {
+			ui.Column().FillWidth().Height(max(viewport.Height-headerHeight, 0)).Pad(16).Children(func() {
 				if u.activeVoiceRecord.ID != "" {
 					u.drawVoiceRecordDetail(u.activeVoiceRecord)
 				} else if u.activePrintID != "" {
@@ -812,7 +820,7 @@ func (u *UI) drawChatFilesPane(canvas *gfx.Canvas, viewport ui.Rect) {
 
 func (u *UI) drawFileList() {
 	ui.Column().Fill().Gap(10).Children(func() {
-		ui.Row().Height(32).Gap(7).Children(func() {
+		ui.Row().FillWidth().Height(32).Pad(3).Radius(radiusControl).Background(u.palette.mutedAvatar).Gap(3).Children(func() {
 			labels := []struct {
 				id    gfx.ID
 				label string
@@ -825,30 +833,33 @@ func (u *UI) drawFileList() {
 			for _, item := range labels {
 				active := u.fileFilter == item.value
 				background := ui.Color{}
+				borderColor := ui.Color{}
 				if active {
-					background = u.palette.selected
+					background = u.palette.chat
+					borderColor = u.palette.border
 				}
-				filter := ui.Row().Height(30).PadX(12).Radius(8).Items(ui.Center).
-					Background(background).Hover(ui.Look{}.Background(u.palette.hover)).
+				filter := ui.Row().Grow(1).Basis(0).Height(26).Radius(6).Items(ui.Center).Justify(ui.Center).
+					Background(background).Border(1, borderColor).Hover(ui.Look{}.Background(u.palette.hover)).
 					HitWith(item.id, i18n.T("筛选")+item.label,
 						gfx.HitOptions{Role: gfx.RoleButton, Selected: active}).
 					Children(func() {
 						foreground := u.palette.secondaryText
+						weight := gfx.WeightMedium
 						if active {
-							foreground = u.palette.selectedText
+							foreground = u.theme.Foreground
+							weight = gfx.WeightSemibold
 						}
-						ui.Text(item.label).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(foreground)
+						ui.Text(item.label).FontSize(textSize(11.5)).Weight(weight).Color(foreground)
 					})
 				if filter.Clicked() {
 					u.fileFilter = item.value
 				}
 			}
-			ui.Spacer()
-			ui.Icon(u.iconSearch).Size(14, 14).Color(u.palette.secondaryText)
 		})
-		ui.TextField(&u.fileSearch, i18n.T("搜索聊天文件"), i18n.T("按文件名搜索"), ui.WithID(u.ids.fileSearch)).Height(36)
+		ui.TextField(&u.fileSearch, i18n.T("搜索聊天文件"), i18n.T("按文件名搜索"), ui.WithID(u.ids.fileSearch)).
+			Icon(u.iconSearch).FillWidth().Height(34)
 		ui.Part("conversation-files")
-		ui.Scroll().Grow(1).Gap(4).Children(func() {
+		ui.Scroll().Grow(1).Gap(3).Children(func() {
 			query := strings.TrimSpace(u.fileSearch.Text())
 			shown := 0
 			for _, file := range u.files {
@@ -856,14 +867,14 @@ func (u *UI) drawFileList() {
 					continue
 				}
 				shown++
-				row := ui.Row().FillWidth().MinHeight(64).Pad(10).Radius(radiusControl).Gap(10).
+				row := ui.Row().FillWidth().MinHeight(58).PadSides(8, 10, 8, 10).Radius(9).Gap(10).
 					Hover(ui.Look{}.Background(u.palette.hover)).
 					HitWith(u.fileRowIDs[file.ID], file.Name,
 						gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("文件详情")}).
 					Children(func() {
-						drawFileIcon(u.theme, fileTypeIcon(file), 36, 19)
-						ui.Column().Grow(1).Gap(3).Justify(ui.Center).Children(func() {
-							ui.Text(file.Name).FontSize(textSize(13)).Weight(gfx.WeightMedium).Ellipsis()
+						drawFileIcon(u.theme, fileTypeIcon(file), 34, 18)
+						ui.Column().Grow(1).Gap(2).Justify(ui.Center).Children(func() {
+							ui.Text(file.Name).FontSize(textSize(12.5)).Weight(gfx.WeightMedium).Ellipsis()
 							sender := i18n.T("我")
 							if file.SenderID != "" && file.SenderID != u.state.Self.ID {
 								sender = u.state.Peer(file.SenderID).Name
@@ -873,7 +884,7 @@ func (u *UI) drawFileList() {
 							ui.Text(fileAvailability(u, file)).FontSize(textSize(10.5)).
 								Color(u.availabilityColor(file)).Ellipsis()
 						})
-						ui.Icon(u.iconChevronRight).Size(15, 15).Color(u.palette.secondaryText)
+						ui.Icon(u.iconChevronRight).Size(14, 14).Color(u.palette.secondaryText)
 					})
 				if row.Clicked() {
 					u.openFileDetail(file.ID, "list")
@@ -885,12 +896,13 @@ func (u *UI) drawFileList() {
 				u.emptyListMessage(i18n.T("没有匹配的文件"), i18n.T("换一个文件名试试。"))
 			}
 		})
-		ui.Row().Height(34).Items(ui.Center).Gap(7).Children(func() {
+		ui.Divider()
+		ui.Row().Height(30).Items(ui.Center).Gap(7).Children(func() {
 			refresh := u.iconButton(u.ids.fileRefresh, u.iconRefresh, i18n.T("刷新文件状态"), 28)
 			if refresh.Clicked() {
 				u.submit(domain.Command{Kind: domain.RefreshShares})
 			}
-			ui.Text(i18n.T("文件来源为发送方或本机已接收副本")).FontSize(textSize(10)).Muted().Ellipsis()
+			ui.Text(i18n.T("文件来源为发送方或本机已接收副本")).FontSize(textSize(10.5)).Muted().Ellipsis()
 		})
 	})
 }

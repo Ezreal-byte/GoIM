@@ -356,9 +356,9 @@ func (u *UI) drawMessageQuote(conversation domain.Conversation, message domain.M
 	senderSize := textSize(max(float32(11), u.chatText(11.5)))
 	summarySize := textSize(max(float32(11.5), u.chatText(12)))
 
-	box := ui.Row().MaxWidth(quoteWidth).PadSides(6, 9, 6, 8).Radius(7).
+	box := ui.Row().MaxWidth(quoteWidth).PadSides(6, 12, 6, 9).Radius(7).
 		Background(tint).Hover(ui.Look{}.Background(hoverTint)).
-		Gap(7).Items(ui.Stretch).
+		Gap(8).Items(ui.Stretch).
 		HitWith(quoteID, view.hitLabel, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true}).
 		Children(func() {
 			ui.Row().Width(3).Radius(2).Background(u.theme.Primary.WithAlpha(0.75))

@@ -5,7 +5,9 @@ import (
 	"slices"
 )
 
-func ColorSchemes() [4]string { return [4]string{"classic", "pine", "clay", "iris"} }
+func ColorSchemes() [5]string {
+	return [5]string{"classic", "cobalt", "pine", "crimson", "warm"}
+}
 
 func ValidColorScheme(value string) bool {
 	schemes := ColorSchemes()

@@ -34,7 +34,7 @@ func (u *UI) drawRecalledMessage(c domain.Conversation, m domain.Message) {
 		label = u.messageSenderName(c, m) + i18n.T(" 撤回了一条消息")
 	}
 	ui.Row().FillWidth().Justify(ui.Center).Children(func() {
-		ui.Row().PadSides(6, 10, 6, 10).Radius(radiusControl).Background(u.palette.mutedAvatar).
+		ui.Row().PadSides(4, 12, 4, 12).Radius(99).Background(u.palette.mutedAvatar).
 			HitWith(id, label, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).Children(func() {
 			ui.Text(label).FontSize(textSize(11)).Muted()
 		})

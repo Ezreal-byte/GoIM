@@ -25,7 +25,7 @@ var searchableSettings = []settingSearchItem{
 	{panelSettingsGeneral, "关闭主窗口", "托盘 tray"},
 	{panelSettingsGeneral, "硬件加速", "软件渲染 兼容模式 显卡 卡死 花屏 Vulkan GPU hardware acceleration software rendering"},
 	{panelSettingsAppearance, "主题", "外观 明亮 暗黑 dark light"},
-	{panelSettingsAppearance, "主题配色", "经典 松青 陶土 鸢尾 palette classic pine clay iris"},
+	{panelSettingsAppearance, "主题配色", "经典 企业蓝 青松绿 中国红 暖玉纸 palette theme classic cobalt slate pine crimson warm"},
 	{panelSettingsAppearance, "显示 GitHub 图标", "顶栏 GoIM 项目 主页 仓库 title bar project repository"},
 	{panelSettingsAppearance, "界面字号", "字体 大小 font size"},
 	{panelSettingsAppearance, "聊天字号", "消息 输入框 字体 大小 chat font size"},

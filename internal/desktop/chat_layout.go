@@ -8,12 +8,12 @@ import (
 )
 
 const (
-	workspaceInset           = float32(6)
+	workspaceInset           = float32(8)
 	chatSidebarMinWidth      = float32(240)
 	chatSidebarMaxWidth      = float32(420)
 	chatWorkspaceMinWidth    = float32(620)
 	chatHistoryMinHeight     = float32(200)
-	chatComposerToolHeight   = float32(40)
+	chatComposerToolHeight   = float32(38)
 	chatComposerQuoteHeight  = float32(36)
 	chatComposerFooterHeight = float32(42)
 	chatEditorMinHeight      = float32(64)
@@ -23,9 +23,9 @@ const (
 	chatSplitterExtent       = float32(8)
 	chatFilesMinWidth        = float32(260)
 	chatFilesMaxWidth        = float32(420)
-	chatHeaderExtent         = float32(60)
-	chatSearchExtent         = float32(52)
-	chatContentInset         = float32(16)
+	chatHeaderExtent         = float32(54)
+	chatSearchExtent         = float32(48)
+	chatContentInset         = float32(20)
 )
 
 type chatSurfaceIDs struct {
@@ -117,8 +117,8 @@ func (u *UI) drawMainBody(canvas *gfx.Canvas, body ui.Rect) {
 	canvas.PushLayer(2)
 	canvas.Clip(workspace)
 	frame := workspace.Inset(gfx.All(-workspaceInset))
-	canvas.RoundedOutline(frame, radiusCard+workspaceInset, workspaceInset, u.palette.rail)
-	canvas.RoundedOutline(workspace, radiusCard, 1, u.theme.Foreground.WithAlpha(.07))
+	canvas.RoundedOutline(frame, radiusStage+workspaceInset, workspaceInset, u.palette.rail)
+	canvas.RoundedOutline(workspace, radiusStage, 1, u.palette.border)
 	canvas.Unclip()
 	canvas.PopLayer()
 }

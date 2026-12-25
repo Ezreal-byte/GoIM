@@ -127,6 +127,7 @@ type panelIDs struct {
 	settingsCloseToTray   gfx.ID
 	settingsScreenshot    gfx.ID
 	settingsShowGitHub    gfx.ID
+	settingsThemeTiles    [5]gfx.ID
 	settingsSearch        gfx.ID
 	settingsLaunchAtLogin gfx.ID
 	settingsChooseDir     gfx.ID
@@ -458,6 +459,9 @@ func (p *Panels) Init(tree *gfx.Tree, wake *app.Invalidator) {
 	p.ids.settingsSound = tree.ID(settings, "sound")
 	p.ids.settingsAutoAccept = tree.ID(settings, "auto-accept")
 	p.ids.settingsShowGitHub = tree.ID(settings, "show-title-github")
+	for i, preset := range themePresets {
+		p.ids.settingsThemeTiles[i] = tree.ID(settings, "theme-tile-"+preset.id)
+	}
 	p.ids.settingsSearch = tree.ID(settings, "search")
 	p.ids.settingsCloseToTray = tree.ID(settings, "close-to-tray")
 	p.ids.settingsScreenshot = tree.ID(settings, "keep-window-on-screenshot")

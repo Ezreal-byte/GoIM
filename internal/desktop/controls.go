@@ -10,7 +10,9 @@ import (
 
 const (
 	radiusControl          = float32(8)
-	radiusCard             = float32(8)
+	radiusCard             = float32(10)
+	radiusStage            = float32(12)
+	radiusBubble           = float32(12)
 	dialogActionButtonSize = components.ButtonSizeLarge
 	dialogActionMinWidth   = float32(88)
 	dialogActionHeight     = float32(40)

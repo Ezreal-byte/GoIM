@@ -30,7 +30,7 @@ func displayLANEndpoint(state domain.State) string {
 }
 
 func (u *UI) drawLANStatus(wide bool) ui.Box {
-	label, dot := i18n.T("等待网络"), u.palette.secondaryText
+	label, dot := i18n.T("等待网络"), u.palette.railText
 	if u.lanEndpoint != "" {
 		label, dot = i18n.T("局域网在线"), u.palette.success
 	}
@@ -39,7 +39,7 @@ func (u *UI) drawLANStatus(wide bool) ui.Box {
 		Children(func() {
 			ui.Stack().Size(7, 7).Radius(4).Background(dot)
 			if wide {
-				ui.Text(label).FontSize(textSize(11)).Muted()
+				ui.Text(label).FontSize(textSize(11)).Color(u.palette.railText)
 			}
 		})
 }

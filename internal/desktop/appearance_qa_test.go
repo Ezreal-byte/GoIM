@@ -28,6 +28,41 @@ func TestClassicThemeKeepsBluePrimaryAndDistinctDarkSwitchTrack(t *testing.T) {
 	}
 }
 
+func TestTitlebarThemePopoverSwitchesModesAndSchemes(t *testing.T) {
+	state := shellTestState(t)
+	h := newShellTestHarnessAtSize(t, state, 1280, 760)
+	h.clickID(h.ui.ids.navMessages)
+	h.settle()
+
+	for _, mode := range []string{"light", "dark"} {
+		for i, scheme := range domain.ColorSchemes() {
+			h.clickID(h.ui.ids.titleTheme)
+			h.settle()
+			if !h.ui.themePopoverOpen {
+				t.Fatalf("theme popover did not open for %s/%s", mode, scheme)
+			}
+			if mode == "dark" {
+				h.clickID(h.ui.ids.themeModeDark)
+			} else {
+				h.clickID(h.ui.ids.themeModeLight)
+			}
+			h.settle()
+			if !h.ui.themePopoverOpen {
+				t.Fatalf("theme popover closed unexpectedly when toggling mode %q", mode)
+			}
+			h.clickID(h.ui.ids.themeTiles[i])
+			h.settle()
+			if h.ui.themePopoverOpen {
+				t.Fatalf("theme popover did not close after picking %s/%s", mode, scheme)
+			}
+			if h.ui.state.Settings.Theme != mode || h.ui.state.Settings.ColorScheme != scheme {
+				t.Fatalf("got %s/%s, want %s/%s", h.ui.state.Settings.Theme, h.ui.state.Settings.ColorScheme, mode, scheme)
+			}
+			requireShellLayout(t, h.snapshot())
+		}
+	}
+}
+
 func TestAppearanceScreenshotQA(t *testing.T) {
 	dir := os.Getenv("GOIM_QA_SCREENSHOTS")
 	if dir == "" {
@@ -41,12 +76,19 @@ func TestAppearanceScreenshotQA(t *testing.T) {
 			t.Run(scheme+"-"+mode, func(t *testing.T) {
 				state := shellTestState(t)
 				state.Settings.ColorScheme, state.Settings.Theme = scheme, mode
-				shell, session := openShellQA(t, state, 1100, 760)
+				shell, session := openShellQA(t, state, 1200, 780)
 				shellQAClick(t, session, shell.convRowIDs["conv-group"])
 				if err := session.Expect("layout", "clean"); err != nil {
 					t.Fatal(err)
 				}
 				shellQAShot(t, session, dir, scheme+"-"+mode+".png")
+				if (scheme == "cobalt" && mode == "light") || (scheme == "crimson" && mode == "dark") {
+					shellQAClick(t, session, shell.ids.titleTheme)
+					if err := session.Expect("layout", "clean"); err != nil {
+						t.Fatal(err)
+					}
+					shellQAShot(t, session, dir, "popover-"+scheme+"-"+mode+".png")
+				}
 			})
 		}
 	}
