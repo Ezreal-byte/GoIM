@@ -513,4 +513,17 @@ func TestRunHeartbeatSweepDoesNotStarveHealthyPeerBehindDeadPeers(t *testing.T) 
 	case <-time.After(time.Second):
 		t.Fatal("healthy peer never received heartbeat behind dead peers")
 	}
+	// Cancel sweep and wait for all spawned heartbeat goroutines to exit before
+	// deferred cleanup restores enetHeartbeatRetries (prevents -race failure).
+	svcCancel()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		svc.mu.Lock()
+		remaining := len(svc.heartbeating)
+		svc.mu.Unlock()
+		if remaining == 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
