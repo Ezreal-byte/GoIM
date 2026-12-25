@@ -11,10 +11,12 @@
     <a href="#interoperability-and-compatibility">Compatibility</a>
   </p>
   <p>
-    <a href="https://atomgit.com/Ezreal-byte/GoIM"><img alt="AtomGit G-Star" src="https://atomgit.com/Ezreal-byte/GoIM/star/new_badge.svg" /></a>
     <a href="https://qm.qq.com/cgi-bin/qm/qr?k=&amp;group_code=1084364974"><img src="docs/assets/community/qq.svg" alt="QQ group 1084364974" /></a>
     <a href="https://www.kdocs.cn/l/cdcdb0XI3TTt"><img src="docs/assets/community/wechat.svg" alt="WeChat group" /></a>
     <a href="https://linux.do/"><img src="docs/assets/community/linuxdo.svg" alt="LINUX DO homepage" /></a>
+  </p>
+  <p>
+    <a href="https://atomgit.com/Ezreal-byte/GoIM" target="_blank" rel="noopener noreferrer"><img src="https://atomgit.com/Ezreal-byte/GoIM/star/new_badge.svg" alt="AtomGit G-Star" width="250" height="54" /></a>
   </p>
   <a href="website/assets/screenshots/chat-dark.png">
     <img src="website/assets/screenshots/chat-dark.png" alt="GoIM group chat in dark mode with an inline image, quote reply, and the chat files panel" width="100%" />
