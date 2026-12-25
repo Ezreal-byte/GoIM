@@ -94,6 +94,12 @@ func (n *Node) execute(c domain.Command) error {
 		return n.deleteMessage(c.ConversationID, c.MessageID)
 	case domain.RememberEmoji:
 		return n.rememberEmoji(c.Text)
+	case domain.ImportStickers:
+		return n.importStickers(c.Paths)
+	case domain.DeleteSticker:
+		return n.deleteSticker(c.Value)
+	case domain.MoveStickerToTop:
+		return n.moveStickerToTop(c.Value)
 	case domain.SendText:
 		return n.sendTextQuoted(c.ConversationID, c.Text, c.QuoteMessageID)
 	case domain.SendChatDraft:

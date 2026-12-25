@@ -13,6 +13,7 @@ type Peer struct {
 	ContactDeleted        bool   `json:"-"` // retained for history until this peer reappears
 	RecallSupported       bool   `json:"RecallSupported,omitempty"`
 	QuoteSupported        bool   `json:"QuoteSupported,omitempty"`
+	FolderSupported       bool   `json:"FolderSupported,omitempty"`
 	UpdateMirrorSupported bool   `json:"UpdateMirrorSupported,omitempty"`
 	PrintCancelSupported  bool   `json:"PrintCancelSupported,omitempty"`
 	PrintSupported        bool   `json:"PrintSupported,omitempty"`
@@ -840,6 +841,19 @@ type State struct {
 	RemoteDesktop          RemoteDesktopSession `json:"-"`
 	NudgeEvent             NudgeEvent           `json:"-"`
 	UpdateMirror           UpdateMirrorState    `json:"-"`
+	Stickers               []Sticker            `json:",omitempty"`
+}
+
+// Sticker is a user-saved custom sticker image (PNG, JPEG, or animated GIF),
+// stored newest-first under the local data directory.
+type Sticker struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name,omitempty"`
+	Path     string    `json:"path"`
+	Hash     string    `json:"hash"`
+	MIME     string    `json:"mime"`
+	Animated bool      `json:"animated,omitempty"`
+	AddedAt  time.Time `json:"added_at"`
 }
 
 type NudgeEvent struct {
@@ -1034,10 +1048,13 @@ const (
 )
 
 const (
-	RecallMessage CommandKind = "recall_message"
-	DeleteMessage CommandKind = "delete_message"
-	RememberEmoji CommandKind = "remember_emoji"
-	SendNudge     CommandKind = "send_nudge"
+	RecallMessage    CommandKind = "recall_message"
+	DeleteMessage    CommandKind = "delete_message"
+	RememberEmoji    CommandKind = "remember_emoji"
+	ImportStickers   CommandKind = "import_stickers"
+	DeleteSticker    CommandKind = "delete_sticker"
+	MoveStickerToTop CommandKind = "move_sticker_to_top"
+	SendNudge        CommandKind = "send_nudge"
 
 	SetUpdateSource           CommandKind = "set_update_source"
 	SetUpdateMirrorConfig     CommandKind = "set_update_mirror_config"

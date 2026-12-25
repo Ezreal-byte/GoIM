@@ -29,6 +29,20 @@ func validFile(f domain.File) bool {
 	if f.ShareFolder || f.Folder {
 		return false
 	}
+	return validFileIdentity(f)
+}
+
+func validTransferFile(f domain.File) bool {
+	if f.ShareFolder {
+		return false
+	}
+	if f.Folder && (f.Shared || f.InlineImage) {
+		return false
+	}
+	return validFileIdentity(f)
+}
+
+func validFileIdentity(f domain.File) bool {
 	if f.ID != strings.ToLower(f.ID) || f.Hash != strings.ToLower(f.Hash) {
 		return false
 	}
@@ -196,10 +210,15 @@ func (n *Node) sendFileWithLink(convID, path string, shared bool, target string,
 	if !info.Mode().IsRegular() {
 		if info.IsDir() && !shared {
 			s := n.snapshot(false)
-			if c := s.Conversation(convID); c.Kind == "direct" && s.Peer(c.PeerID).Transport == legacyIPMSG {
+			c := s.Conversation(convID)
+			if c.Kind == "direct" && s.Peer(c.PeerID).Transport == legacyIPMSG {
 				return n.sendLegacyDirectory(convID, path, target, draft)
 			}
-			return n.sendNeiwangtongDirectory(convID, path, target, draft)
+			if c.Kind == "direct" && s.Peer(c.PeerID).Transport == transportNWT ||
+				c.Kind == "group" && s.Group(c.GroupID).Transport == transportNWT {
+				return n.sendNeiwangtongDirectory(convID, path, target, draft)
+			}
+			return n.sendGoIMDirectory(convID, path, target, draft)
 		}
 		return errors.New("首期仅支持文件，请先将文件夹打包")
 	}
@@ -399,10 +418,13 @@ func (n *Node) receiveOffer(peer string, e envelope) error {
 	f := e.File
 	f.SourcePath = ""
 	f.SourceModTime = 0
-	if !validFile(f) || f.SenderID != peer || !validTransferID(e.TransferID) {
+	if !validTransferFile(f) || f.SenderID != peer || !validTransferID(e.TransferID) {
 		return errors.New("无效文件邀请")
 	}
 	isPrint := e.PrintJob.ID != ""
+	if isPrint && f.Folder {
+		return errors.New("无效打印文件邀请")
+	}
 	if f.InlineImage && (f.Shared || !validInlineImage(f)) {
 		return errors.New("无效聊天图片")
 	}
@@ -552,6 +574,9 @@ func (n *Node) receiveOffer(peer string, e envelope) error {
 			if !found {
 				message := domain.Message{ID: f.ID, ConversationID: f.ConversationID, SenderID: peer,
 					Kind: kind, Text: f.Name, FileID: f.ID, Status: "delivered", CreatedAt: receivedAt}
+				if f.Folder {
+					message.Text = attachmentPreview(f)
+				}
 				if isPrint {
 					message.ID = printJob.MessageID
 					message.PrintJobID = printJob.ID
@@ -758,8 +783,11 @@ func (n *Node) download(ctx context.Context, id, destination string) error {
 		return n.downloadNeiwangtong(ctx, t, s.File(t.FileID), destination)
 	}
 	f := s.File(t.FileID)
-	if !validFile(f) {
+	if !validTransferFile(f) {
 		return errors.New("文件信息不完整")
+	}
+	if f.Folder {
+		return n.downloadGoIMDirectory(ctx, t, f, destination)
 	}
 	p := s.Peer(t.PeerID)
 	if destination == "" {
@@ -968,6 +996,10 @@ func (n *Node) serveFile(conn *tls.Conn, e envelope, peer string) {
 	enableFileTransferKeepAlive(conn)
 	stop := watchConnection(ctx, conn)
 	defer stop()
+	if f.Folder {
+		n.serveGoIMDirectory(ctx, conn, t, f)
+		return
+	}
 	var file *os.File
 	skipPreHash := false
 	if f.SourceModTime != 0 && f.Size >= n.fastVerifyThreshold() {

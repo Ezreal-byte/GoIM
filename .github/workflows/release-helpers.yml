@@ -111,6 +111,8 @@ jobs:
         run: bash packaging/shotlet/install-zig.sh "$RUNNER_TEMP/shotlet-toolchain"
       - name: Build the helper
         if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          GOIM_TARGET_ARCH: ${{ matrix.arch }}
         run: |
           go run ./cmd/package --stage-shotlet shotlet-bundle
           if [[ $RUNNER_OS == Linux ]]; then

@@ -186,9 +186,16 @@ func (n *Node) receiveFileRetry(peer string, e envelope) error {
 	if f.SourcePath == "" {
 		return n.denyFileRetry(peer, e.TransferID, "源文件不可用")
 	}
-	hash, err := fileHashContext(n.ctx, f.SourcePath)
-	if err != nil || hash != f.Hash {
-		return n.denyFileRetry(peer, e.TransferID, "源文件已变化，请重新发送")
+	if f.Folder {
+		dir, err := inspectGoIMDirectory(f.SourcePath)
+		if err != nil || dir.stamp != f.Hash || dir.size != f.Size || dir.name != f.Name {
+			return n.denyFileRetry(peer, e.TransferID, "源文件夹已变化，请重新发送")
+		}
+	} else {
+		hash, err := fileHashContext(n.ctx, f.SourcePath)
+		if err != nil || hash != f.Hash {
+			return n.denyFileRetry(peer, e.TransferID, "源文件已变化，请重新发送")
+		}
 	}
 	if c := s.Conversation(t.ConversationID); c.Kind == "group" {
 		g := s.Group(c.GroupID)

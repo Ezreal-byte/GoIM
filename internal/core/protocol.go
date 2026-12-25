@@ -33,6 +33,7 @@ type envelope struct {
 	Relay                        *relayPacket `json:",omitempty"`
 	RecallSupported              bool         `json:",omitempty"`
 	QuoteSupported               bool         `json:",omitempty"`
+	FolderSupported              bool         `json:",omitempty"`
 	UpdateMirrorSupported        bool         `json:",omitempty"`
 	NudgeSupported               bool         `json:",omitempty"`
 	PrintCancelSupported         bool         `json:",omitempty"`
@@ -151,6 +152,7 @@ func (n *Node) hello() envelope {
 	e.DNSDirectory = true
 	e.RecallSupported = true
 	e.QuoteSupported = true
+	e.FolderSupported = true
 	e.UpdateMirrorSupported = true
 	e.NudgeSupported = true
 	e.PrintSupported = true
@@ -270,6 +272,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 	hello.Peer.Avatar = ""
 	hello.Peer.RecallSupported = hello.RecallSupported
 	hello.Peer.QuoteSupported = hello.QuoteSupported
+	hello.Peer.FolderSupported = hello.FolderSupported
 	hello.Peer.UpdateMirrorSupported = hello.UpdateMirrorSupported
 	hello.Peer.NudgeSupported = hello.NudgeSupported
 	hello.Peer.PrintSupported = hello.PrintSupported
@@ -552,6 +555,22 @@ func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 				continue
 			}
 			out := p.Envelope
+			if out.Type == "file_offer" && out.File.Folder {
+				n.mu.Lock()
+				folderOK := n.data.State.Peer(peer).FolderSupported
+				n.mu.Unlock()
+				if !folderOK {
+					_ = n.durable(func(data *persisted) []pending {
+						delete(data.Outbox, p.Envelope.ID)
+						if i := transferIndex(&data.State, out.TransferID); i >= 0 && !terminalTransfer(data.State.Transfers[i].Status) {
+							updateTransferProgress(&data.State.Transfers[i], "failed", 0, 0, "对方 GoIM 版本低于 0.3.7，暂不支持文件夹直传")
+						}
+						return nil
+					})
+					*nativeSequence = p.Sequence
+					continue
+				}
+			}
 			if out.Type == "message" && out.Message.Quote != nil {
 				n.mu.Lock()
 				quoteOK := n.data.State.Peer(peer).QuoteSupported

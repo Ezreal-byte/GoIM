@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/vivaui/viva/gfx"
 	"goim/internal/i18n"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -1023,21 +1024,22 @@ func (u *UI) drawFileActions(file domain.File) {
 	localAvailable := u.fileAvailable[file.ID]
 	ui.Flow().MinHeight(u.textExtent(36, 16)).Gap(8).Items(ui.Center).Children(func() {
 		if localPath != "" && localAvailable {
+			directory := file.Folder || file.ShareFolder
 			openLabel := i18n.T("打开文件")
 			revealLabel := i18n.T("打开文件夹")
-			if file.Folder {
+			if directory {
 				openLabel = i18n.T("打开文件夹")
 				revealLabel = i18n.T("所在位置")
 			}
 			if namedButton(u.ids.fileOpen, openLabel).Height(u.textExtent(36, 16)).FontSize(textSize(13)).
 				Disabled(u.panels.localActionPending(localPath, false)).Clicked() {
 				ui.
-					Canvas().AfterPaint(func() { u.openChatFile(localPath, false, file.Folder) })
+					Canvas().AfterPaint(func() { u.openChatFile(localPath, false, directory) })
 			}
 			if namedButton(u.ids.fileReveal, revealLabel).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().
 				Disabled(u.panels.localActionPending(localPath, true)).Clicked() {
 				ui.
-					Canvas().AfterPaint(func() { u.openChatFile(localPath, true, file.Folder) })
+					Canvas().AfterPaint(func() { u.openChatFile(localPath, true, directory) })
 			}
 		}
 		if cancellable := u.fileCancelCount(file.ID); cancellable > 1 {
@@ -1108,16 +1110,28 @@ func (u *UI) chooseTransferDestination(canvas *gfx.Canvas, transfer domain.Trans
 	u.filePickerOpen = true
 	canvas.AfterPaint(func() {
 		defer func() { u.filePickerOpen = false; canvas.RequestFrame() }()
-		suggested := ""
-		for _, file := range u.state.Files {
-			if file.ID == transfer.FileID {
-				suggested = file.Name
+		var file domain.File
+		for _, candidate := range u.state.Files {
+			if candidate.ID == transfer.FileID {
+				file = candidate
 				break
 			}
 		}
-		path, err := app.SaveFile(app.SaveFileOptions{
-			Title: i18n.T("选择接收位置"), SuggestedName: suggested,
-		})
+		var path string
+		var err error
+		if file.Folder || file.ShareFolder || transfer.ShareFolder {
+			parentDir, pickErr := app.OpenDirectory(app.OpenDirectoryOptions{
+				Title: i18n.T("选择接收目录"),
+			})
+			err = pickErr
+			if err == nil && parentDir != "" && file.Name != "" {
+				path = filepath.Join(parentDir, file.Name)
+			}
+		} else {
+			path, err = app.SaveFile(app.SaveFileOptions{
+				Title: i18n.T("选择接收位置"), SuggestedName: file.Name,
+			})
+		}
 		if err != nil {
 			if errors.Is(err, app.ErrCanceled) || errors.Is(err, app.ErrNoDriverResponse) {
 				return
@@ -1454,8 +1468,34 @@ func (u *UI) drawComposeBody(create bool, group domain.Group) {
 					Height(36).Grow(1)
 			})
 		}
-		ui.TextField(&u.compose.search, i18n.T("搜索联系人"), i18n.T("搜索昵称或分组"), ui.WithID(u.ids.composeSearch)).
-			Height(36)
+		eligible := u.composeSelectableOnlinePeers(create, group)
+		allSelected := len(eligible) > 0
+		for _, id := range eligible {
+			if !u.compose.selected[id] {
+				allSelected = false
+				break
+			}
+		}
+		selectAllLabel := i18n.T("全选")
+		if allSelected {
+			selectAllLabel = i18n.T("取消全选")
+		}
+		ui.Row().Height(36).Items(ui.Center).Gap(8).Children(func() {
+			ui.TextField(&u.compose.search, i18n.T("搜索联系人"), i18n.T("搜索昵称或分组"), ui.WithID(u.ids.composeSearch)).
+				Height(36).Grow(1)
+			if namedButton(u.ids.composeSelectAll, selectAllLabel).Height(36).Outline().
+				Disabled(len(eligible) == 0 || u.compose.pending).Clicked() {
+				if allSelected {
+					for _, id := range eligible {
+						delete(u.compose.selected, id)
+					}
+				} else {
+					for _, id := range eligible {
+						u.compose.selected[id] = true
+					}
+				}
+			}
+		})
 		ui.Divider()
 		ui.Row().Grow(1).Gap(18).Children(func() {
 			ui.Column().Grow(1).Gap(6).Children(func() {
@@ -1521,6 +1561,63 @@ func (u *UI) drawComposeBody(create bool, group domain.Group) {
 			ui.Text(note).FontSize(textSize(10.5)).Muted().Ellipsis()
 		})
 	})
+}
+
+func (u *UI) composeSelectableOnlinePeers(create bool, group domain.Group) []string {
+	query := strings.TrimSpace(u.compose.search.Text())
+	transport, fixedTransport := group.Transport, !create
+	if create {
+		for id, selected := range u.compose.selected {
+			peer := u.state.Peer(id)
+			if selected && peer.Online && !peer.ContactHidden && peer.SupportsGroups() {
+				transport, fixedTransport = peer.Transport, true
+				break
+			}
+		}
+	}
+	var candidates []domain.Peer
+	seen := make(map[string]bool)
+	for _, contactGroup := range u.contacts {
+		for _, peer := range contactGroup.Peers {
+			if peer.ID == u.state.Self.ID || seen[peer.ID] {
+				continue
+			}
+			if !create && (containsString(group.Members, peer.ID) || containsString(group.Pending, peer.ID)) {
+				continue
+			}
+			if query != "" && !containsFold(peer.Name, query) && !containsFold(peer.ContactGroup, query) {
+				continue
+			}
+			if !peer.Online || peer.ContactHidden || !peer.SupportsGroups() {
+				continue
+			}
+			if fixedTransport && peer.Transport != transport {
+				continue
+			}
+			seen[peer.ID] = true
+			candidates = append(candidates, peer)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	if !fixedTransport {
+		chosen := candidates[0].Transport
+		for _, peer := range candidates {
+			if peer.Transport == domain.TransportGoIM {
+				chosen = domain.TransportGoIM
+				break
+			}
+		}
+		transport = chosen
+	}
+	ids := make([]string, 0, len(candidates))
+	for _, peer := range candidates {
+		if peer.Transport == transport {
+			ids = append(ids, peer.ID)
+		}
+	}
+	return ids
 }
 
 func (u *UI) drawComposeCandidates(create bool, group domain.Group) {

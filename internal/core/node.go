@@ -282,6 +282,7 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 	n.data.State.Self = domain.Peer{ID: keyID(key.Public().(ed25519.PublicKey)), Name: n.data.State.Settings.Nickname, Avatar: n.data.State.Settings.Avatar, PublicKey: append([]byte(nil), key.Public().(ed25519.PublicKey)...), Address: listener.Addr().String(), Online: true, VoiceSupported: true, VideoSupported: true}
 	n.data.State.Self.PrintSupported = true
 	n.data.State.Self.QuoteSupported = true
+	n.data.State.Self.FolderSupported = true
 	n.data.State.Self.UpdateMirrorSupported = true
 	n.data.State.Self.Signature = n.data.State.Settings.Signature
 	n.data.State.Self.Presence = n.data.State.Settings.Presence
@@ -492,6 +493,10 @@ func cloneSnapshotState(state domain.State) domain.State {
 		Version:        state.Version,
 		Revision:       state.Revision,
 		GroupNicknames: slices.Clone(state.GroupNicknames),
+		Stickers:       slices.Clone(state.Stickers),
+	}
+	for i := range snapshot.Stickers {
+		snapshot.Stickers[i].AddedAt = snapshot.Stickers[i].AddedAt.Round(0)
 	}
 
 	snapshot.Settings.LocalSend.PIN = ""

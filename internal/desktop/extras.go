@@ -458,7 +458,7 @@ func peerPresenceLabel(peer domain.Peer) string {
 }
 
 func (u *UI) closeChatPickers() {
-	u.emojiOpen = false
+	u.closeEmojiPicker()
 	u.closeMention()
 }
 

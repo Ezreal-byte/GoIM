@@ -64,3 +64,30 @@ func shotletFrame(width, height uint32, pixels []byte) []byte {
 	frame = binary.LittleEndian.AppendUint32(frame, height)
 	return append(frame, pixels...)
 }
+
+func TestHelperVerificationCacheTracksStatAndInvalidates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shotlet-capture.exe")
+	if err := os.WriteFile(path, []byte("v1"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	invalidateHelperVerification(path)
+	if isHelperVerified(path) {
+		t.Fatal("fresh path should not be marked verified")
+	}
+	markHelperVerified(path)
+	if !isHelperVerified(path) {
+		t.Fatal("marked path should be cached as verified")
+	}
+	// Modifying binary size invalidates the cached fingerprint automatically.
+	if err := os.WriteFile(path, []byte("v2-updated"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if isHelperVerified(path) {
+		t.Fatal("modified helper binary should not reuse stale verification cache")
+	}
+	markHelperVerified(path)
+	invalidateHelperVerification(path)
+	if isHelperVerified(path) {
+		t.Fatal("explicit invalidation should clear cached verification")
+	}
+}

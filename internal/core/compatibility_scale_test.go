@@ -11,7 +11,7 @@ import (
 
 func TestObserve800CompatibilityPeersBurstCoalescesAndStaysFast(t *testing.T) {
 	dir := t.TempDir()
-	n, err := New(Options{DataDir: dir, Name: "压测本机", DisableDiscovery: true, DisableCompatibility: true})
+	n, err := New(Options{DataDir: dir, Name: "压测本机", Listen: "127.0.0.1:0", DisableDiscovery: true, DisableCompatibility: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestObserve800CompatibilityPeersBurstCoalescesAndStaysFast(t *testing.T) {
 	if err := n.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := New(Options{DataDir: dir, Name: "压测本机", DisableDiscovery: true, DisableCompatibility: true})
+	reopened, err := New(Options{DataDir: dir, Name: "压测本机", Listen: "127.0.0.1:0", DisableDiscovery: true, DisableCompatibility: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestCloneSnapshotStateDeepClonesAndClearsTransientFields(t *testing.T) {
 
 func TestCompatSaveDebounceEnforcesMaxDelayCeiling(t *testing.T) {
 	dir := t.TempDir()
-	n, err := New(Options{DataDir: dir, Name: "防抖上限测试", DisableDiscovery: true, DisableCompatibility: true})
+	n, err := New(Options{DataDir: dir, Name: "防抖上限测试", Listen: "127.0.0.1:0", DisableDiscovery: true, DisableCompatibility: true})
 	if err != nil {
 		t.Fatal(err)
 	}

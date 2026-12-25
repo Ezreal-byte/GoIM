@@ -15,9 +15,112 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
+
+type helperFingerprint struct {
+	size    int64
+	modTime int64
+}
+
+type verifyCall struct {
+	done chan struct{}
+	err  error
+}
+
+var (
+	verifiedMu      sync.Mutex
+	verifiedHelpers = make(map[string]helperFingerprint)
+	verifyInflight  = make(map[string]*verifyCall)
+)
+
+func helperStatFingerprint(path string) (string, helperFingerprint, bool) {
+	clean := filepath.Clean(path)
+	info, err := os.Stat(clean)
+	if err != nil || !info.Mode().IsRegular() {
+		return clean, helperFingerprint{}, false
+	}
+	return clean, helperFingerprint{
+		size:    info.Size(),
+		modTime: info.ModTime().UnixNano(),
+	}, true
+}
+
+func isHelperVerified(path string) bool {
+	clean, fp, ok := helperStatFingerprint(path)
+	if !ok {
+		return false
+	}
+	verifiedMu.Lock()
+	cached, exists := verifiedHelpers[clean]
+	verifiedMu.Unlock()
+	return exists && cached == fp
+}
+
+func markHelperVerified(path string) {
+	clean, fp, ok := helperStatFingerprint(path)
+	if !ok {
+		return
+	}
+	verifiedMu.Lock()
+	verifiedHelpers[clean] = fp
+	verifiedMu.Unlock()
+}
+
+func invalidateHelperVerification(path string) {
+	clean := filepath.Clean(path)
+	verifiedMu.Lock()
+	delete(verifiedHelpers, clean)
+	verifiedMu.Unlock()
+}
+
+// Warmup verifies the Shotlet helper in advance so the first user-triggered
+// screenshot does not pay the extra --self-test process startup latency.
+func Warmup(ctx context.Context, path string) {
+	if strings.TrimSpace(path) == "" {
+		return
+	}
+	_ = ensureHelperVerified(ctx, path)
+}
+
+func ensureHelperVerified(ctx context.Context, path string) error {
+	clean, beforeFP, beforeOK := helperStatFingerprint(path)
+	verifiedMu.Lock()
+	if beforeOK {
+		if cached, exists := verifiedHelpers[clean]; exists && cached == beforeFP {
+			verifiedMu.Unlock()
+			return nil
+		}
+	}
+	if inflight, exists := verifyInflight[clean]; exists {
+		verifiedMu.Unlock()
+		select {
+		case <-inflight.done:
+			return inflight.err
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	call := &verifyCall{done: make(chan struct{})}
+	verifyInflight[clean] = call
+	verifiedMu.Unlock()
+
+	err := checkHelper(ctx, path)
+
+	verifiedMu.Lock()
+	if err == nil && beforeOK {
+		if _, afterFP, afterOK := helperStatFingerprint(path); afterOK && afterFP == beforeFP {
+			verifiedHelpers[clean] = afterFP
+		}
+	}
+	call.err = err
+	close(call.done)
+	delete(verifyInflight, clean)
+	verifiedMu.Unlock()
+	return err
+}
 
 const (
 	resultMagic = "ZMSHOT1\n"
@@ -60,8 +163,11 @@ func helperPath(goExecutable, platform string) string {
 // Capture returns nil without an error when the user cancels or completes an
 // action that Shotlet handles itself, such as saving or pinning.
 func Capture(ctx context.Context, path, language, theme string) (*image.NRGBA, error) {
-	if err := checkHelper(ctx, path); err != nil {
-		return nil, err
+	wasCached := isHelperVerified(path)
+	if !wasCached {
+		if err := ensureHelperVerified(ctx, path); err != nil {
+			return nil, err
+		}
 	}
 	args := []string{"--language", language, "--theme", theme}
 	if runtime.GOOS == "darwin" {
@@ -91,6 +197,14 @@ func Capture(ctx context.Context, path, language, theme string) (*image.NRGBA, e
 			return nil, nil
 		case 3: // SHOTLET_CAPTURE_PERMISSION_REQUIRED
 			return nil, ErrScreenRecordingPermission
+		}
+	}
+	if err != nil {
+		invalidateHelperVerification(path)
+		if wasCached && ctx.Err() == nil {
+			if probeErr := checkHelper(ctx, path); probeErr != nil {
+				return nil, probeErr
+			}
 		}
 	}
 	return result, err

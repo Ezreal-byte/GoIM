@@ -86,8 +86,31 @@ func (r *desktopRuntime) launchScreenshot(keepWindows bool, origin *app.Window, 
 		}
 		// Give the desktop compositor time to remove hidden windows and popup
 		// menus before the helper samples the screen. This is a one-shot delay.
-		r.application.PostAfter(200*time.Millisecond, start)
+		r.application.PostAfter(screenshotCaptureDelay(keepWindows), start)
 	})
+}
+
+func screenshotCaptureDelay(keepWindows bool) time.Duration {
+	if keepWindows {
+		return 15 * time.Millisecond
+	}
+	if runtime.GOOS == "windows" {
+		return 60 * time.Millisecond
+	}
+	return 120 * time.Millisecond
+}
+
+func warmupScreenshotTool(ctx context.Context) {
+	if ctx == nil {
+		return
+	}
+	go func() {
+		tool, err := resolveScreenshotTool()
+		if err != nil || !tool.shotlet || tool.path == "" {
+			return
+		}
+		shotlet.Warmup(ctx, tool.path)
+	}()
 }
 
 func (r *desktopRuntime) autoPasteScreenshot(target *UI, data []byte) bool {

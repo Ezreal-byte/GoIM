@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"github.com/vivaui/viva/app"
@@ -232,7 +233,7 @@ func (p *Panels) drawIncomingTransfers(theme ui.Theme, bounds ui.Rect, submit fu
 							width = 68
 						}
 						if entry.saveAs && namedButton(entry.ids.saveAs, i18n.T("另存为…")).Outline().FontSize(textSize(15)).Height(38).MinWidth(width+8).Disabled(p.transferPickerOpen).Clicked() {
-							p.saveTransferAs(ui.Canvas(), submit, entry.transfer)
+							p.saveTransferAs(ui.Canvas(), submit, entry.transfer, entry.directory)
 						}
 						if namedButton(entry.ids.accept, i18n.T("接收")).FontSize(textSize(15)).Height(38).MinWidth(width).Clicked() {
 							submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: entry.transfer.ID})
@@ -479,7 +480,7 @@ func (p *Panels) drawTransferMenu(c *gfx.Canvas, theme ui.Theme, viewport ui.Rec
 	case entry.reveal && c.Clicked(entry.ids.reveal):
 		p.requestLocalAction(entry.path, true, entry.directory)
 	case entry.saveAs && c.Clicked(entry.ids.saveAs):
-		p.saveTransferAs(c, submit, entry.transfer)
+		p.saveTransferAs(c, submit, entry.transfer, entry.directory)
 	case entry.reject && c.Clicked(entry.ids.reject):
 		submit(domain.Command{Kind: domain.RejectTransfer, TransferID: entry.transfer.ID})
 	case c.Clicked(p.ids.transferMenuDismiss):
@@ -490,17 +491,30 @@ func (p *Panels) drawTransferMenu(c *gfx.Canvas, theme ui.Theme, viewport ui.Rec
 	c.RequestFrame()
 }
 
-func (p *Panels) saveTransferAs(canvas *gfx.Canvas, submit func(domain.Command), transfer domain.Transfer) {
+func (p *Panels) saveTransferAs(canvas *gfx.Canvas, submit func(domain.Command), transfer domain.Transfer, directory bool) {
 	if p.transferPickerOpen {
 		return
 	}
 	p.transferPickerOpen = true
 	canvas.AfterPaint(func() {
 		defer func() { p.transferPickerOpen = false; canvas.RequestFrame() }()
-		path, err := app.SaveFile(app.SaveFileOptions{
-			Title:         i18n.T("选择接收文件位置"),
-			SuggestedName: transfer.Name,
-		})
+		isFolder := directory || transfer.ShareFolder
+		var path string
+		var err error
+		if isFolder {
+			parentDir, pickErr := app.OpenDirectory(app.OpenDirectoryOptions{
+				Title: i18n.T("选择接收目录"),
+			})
+			err = pickErr
+			if err == nil && strings.TrimSpace(parentDir) != "" && transfer.Name != "" {
+				path = filepath.Join(parentDir, transfer.Name)
+			}
+		} else {
+			path, err = app.SaveFile(app.SaveFileOptions{
+				Title:         i18n.T("选择接收文件位置"),
+				SuggestedName: transfer.Name,
+			})
+		}
 		switch {
 		case errors.Is(err, app.ErrCanceled):
 			return

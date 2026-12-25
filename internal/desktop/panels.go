@@ -1008,7 +1008,7 @@ func panelBuildTransfer(state domain.State, transfer domain.Transfer, file domai
 	if entry.path == "" && transfer.Direction == "send" {
 		entry.path = file.SourcePath
 	}
-	entry.directory = file.Folder
+	entry.directory = file.Folder || file.ShareFolder
 	entry.preview = !file.Folder && !file.ShareFolder && entry.path != "" &&
 		(transfer.Direction == "send" || transfer.Status == "completed") && (fileIsImage(file) || file.Video())
 	entry.icon = fileTypeIcon(file)

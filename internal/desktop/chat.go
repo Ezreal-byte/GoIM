@@ -52,7 +52,55 @@ func (u *UI) drawChat(canvas *gfx.Canvas, bounds ui.Rect) {
 type chatTimeline struct {
 	conversation string
 	offset       float32
+	maxOffset    float32
 	atEnd        bool
+}
+
+type chatUnreadBannerState struct {
+	conversation string
+	count        int
+	firstID      string
+}
+
+type fileCardClickState struct {
+	fileID    string
+	path      string
+	directory bool
+	at        time.Time
+	bounds    ui.Rect
+}
+
+func (u *UI) captureUnreadBanner(conversationID string) {
+	u.chatUnreadBanner = chatUnreadBannerState{}
+	if conversationID == "" {
+		return
+	}
+	conv := u.state.Conversation(conversationID)
+	if conv.ID == "" || conv.Unread <= 0 {
+		return
+	}
+	msgs := u.state.ChatMessages(conversationID)
+	seen := 0
+	firstID := ""
+	for i := len(msgs) - 1; i >= 0; i-- {
+		m := msgs[i]
+		if m.SenderID == u.state.Self.ID || m.Kind == "system" || m.Recalled {
+			continue
+		}
+		seen++
+		firstID = m.ID
+		if seen >= conv.Unread {
+			break
+		}
+	}
+	if firstID == "" {
+		return
+	}
+	u.chatUnreadBanner = chatUnreadBannerState{
+		conversation: conversationID,
+		count:        conv.Unread,
+		firstID:      firstID,
+	}
 }
 
 func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation domain.Conversation) {
@@ -83,6 +131,8 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 	}
 	var timeline, moreButton ui.Box
 	u.locateMessageBox = ui.Box{}
+	u.unreadAnchorBox = ui.Box{}
+	wasScrollingToEnd := u.chatScrollToEnd
 	u.chatPage.Draw(canvas, bounds, func() {
 		ui.Column().Fill().Children(func() {
 			moreButton = u.drawChatHeader(conversation)
@@ -118,13 +168,14 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 			scroll.Follow(true)
 			scroll.ScrollTo(scroll.Offset)
 		}
-		u.timeline.offset, u.timeline.atEnd = scroll.Offset, scroll.AtEnd()
+		u.timeline.offset, u.timeline.maxOffset, u.timeline.atEnd = scroll.Offset, scroll.Max(), scroll.AtEnd()
 		if u.locateMessageID != "" && u.locateMessageBox.Valid() {
 			rect := u.locateMessageBox.Rect()
 			scroll.ScrollTo(scroll.Offset + rect.Y - timeline.Rect().Y - max((timeline.Rect().Height-rect.Height)/2, 0))
 			u.locateMessageID = ""
 			canvas.RequestFrame()
 		}
+		u.drawChatJumpPills(canvas, timeline.Rect(), conversation, wasScrollingToEnd)
 	}
 	u.chatFind.restorePending = false
 	if u.dragging && u.composerBox.Valid() {
@@ -350,6 +401,9 @@ func (u *UI) drawChatTimeline(conversation domain.Conversation) ui.Box {
 				if u.locateMessageID == message.ID {
 					u.locateMessageBox = box
 				}
+				if u.chatUnreadBanner.conversation == conversation.ID && u.chatUnreadBanner.firstID == message.ID {
+					u.unreadAnchorBox = box
+				}
 			}
 		})
 	})
@@ -358,6 +412,123 @@ func (u *UI) drawChatTimeline(conversation domain.Conversation) ui.Box {
 		u.chatScrollToEnd = false
 	}
 	return area
+}
+
+func (u *UI) drawChatJumpPills(canvas *gfx.Canvas, area ui.Rect, conversation domain.Conversation, wasScrollingToEnd bool) {
+	if u.chatFind.open || area.Width <= 0 || area.Height <= 0 {
+		return
+	}
+	// Evaluate top unread banner visibility once the initial scroll-to-end settles.
+	showTop := false
+	if u.chatUnreadBanner.conversation != conversation.ID {
+		u.chatUnreadBanner = chatUnreadBannerState{}
+	} else if u.chatUnreadBanner.count > 0 {
+		if wasScrollingToEnd {
+			canvas.RequestFrame()
+		} else if u.timeline.maxOffset <= 0 || !u.unreadAnchorBox.Valid() {
+			u.chatUnreadBanner = chatUnreadBannerState{}
+		} else if u.unreadAnchorBox.Rect().Y >= area.Y-4 {
+			u.chatUnreadBanner = chatUnreadBannerState{}
+		} else {
+			showTop = true
+		}
+	}
+
+	showBottom := u.timeline.maxOffset > 0 && !u.timeline.atEnd &&
+		(conversation.Unread > 0 || u.timeline.maxOffset-u.timeline.offset > 36)
+	if !showTop && !showBottom {
+		return
+	}
+
+	canvas.PushLayer(8)
+	defer canvas.PopLayer()
+
+	pillHeight := max(float32(32), u.textExtent(32, 14))
+	maxPillWidth := min(max(area.Width-32, 120), float32(240))
+	rightEdge := area.Right() - 16
+
+	if showTop {
+		label := formatUnreadPillCount(u.chatUnreadBanner.count) + i18n.T(" 条未读消息")
+		topRect := ui.Rect{
+			X:      rightEdge - maxPillWidth,
+			Y:      area.Y + 12,
+			Width:  maxPillWidth,
+			Height: pillHeight,
+		}
+		var clicked bool
+		u.chatJumpTopPage.Draw(canvas, topRect, func() {
+			ui.Row().Fill().Justify(ui.End).Items(ui.Center).Children(func() {
+				pill := ui.Row().Height(pillHeight).PadSides(0, 13, 0, 11).Radius(pillHeight/2).
+					Gap(6).Items(ui.Center).
+					Background(u.theme.Popover).Border(1, u.palette.border).Shadow(gfx.ShadowSM).
+					Hover(ui.Look{}.Background(u.palette.hover)).
+					Focus(ui.Look{}.Ring(1.5, u.theme.Ring)).
+					HitWith(u.ids.chatJumpUnread, label, gfx.HitOptions{Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, Hint: i18n.T("跳转到最早未读消息")}).
+					Children(func() {
+						ui.Icon(ChevronUp).Size(15, 15).Color(u.theme.Primary)
+						ui.Text(label).FontSize(textSize(12)).Weight(gfx.WeightMedium).Color(u.theme.Primary)
+					})
+				clicked = pill.Clicked()
+			})
+		})
+		if clicked {
+			u.locateMessageID = u.chatUnreadBanner.firstID
+			u.highlightMessageID = u.chatUnreadBanner.firstID
+			u.chatUnreadBanner = chatUnreadBannerState{}
+			canvas.RequestFrame()
+		}
+	}
+
+	if showBottom {
+		hasUnread := conversation.Unread > 0
+		label := i18n.T("回到底部")
+		bg := u.theme.Popover
+		fg := u.theme.Foreground
+		border := u.palette.border
+		hoverBg := u.palette.hover
+		if hasUnread {
+			label = formatUnreadPillCount(conversation.Unread) + i18n.T(" 条新消息")
+			bg = u.theme.Primary
+			fg = u.theme.PrimaryForeground
+			border = u.theme.Primary
+			hoverBg = bg.Mix(fg, 0.1)
+		}
+		bottomRect := ui.Rect{
+			X:      rightEdge - maxPillWidth,
+			Y:      area.Bottom() - pillHeight - 12,
+			Width:  maxPillWidth,
+			Height: pillHeight,
+		}
+		var clicked bool
+		u.chatJumpBottomPage.Draw(canvas, bottomRect, func() {
+			ui.Row().Fill().Justify(ui.End).Items(ui.Center).Children(func() {
+				pill := ui.Row().Height(pillHeight).PadSides(0, 13, 0, 11).Radius(pillHeight/2).
+					Gap(6).Items(ui.Center).
+					Background(bg).Border(1, border).Shadow(gfx.ShadowSM).
+					Hover(ui.Look{}.Background(hoverBg)).
+					Focus(ui.Look{}.Ring(1.5, u.theme.Ring)).
+					HitWith(u.ids.chatJumpBottom, label, gfx.HitOptions{Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, Hint: label}).
+					Children(func() {
+						ui.Icon(ChevronDown).Size(15, 15).Color(fg)
+						ui.Text(label).FontSize(textSize(12)).Weight(gfx.WeightMedium).Color(fg)
+					})
+				clicked = pill.Clicked()
+			})
+		})
+		if clicked {
+			u.chatScrollToEnd = true
+			u.chatUnreadBanner = chatUnreadBannerState{}
+			u.highlightMessageID = ""
+			canvas.RequestFrame()
+		}
+	}
+}
+
+func formatUnreadPillCount(count int) string {
+	if count > 99 {
+		return "99+"
+	}
+	return intString(count)
 }
 
 func (u *UI) drawDateSeparator(at time.Time) {
@@ -510,7 +681,7 @@ func (u *UI) ownMessageAvatar() {
 func (u *UI) drawImageMessage(conversation domain.Conversation, message domain.Message, own bool, maxWidth float32) {
 	file := u.state.File(message.FileID)
 	path := u.fileLocalPath[file.ID]
-	bitmap := u.fileBitmap(path)
+	bitmap := u.liveBitmap(ui.Canvas(), path)
 	if !bitmapReady(bitmap) {
 		u.drawFileMessage(conversation, message, own, maxWidth)
 		return
@@ -712,7 +883,25 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 					}
 				})
 			u.messageContextPointer(ui.Canvas(), u.fileButtonIDs[file.ID], message)
-			if card.Clicked() {
+			localPath := u.fileLocalPath[file.ID]
+			localAvailable := localPath != "" && u.fileAvailable[file.ID]
+			if card.DoubleClicked() && localAvailable {
+				directory := file.Folder || file.ShareFolder
+				u.lastFileCardClick = fileCardClickState{}
+				u.closeDrawer()
+				ui.Canvas().AfterPaint(func() { u.openChatFile(localPath, false, directory) })
+			} else if card.Clicked() {
+				if localAvailable {
+					u.lastFileCardClick = fileCardClickState{
+						fileID:    file.ID,
+						path:      localPath,
+						directory: file.Folder || file.ShareFolder,
+						at:        time.Now(),
+						bounds:    card.Rect(),
+					}
+				} else {
+					u.lastFileCardClick = fileCardClickState{}
+				}
 				u.openFileDetail(file.ID, "chat")
 			}
 		})
@@ -1339,10 +1528,14 @@ func (u *UI) setChatEditorText(value string) {
 
 func (u *UI) chatFolderAvailable(c domain.Conversation) bool {
 	if c.Kind == "direct" {
-		t := u.state.Peer(c.PeerID).Transport
-		return t == domain.TransportNeiwangtong || t == domain.TransportIPMSG
+		peer := u.state.Peer(c.PeerID)
+		return peer.ID != "" && (peer.Transport == domain.TransportGoIM || peer.Transport == domain.TransportNeiwangtong || peer.Transport == domain.TransportIPMSG)
 	}
-	return c.Kind == "group" && u.state.Group(c.GroupID).Transport == domain.TransportNeiwangtong
+	if c.Kind == "group" {
+		g := u.state.Group(c.GroupID)
+		return g.ID != "" && (g.Transport == domain.TransportGoIM || g.Transport == domain.TransportNeiwangtong)
+	}
+	return false
 }
 
 func (u *UI) chooseChatFolder(canvas *gfx.Canvas, conversationID string) {

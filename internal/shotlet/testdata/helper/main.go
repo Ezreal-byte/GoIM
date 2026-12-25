@@ -18,10 +18,11 @@ func main() {
 		_, _ = os.Stdout.WriteString(`{"version":1,"settings_available":false,"screen_recording":true}`)
 		return
 	}
+	if os.Args[1] != "-select" && os.Getenv("GOIM_SHOTLET_TEST_BROKEN") != "" {
+		os.Exit(127)
+	}
 	if os.Args[1] == "--self-test" {
-		if os.Getenv("GOIM_SHOTLET_TEST_BROKEN") != "" {
-			os.Exit(127)
-		}
+		// Handled by the broken check above; emits the 1x1 verification frame below.
 	} else if os.Args[1] == "-select" {
 		_ = os.WriteFile(os.Getenv("GOIM_SHOTLET_TEST_FALLBACK"), []byte("used"), 0600)
 		for i, argument := range os.Args {

@@ -32,6 +32,7 @@ func newDetachedConversationView(backend domain.Backend, conversationID string) 
 	u.detachedWindow = true
 	u.saveCurrentDraft()
 	u.selected = conversationID
+	u.captureUnreadBanner(conversationID)
 	u.focusChat = true
 	u.loadDraft(conversationID)
 	u.rebuildSelection()

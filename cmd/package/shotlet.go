@@ -55,7 +55,7 @@ func stageShotlet(staging, goExecutable string) error {
 				return err
 			}
 		}
-	} else if err := run("cmake", "-DGOIM_SHOTLET_ARCH="+runtime.GOARCH,
+	} else if err := run("cmake", "-DGOIM_SHOTLET_ARCH="+targetArch(),
 		"-DGOIM_SHOTLET_HELPER="+filepath.ToSlash(helper),
 		"-DGOIM_SHOTLET_LICENSES="+filepath.ToSlash(licenses),
 		"-P", "packaging/shotlet.cmake"); err != nil {

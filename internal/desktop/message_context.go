@@ -69,6 +69,7 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	}
 	path := u.fileLocalPath[f.ID]
 	available := path != "" && u.fileAvailable[f.ID]
+	canFavoriteSticker := !m.Recalled && available && !f.Folder && isSupportedStickerFile(f, path)
 	var offer domain.Transfer
 	if isAttachment && !available {
 		for _, t := range u.transfersFor[f.ID] {
@@ -95,6 +96,9 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	if isAttachment {
 		rows++
 	}
+	if canFavoriteSticker {
+		rows++
+	}
 	if canRecall {
 		rows++
 	}
@@ -111,6 +115,9 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	}
 	if isAttachment {
 		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuSave, Label: i18n.T("另存为…"), Icon: Download, Disabled: !available && offer.ID == ""})
+	}
+	if canFavoriteSticker {
+		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuFavoriteSticker, Label: i18n.T("添加到表情包"), Icon: Heart})
 	}
 	if canRecall {
 		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuRecall, Label: i18n.T("撤回"), Icon: RotateCcw})
@@ -147,6 +154,11 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 		} else if offer.ID != "" {
 			u.chooseTransferDestination(c, offer)
 		}
+	case c.Clicked(u.ids.messageMenuFavoriteSticker):
+		u.closeShellMenu()
+		if canFavoriteSticker {
+			u.submit(domain.Command{Kind: domain.ImportStickers, Paths: []string{path}})
+		}
 	case c.Clicked(u.ids.messageMenuRecall):
 		u.closeShellMenu()
 		if canRecall {
@@ -160,6 +172,22 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	case c.Clicked(u.ids.shellMenuDismiss):
 		u.closeShellMenu()
 	}
+}
+
+func isSupportedStickerFile(f domain.File, path string) bool {
+	switch strings.ToLower(strings.TrimSpace(f.MIME)) {
+	case "image/png", "image/jpeg", "image/jpg", "image/gif":
+		return true
+	}
+	switch strings.ToLower(filepath.Ext(f.Name)) {
+	case ".png", ".jpg", ".jpeg", ".gif":
+		return true
+	}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".png", ".jpg", ".jpeg", ".gif":
+		return true
+	}
+	return false
 }
 
 func (u *UI) canRecallMessage(conv domain.Conversation, peer domain.Peer, m domain.Message) bool {

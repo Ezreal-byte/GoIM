@@ -55,6 +55,7 @@ type mediaImageResult struct {
 	generation uint64
 	stamp      imageStamp
 	bitmap     gfx.Bitmap
+	frames     []animatedBitmapFrame
 	decoded    bool
 	unchanged  bool
 }
@@ -337,6 +338,8 @@ func processMediaJob(job mediaJob) mediaProcessingResult {
 			var err error
 			if job.reveal {
 				err = app.RevealPath(job.path)
+			} else if job.directory {
+				err = openDirectoryFunc(job.path)
 			} else {
 				err = app.OpenPath(job.path)
 			}
@@ -391,6 +394,14 @@ func processMediaImage(job mediaJob) mediaProcessingResult {
 	}
 	if err != nil || info == nil || info.IsDir() {
 		return result
+	}
+	if job.imageRotation == 0 && hasGIFHeader(job.path) {
+		if frames, gerr := decodeAnimatedGIFChecked(job.path, limit); gerr == nil && len(frames) > 1 {
+			result.image.bitmap = frames[0].bitmap
+			result.image.frames = frames
+			result.image.decoded = true
+			return result
+		}
 	}
 	result.image.bitmap, result.image.err = decodeBitmapChecked(job.path, limit)
 	result.image.decoded = result.image.err == nil

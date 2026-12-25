@@ -254,7 +254,12 @@ func (p *Panels) drawMemberProject(theme ui.Theme, width float32, entry panelSha
 		ui.Scroll().FillWidth().Grow(1).AlwaysScrollbars().Children(func() {
 			for _, e := range v.page.Items {
 				ui.Key(e.URL)
-				ui.Row().FillWidth().Height(44).Items(ui.Center).Gap(10).Children(func() {
+				row := ui.Row().FillWidth().Height(44).PadX(6).Radius(radiusControl).Items(ui.Center).Gap(10)
+				if e.Folder {
+					row = row.Hover(ui.Look{}.Background(theme.Muted)).
+						HitWith(gfx.ID{}, e.Name, gfx.HitOptions{Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, SkipFocus: true})
+				}
+				row.Children(func() {
 					if selectionCheckbox(v.checked[e.URL], e.Name, v.busy) {
 						toggleShareSelection(v.checked, e.URL)
 					}
@@ -274,6 +279,9 @@ func (p *Panels) drawMemberProject(theme ui.Theme, width float32, entry panelSha
 						}
 					})
 				})
+				if e.Folder && row.DoubleClicked() && !v.busy {
+					v.list(e.URL, "", path.Join(location, e.Name))
+				}
 			}
 		})
 	})

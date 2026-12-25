@@ -223,6 +223,7 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 		shell.panels.settingsExtra.interfaceFont.supportKnown = true
 		shell.panels.settingsExtra.interfaceFont.supported = supported
 		shell.requestScreenshot = func(keep bool) { r.launchScreenshot(keep, r.window, shell) }
+		warmupScreenshotTool(screenshotContext)
 		shell.wakeViewer = r.viewerWake.Invalidate
 		shell.presentViewer = func() {
 			r.viewerPending = true
