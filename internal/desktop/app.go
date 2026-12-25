@@ -154,6 +154,8 @@ type profileState struct {
 	// replaces it with its normalized avatar asset.
 	avatarPreview      gfx.Bitmap
 	avatarPreviewRound gfx.Bitmap
+	builtinOpen        bool
+	builtinID          string
 	crop               profileAvatarCropState
 	err                string
 }
@@ -310,27 +312,33 @@ type appIDs struct {
 	composeCreate  gfx.ID
 	composeCancel  gfx.ID
 
-	profileScope       gfx.ID
-	profileDismiss     gfx.ID
-	profileClose       gfx.ID
-	profileField       gfx.ID
-	profileSignature   gfx.ID
-	profileDetails     [5]gfx.ID
-	profileGender      gfx.Scope
-	profilePresence    gfx.Scope
-	profileChooseImage gfx.ID
-	profileRemoveImage gfx.ID
-	profileSave        gfx.ID
-	profileCancel      gfx.ID
-	profileCropScope   gfx.ID
-	profileCropDismiss gfx.ID
-	profileCropClose   gfx.ID
-	profileCropCanvas  gfx.ID
-	profileCropZoom    gfx.ID
-	profileCropOut     gfx.ID
-	profileCropIn      gfx.ID
-	profileCropCancel  gfx.ID
-	profileCropConfirm gfx.ID
+	profileScope          gfx.ID
+	profileDismiss        gfx.ID
+	profileClose          gfx.ID
+	profileField          gfx.ID
+	profileSignature      gfx.ID
+	profileDetails        [5]gfx.ID
+	profileGender         gfx.Scope
+	profilePresence       gfx.Scope
+	profileChooseImage    gfx.ID
+	profileBuiltinButton  gfx.ID
+	profileRemoveImage    gfx.ID
+	profileSave           gfx.ID
+	profileCancel         gfx.ID
+	profileBuiltinScope   gfx.ID
+	profileBuiltinDismiss gfx.ID
+	profileBuiltinClose   gfx.ID
+	profileBuiltinCancel  gfx.ID
+	profileBuiltinTiles   [24]gfx.ID
+	profileCropScope      gfx.ID
+	profileCropDismiss    gfx.ID
+	profileCropClose      gfx.ID
+	profileCropCanvas     gfx.ID
+	profileCropZoom       gfx.ID
+	profileCropOut        gfx.ID
+	profileCropIn         gfx.ID
+	profileCropCancel     gfx.ID
+	profileCropConfirm    gfx.ID
 
 	organizeScope   gfx.ID
 	organizeDismiss gfx.ID
@@ -646,10 +654,12 @@ type UI struct {
 	messageLinks        messageLinks
 	messageAvatarIDs    map[string]gfx.ID
 
-	imageCache  map[string]gfx.Bitmap
-	avatarCache map[string]gfx.Bitmap
-	imageStamps map[string]imageStamp
-	nextImageID uint64
+	imageCache          map[string]gfx.Bitmap
+	avatarCache         map[string]gfx.Bitmap
+	imageStamps         map[string]imageStamp
+	nextImageID         uint64
+	builtinAvatarThumbs [24]gfx.Bitmap
+	builtinAvatarReady  bool
 
 	avatarImagePaths  map[string]bool
 	detachedWindow    bool
@@ -1149,12 +1159,12 @@ func (u *UI) requestBackgroundPicker(canvas *gfx.Canvas) {
 	})
 }
 
-func (u *UI) requestFileAvailability(fileID, path string, previous bool, previousSet bool) {
+func (u *UI) requestFileAvailability(fileID, path string, directory, previous, previousSet bool) {
 	if fileID == "" || path == "" {
 		return
 	}
 	generation := uint64(0)
-	if queued, ok := u.mediaFiles[fileID]; ok && queued.path == path {
+	if queued, ok := u.mediaFiles[fileID]; ok && queued.path == path && queued.directory == directory {
 		if !previousSet {
 			return
 		}
@@ -1162,11 +1172,11 @@ func (u *UI) requestFileAvailability(fileID, path string, previous bool, previou
 	} else {
 		u.mediaFileGen++
 		generation = u.mediaFileGen
-		u.mediaFiles[fileID] = mediaFileRequest{path: path, generation: generation}
+		u.mediaFiles[fileID] = mediaFileRequest{path: path, directory: directory, generation: generation}
 	}
 	u.media.submitOne(mediaJob{
 		key:  mediaJobKey{kind: mediaJobFileAvailability, name: fileID},
-		kind: mediaJobFileAvailability, path: path, fileID: fileID, generation: generation,
+		kind: mediaJobFileAvailability, path: path, fileID: fileID, directory: directory, generation: generation,
 		previousAvailable: previous, previousAvailableSet: previousSet,
 	})
 }
@@ -1175,7 +1185,8 @@ func (u *UI) queueMediaJobs() {
 	u.queueViewerOriginal()
 	for fileID, path := range u.fileLocalPath {
 		available, known := u.fileAvailable[fileID]
-		u.requestFileAvailability(fileID, path, available, known)
+		directory := u.state.File(fileID).Folder
+		u.requestFileAvailability(fileID, path, directory, available, known)
 	}
 	for path := range u.mediaDesiredImages {
 		u.queueImage(path)
@@ -1473,9 +1484,17 @@ func (u *UI) initIDs() {
 	u.ids.profileGender = u.tree.Sub(u.ids.dialog, u.tree.Name("profile-gender"))
 	u.ids.profilePresence = u.tree.Sub(u.ids.dialog, u.tree.Name("profile-presence"))
 	u.ids.profileChooseImage = u.tree.ID(u.ids.dialog, "profile-choose-image")
+	u.ids.profileBuiltinButton = u.tree.ID(u.ids.dialog, "profile-builtin-avatar")
 	u.ids.profileRemoveImage = u.tree.ID(u.ids.dialog, "profile-remove-image")
 	u.ids.profileSave = u.tree.ID(u.ids.dialog, "profile-save")
 	u.ids.profileCancel = u.tree.ID(u.ids.dialog, "profile-cancel")
+	u.ids.profileBuiltinScope = u.tree.ID(u.ids.dialog, "profile-builtin-scope")
+	u.ids.profileBuiltinDismiss = u.tree.ID(u.ids.dialog, "profile-builtin-dismiss")
+	u.ids.profileBuiltinClose = u.tree.ID(u.ids.dialog, "profile-builtin-close")
+	u.ids.profileBuiltinCancel = u.tree.ID(u.ids.dialog, "profile-builtin-cancel")
+	for i, preset := range builtinAnimalAvatars {
+		u.ids.profileBuiltinTiles[i] = u.tree.ID(u.ids.dialog, "profile-builtin-"+preset.id)
+	}
 	u.ids.profileCropScope = u.tree.ID(u.ids.dialog, "profile-avatar-crop-scope")
 	u.ids.profileCropDismiss = u.tree.ID(u.ids.dialog, "profile-avatar-crop-dismiss")
 	u.ids.profileCropClose = u.tree.ID(u.ids.dialog, "profile-avatar-crop-close")
@@ -2437,31 +2456,30 @@ func (u *UI) drawConversationFilters() {
 	if english {
 		allLabel, unreadLabel, directLabel, groupLabel = "All", "Unread", "Direct", "Groups"
 	}
-	items := []struct {
+	unreadBadge := ""
+	if unreadConvs > 0 {
+		unreadBadge = intString(unreadConvs)
+	}
+	items := [4]struct {
 		id    gfx.ID
 		label string
 		value string
 		badge string
 	}{
 		{u.ids.convFilterAll, allLabel, "all", ""},
-		{u.ids.convFilterUnread, unreadLabel, "unread", func() string {
-			if unreadConvs > 0 {
-				return intString(unreadConvs)
-			}
-			return ""
-		}()},
+		{u.ids.convFilterUnread, unreadLabel, "unread", unreadBadge},
 		{u.ids.convFilterDirect, directLabel, "direct", ""},
 		{u.ids.convFilterGroup, groupLabel, "group", ""},
 	}
-	maxFont := float32(16)
-	padX := float32(9)
+	maxFont := float32(15)
+	padX := float32(8)
 	if english {
-		maxFont = 13.5
-		padX = 7
+		maxFont = 13
+		padX = 6
 	}
 	fontSize := min(textSize(11.5), maxFont)
 	pillHeight := max(float32(26), fontSize+14)
-	ui.Row().FillWidth().Height(pillHeight + 2).Gap(4).Items(ui.Center).Children(func() {
+	ui.Flow().FillWidth().Gap(4).Items(ui.Center).Children(func() {
 		for _, item := range items {
 			active := u.convFilter == item.value
 			bg := ui.Color{}
@@ -2480,7 +2498,7 @@ func (u *UI) drawConversationFilters() {
 				Background(bg).Hover(ui.Look{}.Background(u.palette.hover)).
 				HitWith(item.id, item.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active}).
 				Children(func() {
-					ui.Text(label).FontSize(fontSize).Weight(weight).Color(fg)
+					ui.Text(label).FontSize(fontSize).Weight(weight).Color(fg).Ellipsis()
 				})
 			if pill.Clicked() {
 				u.convFilter = item.value
@@ -3324,8 +3342,11 @@ func (u *UI) drawOverlays(canvas *gfx.Canvas, viewport ui.Rect) {
 	if u.memberProfile != "" && !u.isPanelSection() {
 		u.drawMemberProfile(canvas, viewport)
 	}
-	if u.profile.open && !u.profile.crop.open {
+	if u.profile.open && !u.profile.crop.open && !u.profile.builtinOpen {
 		u.drawProfileDialog(canvas, viewport)
+	}
+	if u.profile.open && u.profile.builtinOpen {
+		u.drawProfileBuiltinAvatarPicker(canvas, viewport)
 	}
 	if u.profile.crop.open {
 		u.drawProfileAvatarEditor(canvas, viewport)
@@ -3528,6 +3549,12 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 		case u.shellMenu.open:
 			u.closeShellMenu()
 			return gfx.EventResult{Handled: true, Repaint: true}
+		case u.themePopoverOpen:
+			u.themePopoverOpen = false
+			return gfx.EventResult{Handled: true, Repaint: true}
+		case u.profile.builtinOpen:
+			u.profile.builtinOpen = false
+			return gfx.EventResult{Handled: true, Repaint: true}
 		case u.profile.crop.open:
 			u.closeProfileAvatarEditor()
 			return gfx.EventResult{Handled: true, Repaint: true}
@@ -3588,10 +3615,6 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 		if result.Handled {
 			return result
 		}
-	}
-	if u.themePopoverOpen && !event.Release && event.Key == gfx.KeyEscape {
-		u.themePopoverOpen = false
-		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if u.modalOpen() {
 		return u.dialogPage.Key(event)
@@ -3860,7 +3883,7 @@ func (u *UI) refreshImages() {
 	u.markAvatarImage(u.state.Settings.Avatar)
 	if u.profile.crop.open || u.profile.crop.pending {
 		u.markImage(u.profile.crop.source)
-	} else if u.profile.open {
+	} else if u.profile.open && !strings.HasPrefix(u.profile.avatar, "builtin:") {
 		u.markAvatarImage(u.profile.avatar)
 	}
 	if u.groupAvatar.open || u.groupAvatar.pending {
@@ -4208,10 +4231,22 @@ func (u *UI) windowControls() app.WindowControlsStyle {
 }
 
 func windowControlsFor(colors palette) app.WindowControlsStyle {
+	fg := colors.railText
+	if fg.Alpha == 0 {
+		fg = colors.icon
+	}
+	hover := colors.railHoverBg
+	if hover.Alpha == 0 {
+		hover = colors.hover
+	}
+	pressed := colors.railActiveBg
+	if pressed.Alpha == 0 {
+		pressed = colors.selected
+	}
 	return app.WindowControlsStyle{
-		Foreground:      colors.railText,
-		Hover:           colors.railHoverBg,
-		Pressed:         colors.railActiveBg,
+		Foreground:      fg,
+		Hover:           hover,
+		Pressed:         pressed,
 		Close:           ui.RGB(218, 54, 51),
 		CloseForeground: ui.RGB(255, 255, 255),
 		Minimize:        i18n.T("最小化"),

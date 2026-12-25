@@ -820,8 +820,10 @@ func (u *UI) drawChatFilesPane(canvas *gfx.Canvas, viewport ui.Rect) {
 
 func (u *UI) drawFileList() {
 	ui.Column().Fill().Gap(10).Children(func() {
-		ui.Row().FillWidth().Height(32).Pad(3).Radius(radiusControl).Background(u.palette.mutedAvatar).Gap(3).Children(func() {
-			labels := []struct {
+		tabFont := min(textSize(11.5), 16)
+		tabH := max(float32(26), tabFont+12)
+		ui.Row().FillWidth().Height(tabH + 6).Pad(3).Radius(radiusControl).Background(u.palette.mutedAvatar).Gap(3).Children(func() {
+			labels := [3]struct {
 				id    gfx.ID
 				label string
 				value string
@@ -838,7 +840,7 @@ func (u *UI) drawFileList() {
 					background = u.palette.chat
 					borderColor = u.palette.border
 				}
-				filter := ui.Row().Grow(1).Basis(0).Height(26).Radius(6).Items(ui.Center).Justify(ui.Center).
+				filter := ui.Row().Grow(1).Basis(0).MinWidth(0).Height(tabH).PadX(4).Radius(6).Items(ui.Center).Justify(ui.Center).
 					Background(background).Border(1, borderColor).Hover(ui.Look{}.Background(u.palette.hover)).
 					HitWith(item.id, i18n.T("筛选")+item.label,
 						gfx.HitOptions{Role: gfx.RoleButton, Selected: active}).
@@ -849,7 +851,7 @@ func (u *UI) drawFileList() {
 							foreground = u.theme.Foreground
 							weight = gfx.WeightSemibold
 						}
-						ui.Text(item.label).FontSize(textSize(11.5)).Weight(weight).Color(foreground)
+						ui.Text(item.label).FontSize(tabFont).Weight(weight).Color(foreground).Ellipsis()
 					})
 				if filter.Clicked() {
 					u.fileFilter = item.value
@@ -1021,15 +1023,21 @@ func (u *UI) drawFileActions(file domain.File) {
 	localAvailable := u.fileAvailable[file.ID]
 	ui.Flow().MinHeight(u.textExtent(36, 16)).Gap(8).Items(ui.Center).Children(func() {
 		if localPath != "" && localAvailable {
-			if namedButton(u.ids.fileOpen, i18n.T("打开文件")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).
+			openLabel := i18n.T("打开文件")
+			revealLabel := i18n.T("打开文件夹")
+			if file.Folder {
+				openLabel = i18n.T("打开文件夹")
+				revealLabel = i18n.T("所在位置")
+			}
+			if namedButton(u.ids.fileOpen, openLabel).Height(u.textExtent(36, 16)).FontSize(textSize(13)).
 				Disabled(u.panels.localActionPending(localPath, false)).Clicked() {
 				ui.
-					Canvas().AfterPaint(func() { u.openChatFile(localPath, false) })
+					Canvas().AfterPaint(func() { u.openChatFile(localPath, false, file.Folder) })
 			}
-			if namedButton(u.ids.fileReveal, i18n.T("打开文件夹")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().
+			if namedButton(u.ids.fileReveal, revealLabel).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().
 				Disabled(u.panels.localActionPending(localPath, true)).Clicked() {
 				ui.
-					Canvas().AfterPaint(func() { u.openChatFile(localPath, true) })
+					Canvas().AfterPaint(func() { u.openChatFile(localPath, true, file.Folder) })
 			}
 		}
 		if cancellable := u.fileCancelCount(file.ID); cancellable > 1 {
@@ -1051,8 +1059,8 @@ func (u *UI) drawFileActions(file domain.File) {
 	})
 }
 
-func (u *UI) openChatFile(path string, reveal bool) {
-	u.panels.queueLocalAction(mediaJob{path: path, reveal: reveal}, func(message string) {
+func (u *UI) openChatFile(path string, reveal, directory bool) {
+	u.panels.queueLocalAction(mediaJob{path: path, reveal: reveal, directory: directory}, func(message string) {
 		u.showToast(i18n.T("无法打开本地项目"), message, components.ToastError)
 	})
 }

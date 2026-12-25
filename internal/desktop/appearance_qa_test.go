@@ -10,6 +10,7 @@ import (
 
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/ui"
 	"goim/internal/domain"
 )
 
@@ -61,6 +62,64 @@ func TestTitlebarThemePopoverSwitchesModesAndSchemes(t *testing.T) {
 			requireShellLayout(t, h.snapshot())
 		}
 	}
+
+	// Escape must dismiss the theme popover before touching an underlying drawer.
+	h.clickID(h.ui.ids.chatHeaderFile)
+	h.settle()
+	if h.ui.drawer != "files" {
+		t.Fatal("expected files drawer open")
+	}
+	h.clickID(h.ui.ids.titleTheme)
+	h.settle()
+	if !h.ui.themePopoverOpen {
+		t.Fatal("expected theme popover open")
+	}
+	if err := h.driver.Key(gfx.KeyEscape, 0); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	if h.ui.themePopoverOpen || h.ui.drawer != "files" {
+		t.Fatalf("Escape with theme popover: popover=%v drawer=%q", h.ui.themePopoverOpen, h.ui.drawer)
+	}
+}
+
+func TestWindowControlsFallbackAndLargeEnglishLayouts(t *testing.T) {
+	style := windowControlsFor(palette{
+		icon:     ui.RGB(200, 210, 220),
+		hover:    ui.RGBA(255, 255, 255, 0.12),
+		selected: ui.RGBA(255, 255, 255, 0.20),
+	})
+	if style.Foreground.Alpha == 0 || style.Hover.Alpha == 0 || style.Pressed.Alpha == 0 {
+		t.Fatalf("window controls lost alpha on partial palette: %+v", style)
+	}
+
+	state := shellTestState(t)
+	state.Settings.Language = "en"
+	state.Settings.InterfaceFontSize = domain.InterfaceFontSizeMaximum
+	state.Settings.ColorScheme = "cobalt"
+	h := newShellTestHarnessAtSize(t, state, 1280, 820)
+	h.clickID(h.ui.ids.navMessages)
+	h.clickID(h.ui.convRowIDs["conv-group"])
+	h.clickID(h.ui.ids.chatHeaderFile)
+	h.settle()
+	requireShellLayout(t, h.snapshot())
+
+	h.clickID(h.ui.ids.profileAvatar)
+	h.clickID(h.ui.ids.profileBuiltinButton)
+	h.settle()
+	requireShellLayout(t, h.snapshot())
+	if err := h.driver.Key(gfx.KeyEscape, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.driver.Key(gfx.KeyEscape, 0); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+
+	h.clickID(h.ui.ids.navSettings)
+	h.clickID(h.ui.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
+	h.settle()
+	requireShellLayout(t, h.snapshot())
 }
 
 func TestAppearanceScreenshotQA(t *testing.T) {

@@ -408,8 +408,8 @@ func (u *UI) drawMessage(conversation domain.Conversation, message domain.Messag
 	}
 }
 
-func (u *UI) drawMessageHeader(conversation domain.Conversation, message domain.Message, own bool) {
-	ui.Row().Items(ui.Center).Gap(6).Children(func() {
+func (u *UI) drawMessageHeader(conversation domain.Conversation, message domain.Message, own bool, maxWidth float32) {
+	ui.Row().MaxWidth(maxWidth).Items(ui.Center).Gap(6).Children(func() {
 		if own {
 			u.messageTime(message, true)
 			ui.Text(i18n.T("我")).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.secondaryText)
@@ -417,7 +417,9 @@ func (u *UI) drawMessageHeader(conversation domain.Conversation, message domain.
 		}
 		name := u.messageSenderName(conversation, message)
 		if name != "" {
-			ui.Text(name).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.secondaryText).Ellipsis()
+			ui.Column().MaxWidth(max(float32(80), maxWidth-72)).MinWidth(0).Children(func() {
+				ui.Text(name).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.secondaryText).Ellipsis()
+			})
 		}
 		u.messageTime(message, false)
 	})
@@ -426,8 +428,8 @@ func (u *UI) drawMessageHeader(conversation domain.Conversation, message domain.
 func (u *UI) drawTextMessage(conversation domain.Conversation, message domain.Message, own bool, maxWidth float32) {
 	if own {
 		ui.Row().FillWidth().Justify(ui.End).Items(ui.Start).Gap(10).Children(func() {
-			ui.Column().Gap(4).Items(ui.End).Children(func() {
-				u.drawMessageHeader(conversation, message, true)
+			ui.Column().MaxWidth(maxWidth).Gap(4).Items(ui.End).Children(func() {
+				u.drawMessageHeader(conversation, message, true, maxWidth)
 				u.messageBubble(conversation, message, true, maxWidth)
 			})
 			u.ownMessageAvatar()
@@ -438,8 +440,8 @@ func (u *UI) drawTextMessage(conversation domain.Conversation, message domain.Me
 		peer := u.state.Peer(message.SenderID)
 		name := u.messageSenderName(conversation, message)
 		u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, name, peer.Avatar, 32)
-		ui.Column().Gap(4).Items(ui.Start).Children(func() {
-			u.drawMessageHeader(conversation, message, false)
+		ui.Column().MaxWidth(maxWidth).Gap(4).Items(ui.Start).Children(func() {
+			u.drawMessageHeader(conversation, message, false, maxWidth)
 			u.messageBubble(conversation, message, false, maxWidth)
 		})
 	})
@@ -524,8 +526,8 @@ func (u *UI) drawImageMessage(conversation domain.Conversation, message domain.M
 			peer := u.state.Peer(message.SenderID)
 			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 32)
 		}
-		ui.Column().Gap(4).Items(align).Children(func() {
-			u.drawMessageHeader(conversation, message, own)
+		ui.Column().MaxWidth(maxWidth).Gap(4).Items(align).Children(func() {
+			u.drawMessageHeader(conversation, message, own, maxWidth)
 			picture := ui.Stack().Width(width).Height(height).Radius(radiusBubble).Clip().
 				Background(u.palette.mutedAvatar).Border(1, u.palette.border)
 			if file.ID != "" {
@@ -615,8 +617,8 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 			peer := u.state.Peer(message.SenderID)
 			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 32)
 		}
-		ui.Column().Gap(4).Items(align).Children(func() {
-			u.drawMessageHeader(conversation, message, own)
+		ui.Column().MaxWidth(maxWidth).Gap(4).Items(align).Children(func() {
+			u.drawMessageHeader(conversation, message, own, maxWidth)
 			action := "查看详情"
 			cardWidth := min(float32(340), maxWidth)
 			card := ui.Column().Width(cardWidth).Pad(13).Radius(radiusBubble).
@@ -757,8 +759,8 @@ func (u *UI) drawPrintMessage(conversation domain.Conversation, message domain.M
 			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID,
 				u.messageSenderName(conversation, message), peer.Avatar, 32)
 		}
-		ui.Column().Gap(4).Items(align).Children(func() {
-			u.drawMessageHeader(conversation, message, own)
+		ui.Column().MaxWidth(maxWidth).Gap(4).Items(align).Children(func() {
+			u.drawMessageHeader(conversation, message, own, maxWidth)
 			cardWidth := min(float32(340), maxWidth)
 			card := ui.Column().Width(cardWidth).Pad(13).Radius(radiusBubble).
 				Background(u.palette.fileCard).Border(1, u.palette.fileBorder).Gap(8).

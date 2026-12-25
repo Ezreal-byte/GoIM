@@ -417,17 +417,17 @@ func (p *Panels) drawSettingsAppearance(theme ui.Theme, state domain.State, subm
 				}
 			})
 		})
-		ui.Divider()
-		ui.Column().FillWidth().PadSides(12, 16, 14, 16).Gap(8).Children(func() {
+		ui.Divider().FillWidth()
+		schemeSection := ui.Column().FillWidth().PadSides(12, 0, 14, 0).Gap(8).Children(func() {
 			ui.Column().FillWidth().Gap(2).Children(func() {
 				ui.Text(i18n.T("主题配色")).FontSize(textSize(13.5)).Weight(gfx.WeightMedium)
-				ui.Text(i18n.T("选择界面配色方案，支持从顶栏右上角快速切换")).FontSize(textSize(12)).Muted()
+				ui.Paragraph(i18n.T("选择界面配色方案，支持从顶栏右上角快速切换"), 2).FontSize(textSize(12)).Muted()
 			})
 			drawThemePresetGrid(activeScheme, dark, colors, theme, p.ids.settingsThemeTiles[:], func(scheme string) {
 				p.submitString(submit, state, "color_scheme", scheme)
 			})
 		})
-		ui.Divider()
+		p.settingAnchor(i18n.T("主题配色"), schemeSection)
 		p.settingsRow(theme, i18n.T("显示 GitHub 图标"), i18n.T("在主窗口顶栏显示 GoIM 项目主页入口"), func() {
 			p.settingsControl(84, func() {
 				visible := ui.State[bool]("show-title-github")

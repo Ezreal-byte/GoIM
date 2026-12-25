@@ -125,7 +125,7 @@ func (u *UI) drawDetachedTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 		return
 	}
 	canvas.Fill(bounds, u.palette.rail)
-	canvas.Fill(ui.Rect{X: bounds.X, Y: bounds.Bottom() - 1, Width: bounds.Width, Height: 1}, u.palette.border)
+	canvas.Fill(ui.Rect{X: bounds.X, Y: bounds.Bottom() - 1, Width: bounds.Width, Height: 1}, u.palette.chromeBorder)
 	leading, trailing := canvas.TitlebarInsets()
 	title := u.conversationTitle(u.state.Conversation(u.selected))
 	if strings.TrimSpace(title) == "" {
@@ -137,17 +137,17 @@ func (u *UI) drawDetachedTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 			pin := ui.Row().Size(30, 30).Radius(radiusControl).Items(ui.Center).Justify(ui.Center).
 				Background(func() ui.Color {
 					if u.detachedPinned {
-						return u.palette.selected
+						return u.palette.railActiveBg
 					}
 					return ui.Color{}
 				}()).
-				Hover(ui.Look{}.Background(u.palette.hover)).
+				Hover(ui.Look{}.Background(u.palette.railHoverBg)).
 				HitWith(u.ids.detachedPin, i18n.T("置顶会话窗口"), gfx.HitOptions{
 					Role: gfx.RoleButton, Selected: u.detachedPinned,
 				}).Children(func() {
-				color := u.palette.icon
+				color := u.palette.railText
 				if u.detachedPinned {
-					color = u.palette.selectedText
+					color = u.palette.railTextActive
 				}
 				ui.Icon(u.iconPin).Size(16, 16).Color(color)
 			})
@@ -157,7 +157,7 @@ func (u *UI) drawDetachedTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 			if pin.Clicked() {
 				u.toggleDetachedPinned()
 			}
-			ui.Text(title).FontSize(textSize(14)).Weight(gfx.WeightSemibold).Grow(1).Ellipsis()
+			ui.Text(title).FontSize(textSize(14)).Weight(gfx.WeightSemibold).Color(u.palette.railTextActive).Grow(1).Ellipsis()
 		})
 	})
 }

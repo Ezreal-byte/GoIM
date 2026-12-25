@@ -283,7 +283,7 @@ func (n *Node) receiveLegacyMessage(peerID string, packetNumber uint64, message 
 				PeerID: peer.ID, Direction: "receive", Status: status,
 				Name: file.Name, Size: file.Size, UpdatedAt: receivedAt,
 				LegacyTransport: legacyIPMSG, RemotePacket: packetHex,
-				RemoteFile: fmt.Sprintf("%x", attachment.ID), RemotePeerID: peerID,
+				RemoteFile: fmt.Sprintf("%x", attachment.ID), RemoteFileModTime: attachment.ModTime, RemotePeerID: peerID,
 			})
 			text := message
 			if strings.TrimSpace(text) == "" {

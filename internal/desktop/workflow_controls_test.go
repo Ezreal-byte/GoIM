@@ -70,17 +70,17 @@ func TestChatFileActionCoalescesWhileTheSystemOpenerIsPending(t *testing.T) {
 	var jobs []mediaJob
 	h.ui.panels.mediaSubmit = func(job mediaJob) { jobs = append(jobs, job) }
 	path := "example.pdf"
-	h.ui.openChatFile(path, false)
-	h.ui.openChatFile(path, false)
+	h.ui.openChatFile(path, false, false)
+	h.ui.openChatFile(path, false, false)
 	if len(jobs) != 1 || !h.ui.panels.localActionPending(path, false) {
 		t.Fatalf("opening the same file queued %d requests", len(jobs))
 	}
-	h.ui.openChatFile(path, true)
+	h.ui.openChatFile(path, true, false)
 	if len(jobs) != 2 || !jobs[1].reveal {
 		t.Fatal("revealing the file must remain a separate action")
 	}
 	h.ui.panels.applyMediaActions([]mediaActionResult{{id: jobs[0].actionID, path: path, available: true}})
-	h.ui.openChatFile(path, false)
+	h.ui.openChatFile(path, false, false)
 	if len(jobs) != 3 || jobs[2].actionID == jobs[0].actionID {
 		t.Fatal("opening the file again after completion must work")
 	}

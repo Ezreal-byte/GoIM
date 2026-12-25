@@ -286,7 +286,8 @@ func (p *Panels) drawProfileCard(theme ui.Theme, state domain.State) {
 			avatarPath = state.Settings.Avatar
 		}
 		if p.printAvatar != nil {
-			p.printAvatar(state.Self.ID, name, avatarPath, 44, true)
+			online := state.Self.Presence == "" || state.Self.Presence == domain.PresenceOnline
+			p.printAvatar(state.Self.ID, name, avatarPath, 44, online)
 		} else {
 			ui.Stack().Size(44, 44).Radius(gfx.RadiusFull).Background(theme.Primary).
 				Items(ui.Center).Justify(ui.Center).Shrink(0).Children(func() {

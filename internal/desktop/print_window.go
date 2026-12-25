@@ -298,13 +298,13 @@ func (v *printWindowView) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	v.titlePage.Draw(canvas, bounds, func() {
 		ui.Row().Fill().MovesWindow().
 			PadSides(12, trailing+12, 6, leading+10).Items(ui.Center).Gap(9).Children(func() {
-			ui.Icon(panelPrintIcon).Size(20, 20).Color(v.palette.icon)
-			ui.Text(i18n.T("打印文档")).FontSize(textSize(15)).Weight(gfx.WeightSemibold)
+			ui.Icon(panelPrintIcon).Size(20, 20).Color(v.palette.railText)
+			ui.Text(i18n.T("打印文档")).FontSize(textSize(15)).Weight(gfx.WeightSemibold).Color(v.palette.railTextActive)
 			ui.Spacer()
 			drawPrintBetaBadge(v.theme)
 		})
 	})
-	canvas.Fill(ui.Rect{X: bounds.X, Y: bounds.Bottom() - 1, Width: bounds.Width, Height: 1}, v.palette.border)
+	canvas.Fill(ui.Rect{X: bounds.X, Y: bounds.Bottom() - 1, Width: bounds.Width, Height: 1}, v.palette.chromeBorder)
 }
 
 func (v *printWindowView) drawBody(canvas *gfx.Canvas, bounds ui.Rect) {

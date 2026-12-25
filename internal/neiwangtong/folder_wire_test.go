@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -292,8 +293,8 @@ func TestFolderSendRejectsRegressingProgressAck(t *testing.T) {
 	// Drain remaining writes so sender can observe the error cleanly.
 	go io.Copy(io.Discard, client)
 	err = <-sent
-	if err == nil {
-		t.Fatal("expected sendDirectory to reject regressing progress ACK")
+	if err == nil || !strings.Contains(err.Error(), "内网通子文件确认编号或大小不匹配") {
+		t.Fatalf("expected protocol ACK mismatch error, got %v", err)
 	}
 }
 
@@ -469,6 +470,13 @@ func TestFolderResumeMultiBatchPreservesEarlierBatches(t *testing.T) {
 		got, err := os.ReadFile(filepath.Join(target.path, name))
 		if err != nil || !bytes.Equal(got, expected) {
 			t.Fatalf("file %s mismatch after multi-batch resume: err=%v len=%d want=%d", name, err, len(got), len(expected))
+		}
+		info, err := os.Stat(filepath.Join(target.path, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !info.ModTime().Truncate(time.Second).Equal(rev) {
+			t.Fatalf("file %s modtime = %v, want %v", name, info.ModTime(), rev)
 		}
 	}
 }

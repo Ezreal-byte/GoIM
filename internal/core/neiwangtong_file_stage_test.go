@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"goim/internal/domain"
 )
@@ -121,5 +122,54 @@ func TestInterruptedNativeStageCleanup(t *testing.T) {
 		if _, err := os.Stat(stage); !errors.Is(err, os.ErrNotExist) || n.Snapshot().Transfers[0].FileStage != "" {
 			t.Fatal("interrupted file was not cleared", err)
 		}
+	}
+}
+
+func TestNormalizeReceivedModTimeAndPublishRestoresTimestamp(t *testing.T) {
+	want := time.Date(2025, 6, 15, 9, 30, 0, 0, time.UTC)
+	const windowsEpoch = int64(11_644_473_600)
+	filetime := (want.Unix() + windowsEpoch) * 10_000_000
+
+	if got, ok := normalizeReceivedModTime(filetime); !ok || !got.Equal(want) {
+		t.Fatalf("normalizeReceivedModTime(FILETIME) = (%v, %v), want %v", got, ok, want)
+	}
+	if got, ok := normalizeReceivedModTime(want.Unix()); !ok || !got.Equal(want) {
+		t.Fatalf("normalizeReceivedModTime(unix) = (%v, %v), want %v", got, ok, want)
+	}
+	if _, ok := normalizeReceivedModTime(0); ok {
+		t.Fatal("expected zero timestamp to be rejected")
+	}
+	if _, ok := normalizeReceivedModTime(1<<63 - 1); ok {
+		t.Fatal("expected overflowing timestamp to be rejected")
+	}
+
+	n := testNode(t, "receiver")
+	dest := filepath.Join(t.TempDir(), "drawing.dwg")
+	task := domain.Transfer{
+		ID: newID(), FileID: newID(), Direction: "receive", Status: "offered",
+		Size: 8, LegacyTransport: transportNWT, RemoteFileModTime: filetime,
+	}
+	if err := n.change(func(s *domain.State) {
+		s.Files = append(s.Files, domain.File{ID: task.FileID, Name: "drawing.dwg", Size: task.Size})
+		s.Transfers = append(s.Transfers, task)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stage, _, err := n.prepareNativeFileStage(t.Context(), task, dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stage, []byte("12345678"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.publishNativeFileStage(t.Context(), task, stage, dest); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.ModTime().UTC().Truncate(time.Second).Equal(want) {
+		t.Fatalf("published mtime = %v, want %v", info.ModTime().UTC(), want)
 	}
 }

@@ -402,6 +402,28 @@ func TestMediaBatchRejectsStaleResults(t *testing.T) {
 	}
 }
 
+func TestFolderFileAvailabilityTreatsExistingDirectoryAsAvailable(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "图纸 (1)")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state := shellTestState(t)
+	state.Files = append(state.Files, domain.File{
+		ID: "folder-1", Name: "图纸", Folder: true, Size: 4096,
+		SenderID: "peer-a", ConversationID: "conv-alice",
+	})
+	state.Transfers = append(state.Transfers, domain.Transfer{
+		ID: "tr-folder-1", FileID: "folder-1", ConversationID: "conv-alice",
+		PeerID: "peer-a", Direction: "receive", Status: "completed",
+		Name: "图纸", Size: 4096, Path: dir,
+	})
+	h := newShellTestHarness(t, state)
+	h.waitFor(func() bool { return h.ui.fileAvailable["folder-1"] })
+	if got := fileAvailability(h.ui, h.ui.state.File("folder-1")); got != "本机可用" {
+		t.Fatalf("folder availability = %q, want 本机可用", got)
+	}
+}
+
 func TestImageStampChangeReplacesBitmapAndUnchangedResultKeepsVersion(t *testing.T) {
 	avatar := writeExtraTestPNG(t, "stamp.png")
 	state := shellTestState(t)

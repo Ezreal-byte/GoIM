@@ -327,10 +327,12 @@ func (v *historyWindowView) paint(canvas *gfx.Canvas, size ui.Size) {
 		return
 	}
 	title := ui.Rect{Width: size.Width, Height: 44}
+	canvas.Fill(title, v.palette.rail)
+	canvas.Fill(ui.Rect{X: 0, Y: title.Bottom() - 1, Width: size.Width, Height: 1}, v.palette.chromeBorder)
 	leading, trailing := canvas.TitlebarInsets()
 	v.titlePage.Draw(canvas, title, func() {
 		ui.Row().Fill().MovesWindow().PadSides(8, trailing+16, 8, leading+20).Items(ui.Center).Children(func() {
-			ui.Text(v.title).FontSize(textSize(14)).Weight(gfx.WeightMedium).Grow(1).Ellipsis()
+			ui.Text(v.title).FontSize(textSize(14)).Weight(gfx.WeightMedium).Color(v.palette.railTextActive).Grow(1).Ellipsis()
 		})
 	})
 	v.page.Draw(canvas, ui.Rect{Y: 44, Width: size.Width, Height: max(size.Height-44, 0)}, func() {

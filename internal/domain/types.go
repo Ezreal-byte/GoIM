@@ -326,7 +326,8 @@ type File struct {
 	SenderID         string
 	ConversationID   string
 	SourcePath       string // local only, never sent over the wire
-	SourceModTime    int64  `json:",omitempty"` // local only, never sent over the wire
+	SourceModTime    int64  `json:",omitempty"`         // local only, never sent over the wire
+	ModTime          int64  `json:"mod_time,omitempty"` // original file mtime (Unix seconds) preserved across transfers
 	Shared           bool
 	ShareFolder      bool `json:",omitempty"` // browser-only directory share
 	CreatedAt        time.Time

@@ -186,11 +186,13 @@ func (view *UI) voiceConfig() app.Config {
 		Paint: func(canvas *gfx.Canvas, size gfx.Size) {
 			canvas.Fill(ui.Rect{Width: size.Width, Height: size.Height}, view.theme.Background)
 			title := ui.Rect{Width: size.Width, Height: voiceTitlebarHeight}
+			canvas.Fill(title, view.palette.rail)
+			canvas.Fill(ui.Rect{X: 0, Y: title.Bottom() - 1, Width: size.Width, Height: 1}, view.palette.chromeBorder)
 			view.titlePage.Draw(canvas, title, func() {
 				leading, trailing := canvas.TitlebarInsets()
 				ui.Row().Fill().MovesWindow().PadSides(8, trailing+12, 8, leading+12).Items(ui.Center).Gap(8).Children(func() {
-					ui.Icon(Phone).Size(18, 18).Color(view.palette.icon)
-					ui.Text(i18n.T("语音通话") + " · GoIM").FontSize(textSize(13)).Ellipsis()
+					ui.Icon(Phone).Size(18, 18).Color(view.palette.railText)
+					ui.Text(i18n.T("语音通话") + " · GoIM").FontSize(textSize(13)).Color(view.palette.railTextActive).Ellipsis()
 				})
 			})
 			view.drawVoiceCall(canvas, ui.Rect{Y: title.Height, Width: size.Width, Height: max(size.Height-title.Height, 0)})

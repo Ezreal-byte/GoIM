@@ -314,7 +314,8 @@ func parseFolderManifestBatch(frame []byte, baseIndex, maxCount int, offer Folde
 		seen[key] = true
 		remaining -= int64(size)
 		item := directoryItem{relative: relative, size: int64(size), directory: directory}
-		if modified := binary.BigEndian.Uint64(record[613:621]); modified > 0 && modified <= math.MaxInt64 {
+		const maxSafeUnixSeconds = 9_223_372_036
+		if modified := binary.BigEndian.Uint64(record[613:621]); modified > 0 && modified <= maxSafeUnixSeconds {
 			item.modified = time.Unix(int64(modified), 0)
 		}
 		items = append(items, item)
@@ -410,10 +411,12 @@ func sendDirectoryBatch(ctx context.Context, conn net.Conn, root *os.Root, base 
 	lastWriteNano.Store(time.Now().UnixNano())
 	var writeFinished atomic.Bool
 
+	var ackFailed atomic.Bool
 	ackErrCh := make(chan error, 1)
 	go func() {
 		err := readDirectoryBatchAcks(conn, base, batch, actions, &lastWriteNano, &writeFinished)
 		if err != nil {
+			ackFailed.Store(true)
 			cancelBatch()
 		}
 		ackErrCh <- err
@@ -457,6 +460,9 @@ func sendDirectoryBatch(ctx context.Context, conn net.Conn, root *os.Root, base 
 	ackErr := <-ackErrCh
 	stopBatch()
 	cancelBatch()
+	if ctx.Err() == nil && ackErr != nil && ackFailed.Load() {
+		return ackErr
+	}
 	if writeErr != nil {
 		return writeErr
 	}
@@ -597,6 +603,7 @@ func receiveDirectory(ctx context.Context, conn net.Conn, init []byte, offer Fol
 	}
 
 	seen := make(map[string]bool, totalCount)
+	var dirTimes []directoryItem
 	remaining := offer.Size
 	var root *os.Root
 	defer func() {
@@ -649,6 +656,9 @@ func receiveDirectory(ctx context.Context, conn net.Conn, init []byte, offer Fol
 		for i, item := range items {
 			wireIdx := uint32(received + i)
 			offset := offsets[i]
+			if item.directory && !item.modified.IsZero() {
+				dirTimes = append(dirTimes, item)
+			}
 			if err := receiveDirectoryItem(ctx, conn, root, wireIdx, item, offset, target.manifest != "", func(n int64) {
 				if progress != nil {
 					progress(done + (n - offset))
@@ -670,6 +680,13 @@ func receiveDirectory(ctx context.Context, conn net.Conn, init []byte, offer Fol
 	}
 	if remaining != 0 {
 		return errors.New("内网通文件夹内容大小不符")
+	}
+	// Restore subdirectory timestamps deepest-first within the confined root.
+	if root != nil {
+		for i := len(dirTimes) - 1; i >= 0; i-- {
+			item := dirTimes[i]
+			_ = root.Chtimes(filepath.FromSlash(item.relative), item.modified, item.modified)
+		}
 	}
 	if _, err := requireFolderFrame(conn, 7, 72); err != nil {
 		return err
@@ -746,5 +763,11 @@ func receiveDirectoryItem(ctx context.Context, conn net.Conn, root *os.Root, ind
 	if err := file.Sync(); err != nil {
 		return err
 	}
-	return file.Close()
+	if err := file.Close(); err != nil {
+		return err
+	}
+	if !item.modified.IsZero() {
+		_ = root.Chtimes(relative, item.modified, item.modified)
+	}
+	return nil
 }

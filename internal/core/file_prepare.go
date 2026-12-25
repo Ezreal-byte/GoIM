@@ -357,6 +357,9 @@ func (n *Node) finishPrepareSendFile(fileID, convID string, transferIDs []string
 		}
 		s.Files[fi].Hash = hash
 		s.Files[fi].SourceModTime = sourceModTime
+		if sourceModTime > 0 && s.Files[fi].ModTime == 0 {
+			s.Files[fi].ModTime = time.Unix(0, sourceModTime).Unix()
+		}
 		var out []pending
 		for _, tid := range transferIDs {
 			ti := transferIndex(s, tid)

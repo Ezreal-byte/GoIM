@@ -366,21 +366,26 @@ func (n *Node) receiveNeiwangtongFile(peerID string, offer neiwangtong.XMLSendFi
 			status = "waiting"
 		}
 		s.Files = append(s.Files, file)
+		modUnix := int64(0)
+		if ts, ok := normalizeReceivedModTime(offer.LastModify); ok {
+			modUnix = ts.Unix()
+		}
 		s.Transfers = append(s.Transfers, domain.Transfer{
-			ID:              transferID,
-			FileID:          fileID,
-			ConversationID:  conversationID,
-			PeerID:          peer.ID,
-			Direction:       "receive",
-			Status:          status,
-			Name:            file.Name,
-			Size:            file.Size,
-			UpdatedAt:       receivedAt,
-			LegacyTransport: transportNWT,
-			RemotePacket:    taskHex,
-			RemoteRevision:  revision,
-			RemoteFile:      fileNumber,
-			RemotePeerID:    peerID,
+			ID:                transferID,
+			FileID:            fileID,
+			ConversationID:    conversationID,
+			PeerID:            peer.ID,
+			Direction:         "receive",
+			Status:            status,
+			Name:              file.Name,
+			Size:              file.Size,
+			UpdatedAt:         receivedAt,
+			LegacyTransport:   transportNWT,
+			RemotePacket:      taskHex,
+			RemoteRevision:    revision,
+			RemoteFile:        fileNumber,
+			RemoteFileModTime: modUnix,
+			RemotePeerID:      peerID,
 		})
 		addMessageState(s, domain.Message{
 			ID:             fileID,

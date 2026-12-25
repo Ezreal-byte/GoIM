@@ -89,9 +89,12 @@ func (view *UI) videoConfig() app.Config {
 		WindowMode: app.WindowCustomTitlebar, TitlebarHeight: voiceTitlebarHeight,
 		WindowControls: func() app.WindowControlsStyle {
 			return windowControlsFor(palette{
-				icon:     ui.RGB(218, 224, 236),
-				hover:    ui.RGBA(255, 255, 255, 0.12),
-				selected: ui.RGBA(255, 255, 255, 0.20),
+				railText:     ui.RGB(218, 224, 236),
+				railHoverBg:  ui.RGBA(255, 255, 255, 0.12),
+				railActiveBg: ui.RGBA(255, 255, 255, 0.20),
+				icon:         ui.RGB(218, 224, 236),
+				hover:        ui.RGBA(255, 255, 255, 0.12),
+				selected:     ui.RGBA(255, 255, 255, 0.20),
 			})
 		},
 		Tree: &view.tree, Invalidator: &view.invalidator,

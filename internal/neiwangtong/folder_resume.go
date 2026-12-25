@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 type directoryTarget struct {
@@ -55,9 +56,12 @@ func (d directoryTarget) prepareBatch(header []byte, baseIndex int, manifest []b
 		if err := os.Remove(d.manifest); err != nil && !os.IsNotExist(err) {
 			return false, err
 		}
-		if matches, _ := filepath.Glob(d.manifest + ".batch.*"); len(matches) > 0 {
-			for _, m := range matches {
-				_ = os.Remove(m)
+		if entries, err := os.ReadDir(filepath.Dir(d.manifest)); err == nil {
+			prefix := filepath.Base(d.manifest) + ".batch."
+			for _, entry := range entries {
+				if strings.HasPrefix(entry.Name(), prefix) {
+					_ = os.Remove(filepath.Join(filepath.Dir(d.manifest), entry.Name()))
+				}
 			}
 		}
 		if err := os.RemoveAll(d.path); err != nil {

@@ -92,7 +92,14 @@ func (v *remoteDesktopViewer) configure(config *app.Config) {
 	config.WindowBorderColor = func() app.Color { return colorToApp(v.view.theme.Card) }
 	config.WindowControls = func() app.WindowControlsStyle {
 		theme := v.view.theme
-		return windowControlsFor(palette{icon: theme.MutedForeground, hover: theme.Hover, selected: theme.Accent})
+		return windowControlsFor(palette{
+			railText:     theme.MutedForeground,
+			railHoverBg:  theme.Hover,
+			railActiveBg: theme.Accent,
+			icon:         theme.MutedForeground,
+			hover:        theme.Hover,
+			selected:     theme.Accent,
+		})
 	}
 	config.OnWake = v.nextFrame
 	config.Paint = v.paint

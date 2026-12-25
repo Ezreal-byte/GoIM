@@ -44,6 +44,8 @@ func (u *UI) openProfile() {
 	u.profile.avatar = u.selfAvatarPath()
 	u.profile.avatarPreview = gfx.Bitmap{}
 	u.profile.avatarPreviewRound = gfx.Bitmap{}
+	u.profile.builtinOpen = false
+	u.profile.builtinID = ""
 	u.profile.crop = profileAvatarCropState{}
 }
 
@@ -52,6 +54,8 @@ func (u *UI) closeProfile() {
 	u.profile.err = ""
 	u.profile.avatarPreview = gfx.Bitmap{}
 	u.profile.avatarPreviewRound = gfx.Bitmap{}
+	u.profile.builtinOpen = false
+	u.profile.builtinID = ""
 	u.profile.crop = profileAvatarCropState{}
 }
 
@@ -155,14 +159,19 @@ func (u *UI) drawProfileDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 				ui.Column().Grow(1).Gap(6).Children(func() {
 					ui.Text(i18n.T("头像")).FontSize(textSize(12)).Weight(gfx.WeightMedium)
 					ui.Row().Gap(6).Children(func() {
+						if namedButton(u.ids.profileBuiltinButton, i18n.T("内置头像")).XSmall().Outline().Clicked() {
+							u.profile.builtinOpen = true
+							u.profile.err = ""
+						}
 						if u.profile.avatar != "" && namedButton(u.ids.profileRemoveImage, i18n.T("移除头像")).XSmall().Ghost().Clicked() {
 							u.profile.avatar = ""
+							u.profile.builtinID = ""
 							u.profile.avatarPreview = gfx.Bitmap{}
 							u.profile.avatarPreviewRound = gfx.Bitmap{}
 							u.profile.err = ""
 						}
 					})
-					ui.Text(i18n.T("点击头像更换；支持 PNG、JPEG 和 GIF。")).FontSize(textSize(10.5)).Muted()
+					ui.Text(i18n.T("点击头像上传图片，或选用内置小动物头像。")).FontSize(textSize(10.5)).Muted()
 				})
 			})
 			ui.Row().FillWidth().Gap(16).Children(func() {
@@ -353,6 +362,7 @@ func (u *UI) commitProfileAvatarCrop() {
 	u.nextImageID++
 	round.ID, round.Version = u.nextImageID, 1
 	u.profile.avatar = crop.source
+	u.profile.builtinID = ""
 	u.profile.avatarPreview = preview
 	u.profile.avatarPreviewRound = round
 	u.profile.err = ""

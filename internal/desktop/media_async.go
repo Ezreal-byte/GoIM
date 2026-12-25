@@ -77,6 +77,7 @@ type mediaFileResult struct {
 
 type mediaFileRequest struct {
 	path       string
+	directory  bool
 	generation uint64
 }
 
@@ -306,7 +307,7 @@ func (worker *mediaWorker) setBeforeJob(hook func(mediaJob)) {
 func processMediaJob(job mediaJob) mediaProcessingResult {
 	switch job.kind {
 	case mediaJobFileAvailability:
-		available, _ := probeMediaFile(job.path)
+		available, _ := probeMediaPath(job.path, job.directory)
 		return mediaProcessingResult{
 			kind: mediaJobFileAvailability,
 			job:  job,

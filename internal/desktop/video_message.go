@@ -28,8 +28,8 @@ func (u *UI) drawVideoMessage(conversation domain.Conversation, message domain.M
 			peer := u.state.Peer(message.SenderID)
 			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 32)
 		}
-		ui.Column().Gap(4).Items(align).Children(func() {
-			u.drawMessageHeader(conversation, message, own)
+		ui.Column().MaxWidth(maxWidth).Gap(4).Items(align).Children(func() {
+			u.drawMessageHeader(conversation, message, own, maxWidth)
 			preview := ui.Stack().Size(width, height).Radius(radiusBubble).Clip().Border(1, u.palette.border).
 				HitWith(u.fileButtonIDs[file.ID], i18n.T("播放视频")+" · "+displayFileName(file, message), gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(file.Name).
 				Children(func() { u.drawVideoPreview(u.fileButtonIDs[file.ID], key, path, width, height) })

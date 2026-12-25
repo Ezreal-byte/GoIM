@@ -299,6 +299,17 @@ func (n *Node) finishReceivePublication(ctx context.Context, id string, publicat
 			problem = ctx.Err()
 			return nil // preserve the intent across application shutdown
 		} else if problem == nil && !installed {
+			if !publication.Directory {
+				modTime := p.State.Transfers[i].RemoteFileModTime
+				if modTime <= 0 {
+					if fi := fileIndex(&p.State, p.State.Transfers[i].FileID); fi >= 0 {
+						modTime = p.State.Files[fi].ModTime
+					}
+				}
+				if stamp, ok := normalizeReceivedModTime(modTime); ok {
+					_ = os.Chtimes(publication.Stage, stamp, stamp)
+				}
+			}
 			problem = filemove.Exclusive(publication.Stage, publication.Destination)
 		}
 		delete(p.ReceivePublications, id)
@@ -354,4 +365,27 @@ func (p *persisted) completeReceiveState(t *domain.Transfer, path string) []pend
 		return nil
 	}
 	return []pending{{PeerID: t.PeerID, Envelope: envelope{Type: "file_status", TransferID: t.ID, Status: "completed"}}}
+}
+
+// normalizeReceivedModTime converts Unix seconds or a Windows FILETIME (100ns
+// ticks since 1601-01-01, used by Neiwangtong X_SEND_FILE) into a bounded
+// timestamp safe for os.Chtimes across Windows (int64 UnixNano limit) and Unix.
+func normalizeReceivedModTime(raw int64) (time.Time, bool) {
+	const (
+		windowsEpochSeconds int64 = 11_644_473_600
+		filetimeTicksPerSec int64 = 10_000_000
+		minFiletimeUnixZero int64 = windowsEpochSeconds * filetimeTicksPerSec
+		maxSafeUnixSeconds  int64 = 9_223_372_036
+	)
+	if raw <= 0 {
+		return time.Time{}, false
+	}
+	unixSec := raw
+	if raw >= minFiletimeUnixZero {
+		unixSec = raw/filetimeTicksPerSec - windowsEpochSeconds
+	}
+	if unixSec <= 0 || unixSec > maxSafeUnixSeconds {
+		return time.Time{}, false
+	}
+	return time.Unix(unixSec, 0), true
 }

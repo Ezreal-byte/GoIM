@@ -624,7 +624,7 @@ func (u *UI) drawThemePopover(canvas *gfx.Canvas, viewport ui.Rect) {
 			ui.Row().FillWidth().Height(modeHeight).Items(ui.Center).Gap(8).Children(func() {
 				ui.Text(i18n.T("外观主题")).FontSize(textSize(12)).Weight(gfx.WeightSemibold).Muted().Grow(1)
 				ui.Row().Height(modeHeight).Pad(3).Radius(8).Background(u.palette.mutedAvatar).Gap(3).Children(func() {
-					modes := []struct {
+					modes := [2]struct {
 						id    gfx.ID
 						value string
 						label string

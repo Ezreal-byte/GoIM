@@ -53,7 +53,7 @@ func (u *UI) drawViewerTitlebar(c *gfx.Canvas, bar, viewport ui.Rect, theme ui.T
 	state *imageViewerState, index, total int, path string) {
 	colors := paletteFor(theme, u.state.Settings.ColorScheme)
 	c.Fill(bar, colors.rail)
-	c.Fill(ui.Rect{X: bar.X, Y: bar.Bottom() - 1, Width: bar.Width, Height: 1}, colors.border)
+	c.Fill(ui.Rect{X: bar.X, Y: bar.Bottom() - 1, Width: bar.Width, Height: 1}, colors.chromeBorder)
 
 	leading, trailing := c.TitlebarInsets()
 	if state.fullscreen {
@@ -62,7 +62,7 @@ func (u *UI) drawViewerTitlebar(c *gfx.Canvas, bar, viewport ui.Rect, theme ui.T
 	right := bar.Right() - trailing
 	more := ui.Rect{X: right - 40, Y: bar.Y + 4, Width: 34, Height: bar.Height - 8}
 	divider := func(x float32) {
-		c.Fill(ui.Rect{X: x, Y: bar.Y + 11, Width: 1, Height: bar.Height - 22}, colors.border)
+		c.Fill(ui.Rect{X: x, Y: bar.Y + 11, Width: 1, Height: bar.Height - 22}, colors.chromeBorder)
 	}
 	if trailing > 0 {
 		divider(right - 18)
@@ -149,17 +149,19 @@ func viewerTitleButton(c *gfx.Canvas, theme ui.Theme, colors palette, bounds ui.
 	if bounds.Width <= 0 || bounds.Height <= 0 {
 		return false
 	}
-	tint := colors.icon
+	tint := colors.railText
 	switch {
 	case disabled:
 		tint = tint.Mix(colors.rail, 0.55)
 	case c.Pressed() == id:
-		c.Rounded(bounds, 5, colors.selected)
+		c.Rounded(bounds, 5, colors.railActiveBg)
+		tint = colors.railTextActive
 	case selected:
-		c.Rounded(bounds, 5, colors.selected)
-		tint = colors.selectedText
+		c.Rounded(bounds, 5, colors.railActiveBg)
+		tint = colors.railTextActive
 	case c.Hovered() == id:
-		c.Rounded(bounds, 5, colors.hover)
+		c.Rounded(bounds, 5, colors.railHoverBg)
+		tint = colors.railTextActive
 	}
 	if c.FocusVisible() == id {
 		c.RoundedOutline(bounds, 5, 1, theme.Ring)

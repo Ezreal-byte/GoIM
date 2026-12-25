@@ -241,7 +241,11 @@ func (n *Node) sendFileWithLink(convID, path string, shared bool, target string,
 		afterInfo.Size() == info.Size() && afterInfo.ModTime().Equal(info.ModTime()) {
 		sourceModTime = afterInfo.ModTime().UnixNano()
 	}
-	f := domain.File{ID: newID(), Name: filepath.Base(path), Size: info.Size(), Hash: hash, MIME: mime.TypeByExtension(strings.ToLower(filepath.Ext(path))), ConversationID: convID, SourcePath: path, SourceModTime: sourceModTime, Shared: shared, CreatedAt: time.Now()}
+	modTime := info.ModTime().Unix()
+	if modTime < 0 {
+		modTime = 0
+	}
+	f := domain.File{ID: newID(), Name: filepath.Base(path), Size: info.Size(), Hash: hash, MIME: mime.TypeByExtension(strings.ToLower(filepath.Ext(path))), ConversationID: convID, SourcePath: path, SourceModTime: sourceModTime, ModTime: modTime, Shared: shared, CreatedAt: time.Now()}
 	if !validFile(f) {
 		return errors.New("文件名不适合跨平台传输")
 	}
