@@ -19,17 +19,17 @@ import (
 )
 
 type PosterSpec struct {
-	Version     string        `json:"version"`
-	Badge       string        `json:"badge"`
-	DateISO     string        `json:"date_iso"`
-	DateDisplay string        `json:"date_display"`
-	Tagline     string        `json:"tagline"`
-	ReleaseURL  string        `json:"release_url"`
-	FooterHint  string        `json:"footer_hint"`
-	Primary     PrimarySpec   `json:"primary"`
-	Little      []LittleItem  `json:"little"`
-	Upgrades    []RowItem     `json:"upgrades"`
-	Fixes       []RowItem     `json:"fixes"`
+	Version     string       `json:"version"`
+	Badge       string       `json:"badge"`
+	DateISO     string       `json:"date_iso"`
+	DateDisplay string       `json:"date_display"`
+	Tagline     string       `json:"tagline"`
+	ReleaseURL  string       `json:"release_url"`
+	FooterHint  string       `json:"footer_hint"`
+	Primary     PrimarySpec  `json:"primary"`
+	Little      []LittleItem `json:"little"`
+	Upgrades    []RowItem    `json:"upgrades"`
+	Fixes       []RowItem    `json:"fixes"`
 }
 
 type PrimarySpec struct {

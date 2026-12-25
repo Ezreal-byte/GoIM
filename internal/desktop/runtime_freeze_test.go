@@ -38,7 +38,7 @@ func TestSendNotificationDoesNotBlockUIThreadWhenDaemonStalls(t *testing.T) {
 
 	close(gate)
 	deadline := time.Now().Add(2 * time.Second)
-	for calls.Load() == 0 && time.Now().Before(deadline) {
+	for (calls.Load() == 0 || !r.notificationError.Load()) && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if calls.Load() == 0 {
