@@ -349,6 +349,45 @@ html:has(dialog[open]) { overflow: hidden; }
 .changelog-body a:hover { text-decoration: underline; }
 .changelog-body p { margin-top: 10px; }
 .changelog-compare { margin-top: 18px; font-size: 13.5px; }
+.changelog-downloads {
+  margin-top: 24px; padding: 16px 18px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--card);
+}
+.changelog-downloads-head {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px;
+}
+.changelog-downloads-head h3 {
+  margin: 0; font-size: 14.5px; font-weight: 600; color: var(--fg);
+  scroll-margin-top: calc(var(--header) + 28px);
+}
+.changelog-downloads-meta { display: flex; align-items: center; gap: 14px; font-size: 12.5px; }
+.changelog-downloads-meta a { color: var(--muted); text-underline-offset: 3px; }
+.changelog-downloads-meta a:hover { color: var(--primary); text-decoration: underline; }
+.changelog-downloads-note { margin: 0; font-size: 13.5px; color: var(--muted); }
+.changelog-dl-grid { display: flex; flex-direction: column; gap: 8px; }
+.changelog-dl-row {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px 12px;
+}
+.changelog-dl-os { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.changelog-dl-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.changelog-dl-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
+  color: var(--fg) !important; font-size: 12.5px; line-height: 1.4;
+  text-decoration: none !important; transition: border-color .14s ease, background .14s ease;
+}
+.changelog-dl-pill:hover {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg));
+}
+.changelog-dl-pill code {
+  padding: 0; background: transparent; color: var(--primary);
+  font-size: 11.5px; font-weight: 600;
+}
+@media (max-width: 639px) {
+  .changelog-dl-row { grid-template-columns: 1fr; gap: 6px; }
+}
 
 /* Compatibility page */
 .compat-page { padding-block: 48px 72px; }

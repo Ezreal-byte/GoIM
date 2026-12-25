@@ -3,7 +3,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const REPO_URL = "https://github.com/Ezreal-byte/GoIM";
 const SITE_ORIGIN = "https://ytltt.cn/goim";
-const ASSET_VER = "5";
+const ASSET_VER = "6";
+const SCREENSHOT_VER = "0.3.6";
+const TAG_ONLY_VERSIONS = new Set(["0.2.22"]);
+const PORTABLE_ONLY_VERSIONS = new Set(["0.1.0"]);
 
 function esc(str = "") {
   return String(str)
@@ -186,7 +189,7 @@ function renderShell({ lang, route, altRoute, activeNav, title, description, mai
   <meta property="og:type" content="website">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
-  <meta property="og:image" content="${SITE_ORIGIN}/assets/screenshots/chat-dark.png?v=0.3.1">
+  <meta property="og:image" content="${SITE_ORIGIN}/assets/screenshots/chat-dark.png?v=${SCREENSHOT_VER}">
   <meta property="og:url" content="${canonical}">
   <link rel="canonical" href="${canonical}">
   <link rel="alternate" hreflang="zh-CN" href="${zhCanonical}">
@@ -761,6 +764,101 @@ function renderDocsPage(lang, docs, index) {
   };
 }
 
+function renderReleaseDownloads(lang, rel, downloadHref) {
+  const isEn = lang === "en";
+  const baseUrl = `${REPO_URL}/releases/download/${rel.tag}`;
+  const releaseUrl = `${REPO_URL}/releases/tag/${rel.tag}`;
+
+  if (TAG_ONLY_VERSIONS.has(rel.version)) {
+    return `<section class="changelog-downloads changelog-downloads-empty" aria-label="${isEn ? `Download ${rel.tag}` : `下载 ${rel.tag}`}">
+      <div class="changelog-downloads-head">
+        <h3 id="${rel.id}-downloads">${isEn ? `Downloads (${rel.tag})` : `下载 ${rel.tag}`}</h3>
+        <div class="changelog-downloads-meta">
+          <a href="${downloadHref}">${isEn ? "Latest download page" : "前往最新版下载页"}</a>
+          <a href="${releaseUrl}" target="_blank" rel="noopener noreferrer">${isEn ? "GitHub Tag" : "GitHub 标签"}</a>
+        </div>
+      </div>
+      <p class="changelog-downloads-note">${isEn ? "This version was published as a source tag without standalone installer binaries. Please use the latest stable download." : "该版本仅保留源码标签，未单独上传安装包，请前往下载页获取最新稳定版。"}</p>
+    </section>`;
+  }
+
+  const portableOnly = PORTABLE_ONLY_VERSIONS.has(rel.version);
+  const pkg = (suffix, label, ext) =>
+    `<a class="changelog-dl-pill" href="${baseUrl}/GoIM_${rel.version}_${suffix}" target="_blank" rel="noopener noreferrer"><span>${esc(label)}</span><code>${ext}</code></a>`;
+
+  const rows = portableOnly
+    ? [
+        {
+          os: "Windows",
+          links: [
+            pkg("windows_amd64.zip", isEn ? "x64 Portable" : "x64 便携版", ".zip"),
+            pkg("windows_arm64.zip", isEn ? "ARM64 Portable" : "ARM64 便携版", ".zip"),
+          ],
+        },
+        {
+          os: "macOS",
+          links: [
+            pkg("darwin_arm64.zip", isEn ? "Apple silicon" : "Apple 芯片", ".zip"),
+            pkg("darwin_amd64.zip", "Intel", ".zip"),
+          ],
+        },
+        {
+          os: "Linux",
+          links: [
+            pkg("linux_amd64.tar.gz", "x64", ".tar.gz"),
+            pkg("linux_arm64.tar.gz", "ARM64", ".tar.gz"),
+          ],
+        },
+      ]
+    : [
+        {
+          os: "Windows",
+          links: [
+            pkg("windows_amd64-Setup.exe", isEn ? "x64 Setup" : "x64 安装包", ".exe"),
+            pkg("windows_amd64.zip", isEn ? "x64 Portable" : "x64 便携版", ".zip"),
+            pkg("windows_arm64-Setup.exe", isEn ? "ARM64 Setup" : "ARM64 安装包", ".exe"),
+            pkg("windows_arm64.zip", isEn ? "ARM64 Portable" : "ARM64 便携版", ".zip"),
+          ],
+        },
+        {
+          os: "macOS",
+          links: [
+            pkg("darwin_arm64.dmg", isEn ? "Apple silicon" : "Apple 芯片", ".dmg"),
+            pkg("darwin_arm64.zip", isEn ? "Apple silicon" : "Apple 芯片", ".zip"),
+            pkg("darwin_amd64.dmg", "Intel", ".dmg"),
+            pkg("darwin_amd64.zip", "Intel", ".zip"),
+          ],
+        },
+        {
+          os: "Linux",
+          links: [
+            pkg("linux_amd64.deb", "x64", ".deb"),
+            pkg("linux_amd64.tar.gz", "x64", ".tar.gz"),
+            pkg("linux_arm64.deb", "ARM64", ".deb"),
+            pkg("linux_arm64.tar.gz", "ARM64", ".tar.gz"),
+          ],
+        },
+      ];
+
+  const rowsHtml = rows
+    .map(
+      (r) =>
+        `<div class="changelog-dl-row"><span class="changelog-dl-os">${r.os}</span><div class="changelog-dl-links">${r.links.join("")}</div></div>`
+    )
+    .join("");
+
+  return `<section class="changelog-downloads" aria-label="${isEn ? `Download ${rel.tag}` : `下载 ${rel.tag}`}">
+      <div class="changelog-downloads-head">
+        <h3 id="${rel.id}-downloads">${isEn ? `Downloads (${rel.tag})` : `下载 ${rel.tag}`}</h3>
+        <div class="changelog-downloads-meta">
+          <a href="${baseUrl}/SHA256SUMS" target="_blank" rel="noopener noreferrer">SHA256SUMS</a>
+          <a href="${releaseUrl}" target="_blank" rel="noopener noreferrer">GitHub Release</a>
+        </div>
+      </div>
+      <div class="changelog-dl-grid">${rowsHtml}</div>
+    </section>`;
+}
+
 function renderChangelogPage(lang, releases) {
   const isEn = lang === "en";
   const base = isEn ? "en/" : "";
@@ -779,7 +877,7 @@ function renderChangelogPage(lang, releases) {
     .map((rel, i) => {
       const links = rel.sections
         .map((s, si) => `<a href="#${rel.id}-s${si}">${esc(s.heading)}</a>`)
-        .join("");
+        .join("") + `<a href="#${rel.id}-downloads">${isEn ? "Downloads" : "下载安装包"}</a>`;
       return `<div data-changelog-toc="${rel.id}"${i === 0 ? "" : " hidden"}>
             <p class="changelog-toc-title">${rel.tag}</p>
             <p class="changelog-toc-subtitle">${isEn ? "In this release" : "本版本包含"}</p>
@@ -799,21 +897,21 @@ function renderChangelogPage(lang, releases) {
           return `<section><h3 id="${rel.id}-s${si}">${esc(s.heading)}</h3>${items}${paras}</section>`;
         })
         .join("");
-      const actionHref = i === 0 ? downloadHref : `${REPO_URL}/releases/tag/${rel.tag}`;
-      const actionExtra = i === 0 ? "" : ' target="_blank" rel="noopener noreferrer"';
-      const actionLabel = i === 0 ? (isEn ? "Download latest" : "下载最新版") : (isEn ? "Release assets" : "查看该版资产");
+      const actionHref = i === 0 ? downloadHref : `#${rel.id}-downloads`;
+      const actionLabel = i === 0 ? (isEn ? "Download latest" : "下载最新版") : (isEn ? "Download" : "下载该版本");
       const compareHtml = rel.compareUrl
         ? `<p class="changelog-compare"><a href="${rel.compareUrl}" target="_blank" rel="noopener noreferrer">${esc(rel.compareLabel)} →</a></p>`
         : "";
+      const downloadsHtml = renderReleaseDownloads(lang, rel, downloadHref);
       return `<article class="changelog-release" id="${rel.id}" data-changelog-release="${rel.id}">
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>${rel.tag}</span>
                 ${i === 0 ? `<span class="changelog-release-date">${isEn ? "Current stable release" : "当前最新稳定版"}</span>` : ""}
               </div>
-              <a class="changelog-download" href="${actionHref}"${actionExtra}>${actionLabel}</a>
+              <a class="changelog-download" href="${actionHref}">${actionLabel}</a>
             </div>
-            <div class="changelog-body">${sectionsHtml}${compareHtml}</div>
+            <div class="changelog-body">${sectionsHtml}${compareHtml}${downloadsHtml}</div>
           </article>`;
     })
     .join("\n          ");
@@ -1011,6 +1109,7 @@ function updateHomePage(html, lang) {
   const isEn = lang === "en";
   html = html.replace(/style\.css\?v=\d+/g, `style.css?v=${ASSET_VER}`);
   html = html.replace(/site\.js\?v=\d+/g, `site.js?v=${ASSET_VER}`);
+  html = html.replace(/(assets\/screenshots\/[a-z0-9-]+\.png)(?:\?v=[0-9.]+)?/g, `$1?v=${SCREENSHOT_VER}`);
   if (isEn) {
     html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md"', 'href="docs/"');
     html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/releases"', 'href="changelog/"');

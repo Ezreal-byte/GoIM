@@ -72,6 +72,11 @@ test("website-build generates all 20 bilingual in-site pages with relative in-si
 
     const changelogZh = await readFile(join(dir, "website/changelog/index.html"), "utf8");
     assert.match(changelogZh, /id="v0-3-6"/);
+    assert.match(changelogZh, /id="v0-3-6-downloads"/);
+    assert.match(changelogZh, /GoIM_0\.3\.6_windows_amd64-Setup\.exe/);
+    assert.match(changelogZh, /GoIM_0\.1\.0_windows_amd64\.zip/);
+    assert.doesNotMatch(changelogZh, /GoIM_0\.1\.0_windows_amd64-Setup\.exe/);
+    assert.doesNotMatch(changelogZh, /GoIM_0\.2\.22_windows_amd64-Setup\.exe/);
     assert.doesNotMatch(changelogZh, /-beta|-preview/);
 
     // Syncing a release and re-running buildWebsite must stay compatible and idempotent.
