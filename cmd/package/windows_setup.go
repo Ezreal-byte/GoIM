@@ -6,7 +6,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/vivaui/viva/tools/manifest"
 	"github.com/vivaui/viva/tools/winpkg"
@@ -15,7 +17,7 @@ import (
 // buildWindowsSetup feeds the same payload as the portable ZIP to Viva's NSIS
 // packager. This keeps the GoIM build metadata, capture helper and licenses in
 // all formats while using the same installer and shortcuts as viva package.
-func buildWindowsSetup(staging, setup, version, arch string) error {
+func buildWindowsSetup(staging, setup, version, arch string, modTime time.Time) error {
 	config, err := manifest.Load(".")
 	if err != nil {
 		return err
@@ -79,7 +81,8 @@ func buildWindowsSetup(staging, setup, version, arch string) error {
 	}
 	command := exec.Command(compiler, "-INPUTCHARSET", "UTF8", "-NOCD", "-V2", filename)
 	command.Dir = scratch
-	command.Env = append(os.Environ(), "SOURCE_DATE_EPOCH=315532800")
+	epoch := strconv.FormatInt(normalizeArchiveModTime(modTime).Unix(), 10)
+	command.Env = append(os.Environ(), "SOURCE_DATE_EPOCH="+epoch)
 	log, err := command.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("build GoIM Setup: %w\n%s", err, log)

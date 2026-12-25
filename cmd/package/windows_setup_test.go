@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vivaui/viva/tools/winpkg"
 )
@@ -55,9 +56,10 @@ func TestWindowsSetupCompilerQA(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	stamp := time.Date(2026, 12, 25, 2, 0, 0, 0, time.UTC)
 	for _, architecture := range []string{"amd64", "arm64"} {
 		output := filepath.Join(directory, architecture+"-Setup.exe")
-		if err := buildWindowsSetup(payload, output, "0.1.14", architecture); err != nil {
+		if err := buildWindowsSetup(payload, output, "0.1.14", architecture, stamp); err != nil {
 			t.Fatal(err)
 		}
 		if info, err := os.Stat(output); err != nil || info.Size() == 0 {

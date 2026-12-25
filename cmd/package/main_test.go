@@ -1,7 +1,10 @@
 package main
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"compress/gzip"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,7 +32,8 @@ func TestMacUpdateZIPHasGoIMBundleAtRoot(t *testing.T) {
 		}
 	}
 	archive := staging + ".zip"
-	if err := pack(staging, archive, "darwin"); err != nil {
+	stamp := time.Date(2026, 12, 25, 2, 0, 0, 0, time.UTC)
+	if err := pack(staging, archive, "darwin", stamp); err != nil {
 		t.Fatal(err)
 	}
 	z, err := zip.OpenReader(archive)
@@ -40,6 +44,9 @@ func TestMacUpdateZIPHasGoIMBundleAtRoot(t *testing.T) {
 	entries := make(map[string]bool)
 	for _, entry := range z.File {
 		entries[entry.Name] = true
+		if !entry.Modified.UTC().Equal(stamp) {
+			t.Errorf("entry %q modified = %v, want %v", entry.Name, entry.Modified.UTC(), stamp)
+		}
 	}
 	for _, name := range want {
 		if !entries[name] {
@@ -179,5 +186,59 @@ func TestWindowsInstallerVersion(t *testing.T) {
 		if got, err := windowsInstallerVersion(input); err == nil {
 			t.Errorf("windowsInstallerVersion(%q) = %q, want error", input, got)
 		}
+	}
+}
+
+func TestPackageArchiveModTimeUsesCommitThenBuildTime(t *testing.T) {
+	commitStamp := time.Date(2026, 12, 24, 15, 30, 0, 0, time.UTC)
+	buildStamp := time.Date(2026, 12, 25, 1, 2, 3, 0, time.UTC)
+
+	got := packageArchiveModTime(packageBuildFacts{
+		commitTime: commitStamp.Format(time.RFC3339),
+		buildTime:  buildStamp.Format(time.RFC3339),
+	})
+	if !got.Equal(commitStamp) {
+		t.Fatalf("packageArchiveModTime(commit+build) = %v, want %v", got, commitStamp)
+	}
+
+	got = packageArchiveModTime(packageBuildFacts{
+		buildTime: buildStamp.Format(time.RFC3339),
+	})
+	if !got.Equal(buildStamp) {
+		t.Fatalf("packageArchiveModTime(build only) = %v, want %v", got, buildStamp)
+	}
+
+	directory := t.TempDir()
+	staging := filepath.Join(directory, "GoIM_0.3.6_linux_amd64")
+	if err := os.MkdirAll(staging, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(staging, "GoIM"), []byte("bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	archive := staging + ".tar.gz"
+	if err := pack(staging, archive, "linux", commitStamp); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	gz, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gz.Close()
+	if !gz.ModTime.UTC().Equal(commitStamp) {
+		t.Fatalf("gzip ModTime = %v, want %v", gz.ModTime.UTC(), commitStamp)
+	}
+	tr := tar.NewReader(gz)
+	hdr, err := tr.Next()
+	if err != nil && err != io.EOF {
+		t.Fatal(err)
+	}
+	if !hdr.ModTime.UTC().Equal(commitStamp) {
+		t.Fatalf("tar entry %q ModTime = %v, want %v", hdr.Name, hdr.ModTime.UTC(), commitStamp)
 	}
 }

@@ -326,8 +326,9 @@ func build() error {
 	if runtime.GOOS == "linux" {
 		ext = ".tar.gz"
 	}
+	archiveModTime := packageArchiveModTime(facts)
 	archive := filepath.Join(*out, name+ext)
-	if err := pack(staging, archive, runtime.GOOS); err != nil {
+	if err := pack(staging, archive, runtime.GOOS, archiveModTime); err != nil {
 		return err
 	}
 	if err := writeChecksum(archive); err != nil {
@@ -339,7 +340,7 @@ func build() error {
 		if err != nil {
 			return err
 		}
-		if err := buildWindowsSetup(staging, setup, installerVersion, runtime.GOARCH); err != nil {
+		if err := buildWindowsSetup(staging, setup, installerVersion, runtime.GOARCH, archiveModTime); err != nil {
 			return err
 		}
 		return writeChecksum(setup)
@@ -692,7 +693,34 @@ func copyFile(src, dest string) error {
 	}
 	return os.WriteFile(dest, b, 0644)
 }
-func pack(root, dest, platform string) error {
+
+var defaultArchiveModTime = time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)
+
+func normalizeArchiveModTime(stamp time.Time) time.Time {
+	if stamp.IsZero() {
+		return defaultArchiveModTime
+	}
+	stamp = stamp.UTC().Truncate(time.Second)
+	if stamp.Before(defaultArchiveModTime) {
+		return defaultArchiveModTime
+	}
+	return stamp
+}
+
+func packageArchiveModTime(facts packageBuildFacts) time.Time {
+	for _, raw := range []string{facts.commitTime, facts.buildTime} {
+		if raw == "" {
+			continue
+		}
+		if stamp, err := time.Parse(time.RFC3339, raw); err == nil {
+			return normalizeArchiveModTime(stamp)
+		}
+	}
+	return defaultArchiveModTime
+}
+
+func pack(root, dest, platform string, modTime time.Time) error {
+	modTime = normalizeArchiveModTime(modTime)
 	base := filepath.Dir(root)
 	if platform == "darwin" {
 		// Installed Viva updaters look for GoIM.app at the ZIP root.
@@ -709,6 +737,7 @@ func pack(root, dest, platform string) error {
 	var gz *gzip.Writer
 	if tgz {
 		gz = gzip.NewWriter(f)
+		gz.ModTime = modTime
 		tw = tar.NewWriter(gz)
 	} else {
 		z = zip.NewWriter(f)
@@ -739,7 +768,7 @@ func pack(root, dest, platform string) error {
 			// Shared Windows/WSL build directories can report every file as
 			// writable by everyone. Never carry those write bits into a release.
 			hdr.Mode &^= 0o022
-			hdr.ModTime = time.Unix(0, 0)
+			hdr.ModTime = modTime
 			if err = tw.WriteHeader(hdr); err != nil {
 				return err
 			}
@@ -751,7 +780,7 @@ func pack(root, dest, platform string) error {
 			}
 			hdr.Name = rel
 			hdr.Method = zip.Deflate
-			hdr.Modified = time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)
+			hdr.Modified = modTime
 			w, err = z.CreateHeader(hdr)
 			if err != nil {
 				return err
