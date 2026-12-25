@@ -529,3 +529,148 @@ func TestProbeUnicastLocalSubnetDoesNotLatchCrossSubnetKeepalive(t *testing.T) {
 		t.Fatal("cross-subnet peer should be marked probed for unicast keepalive")
 	}
 }
+
+func TestManualProbeOnLocalSubnetRetainsUnicastKeepaliveAndReplacesAddressOwner(t *testing.T) {
+	remote, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remote.Close()
+	remoteAddr := remote.LocalAddr().(*net.UDPAddr).AddrPort()
+
+	port := freeIPMSGPort(t)
+	offlineCh := make(chan Peer, 4)
+	svc, err := Start(Config{
+		Host: "goim-host", User: "goim", Name: "手动连接保活",
+		Port: port, BindIP: netip.MustParseAddr("127.0.0.1"),
+		DisableBroadcast: false, RequireFiles: true,
+		Callbacks: Callbacks{Peer: func(p Peer) {
+			if !p.Online {
+				offlineCh <- p
+			}
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	// Pretend 127.0.0.0/8 is a local broadcast CIDR to verify manualProbed still
+	// keeps unicast keepalive even when the peer falls inside a local subnet.
+	svc.mu.Lock()
+	svc.localSubnets = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
+	svc.localSubnetsAt = time.Now()
+	svc.probes[remoteAddr] = []chan Peer{make(chan Peer, 1)}
+	svc.mu.Unlock()
+
+	gbkName, _ := simplifiedchinese.GBK.NewEncoder().String("同网段手动飞秋")
+	pkt1 := []byte("1_lbt6_0#128#AABBCCDDEEFF#0#0#0#4001#9:20:u_manual:h_manual:3:" + gbkName + "\x00\x00")
+	svc.handleDatagram(pkt1, net.UDPAddrFromAddrPort(remoteAddr))
+
+	// Drain initial answer packet if any.
+	var buf [4096]byte
+	_ = remote.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
+	for {
+		if _, _, err := remote.ReadFromUDP(buf[:]); err != nil {
+			break
+		}
+	}
+
+	svc.keepaliveCrossSubnetPeers()
+	_ = remote.SetReadDeadline(time.Now().Add(2 * time.Second))
+	n, _, err := remote.ReadFromUDP(buf[:])
+	if err != nil {
+		t.Fatalf("manual-probed peer on local subnet did not receive unicast keepalive: %v", err)
+	}
+	parsed, err := parsePacket(buf[:n])
+	if err != nil || !parsed.isFeiQ() || parsed.baseCommand() != commandEntry {
+		t.Fatalf("unexpected keepalive packet: %+v, %v", parsed, err)
+	}
+
+	// Verify O(1) byAddr index takes the previous peer at the same address offline
+	// when a different login identity announces from the same IP:port.
+	pkt2 := []byte("1_lbt6_0#128#AABBCCDDEEFF#0#0#0#4001#9:21:u_replacement:h_manual:3:" + gbkName + "\x00\x00")
+	svc.handleDatagram(pkt2, net.UDPAddrFromAddrPort(remoteAddr))
+	select {
+	case old := <-offlineCh:
+		if old.ID != peerID("h_manual", "u_manual") {
+			t.Fatalf("unexpected offline peer ID = %q", old.ID)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("expected previous peer sharing the same address to be marked offline via byAddr")
+	}
+}
+
+func TestSelectiveAnnounceAndKeepaliveSkipRecentAndDeduplicate(t *testing.T) {
+	staleRemote, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer staleRemote.Close()
+	freshRemote, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer freshRemote.Close()
+
+	port := freeIPMSGPort(t)
+	svc, err := Start(Config{
+		Host: "goim-host", User: "goim", Name: "混合限速去重",
+		Port: port, BindIP: netip.MustParseAddr("127.0.0.1"),
+		DisableBroadcast: true, RequireFiles: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	// Seed 35 online peers (>32) plus 1 native peer so selective=true triggers.
+	now := time.Now()
+	svc.mu.Lock()
+	svc.nativePeers = map[netip.Addr]bool{netip.MustParseAddr("10.99.0.1"): true}
+	for i := range 33 {
+		id := fmt.Sprintf("bg-%d", i)
+		svc.peers[id] = &peerState{
+			peer: Peer{ID: id, Name: id, Online: true, FeiQ: true},
+			addr: &net.UDPAddr{IP: net.IPv4(10, 99, 1, byte(i+1)), Port: port},
+			seen: now,
+			feiq: true,
+		}
+	}
+	svc.peers["stale-peer"] = &peerState{
+		peer:         Peer{ID: "stale-peer", Name: "stale", Online: true, FeiQ: true},
+		addr:         staleRemote.LocalAddr().(*net.UDPAddr),
+		seen:         now.Add(-60 * time.Second),
+		feiq:         true,
+		manualProbed: true,
+	}
+	svc.peers["fresh-peer"] = &peerState{
+		peer:         Peer{ID: "fresh-peer", Name: "fresh", Online: true, FeiQ: true},
+		addr:         freshRemote.LocalAddr().(*net.UDPAddr),
+		seen:         now.Add(-5 * time.Second),
+		feiq:         true,
+		manualProbed: true,
+	}
+	svc.mu.Unlock()
+
+	// Heartbeat runs announce(commandEntry) followed immediately by keepaliveCrossSubnetPeers().
+	svc.announce(commandEntry)
+	svc.keepaliveCrossSubnetPeers()
+
+	var buf [4096]byte
+	// Stale peer must receive exactly 1 packet (not 2 back-to-back).
+	_ = staleRemote.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+	if _, _, err := staleRemote.ReadFromUDP(buf[:]); err != nil {
+		t.Fatalf("stale peer expected 1 keepalive packet, got err: %v", err)
+	}
+	_ = staleRemote.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
+	if _, _, err := staleRemote.ReadFromUDP(buf[:]); err == nil {
+		t.Fatal("stale peer received duplicate keepalive packet from announce + keepalive")
+	}
+
+	// Fresh peer (<45s seen with >32 online peers) must be skipped by both.
+	_ = freshRemote.SetReadDeadline(time.Now().Add(150 * time.Millisecond))
+	if _, _, err := freshRemote.ReadFromUDP(buf[:]); err == nil {
+		t.Fatal("recently active peer should have been skipped during selective heartbeat")
+	}
+}

@@ -118,6 +118,7 @@ type Node struct {
 	neiwangtongLive          *atomic.Bool
 	compatMu                 sync.Mutex
 	compatPeers              map[compatibilityEndpoint]domain.Peer
+	peerIdx                  map[string]int
 	compatProbeAt            map[string]time.Time
 	compatProbeCursor        int
 	compatDirty              bool

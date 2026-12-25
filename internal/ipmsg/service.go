@@ -70,12 +70,14 @@ type Config struct {
 }
 
 type peerState struct {
-	peer    Peer
-	addr    *net.UDPAddr
-	seen    time.Time
-	classic bool
-	feiq    bool
-	probed  bool
+	peer          Peer
+	addr          *net.UDPAddr
+	seen          time.Time
+	lastKeepalive time.Time
+	classic       bool
+	feiq          bool
+	probed        bool
+	manualProbed  bool
 }
 
 type servingFile struct {
@@ -117,6 +119,7 @@ type Service struct {
 
 	mu                  sync.Mutex
 	peers               map[string]*peerState
+	byAddr              map[netip.AddrPort]string
 	nativePeers         map[netip.Addr]bool
 	recentUnicastProbes map[netip.Addr]time.Time
 	localSubnets        []netip.Prefix
@@ -166,7 +169,7 @@ func Start(cfg Config) (*Service, error) {
 	service := &Service{
 		ctx: ctx, cancel: cancel, cfg: cfg, feiqVersion: feiqVersionHeader(mac),
 		udp: packet, images: newFeiQImageAssembler(),
-		peers: make(map[string]*peerState), files: make(map[fileKey]servingFile),
+		peers: make(map[string]*peerState), byAddr: make(map[netip.AddrPort]string), files: make(map[fileKey]servingFile),
 		probes:   make(map[netip.AddrPort][]chan Peer),
 		receipts: make(map[messageReceiptKey]messageReceipt),
 		slots:    make(chan struct{}, 16),
@@ -665,24 +668,37 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 		}
 	}
 	s.mu.Lock()
+	address := from.AddrPort()
+	address = netip.AddrPortFrom(address.Addr().Unmap(), address.Port())
+	if s.byAddr == nil {
+		s.byAddr = make(map[netip.AddrPort]string)
+	}
 	var previous []Peer
 	if base != commandExit {
-		for otherID, other := range s.peers {
-			if otherID != id && other.peer.Online && other.addr.Port == from.Port && other.addr.IP.Equal(from.IP) {
+		if otherID := s.byAddr[address]; otherID != "" && otherID != id {
+			if other := s.peers[otherID]; other != nil && other.peer.Online &&
+				other.addr.Port == from.Port && other.addr.IP.Equal(from.IP) {
 				other.peer.Online = false
 				previous = append(previous, other.peer)
 			}
+			delete(s.byAddr, address)
 		}
 	}
 	state := s.peers[id]
 	wasOnline := state != nil && state.peer.Online
-	address := from.AddrPort()
-	address = netip.AddrPortFrom(address.Addr().Unmap(), address.Port())
-	probing := len(s.probes[address]) != 0
+	manualProbe := len(s.probes[address]) != 0
+	probing := manualProbe
 	if state == nil {
 		state = &peerState{addr: new(net.UDPAddr)}
 		s.peers[id] = state
 	} else {
+		if state.addr != nil && state.addr.IP != nil {
+			oldAddr := state.addr.AddrPort()
+			oldAddr = netip.AddrPortFrom(oldAddr.Addr().Unmap(), oldAddr.Port())
+			if oldAddr != address && s.byAddr[oldAddr] == id {
+				delete(s.byAddr, oldAddr)
+			}
+		}
 		if !presence {
 			// A text/knock/qun packet names the login, not necessarily the display nickname.
 			peer.Name, peer.Away, peer.Busy = state.peer.Name, state.peer.Away, state.peer.Busy
@@ -704,12 +720,20 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 	}
 	if base == commandExit {
 		peer.Online = false
+		if s.byAddr[address] == id {
+			delete(s.byAddr, address)
+		}
+	} else {
+		s.byAddr[address] = id
 	}
 	state.peer = peer
 	state.addr.IP = append(net.IP(nil), from.IP...)
 	state.addr.Port = from.Port
 	state.seen = time.Now()
-	if !probing && s.recentUnicastProbes != nil {
+	if manualProbe {
+		state.manualProbed = true
+		state.probed = true
+	} else if s.recentUnicastProbes != nil {
 		if fromAddr, ok := netip.AddrFromSlice(from.IP); ok {
 			fromAddr = fromAddr.Unmap()
 			if probedAt, found := s.recentUnicastProbes[fromAddr]; found && time.Since(probedAt) <= 30*time.Second {
@@ -718,12 +742,10 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 				// peers already receive broadcasts and must keep staggered answers.
 				if from.Port != s.cfg.Port || !s.isLocalBroadcastIPLocked(fromAddr) {
 					probing = true
+					state.probed = true
 				}
 			}
 		}
-	}
-	if probing {
-		state.probed = true
 	}
 	if base == commandEntry || base == commandAnswer || base == commandAbsence {
 		state.classic = !message.has(optionCapUTF8) && !message.has(optionUTF8)
@@ -969,30 +991,63 @@ func (s *Service) announcePresence(command uint32) {
 	}
 	packet := s.presencePacket(profile, command)
 	selective := s.hasNativePeers()
-	if command&0xff == commandAbsence || command == commandExit || selective {
+	baseCmd := command & 0xff
+	if baseCmd == commandAbsence || command == commandExit || selective {
 		// A known peer can be on another subnet or a non-default port.
+		now := time.Now()
 		s.mu.Lock()
 		type targetPeer struct {
 			addr netip.AddrPort
 			feiq bool
 		}
-		var targets []targetPeer
+		onlineCount := 0
 		for _, state := range s.peers {
-			if state.peer.Online && (command == commandExit || !state.peer.Neiwangtong || !s.nativePeers[state.addr.AddrPort().Addr().Unmap()]) {
-				targets = append(targets, targetPeer{addr: state.addr.AddrPort(), feiq: state.feiq})
+			if state.peer.Online {
+				onlineCount++
 			}
 		}
+		skipRecent := baseCmd == commandEntry && onlineCount > 32
+		var targets []targetPeer
+		for _, state := range s.peers {
+			if !state.peer.Online {
+				continue
+			}
+			addr := state.addr.AddrPort()
+			addr = netip.AddrPortFrom(addr.Addr().Unmap(), addr.Port())
+			if command != commandExit && state.peer.Neiwangtong && s.nativePeers[addr.Addr()] {
+				continue
+			}
+			if skipRecent && now.Sub(state.seen) < 45*time.Second {
+				continue
+			}
+			if baseCmd == commandEntry {
+				state.lastKeepalive = now
+			}
+			targets = append(targets, targetPeer{addr: addr, feiq: state.feiq})
+		}
 		s.mu.Unlock()
-		for _, target := range targets {
+		for i, target := range targets {
+			if baseCmd == commandEntry && s.ctx.Err() != nil {
+				return
+			}
 			pkt := packet
 			if target.feiq {
-				feiqCmd := command & 0xff
+				feiqCmd := baseCmd
 				if feiqCmd != commandExit {
 					feiqCmd = s.feiqStatusCommand(feiqCmd, profile)
 				}
 				pkt = s.feiqPresencePacket(profile, feiqCmd)
 			}
 			_, _ = s.udp.WriteToUDPAddrPort(pkt, target.addr)
+			if baseCmd == commandEntry && (i+1)%32 == 0 && i+1 < len(targets) {
+				timer := time.NewTimer(25 * time.Millisecond)
+				select {
+				case <-s.ctx.Done():
+					timer.Stop()
+					return
+				case <-timer.C:
+				}
+			}
 		}
 	}
 	if !s.broadcast.Load() {
@@ -1206,6 +1261,12 @@ func (s *Service) keepaliveCrossSubnetPeers() {
 		feiq bool
 	}
 	var targets []target
+	onlineCount := 0
+	for _, state := range s.peers {
+		if state.peer.Online {
+			onlineCount++
+		}
+	}
 	for _, state := range s.peers {
 		if !state.peer.Online {
 			continue
@@ -1215,16 +1276,21 @@ func (s *Service) keepaliveCrossSubnetPeers() {
 		if state.peer.Neiwangtong && s.nativePeers[addr.Addr()] {
 			continue
 		}
-		needsUnicast := broadcastOff || addr.Port() != uint16(s.cfg.Port) ||
+		needsUnicast := state.manualProbed || broadcastOff || addr.Port() != uint16(s.cfg.Port) ||
 			(state.probed && !s.isLocalBroadcastIPLocked(addr.Addr()))
 		if !needsUnicast {
 			continue
 		}
-		// Stale threshold is 3m; skip peers that already spoke very recently
-		// unless there are only a few cross-subnet peers.
-		if len(s.peers) > 32 && now.Sub(state.seen) < 45*time.Second {
+		// Skip peers already probed by announcePresence in the same heartbeat tick.
+		if !state.lastKeepalive.IsZero() && now.Sub(state.lastKeepalive) < 20*time.Second {
 			continue
 		}
+		// Stale threshold is 3m; skip peers that already spoke very recently
+		// unless there are only a few online peers.
+		if onlineCount > 32 && now.Sub(state.seen) < 45*time.Second {
+			continue
+		}
+		state.lastKeepalive = now
 		targets = append(targets, target{addr: addr, feiq: state.feiq})
 	}
 	s.mu.Unlock()
@@ -1294,9 +1360,16 @@ func (s *Service) markStalePeersOffline() {
 	now := time.Now()
 	var offline []Peer
 	s.mu.Lock()
-	for _, state := range s.peers {
+	for id, state := range s.peers {
 		if state.peer.Online && now.Sub(state.seen) > 3*time.Minute {
 			state.peer.Online = false
+			if state.addr != nil && state.addr.IP != nil {
+				addr := state.addr.AddrPort()
+				addr = netip.AddrPortFrom(addr.Addr().Unmap(), addr.Port())
+				if s.byAddr[addr] == id {
+					delete(s.byAddr, addr)
+				}
+			}
 			offline = append(offline, state.peer)
 		}
 	}
@@ -1315,7 +1388,7 @@ func (s *Service) peer(id string) *peerState {
 	if state == nil || !state.peer.Online {
 		return nil
 	}
-	return &peerState{peer: state.peer, classic: state.classic, feiq: state.feiq, probed: state.probed, addr: &net.UDPAddr{
+	return &peerState{peer: state.peer, classic: state.classic, feiq: state.feiq, probed: state.probed, manualProbed: state.manualProbed, addr: &net.UDPAddr{
 		IP: append(net.IP(nil), state.addr.IP...), Port: state.addr.Port,
 	}}
 }

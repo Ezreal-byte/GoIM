@@ -367,10 +367,10 @@ func TestENetReliableRetrySurvivesTransientPacketLoss(t *testing.T) {
 	}
 }
 
-func TestSendHeartbeatToleratesSingleTransientTimeoutBeforeDropping(t *testing.T) {
-	oldRetries := enetReliableRetries
-	enetReliableRetries = []time.Duration{20 * time.Millisecond, 20 * time.Millisecond}
-	defer func() { enetReliableRetries = oldRetries }()
+func TestSendHeartbeatDropsSessionOnTimeoutWithoutSequenceGap(t *testing.T) {
+	oldRetries := enetHeartbeatRetries
+	enetHeartbeatRetries = []time.Duration{20 * time.Millisecond, 20 * time.Millisecond, 20 * time.Millisecond}
+	defer func() { enetHeartbeatRetries = oldRetries }()
 
 	rawServer, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
 	if err != nil {
@@ -416,26 +416,13 @@ func TestSendHeartbeatToleratesSingleTransientTimeoutBeforeDropping(t *testing.T
 		t.Fatalf("Connect failed: %v", err)
 	}
 
-	hb := []byte(`<X_HEARTBEAT docver="1" />`)
-	// 1st and 2nd missed heartbeats must keep the live session intact.
-	if err := client.SendHeartbeat(serverAddr, hb); err == nil {
-		t.Fatal("expected 1st unacked heartbeat to report timeout error")
-	}
-	if !client.connected(serverAddr) {
-		t.Fatal("session dropped prematurely on 1st missed heartbeat")
-	}
-	if err := client.SendHeartbeat(serverAddr, hb); err == nil {
-		t.Fatal("expected 2nd unacked heartbeat to report timeout error")
-	}
-	if !client.connected(serverAddr) {
-		t.Fatal("session dropped prematurely on 2nd missed heartbeat")
-	}
-	// 3rd consecutive missed heartbeat must drop the dead peer.
-	if err := client.SendHeartbeat(serverAddr, hb); err == nil {
-		t.Fatal("expected 3rd unacked heartbeat to report timeout error")
+	// Exhausting single-frame retries must immediately drop the session so
+	// channel 0 never continues with a missing sequence number K.
+	if err := client.SendHeartbeat(serverAddr, []byte(`<X_HEARTBEAT docver="1" />`)); err == nil {
+		t.Fatal("expected unacked heartbeat to return timeout error")
 	}
 	if client.connected(serverAddr) {
-		t.Fatal("session stayed connected after 3 consecutive missed heartbeats")
+		t.Fatal("session stayed connected after reliable heartbeat timed out (would leave sequence gap)")
 	}
 	select {
 	case addr := <-lost:
@@ -443,6 +430,87 @@ func TestSendHeartbeatToleratesSingleTransientTimeoutBeforeDropping(t *testing.T
 			t.Fatalf("lost addr = %s, want %s", addr, serverAddr)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("expected onLost callback after 3rd missed heartbeat")
+		t.Fatal("expected onLost callback after heartbeat timeout")
+	}
+}
+
+func TestRunHeartbeatSweepDoesNotStarveHealthyPeerBehindDeadPeers(t *testing.T) {
+	oldRetries := enetHeartbeatRetries
+	enetHeartbeatRetries = []time.Duration{150 * time.Millisecond, 150 * time.Millisecond, 150 * time.Millisecond}
+	defer func() { enetHeartbeatRetries = oldRetries }()
+
+	client, err := newENetTransport(netip.MustParseAddr("127.0.0.1"), 0,
+		func(netip.AddrPort, uint32, []byte) {}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	go client.readLoop()
+
+	healthyGot := make(chan struct{}, 1)
+	healthyServer, err := newENetTransport(netip.MustParseAddr("127.0.0.1"), 0,
+		func(_ netip.AddrPort, kind uint32, _ []byte) {
+			if kind == CmdHeartbeat {
+				select {
+				case healthyGot <- struct{}{}:
+				default:
+				}
+			}
+		}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer healthyServer.Close()
+	go healthyServer.readLoop()
+
+	healthyAddr := healthyServer.localAddr.AddrPort()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := client.Connect(ctx, healthyAddr); err != nil {
+		t.Fatalf("connect healthy peer: %v", err)
+	}
+
+	// Place 40 dead (unacked) active sessions ahead of the 1 healthy peer.
+	// With coupled ACK-wait slots (16), 40 dead peers would delay the healthy
+	// peer by >900ms; decoupled launch pacing must deliver within ~250ms.
+	targets := make([]netip.AddrPort, 0, 41)
+	client.mu.Lock()
+	for i := range 40 {
+		dead := netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(40000+i))
+		client.sessions[dead] = &enetSession{
+			target:    dead,
+			localSlot: uint16(i + 100),
+			active:    true,
+			ready:     make(chan struct{}),
+			done:      make(chan struct{}),
+			ackWake:   make(chan struct{}, 1),
+			lastSeen:  time.Now(),
+			mtu:       1400,
+			pending:   make(map[fragmentKey]struct{}),
+			fragments: make(map[fragmentKey]*enetFragments),
+		}
+		targets = append(targets, dead)
+	}
+	client.mu.Unlock()
+	targets = append(targets, healthyAddr)
+
+	svcCtx, svcCancel := context.WithCancel(context.Background())
+	defer svcCancel()
+	svc := &Service{
+		ctx:          svcCtx,
+		cancel:       svcCancel,
+		enet:         client,
+		heartbeating: make(map[netip.AddrPort]bool),
+	}
+
+	start := time.Now()
+	svc.runHeartbeatSweep(targets)
+	select {
+	case <-healthyGot:
+		if elapsed := time.Since(start); elapsed > 400*time.Millisecond {
+			t.Fatalf("healthy peer waited %v behind dead peers (starved by ACK waits)", elapsed)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("healthy peer never received heartbeat behind dead peers")
 	}
 }

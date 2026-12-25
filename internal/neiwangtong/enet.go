@@ -45,6 +45,20 @@ var enetReliableRetries = []time.Duration{
 	1800 * time.Millisecond,
 }
 
+// enetHeartbeatRetries extends single-frame reliable retransmission for
+// periodic keepalives (~9.55s across 7 attempts). Because heartbeats share
+// reliable channel 0 sequence numbers with chat and file commands, exhausting
+// retries must still drop the session rather than leaving a sequence gap.
+var enetHeartbeatRetries = []time.Duration{
+	250 * time.Millisecond,
+	500 * time.Millisecond,
+	800 * time.Millisecond,
+	1200 * time.Millisecond,
+	1800 * time.Millisecond,
+	2200 * time.Millisecond,
+	2800 * time.Millisecond,
+}
+
 var (
 	ErrNotConnected      = errors.New("内网通控制会话未连接")
 	ErrDeliveryUncertain = errors.New("内网通未确认收到，发送结果不明")
@@ -78,21 +92,20 @@ type reliableChannel struct {
 }
 
 type enetSession struct {
-	target           netip.AddrPort
-	localSlot        uint16
-	remoteSlot       uint16
-	incoming         byte
-	outgoing         byte
-	cookie           [4]byte
-	connecting       bool
-	ready            chan struct{}
-	done             chan struct{}
-	active           bool
-	closed           bool
-	lastSeen         time.Time
-	missedHeartbeats int
-	mtu              int
-	verify           []byte
+	target     netip.AddrPort
+	localSlot  uint16
+	remoteSlot uint16
+	incoming   byte
+	outgoing   byte
+	cookie     [4]byte
+	connecting bool
+	ready      chan struct{}
+	done       chan struct{}
+	active     bool
+	closed     bool
+	lastSeen   time.Time
+	mtu        int
+	verify     []byte
 
 	mu        sync.Mutex
 	sendMu    sync.Mutex
@@ -316,7 +329,6 @@ func (t *ENetTransport) handlePacket(remote netip.AddrPort, packet []byte) {
 			activated = s.activateLocked()
 		case s.active:
 			s.lastSeen = time.Now()
-			s.missedHeartbeats = 0
 			switch kind {
 			case enetAck:
 				key := fragmentKey{channel, binary.BigEndian.Uint16(c[4:])}
@@ -670,22 +682,22 @@ func (t *ENetTransport) sessionLastSeen(target netip.AddrPort) (time.Time, bool)
 }
 
 func (t *ENetTransport) SendAppCommand(target netip.AddrPort, kind uint32, payload []byte) error {
-	return t.sendAppCommand(target, kind, payload, true)
+	return t.sendAppCommand(target, kind, payload, enetReliableRetries)
 }
 
-// SendHeartbeat sends a reliable heartbeat frame without immediately tearing
-// down the session on a single transient LAN burst; three consecutive missed
-// heartbeats (or enetTimeout) still take a dead peer offline.
+// SendHeartbeat sends a reliable heartbeat frame with a longer single-frame
+// retransmission budget. If all retries time out, the session is dropped so
+// reliable channel 0 never develops an unrecoverable sequence-number gap.
 func (t *ENetTransport) SendHeartbeat(target netip.AddrPort, payload []byte) error {
-	return t.sendAppCommand(target, CmdHeartbeat, payload, false)
+	return t.sendAppCommand(target, CmdHeartbeat, payload, enetHeartbeatRetries)
 }
 
-func (t *ENetTransport) sendAppCommand(target netip.AddrPort, kind uint32, payload []byte, dropOnFirstTimeout bool) error {
+func (t *ENetTransport) sendAppCommand(target netip.AddrPort, kind uint32, payload []byte, retries []time.Duration) error {
 	if len(payload) > maxAppFrame-8 {
 		return errors.New("内网通消息超出大小限制")
 	}
 	if kind == uint32(ControlProfile) {
-		err := t.sendReliable(target, payload, false, dropOnFirstTimeout)
+		err := t.sendReliable(target, payload, false, retries)
 		if t.trace != nil {
 			t.trace(fmt.Sprintf("ENet send %s event %d (%d bytes): %v", target, kind, len(payload), err))
 		}
@@ -699,7 +711,7 @@ func (t *ENetTransport) sendAppCommand(target netip.AddrPort, kind uint32, paylo
 	binary.BigEndian.PutUint32(frame, uint32(len(frame)))
 	binary.BigEndian.PutUint32(frame[4:], kind)
 	copy(frame[8:], cipher)
-	err = t.sendReliable(target, frame, false, dropOnFirstTimeout)
+	err = t.sendReliable(target, frame, false, retries)
 	if t.trace != nil {
 		t.trace(fmt.Sprintf("ENet send %s event %d (%d bytes): %v", target, kind, len(frame), err))
 	}
@@ -707,10 +719,10 @@ func (t *ENetTransport) sendAppCommand(target netip.AddrPort, kind uint32, paylo
 }
 
 func (t *ENetTransport) Ping(target netip.AddrPort) error {
-	return t.sendReliable(target, nil, true, true)
+	return t.sendReliable(target, nil, true, enetReliableRetries)
 }
 
-func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping, dropOnFirstTimeout bool) error {
+func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping bool, retries []time.Duration) error {
 	s := t.session(target, false)
 	if s == nil {
 		return ErrNotConnected
@@ -783,7 +795,7 @@ func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping, 
 	}()
 
 	sent := false
-	for _, pause := range enetReliableRetries {
+	for _, pause := range retries {
 		for i, packet := range packets {
 			s.mu.Lock()
 			_, waiting := s.pending[keys[i]]
@@ -843,16 +855,7 @@ func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping, 
 			}
 		}
 	}
-	shouldDrop := dropOnFirstTimeout
-	if !shouldDrop {
-		s.mu.Lock()
-		s.missedHeartbeats++
-		shouldDrop = s.missedHeartbeats >= 3
-		s.mu.Unlock()
-	}
-	if shouldDrop {
-		t.drop(s)
-	}
+	t.drop(s)
 	if sent {
 		return ErrDeliveryUncertain
 	}

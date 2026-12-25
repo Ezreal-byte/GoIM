@@ -21,6 +21,7 @@ func (n *Node) durable(mutator func(*persisted) []pending) error {
 	backup, _ := json.Marshal(n.data)
 	previousNetwork := n.data.State.Settings.Network
 	deliveries := mutator(&n.data)
+	n.peerIdx = nil
 	if next := n.data.State.Settings.PendingNetwork; next != "" {
 		active := false
 		for _, t := range n.data.State.Transfers {

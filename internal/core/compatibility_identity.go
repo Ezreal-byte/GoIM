@@ -138,6 +138,37 @@ const (
 	compatSaveMaxDelay   = 6 * time.Second
 )
 
+func (n *Node) peerIndexLocked(s *domain.State, id string) int {
+	if s != &n.data.State {
+		return peerIndex(s, id)
+	}
+	if n.peerIdx != nil {
+		if idx, ok := n.peerIdx[id]; ok && idx >= 0 && idx < len(s.Peers) && s.Peers[idx].ID == id {
+			return idx
+		}
+		if len(n.peerIdx) == len(s.Peers) {
+			// Verify the map isn't stale after in-place slice rewrites by checking one slot;
+			// if not found in a fresh map, the peer is genuinely absent.
+			if len(s.Peers) == 0 || n.peerIdx[s.Peers[len(s.Peers)-1].ID] == len(s.Peers)-1 {
+				return -1
+			}
+		}
+	}
+	if n.peerIdx == nil {
+		n.peerIdx = make(map[string]int, len(s.Peers))
+	} else {
+		clear(n.peerIdx)
+	}
+	found := -1
+	for i := range s.Peers {
+		n.peerIdx[s.Peers[i].ID] = i
+		if s.Peers[i].ID == id {
+			found = i
+		}
+	}
+	return found
+}
+
 func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 	// The adapter tracks liveness on every packet. An unchanged announcement
 	// does not change the contact or require another state update.
@@ -155,12 +186,14 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 		n.mu.Unlock()
 		return
 	}
+	s := &n.data.State
+	i := n.peerIndexLocked(s, value.ID)
 	if value.IsLegacyNeiwangtong() {
-		saved := n.data.State.Peer(value.ID)
-		if saved.ID == "" || saved.Transport == domain.TransportGoIM {
+		if i < 0 || s.Peers[i].Transport == domain.TransportGoIM {
 			n.mu.Unlock()
 			return
 		}
+		saved := s.Peers[i]
 		if saved.Transport == transportNWT || saved.IsLegacyNeiwangtong() && !saved.Online {
 			n.rememberCompatibilityRouteLocked(value)
 			n.mu.Unlock()
@@ -168,12 +201,10 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 		}
 	}
 
-	s := &n.data.State
 	if value.Transport == transportNWT && goIMPeerForNativeID(s, value.ID) != "" {
 		n.mu.Unlock()
 		return
 	}
-	i := peerIndex(s, value.ID)
 	if i >= 0 && s.Peers[i].Transport == domain.TransportGoIM {
 		n.mu.Unlock()
 		return
@@ -190,6 +221,9 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 	if i < 0 {
 		value.ContactGroup = ""
 		s.Peers = append(s.Peers, value)
+		if n.peerIdx != nil {
+			n.peerIdx[value.ID] = len(s.Peers) - 1
+		}
 	}
 	linked := n.refreshCompatibilityContactLocked(&n.data, value.ID)
 	var toReplay []string
@@ -249,12 +283,17 @@ func (n *Node) scheduleCompatFlushLocked() (signalNow, syncLegacyNow bool) {
 	if n.compatDirtySince.IsZero() {
 		n.compatDirtySince = now
 	}
+	remaining := compatSaveMaxDelay - now.Sub(n.compatDirtySince)
 	if n.compatSaveTimer == nil {
-		n.compatSaveTimer = time.AfterFunc(compatSaveDebounce, func() {
+		delay := compatSaveDebounce
+		if remaining < delay {
+			delay = max(remaining, time.Millisecond)
+		}
+		n.compatSaveTimer = time.AfterFunc(delay, func() {
 			n.async(n.flushCompatSave)
 		})
-	} else if now.Sub(n.compatDirtySince) < compatSaveMaxDelay {
-		n.compatSaveTimer.Reset(compatSaveDebounce)
+	} else if remaining > 0 {
+		n.compatSaveTimer.Reset(min(compatSaveDebounce, remaining))
 	}
 
 	if !n.compatSignalScheduled {
@@ -339,7 +378,7 @@ func (n *Node) refreshCompatibilityContactLocked(data *persisted, id string) []s
 	}
 	var replay []string
 	for _, contactID := range ids {
-		i := peerIndex(s, contactID)
+		i := n.peerIndexLocked(s, contactID)
 		if i < 0 || s.Peers[i].Transport == domain.TransportGoIM {
 			continue
 		}
@@ -351,7 +390,16 @@ func (n *Node) refreshCompatibilityContactLocked(data *persisted, id string) []s
 			preferNativeContact(data, p, bridge)
 		}
 		p.Online = false
-		wireID := wireCompatibilityID(data, contactID, p.Transport)
+		var wireID string
+		if linked {
+			if p.Transport == transportNWT {
+				wireID = bridge.NeiwangtongID
+			} else {
+				wireID = bridge.IPMSGID
+			}
+		} else if p.CompatibilityAliasOf == "" {
+			wireID = contactID
+		}
 		route := n.compatPeers[compatibilityEndpoint{p.Transport, wireID}]
 		if p.IsLegacyNeiwangtong() || route.IsLegacyNeiwangtong() {
 			p.ClientType = domain.ClientNeiwangtong

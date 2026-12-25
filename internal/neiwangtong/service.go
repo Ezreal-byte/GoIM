@@ -116,7 +116,6 @@ type Service struct {
 	groupFileWorkers   chan struct{}
 	handshakeSem       chan struct{}
 	avatarSem          chan struct{}
-	heartbeatRunning   atomic.Bool
 	cfg                Config
 	ctx                context.Context
 	cancel             context.CancelFunc
@@ -133,16 +132,17 @@ type Service struct {
 	reverseMediaMu    sync.Mutex
 	reverseMediaLocks map[netip.Addr]*sync.Mutex
 
-	mu          sync.Mutex
-	broadcast   bool
-	local       wireProfile
-	selfDisc    Discovery
-	peers       map[string]*nativePeer
-	byControl   map[netip.AddrPort]string
-	verified    map[netip.AddrPort]string
-	handshakes  map[netip.AddrPort]bool
-	profileSent map[netip.AddrPort]*enetSession
-	sessionTags map[*enetSession][16]byte
+	mu           sync.Mutex
+	broadcast    bool
+	local        wireProfile
+	selfDisc     Discovery
+	peers        map[string]*nativePeer
+	byControl    map[netip.AddrPort]string
+	verified     map[netip.AddrPort]string
+	handshakes   map[netip.AddrPort]bool
+	heartbeating map[netip.AddrPort]bool
+	profileSent  map[netip.AddrPort]*enetSession
+	sessionTags  map[*enetSession][16]byte
 	// cardSources maps a non-control ENet session to the identity named by
 	// the type-4 card it carried.
 	cardSources    map[netip.AddrPort]string
@@ -186,9 +186,11 @@ func Start(cfg Config) (*Service, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{cfg: cfg, ctx: ctx, cancel: cancel, selfID: keyForDiscovery(cfg.ID),
 		peers: make(map[string]*nativePeer), byControl: make(map[netip.AddrPort]string),
-		verified:   make(map[netip.AddrPort]string),
-		handshakes: make(map[netip.AddrPort]bool), profileSent: make(map[netip.AddrPort]*enetSession),
-		sessionTags: make(map[*enetSession][16]byte), cardSources: make(map[netip.AddrPort]string),
+		verified:     make(map[netip.AddrPort]string),
+		handshakes:   make(map[netip.AddrPort]bool),
+		heartbeating: make(map[netip.AddrPort]bool),
+		profileSent:  make(map[netip.AddrPort]*enetSession),
+		sessionTags:  make(map[*enetSession][16]byte), cardSources: make(map[netip.AddrPort]string),
 		reverseProbeAt: make(map[netip.Addr]time.Time),
 		files:          make(map[uint64]fileOffer),
 		groupFiles:     make(map[groupFileKey]groupFileOffer), groupFileReplies: make(map[receiptKey]chan groupFileResponse),
@@ -599,45 +601,53 @@ func (s *Service) maintain() {
 					nextBroadcast = now.Add(broadcastInterval)
 				}
 			}
-			if len(targets) > 0 && s.heartbeatRunning.CompareAndSwap(false, true) {
+			if len(targets) > 0 {
 				go s.runHeartbeatSweep(targets)
 			}
 		}
 	}
 }
 
+// runHeartbeatSweep paces outbound heartbeat launches without waiting on each
+// peer's ACK timeout so stalled or offline peers never starve healthy peers
+// later in the list.
 func (s *Service) runHeartbeatSweep(targets []netip.AddrPort) {
-	defer s.heartbeatRunning.Store(false)
-	sem := make(chan struct{}, heartbeatBatchSize)
-	var wg sync.WaitGroup
-	for i, target := range targets {
+	launched := 0
+	for _, target := range targets {
 		if s.ctx.Err() != nil {
-			break
-		}
-		select {
-		case sem <- struct{}{}:
-		case <-s.ctx.Done():
-			wg.Wait()
 			return
 		}
-		wg.Add(1)
+		s.mu.Lock()
+		if s.heartbeating == nil {
+			s.heartbeating = make(map[netip.AddrPort]bool)
+		}
+		if s.heartbeating[target] {
+			s.mu.Unlock()
+			continue
+		}
+		s.heartbeating[target] = true
+		s.mu.Unlock()
+
 		go func(dst netip.AddrPort) {
-			defer wg.Done()
-			defer func() { <-sem }()
+			defer func() {
+				s.mu.Lock()
+				delete(s.heartbeating, dst)
+				s.mu.Unlock()
+			}()
 			_ = s.enet.SendHeartbeat(dst, []byte(`<X_HEARTBEAT docver="1" />`))
 		}(target)
-		if (i+1)%heartbeatBatchSize == 0 && i+1 < len(targets) {
+
+		launched++
+		if launched%heartbeatBatchSize == 0 {
 			timer := time.NewTimer(heartbeatBatchPause)
 			select {
 			case <-s.ctx.Done():
 				timer.Stop()
-				wg.Wait()
 				return
 			case <-timer.C:
 			}
 		}
 	}
-	wg.Wait()
 }
 
 func (s *Service) onENetConnected(remote netip.AddrPort, _ *enetSession) {

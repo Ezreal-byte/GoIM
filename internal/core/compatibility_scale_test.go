@@ -203,3 +203,34 @@ func TestCloneSnapshotStateDeepClonesAndClearsTransientFields(t *testing.T) {
 		t.Fatalf("ContactGroups mismatch: %v vs %v", orig.ContactGroups, cloned.ContactGroups)
 	}
 }
+
+func TestCompatSaveDebounceEnforcesMaxDelayCeiling(t *testing.T) {
+	dir := t.TempDir()
+	n, err := New(Options{DataDir: dir, Name: "防抖上限测试", DisableDiscovery: true, DisableCompatibility: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer n.Close()
+
+	// Simulate an already-dirty batch that is only 80ms away from compatSaveMaxDelay.
+	// Resetting the debounce timer must clamp to the remaining 80ms instead of
+	// extending by a full compatSaveDebounce (2.5s).
+	n.mu.Lock()
+	n.compatDirty = true
+	n.compatDirtySince = time.Now().Add(-(compatSaveMaxDelay - 80*time.Millisecond))
+	n.compatSaveTimer = time.AfterFunc(time.Hour, func() { n.async(n.flushCompatSave) })
+	n.scheduleCompatFlushLocked()
+	n.mu.Unlock()
+
+	deadline := time.Now().Add(800 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		n.mu.Lock()
+		dirty := n.compatDirty
+		n.mu.Unlock()
+		if !dirty {
+			return
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	t.Fatal("debounced compatibility save exceeded compatSaveMaxDelay ceiling")
+}
