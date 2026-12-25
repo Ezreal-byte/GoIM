@@ -200,3 +200,63 @@ async function updatePackages() {
   versionLink.href = release.html_url;
   versionLink.querySelector("span").textContent = release.tag_name;
 }
+
+const changelogReleases = [...document.querySelectorAll("[data-changelog-release]")];
+if (changelogReleases.length) {
+  const versionLinks = [...document.querySelectorAll(".changelog-version-link")];
+  const tocPanels = [...document.querySelectorAll("[data-changelog-toc]")];
+  let activeId = changelogReleases[0].dataset.changelogRelease;
+  let frame = 0;
+
+  function applyChangelogActive(id) {
+    if (!id || id === activeId) return;
+    activeId = id;
+    for (const link of versionLinks) {
+      const match = link.getAttribute("href") === "#" + id;
+      link.classList.toggle("is-active", match);
+      if (match) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    }
+    for (const panel of tocPanels) {
+      panel.hidden = panel.dataset.changelogToc !== id;
+    }
+  }
+
+  function measureChangelog() {
+    frame = 0;
+    let current = changelogReleases[0];
+    for (const rel of changelogReleases) {
+      if (rel.getBoundingClientRect().top <= 128) current = rel;
+    }
+    applyChangelogActive(current.dataset.changelogRelease);
+  }
+
+  window.addEventListener("scroll", () => {
+    if (!frame) frame = requestAnimationFrame(measureChangelog);
+  }, { passive: true });
+  measureChangelog();
+}
+
+const docsTocLinks = [...document.querySelectorAll(".docs-toc-list a")];
+if (docsTocLinks.length) {
+  const targets = docsTocLinks
+    .map((link) => ({ link, el: document.getElementById(link.getAttribute("href").slice(1)) }))
+    .filter((item) => item.el);
+  if (targets.length) {
+    let frame = 0;
+    function measureDocsToc() {
+      frame = 0;
+      let current = targets[0];
+      for (const item of targets) {
+        if (item.el.getBoundingClientRect().top <= 124) current = item;
+      }
+      for (const item of targets) {
+        item.link.classList.toggle("is-active", item === current);
+      }
+    }
+    window.addEventListener("scroll", () => {
+      if (!frame) frame = requestAnimationFrame(measureDocsToc);
+    }, { passive: true });
+    measureDocsToc();
+  }
+}

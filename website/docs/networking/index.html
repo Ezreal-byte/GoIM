@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>跨网段发现与防火墙端口 · GoIM 文档</title>
+  <meta name="description" content="跨网段 IP 扫描、内网 DNS-SD 发现配置，以及企业主机防火墙和 ACL 放行端口清单。">
+  <meta name="theme-color" content="#1a1a1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="跨网段发现与防火墙端口 · GoIM 文档">
+  <meta property="og:description" content="跨网段 IP 扫描、内网 DNS-SD 发现配置，以及企业主机防火墙和 ACL 放行端口清单。">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.3.1">
+  <meta property="og:url" content="https://ytltt.cn/goim/docs/networking/">
+  <link rel="canonical" href="https://ytltt.cn/goim/docs/networking/">
+  <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/networking/">
+  <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/docs/networking/">
+  <link rel="icon" href="../../assets/goim.png">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="../../style.css?v=5">
+  <script defer src="../../site.js?v=5"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header>
+    <div class="nav-inner">
+      <a class="brand" href="../../" aria-label="GoIM 首页"><img src="../../assets/goim.png" width="26" height="26" alt="">GoIM</a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="../../docs/" aria-current="page">文档</a>
+        <a href="../../download/">下载</a>
+        <a href="../../changelog/">更新日志</a>
+        <a href="../../compatibility/">兼容性</a>
+      </nav>
+      <div class="tools">
+        <button class="search-open js-only" type="button" aria-label="搜索网站"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"></use></svg><span>搜索</span><kbd>Ctrl K</kbd></button>
+        <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#moon"></use></svg></button>
+        <details class="language"><summary aria-label="选择语言"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#languages"></use></svg></summary>
+          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../../docs/networking/" aria-current="page">简体中文</a><a hreflang="en" lang="en" href="../../en/docs/networking/">English</a></div>
+        </details>
+        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub 仓库"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#github"></use></svg></a>
+        <details class="mobile-menu"><summary aria-label="菜单"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#chevron-down"></use></svg></summary>
+          <nav class="popover">
+            <a href="../../docs/" aria-current="page">文档</a>
+            <a href="../../download/">下载</a>
+            <a href="../../changelog/">更新日志</a>
+            <a href="../../compatibility/">兼容性</a>
+            <a href="../../en/docs/networking/" lang="en">English</a>
+            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
+            <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#moon"></use></svg></button>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="page-wide">
+      <div class="docs-shell">
+        <aside class="docs-sidebar" aria-label="文档导航"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../../docs/">快速开始与核心功能</a></li><li><a href="../../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../../docs/networking/" aria-current="page">跨网段发现与防火墙端口</a></li><li><a href="../../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../../docs/security/">隐私安全与应用锁</a></li><li><a href="../../docs/building/">从源码构建与开源许可</a></li></ul></div></aside>
+        <article class="docs-article">
+          <details class="docs-mobile-nav">
+            <summary><span>文档目录</span><span>▾</span></summary>
+            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../../docs/">快速开始与核心功能</a></li><li><a href="../../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../../docs/networking/" aria-current="page">跨网段发现与防火墙端口</a></li><li><a href="../../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../../docs/security/">隐私安全与应用锁</a></li><li><a href="../../docs/building/">从源码构建与开源许可</a></li></ul></div></div>
+          </details>
+          <p class="docs-kicker">网络与部署</p>
+          <h1>跨网段发现与防火墙端口</h1>
+          <p class="docs-lead">跨网段 IP 扫描、内网 DNS-SD 发现配置，以及企业主机防火墙和 ACL 放行端口清单。</p>
+          <div class="prose">
+        <h2 id="ip-scan">跨网段 IP 扫描（免 DNS，飞秋风格）</h2>
+        <p>当企业内网划分了多个可互访的子网，但路由器隔离了广播和组播时，打开 <strong>设置 → 网络与互通 → 跨网段 IP 扫描</strong> 即可免 DNS 发现跨网段同事：</p>
+        <ul>
+          <li>支持添加起止 IP（如 <code>172.16.10.1 - 172.16.10.254</code>）、CIDR（如 <code>172.16.10.0/24</code>）、单个 IP 以及多行文本批量导入导出。</li>
+          <li>按批次限速单播探测目标网段内的 <strong>GoIM、内网通与飞鸽／飞秋</strong> 设备，自动跳过本机与已在线设备。</li>
+          <li>可开启每 5 分钟后台静默补扫，并自动维持跨网段飞秋联系人的周期单播保活。仅允许私网 IPv4 地址（单段上限 1024 IP，总计上限 4096 IP）。</li>
+        </ul>
+
+        <h2 id="dns-sd">内网 DNS-SD 跨网段发现</h2>
+        <p>面向大规模 GoIM 原生部署，可指定一台常在线的 GoIM 作为发现入口，管理员在内网 DNS 区域文件中添加以下两条记录（替换为入口实际 IP）：</p>
+        <pre><code>_goim._tcp.office.example.  60 IN SRV 0 0 47842 entry.office.example.
+entry.office.example.       60 IN A   10.10.1.20</code></pre>
+        <p>在入口与各客户端的 <strong>设置 → 网络与互通 → 高级网络设置 · 跨网段 DNS-SD 发现</strong> 中填写相同发现域和内网 DNS 地址并保存。入口仅介绍在线地址，聊天与文件仍在设备间通过 TLS 直连传输。</p>
+
+        <h2 id="firewall-ports">防火墙放行端口清单</h2>
+        <p>在启用了 Windows Defender 防火墙、UFW、firewalld 或跨网段 ACL 的环境中，请按需放行下表端口（也可在「设置 → 网络与互通」点击内置防火墙检查查看监听状态）：</p>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>功能模块</th><th>端口</th><th>协议</th><th>方向</th><th>默认状态</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><th>GoIM 主通信</th><td><code>47842</code></td><td>TCP</td><td>入站 / 出站</td><td>默认启用</td><td>mTLS 加密通道，承载聊天、文件、群聊、语音、远程桌面、打印与更新源广播。</td></tr>
+            <tr><th>GoIM 自动发现</th><td><code>47841</code></td><td>UDP</td><td>入站 / 出站</td><td>默认启用</td><td>同网段组播发现（<code>239.192.77.77:47841</code>）及跨网段单播扫描。</td></tr>
+            <tr><th>Web 分享 / 更新源</th><td>随机（可固定）</td><td>TCP</td><td>入站</td><td>按需启动</td><td>浏览器文件分享与局域网更新源 <code>/u/</code> 分发，更新源支持固定端口（如 <code>18080</code>）。</td></tr>
+            <tr><th>跨网段 DNS-SD</th><td><code>53</code></td><td>UDP / TCP</td><td>出站</td><td>默认关闭</td><td>仅在启用 DNS-SD 跨网段发现时查询所填内网 DNS。</td></tr>
+            <tr><th>内网通互通</th><td><code>9011 / 9012 / 9013</code></td><td>UDP / UDP / TCP</td><td>入站 / 出站</td><td>默认启用</td><td>9011 发现，9012 ENet 控制与聊天，9013 文件与头像传输。</td></tr>
+            <tr><th>飞鸽／飞秋（IPMSG）</th><td><code>2425</code></td><td>UDP + TCP</td><td>入站 / 出站</td><td>默认启用</td><td>UDP 发现、消息、抖动与内联图；TCP 普通文件与文件夹传输。</td></tr>
+            <tr><th>LocalSend 互通</th><td><code>53317</code></td><td>UDP + TCP</td><td>入站 / 出站</td><td>默认关闭</td><td>与局域网内手机、平板、电脑上的 LocalSend 互传文件。</td></tr>
+          </tbody>
+        </table></div>
+        <div class="callout"><p>如通过 <code>--no-compatibility</code> 或在设置中关闭旧协议互通，仅使用 GoIM 原生客户端时只需放行 <strong>TCP 47842</strong> 与 <strong>UDP 47841</strong>。</p></div>
+      </div>
+          <nav class="docs-pager" aria-label="上下篇">
+    <a href="../../docs/install/"><small>上一篇</small><strong>← 安装与系统运行条件</strong></a>
+    <a class="next" href="../../docs/updates/"><small>下一篇</small><strong>在线更新与局域网更新源 →</strong></a>
+  </nav>
+        </article>
+        <aside class="docs-toc" aria-label="本页目录">
+          <div class="docs-toc-title">本页目录</div>
+          <nav class="docs-toc-list"><a href="#ip-scan" class="is-active">跨网段 IP 扫描（免 DNS）</a><a href="#dns-sd">内网 DNS-SD 跨网段发现</a><a href="#firewall-ports">防火墙放行端口清单</a></nav>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="narrow"><div><span>GoIM · Windows、macOS 与 Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache 许可证 2.0</a></div></footer>
+  <dialog id="search-dialog" aria-label="搜索网站">
+    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"></use></svg><input type="search" aria-label="搜索网站" placeholder="搜索网站" autocomplete="off"><button type="button" aria-label="关闭搜索"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#x"></use></svg></button></div>
+    <ul class="results">
+      <li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="../../download/">下载 GoIM</a></li>
+      <li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="../../docs/">文档 · 快速开始与核心功能</a></li>
+      <li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="../../docs/install/">文档 · 安装与系统运行条件</a></li>
+      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 9011 2425 53317"><a href="../../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
+      <li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="../../docs/updates/">文档 · 在线更新与局域网更新源</a></li>
+      <li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="../../docs/security/">文档 · 隐私安全与应用锁</a></li>
+      <li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="../../docs/building/">文档 · 从源码构建与开源许可</a></li>
+      <li data-keywords="更新日志 版本历史 发布说明 0.3.6 0.3.5"><a href="../../changelog/">更新日志 · 全部稳定版本</a></li>
+      <li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="../../compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li>
+    </ul>
+    <p class="empty" role="status" hidden>没有找到结果。可试试「麒麟」「内网通」「端口」或「下载」。</p>
+  </dialog>
+</body>
+</html>

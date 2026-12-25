@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Online updates &amp; LAN mirror · GoIM Docs</title>
+  <meta name="description" content="Signed automatic updates and zero-internet LAN update mirrors for enterprise rollouts.">
+  <meta name="theme-color" content="#1a1a1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Online updates &amp; LAN mirror · GoIM Docs">
+  <meta property="og:description" content="Signed automatic updates and zero-internet LAN update mirrors for enterprise rollouts.">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.3.1">
+  <meta property="og:url" content="https://ytltt.cn/goim/en/docs/updates/">
+  <link rel="canonical" href="https://ytltt.cn/goim/en/docs/updates/">
+  <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/updates/">
+  <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/docs/updates/">
+  <link rel="icon" href="../../../assets/goim.png">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="../../../style.css?v=5">
+  <script defer src="../../../site.js?v=5"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="nav-inner">
+      <a class="brand" href="../../../en/" aria-label="GoIM Home"><img src="../../../assets/goim.png" width="26" height="26" alt="">GoIM</a>
+      <nav class="nav-links" aria-label="Navigation">
+        <a href="../../../en/docs/" aria-current="page">Documentation</a>
+        <a href="../../../en/download/">Download</a>
+        <a href="../../../en/changelog/">Changelog</a>
+        <a href="../../../en/compatibility/">Compatibility</a>
+      </nav>
+      <div class="tools">
+        <button class="search-open js-only" type="button" aria-label="Search the site"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#search"></use></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+        <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#moon"></use></svg></button>
+        <details class="language"><summary aria-label="Choose language"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#languages"></use></svg></summary>
+          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../../../docs/updates/">简体中文</a><a hreflang="en" lang="en" href="../../../en/docs/updates/" aria-current="page">English</a></div>
+        </details>
+        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub repository"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#github"></use></svg></a>
+        <details class="mobile-menu"><summary aria-label="Menu"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#chevron-down"></use></svg></summary>
+          <nav class="popover">
+            <a href="../../../en/docs/" aria-current="page">Documentation</a>
+            <a href="../../../en/download/">Download</a>
+            <a href="../../../en/changelog/">Changelog</a>
+            <a href="../../../en/compatibility/">Compatibility</a>
+            <a href="../../../docs/updates/" lang="zh-CN">简体中文</a>
+            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
+            <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#moon"></use></svg></button>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="page-wide">
+      <div class="docs-shell">
+        <aside class="docs-sidebar" aria-label="Documentation navigation"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../../en/docs/">Quick start &amp; overview</a></li><li><a href="../../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../../en/docs/networking/">Cross-subnet &amp; firewall ports</a></li><li><a href="../../../en/docs/updates/" aria-current="page">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../../en/docs/security/">Privacy &amp; security lock</a></li><li><a href="../../../en/docs/building/">Build from source &amp; license</a></li></ul></div></aside>
+        <article class="docs-article">
+          <details class="docs-mobile-nav">
+            <summary><span>Documentation menu</span><span>▾</span></summary>
+            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../../en/docs/">Quick start &amp; overview</a></li><li><a href="../../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../../en/docs/networking/">Cross-subnet &amp; firewall ports</a></li><li><a href="../../../en/docs/updates/" aria-current="page">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../../en/docs/security/">Privacy &amp; security lock</a></li><li><a href="../../../en/docs/building/">Build from source &amp; license</a></li></ul></div></div>
+          </details>
+          <p class="docs-kicker">Networking &amp; admin</p>
+          <h1>Online updates &amp; LAN mirror</h1>
+          <p class="docs-lead">Signed automatic updates and zero-internet LAN update mirrors for enterprise rollouts.</p>
+          <div class="prose">
+          <h2 id="self-update">In-app signed self-update</h2>
+          <p>Stable releases check for updates in <strong>Settings → Updates &amp; About</strong>. Every downloaded package is verified against GoIM’s embedded Ed25519 public key and SHA-256 digest before installation:</p>
+          <ul>
+            <li><strong>Windows Setup (<code>-Setup.exe</code>) &amp; Portable (<code>.zip</code>)</strong>: Verifies and updates in place while preserving your user data directory, then relaunches automatically.</li>
+            <li><strong>macOS <code>GoIM.app</code></strong>: Supported when installed in a writable directory such as <code>/Applications</code> or <code>~/Applications</code>.</li>
+            <li><strong>Linux <code>.deb</code></strong>: Upgrades via the bundled helper after system authorization, or downloads the package for manual upgrade.</li>
+          </ul>
+
+          <h2 id="lan-mirror">LAN update mirror (offline upgrade)</h2>
+          <p>Since <code>v0.3.5</code>, teams operating on air-gapped or restricted networks can host signed releases internally without external internet access on every workstation:</p>
+          <ol>
+            <li>On an admin workstation, enable <strong>Use this computer as a LAN update mirror</strong> in <strong>Settings → Updates &amp; About</strong> (optionally set a fixed port such as <code>18080</code>).</li>
+            <li>Open the new <strong>Update Mirror</strong> section in the left rail to pull official packages from GitHub (respects Windows system proxy) or import offline release files, then mark the version as <code>Latest</code>.</li>
+            <li>On employee machines, switch the update source to the discovered admin node or enter the internal URL manually. Clients stagger downloads gracefully on <code>HTTP 503</code> rate limits and still enforce official Ed25519 signatures.</li>
+          </ol>
+
+          <h2 id="schedule">Check schedule &amp; safety</h2>
+          <p>Automatic checks run on startup and every 6 hours (retrying after 30 minutes on error), and can be disabled at any time. Before replacing binaries, the updater waits for running GoIM instances to exit cleanly.</p>
+        </div>
+          <nav class="docs-pager" aria-label="Pagination">
+    <a href="../../../en/docs/networking/"><small>Previous</small><strong>← Cross-subnet &amp; firewall ports</strong></a>
+    <a class="next" href="../../../en/docs/security/"><small>Next</small><strong>Privacy &amp; security lock →</strong></a>
+  </nav>
+        </article>
+        <aside class="docs-toc" aria-label="On this page">
+          <div class="docs-toc-title">On this page</div>
+          <nav class="docs-toc-list"><a href="#self-update" class="is-active">In-app signed self-update</a><a href="#lan-mirror">LAN update mirror</a><a href="#schedule">Check schedule &amp; safety</a></nav>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="narrow"><div><span>GoIM · Windows, macOS and Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache License 2.0</a></div></footer>
+  <dialog id="search-dialog" aria-label="Search the site">
+    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#search"></use></svg><input type="search" aria-label="Search the site" placeholder="Search the site" autocomplete="off"><button type="button" aria-label="Close search"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#x"></use></svg></button></div>
+    <ul class="results">
+      <li data-keywords="download install windows macos linux x64 arm64 deb dmg exe zip"><a href="../../../en/download/">Download GoIM</a></li>
+      <li data-keywords="docs documentation quick start guide chat voice share"><a href="../../../en/docs/">Docs · Quick start &amp; overview</a></li>
+      <li data-keywords="install windows setup portable macos linux deb kylin uos glibc gstreamer"><a href="../../../en/docs/install/">Docs · Installation &amp; requirements</a></li>
+      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 9011 2425 53317"><a href="../../../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
+      <li data-keywords="update online self-update lan mirror offline upgrade ed25519"><a href="../../../en/docs/updates/">Docs · Online updates &amp; LAN mirror</a></li>
+      <li data-keywords="security privacy tls sha256 app lock windows hello touch id clear data"><a href="../../../en/docs/security/">Docs · Privacy &amp; security lock</a></li>
+      <li data-keywords="build source go viva shotlet apache license"><a href="../../../en/docs/building/">Docs · Build from source &amp; license</a></li>
+      <li data-keywords="changelog release notes history versions 0.3.6 0.3.5"><a href="../../../en/changelog/">Changelog · All stable releases</a></li>
+      <li data-keywords="compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos"><a href="../../../en/compatibility/">Compatibility · Clients &amp; OS matrix</a></li>
+    </ul>
+    <p class="empty" role="status" hidden>No results. Try “Kylin”, “Neiwangtong”, “ports” or “download”.</p>
+  </dialog>
+</body>
+</html>

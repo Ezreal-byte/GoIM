@@ -17,8 +17,8 @@
   <link rel="icon" href="../assets/goim.png">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/inter-latin.woff2">
   <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="../style.css?v=3">
-  <script defer src="../site.js?v=4"></script>
+  <link rel="stylesheet" href="../style.css?v=5">
+  <script defer src="../site.js?v=5"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -26,10 +26,10 @@
     <div class="nav-inner">
       <a class="brand" href="./" aria-label="GoIM Home"><img src="../assets/goim.png" width="26" height="26" alt="">GoIM</a>
       <nav class="nav-links" aria-label="Navigation">
-          <a href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md">Documentation</a>
+          <a href="docs/">Documentation</a>
           <a href="download/">Download</a>
-          <a href="https://github.com/Ezreal-byte/GoIM/releases">Changelog</a>
-          <a href="#compatibility">Compatibility</a>
+          <a href="changelog/">Changelog</a>
+          <a href="compatibility/">Compatibility</a>
       </nav>
       <div class="tools">
         <button class="search-open js-only" type="button" aria-label="Search the site"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"></use></svg><span>Search</span><kbd>Ctrl K</kbd></button>
@@ -39,10 +39,10 @@
         </details>
         <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub repository"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#github"></use></svg></a>
         <details class="mobile-menu"><summary aria-label="Menu"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"></use></svg></summary>
-          <nav class="popover"><a href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md">Documentation</a>
+          <nav class="popover"><a href="docs/">Documentation</a>
           <a href="download/">Download</a>
-          <a href="https://github.com/Ezreal-byte/GoIM/releases">Changelog</a>
-          <a href="#compatibility">Compatibility</a>
+          <a href="changelog/">Changelog</a>
+          <a href="compatibility/">Compatibility</a>
             <a href="../" lang="zh-CN">简体中文</a>
             <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
             <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"></use></svg></button>
@@ -121,12 +121,12 @@
     <section class="narrow block" id="compatibility">
       <h2>Frequently asked questions</h2>
       <div class="faq-grid">
-        <article class="card" id="nwt"><h3>What works with Neiwangtong?</h3><p>GoIM 0.1.17 and the original Neiwangtong 3.4.3055 client have been tested for automatic discovery and two-way exchange of text, images, files and folders in direct and group chats. Direct file transfers over 4 GiB passed in both directions with this version. Individual group files must be smaller than 4 GiB.</p><a href="https://github.com/Ezreal-byte/GoIM/blob/main/docs/neiwangtong-compatibility-progress.md">Neiwangtong compatibility</a></article>
+        <article class="card" id="nwt"><h3>What works with Neiwangtong?</h3><p>GoIM 0.1.17 and the original Neiwangtong 3.4.3055 client have been tested for automatic discovery and two-way exchange of text, images, files and folders in direct and group chats. Direct file transfers over 4 GiB passed in both directions with this version. Individual group files must be smaller than 4 GiB.</p><a href="compatibility/#clients">Neiwangtong compatibility</a></article>
         <article class="card" id="kylin"><h3>Does GoIM run on Kylin and UnionTech UOS?</h3><p>Kylin and UnionTech UOS desktops can use the Linux compatibility build. Run <code>uname -m</code>: choose amd64 for <code>x86_64</code> or arm64 for <code>aarch64</code>. On DEB-based systems use the .deb, or extract the full .tar.gz archive.</p><a href="download/#linux">Choose a Linux package</a></article>
-        <article class="card" id="linux-requirements"><h3>What does the Linux desktop need?</h3><p>Use X11 or XWayland with the X11, XKB, Vulkan and ALSA runtimes. Releases cover x64 and ARM64. Linux fixes were tested on Ubuntu with Xvfb. Input methods, multi-monitor setups and individual Kylin or UOS versions still need testing on the actual system.</p><a href="https://github.com/Ezreal-byte/GoIM/blob/main/docs/releases/0.1.16.md">Linux validation notes</a></article>
-        <article class="card" id="ipmsg"><h3>Can I use IP Messenger or FeiQ?</h3><p>IP Messenger 5.9.1 passed automatic discovery, two-way Chinese messaging and file transfers. Windows FeiQ 2013 (3.0.0.2) passed discovery via an explicit loopback address and two-way transfers of Chinese messages and files with Chinese names. Cross-machine FeiQ broadcast discovery still needs verification.</p><a href="https://github.com/Ezreal-byte/GoIM/blob/main/docs/ipmsg-compatibility-progress.md">IP Messenger and FeiQ progress</a></article>
-        <article class="card" id="discovery"><h3>Can devices on different subnets find each other?</h3><p>On routed networks, connect by IP. Versions with DNS discovery can also use an internal DNS server and an always-on entry point configured by the administrator. This is off by default.</p><a href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md#discover-goim-across-routed-subnets">Cross-subnet setup</a></article>
-        <article class="card" id="browser"><h3>Can someone share files with just a browser?</h3><p>Yes. Add a file or folder under File sharing and send the link. Recipients on the LAN can download it. Enable your device sharing page to accept browser uploads as well. GoIM users can open the folder in their client, enter its password if prompted, and download individual files.</p><a href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md#quick-start">File sharing guide</a></article>
+        <article class="card" id="linux-requirements"><h3>What does the Linux desktop need?</h3><p>Use X11 or XWayland with the X11, XKB, Vulkan and ALSA runtimes. Releases cover x64 and ARM64. Linux fixes were tested on Ubuntu with Xvfb. Input methods, multi-monitor setups and individual Kylin or UOS versions still need testing on the actual system.</p><a href="docs/install/#linux">Linux validation notes</a></article>
+        <article class="card" id="ipmsg"><h3>Can I use IP Messenger or FeiQ?</h3><p>IP Messenger 5.9.1 passed automatic discovery, two-way Chinese messaging and file transfers. Windows FeiQ 2013 (3.0.0.2) passed discovery via an explicit loopback address and two-way transfers of Chinese messages and files with Chinese names. Cross-machine FeiQ broadcast discovery still needs verification.</p><a href="compatibility/#clients">IP Messenger and FeiQ progress</a></article>
+        <article class="card" id="discovery"><h3>Can devices on different subnets find each other?</h3><p>On routed networks, connect by IP. Versions with DNS discovery can also use an internal DNS server and an always-on entry point configured by the administrator. This is off by default.</p><a href="docs/networking/">Cross-subnet setup</a></article>
+        <article class="card" id="browser"><h3>Can someone share files with just a browser?</h3><p>Yes. Add a file or folder under File sharing and send the link. Recipients on the LAN can download it. Enable your device sharing page to accept browser uploads as well. GoIM users can open the folder in their client, enter its password if prompted, and download individual files.</p><a href="docs/#file-sharing">File sharing guide</a></article>
         <article class="card" id="offline"><h3>Does GoIM work without internet access?</h3><p>Yes. Devices that can reach each other on the local network can discover peers, chat and transfer files. Each computer keeps its own history. No account is required.</p></article>
         <article class="card" id="history"><h3>Where can I find messages and transfer progress?</h3><p>Search history in the conversation and use the conversation files panel for attachments. The Transfers page lists incoming, active and completed files.</p></article>
       </div>
@@ -136,19 +136,15 @@
   <dialog id="search-dialog" aria-label="Search the site">
     <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"></use></svg><input type="search" aria-label="Search the site" placeholder="Search the site" autocomplete="off"><button type="button" aria-label="Close search"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"></use></svg></button></div>
     <ul class="results">
-      <li data-keywords="install Windows macOS Linux x64 ARM64"><a href="download/">Download GoIM</a></li>
-      <li data-keywords="getting started contacts connect by IP"><a href="#start">Quick start</a></li>
-      <li data-keywords="3.4.3055 group folders transfers over 4 GiB"><a href="#nwt">What works with Neiwangtong?</a></li>
-      <li data-keywords="Kylin UnionTech UOS Linux amd64 arm64 architecture package"><a href="#kylin">Does GoIM run on Kylin and UnionTech UOS?</a></li>
-      <li data-keywords="X11 XWayland XKB Vulkan ALSA input methods distributions"><a href="#linux-requirements">What does the Linux desktop need?</a></li>
-      <li data-keywords="IPMSG FeiQ Chinese broadcast 2013"><a href="#ipmsg">Can I use IP Messenger or FeiQ?</a></li>
-      <li data-keywords="DNS entry point routed subnets IP"><a href="#discovery">Can devices on different subnets find each other?</a></li>
-      <li data-keywords="QR browser upload folder link"><a href="#browser">Can someone share files with just a browser?</a></li>
-      <li data-keywords="offline local network account"><a href="#offline">Does GoIM work without internet access?</a></li>
-      <li data-keywords="history attachments search progress"><a href="#history">Where can I find messages and transfer progress?</a></li>
-      <li data-keywords="chat files panel"><a href="#screen-chat-dark">Conversation files, next to the chat</a></li>
-      <li data-keywords="browser directory upload"><a href="#screen-lan-share-directory">Send a folder as a link</a></li>
-      <li data-keywords="printer paper duplex"><a href="#screen-print-sharing">Use a teammate’s printer</a></li>
+      <li data-keywords="download install windows macos linux x64 arm64 deb dmg exe zip"><a href="../en/download/">Download GoIM</a></li>
+      <li data-keywords="docs documentation quick start guide chat voice share"><a href="../en/docs/">Docs · Quick start &amp; overview</a></li>
+      <li data-keywords="install windows setup portable macos linux deb kylin uos glibc gstreamer"><a href="../en/docs/install/">Docs · Installation &amp; requirements</a></li>
+      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 9011 2425 53317"><a href="../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
+      <li data-keywords="update online self-update lan mirror offline upgrade ed25519"><a href="../en/docs/updates/">Docs · Online updates &amp; LAN mirror</a></li>
+      <li data-keywords="security privacy tls sha256 app lock windows hello touch id clear data"><a href="../en/docs/security/">Docs · Privacy &amp; security lock</a></li>
+      <li data-keywords="build source go viva shotlet apache license"><a href="../en/docs/building/">Docs · Build from source &amp; license</a></li>
+      <li data-keywords="changelog release notes history versions 0.3.6 0.3.5"><a href="../en/changelog/">Changelog · All stable releases</a></li>
+      <li data-keywords="compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos"><a href="../en/compatibility/">Compatibility · Clients &amp; OS matrix</a></li>
     </ul>
     <p class="empty" role="status" hidden>No results. Try “Kylin”, “Neiwangtong” or “download”.</p>
   </dialog>

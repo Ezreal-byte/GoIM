@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cross-subnet &amp; firewall ports · GoIM Docs</title>
+  <meta name="description" content="Discover peers across routed private subnets via IP scan or internal DNS-SD, and configure firewall rules.">
+  <meta name="theme-color" content="#1a1a1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Cross-subnet &amp; firewall ports · GoIM Docs">
+  <meta property="og:description" content="Discover peers across routed private subnets via IP scan or internal DNS-SD, and configure firewall rules.">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.3.1">
+  <meta property="og:url" content="https://ytltt.cn/goim/en/docs/networking/">
+  <link rel="canonical" href="https://ytltt.cn/goim/en/docs/networking/">
+  <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/networking/">
+  <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/docs/networking/">
+  <link rel="icon" href="../../../assets/goim.png">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="../../../style.css?v=5">
+  <script defer src="../../../site.js?v=5"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="nav-inner">
+      <a class="brand" href="../../../en/" aria-label="GoIM Home"><img src="../../../assets/goim.png" width="26" height="26" alt="">GoIM</a>
+      <nav class="nav-links" aria-label="Navigation">
+        <a href="../../../en/docs/" aria-current="page">Documentation</a>
+        <a href="../../../en/download/">Download</a>
+        <a href="../../../en/changelog/">Changelog</a>
+        <a href="../../../en/compatibility/">Compatibility</a>
+      </nav>
+      <div class="tools">
+        <button class="search-open js-only" type="button" aria-label="Search the site"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#search"></use></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+        <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#moon"></use></svg></button>
+        <details class="language"><summary aria-label="Choose language"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#languages"></use></svg></summary>
+          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../../../docs/networking/">简体中文</a><a hreflang="en" lang="en" href="../../../en/docs/networking/" aria-current="page">English</a></div>
+        </details>
+        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub repository"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#github"></use></svg></a>
+        <details class="mobile-menu"><summary aria-label="Menu"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#chevron-down"></use></svg></summary>
+          <nav class="popover">
+            <a href="../../../en/docs/" aria-current="page">Documentation</a>
+            <a href="../../../en/download/">Download</a>
+            <a href="../../../en/changelog/">Changelog</a>
+            <a href="../../../en/compatibility/">Compatibility</a>
+            <a href="../../../docs/networking/" lang="zh-CN">简体中文</a>
+            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
+            <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#moon"></use></svg></button>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="page-wide">
+      <div class="docs-shell">
+        <aside class="docs-sidebar" aria-label="Documentation navigation"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../../en/docs/">Quick start &amp; overview</a></li><li><a href="../../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../../en/docs/networking/" aria-current="page">Cross-subnet &amp; firewall ports</a></li><li><a href="../../../en/docs/updates/">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../../en/docs/security/">Privacy &amp; security lock</a></li><li><a href="../../../en/docs/building/">Build from source &amp; license</a></li></ul></div></aside>
+        <article class="docs-article">
+          <details class="docs-mobile-nav">
+            <summary><span>Documentation menu</span><span>▾</span></summary>
+            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../../en/docs/">Quick start &amp; overview</a></li><li><a href="../../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../../en/docs/networking/" aria-current="page">Cross-subnet &amp; firewall ports</a></li><li><a href="../../../en/docs/updates/">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../../en/docs/security/">Privacy &amp; security lock</a></li><li><a href="../../../en/docs/building/">Build from source &amp; license</a></li></ul></div></div>
+          </details>
+          <p class="docs-kicker">Networking &amp; admin</p>
+          <h1>Cross-subnet &amp; firewall ports</h1>
+          <p class="docs-lead">Discover peers across routed private subnets via IP scan or internal DNS-SD, and configure firewall rules.</p>
+          <div class="prose">
+          <h2 id="ip-scan">Cross-subnet IP scan (no DNS required)</h2>
+          <p>When routed private subnets block multicast/broadcast, open <strong>Settings → Network &amp; Interoperability → Cross-Subnet IP Scan</strong> and add private IPv4 ranges:</p>
+          <ul>
+            <li>Supports start–end ranges (e.g. <code>172.16.10.1 - 172.16.10.254</code>), CIDR blocks (<code>172.16.10.0/24</code>), single IPs, and multi-line import/export.</li>
+            <li>Probes GoIM, Neiwangtong and IP Messenger / FeiQ peers in rate-limited unicast batches, skipping self and already-online peers.</li>
+            <li>Supports optional silent background re-scan every 5 minutes and maintains unicast keepalives for cross-subnet FeiQ contacts.</li>
+          </ul>
+
+          <h2 id="dns-sd">Internal DNS-SD discovery</h2>
+          <p>For larger GoIM deployments, designate one always-on GoIM node as the discovery entry and publish two records on your internal DNS server:</p>
+          <pre><code>_goim._tcp.office.example.  60 IN SRV 0 0 47842 entry.office.example.
+entry.office.example.       60 IN A   10.10.1.20</code></pre>
+          <p>Enter the same discovery domain and internal DNS server address on both the entry node and clients under <strong>Settings → Network &amp; Interoperability → Advanced Network Settings</strong>. The entry only introduces peer addresses; messages and files still flow peer-to-peer over TLS.</p>
+
+          <h2 id="firewall-ports">Firewall port reference</h2>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Feature</th><th>Port</th><th>Protocol</th><th>Direction</th><th>Default</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><th>GoIM core</th><td><code>47842</code></td><td>TCP</td><td>In / Out</td><td>Enabled</td><td>mTLS channel for chat, files, groups, calls, remote desktop, printing &amp; update mirror announcements.</td></tr>
+              <tr><th>GoIM discovery</th><td><code>47841</code></td><td>UDP</td><td>In / Out</td><td>Enabled</td><td>LAN IPv4 multicast (<code>239.192.77.77:47841</code>) and cross-subnet unicast probes.</td></tr>
+              <tr><th>Web share / Update mirror</th><td>Ephemeral (or fixed)</td><td>TCP</td><td>Inbound</td><td>On demand</td><td>Browser file sharing and LAN update mirror <code>/u/</code> HTTP server (fixed port configurable, e.g. <code>18080</code>).</td></tr>
+              <tr><th>DNS-SD discovery</th><td><code>53</code></td><td>UDP / TCP</td><td>Outbound</td><td>Off</td><td>Queries the configured internal DNS server only when enabled.</td></tr>
+              <tr><th>Neiwangtong</th><td><code>9011 / 9012 / 9013</code></td><td>UDP / UDP / TCP</td><td>In / Out</td><td>Enabled</td><td>9011 discovery, 9012 ENet control &amp; chat, 9013 file/avatar transfer.</td></tr>
+              <tr><th>IPMSG / FeiQ</th><td><code>2425</code></td><td>UDP + TCP</td><td>In / Out</td><td>Enabled</td><td>UDP discovery, messaging, nudges &amp; inline images; TCP file and folder transfers.</td></tr>
+              <tr><th>LocalSend</th><td><code>53317</code></td><td>UDP + TCP</td><td>In / Out</td><td>Off</td><td>Multicast discovery and HTTPS/HTTP file transfers with LocalSend devices.</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+          <nav class="docs-pager" aria-label="Pagination">
+    <a href="../../../en/docs/install/"><small>Previous</small><strong>← Installation &amp; requirements</strong></a>
+    <a class="next" href="../../../en/docs/updates/"><small>Next</small><strong>Online updates &amp; LAN mirror →</strong></a>
+  </nav>
+        </article>
+        <aside class="docs-toc" aria-label="On this page">
+          <div class="docs-toc-title">On this page</div>
+          <nav class="docs-toc-list"><a href="#ip-scan" class="is-active">Cross-subnet IP scan</a><a href="#dns-sd">Internal DNS-SD discovery</a><a href="#firewall-ports">Firewall port reference</a></nav>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="narrow"><div><span>GoIM · Windows, macOS and Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache License 2.0</a></div></footer>
+  <dialog id="search-dialog" aria-label="Search the site">
+    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#search"></use></svg><input type="search" aria-label="Search the site" placeholder="Search the site" autocomplete="off"><button type="button" aria-label="Close search"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#x"></use></svg></button></div>
+    <ul class="results">
+      <li data-keywords="download install windows macos linux x64 arm64 deb dmg exe zip"><a href="../../../en/download/">Download GoIM</a></li>
+      <li data-keywords="docs documentation quick start guide chat voice share"><a href="../../../en/docs/">Docs · Quick start &amp; overview</a></li>
+      <li data-keywords="install windows setup portable macos linux deb kylin uos glibc gstreamer"><a href="../../../en/docs/install/">Docs · Installation &amp; requirements</a></li>
+      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 9011 2425 53317"><a href="../../../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
+      <li data-keywords="update online self-update lan mirror offline upgrade ed25519"><a href="../../../en/docs/updates/">Docs · Online updates &amp; LAN mirror</a></li>
+      <li data-keywords="security privacy tls sha256 app lock windows hello touch id clear data"><a href="../../../en/docs/security/">Docs · Privacy &amp; security lock</a></li>
+      <li data-keywords="build source go viva shotlet apache license"><a href="../../../en/docs/building/">Docs · Build from source &amp; license</a></li>
+      <li data-keywords="changelog release notes history versions 0.3.6 0.3.5"><a href="../../../en/changelog/">Changelog · All stable releases</a></li>
+      <li data-keywords="compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos"><a href="../../../en/compatibility/">Compatibility · Clients &amp; OS matrix</a></li>
+    </ul>
+    <p class="empty" role="status" hidden>No results. Try “Kylin”, “Neiwangtong”, “ports” or “download”.</p>
+  </dialog>
+</body>
+</html>

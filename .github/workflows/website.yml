@@ -2,9 +2,9 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'scripts/website-release*', '.github/workflows/website.yml']
+    paths: ['website/**', 'docs/releases/**', 'scripts/website-*', '.github/workflows/website.yml']
   pull_request:
-    paths: ['website/**', 'scripts/website-release*', '.github/workflows/website.yml']
+    paths: ['website/**', 'docs/releases/**', 'scripts/website-*', '.github/workflows/website.yml']
   release:
     types: [published, edited]
   workflow_dispatch:
@@ -25,11 +25,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event_name == 'release' && github.event.repository.default_branch || github.sha }}
-      - name: Verify release selection and sync the latest stable client
+      - name: Build static website pages and verify release sync
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node --test scripts/website-release.test.mjs
+          node --test scripts/website-build.test.mjs scripts/website-release.test.mjs
+          node scripts/website-build.mjs
           node scripts/website-release.mjs
       - name: Verify local references
         run: |
@@ -46,18 +47,44 @@ jobs:
               def __init__(self):
                   super().__init__()
                   self.refs = []
+                  self.in_nav = False
+                  self.nav_hrefs = []
 
               def handle_starttag(self, tag, attrs):
+                  attr_map = dict(attrs)
+                  if tag == "nav" and "nav-links" in attr_map.get("class", "").split():
+                      self.in_nav = True
+                  if self.in_nav and tag == "a" and attr_map.get("href"):
+                      self.nav_hrefs.append(attr_map["href"])
                   for name, value in attrs:
                       if name in ("href", "src") and value:
                           self.refs.append(value)
 
-          for page in (root / route / "index.html" for route in ("", "en", "download", "en/download")):
+              def handle_endtag(self, tag):
+                  if tag == "nav" and self.in_nav:
+                      self.in_nav = False
+
+          required_routes = [
+              "", "en", "download", "en/download",
+              "docs", "docs/install", "docs/networking", "docs/updates", "docs/security", "docs/building",
+              "en/docs", "en/docs/install", "en/docs/networking", "en/docs/updates", "en/docs/security", "en/docs/building",
+              "changelog", "en/changelog",
+              "compatibility", "en/compatibility",
+          ]
+          for route in required_routes:
+              page = root / route / "index.html"
               if not page.is_file():
-                  errors.append(f"missing page: {page.relative_to(root)}")
-                  continue
+                  errors.append(f"missing required page: {page.relative_to(root)}")
+
+          pages = sorted(root.rglob("index.html"))
+          for page in pages:
               parser = Links()
               parser.feed(page.read_text(encoding="utf-8"))
+              if len(parser.nav_hrefs) != 4:
+                  errors.append(f"{page.relative_to(root)}: expected 4 top nav links, got {len(parser.nav_hrefs)}")
+              for href in parser.nav_hrefs:
+                  if "github.com" in href:
+                      errors.append(f"{page.relative_to(root)}: top nav link jumps to GitHub: {href}")
               for ref in parser.refs:
                   parsed = urlsplit(ref)
                   if parsed.scheme or parsed.netloc or not parsed.path:
@@ -79,7 +106,7 @@ jobs:
 
           if errors:
               raise SystemExit("\n".join(errors))
-          print(f"verified {checked} local website references")
+          print(f"verified {checked} local website references across {len(pages)} pages")
           PY
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9

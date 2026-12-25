@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quick start &amp; overview · GoIM Docs</title>
+  <meta name="description" content="Start chatting, sharing files and using printers on your local network without a central server.">
+  <meta name="theme-color" content="#1a1a1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Quick start &amp; overview · GoIM Docs">
+  <meta property="og:description" content="Start chatting, sharing files and using printers on your local network without a central server.">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.3.1">
+  <meta property="og:url" content="https://ytltt.cn/goim/en/docs/">
+  <link rel="canonical" href="https://ytltt.cn/goim/en/docs/">
+  <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/">
+  <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/docs/">
+  <link rel="icon" href="../../assets/goim.png">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="../../style.css?v=5">
+  <script defer src="../../site.js?v=5"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="nav-inner">
+      <a class="brand" href="../../en/" aria-label="GoIM Home"><img src="../../assets/goim.png" width="26" height="26" alt="">GoIM</a>
+      <nav class="nav-links" aria-label="Navigation">
+        <a href="../../en/docs/" aria-current="page">Documentation</a>
+        <a href="../../en/download/">Download</a>
+        <a href="../../en/changelog/">Changelog</a>
+        <a href="../../en/compatibility/">Compatibility</a>
+      </nav>
+      <div class="tools">
+        <button class="search-open js-only" type="button" aria-label="Search the site"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"></use></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+        <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#moon"></use></svg></button>
+        <details class="language"><summary aria-label="Choose language"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#languages"></use></svg></summary>
+          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../../docs/">简体中文</a><a hreflang="en" lang="en" href="../../en/docs/" aria-current="page">English</a></div>
+        </details>
+        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub repository"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#github"></use></svg></a>
+        <details class="mobile-menu"><summary aria-label="Menu"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#chevron-down"></use></svg></summary>
+          <nav class="popover">
+            <a href="../../en/docs/" aria-current="page">Documentation</a>
+            <a href="../../en/download/">Download</a>
+            <a href="../../en/changelog/">Changelog</a>
+            <a href="../../en/compatibility/">Compatibility</a>
+            <a href="../../docs/" lang="zh-CN">简体中文</a>
+            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
+            <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#moon"></use></svg></button>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="page-wide">
+      <div class="docs-shell">
+        <aside class="docs-sidebar" aria-label="Documentation navigation"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../en/docs/" aria-current="page">Quick start &amp; overview</a></li><li><a href="../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../en/docs/networking/">Cross-subnet &amp; firewall ports</a></li><li><a href="../../en/docs/updates/">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../en/docs/security/">Privacy &amp; security lock</a></li><li><a href="../../en/docs/building/">Build from source &amp; license</a></li></ul></div></aside>
+        <article class="docs-article">
+          <details class="docs-mobile-nav">
+            <summary><span>Documentation menu</span><span>▾</span></summary>
+            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../en/docs/" aria-current="page">Quick start &amp; overview</a></li><li><a href="../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../en/docs/networking/">Cross-subnet &amp; firewall ports</a></li><li><a href="../../en/docs/updates/">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../en/docs/security/">Privacy &amp; security lock</a></li><li><a href="../../en/docs/building/">Build from source &amp; license</a></li></ul></div></div>
+          </details>
+          <p class="docs-kicker">Getting started</p>
+          <h1>Quick start &amp; overview</h1>
+          <p class="docs-lead">Start chatting, sharing files and using printers on your local network without a central server.</p>
+          <div class="prose">
+          <h2 id="quick-start">Quick start</h2>
+          <ol>
+            <li>Install and open GoIM on two devices connected to the same LAN (or routed private subnets).</li>
+            <li>Search for teammates in <strong>Contacts</strong>. If broadcast/multicast discovery is blocked, click <strong>Connect by IP</strong> and enter <code>IP</code> or <code>IP:47842</code>.</li>
+            <li>Send text, emoji, pictures, videos or files. Right-click any message bubble to quote-reply, copy or recall.</li>
+            <li>Track all incoming, active and completed transfers in <strong>Transfers</strong>, with automatic SHA-256 verification between GoIM peers.</li>
+          </ol>
+          <div class="callout"><p>No account or cloud server is required. All chat history, contacts and settings stay on your own computer. <a href="../../en/download/">Download GoIM</a></p></div>
+
+          <h2 id="chat-and-calls">Chat, voice &amp; remote desktop</h2>
+          <ul>
+            <li><strong>Direct &amp; group chat</strong>: Text, emoji, pictures, videos, quote replies, message search, pinned/muted chats, quick conversation filters (All / Unread / Direct / Groups) and draft badges.</li>
+            <li><strong>Appearance &amp; avatars</strong>: 5 color schemes (Classic, Slate, Pine, Crimson, Warm) in both Light and Dark modes (10 themes total) accessible from the top-right palette button, plus 24 built-in animal avatars.</li>
+            <li><strong>Voice, video &amp; remote desktop</strong>: Direct chats support two-way voice and video calls with selectable input/output devices, plus authorized peer-to-peer remote desktop assistance.</li>
+          </ul>
+
+          <h2 id="file-sharing">Browser file sharing</h2>
+          <p>Add any file or folder in <strong>File sharing</strong> to generate a LAN link and QR code, optionally protected by a password. Teammates without GoIM installed can browse and download directly from their browser; enable <strong>Device sharing page</strong> to also accept browser uploads.</p>
+          <p>For mobile phones and tablets on the same Wi-Fi, enable <strong>LocalSend</strong> in <strong>Settings → Network &amp; Interoperability</strong> to exchange files, folders and text directly with LocalSend apps.</p>
+
+          <h2 id="print-sharing">Printer sharing &amp; screenshots</h2>
+          <ul>
+            <li><strong>Shared printers</strong>: Share a local printer with optional password authorization. Teammates choose paper size, color and duplex options in a dedicated print window and track jobs in Recent prints.</li>
+            <li><strong>Screenshots &amp; recording</strong>: Press <code>Alt+A</code> or click the scissors icon in the composer. Windows and macOS 13.3+ ship with the bundled Shotlet helper for annotations, scrolling capture, OCR, pinning and screen recording.</li>
+          </ul>
+        </div>
+          <nav class="docs-pager" aria-label="Pagination">
+    
+    <a class="next" href="../../en/docs/install/"><small>Next</small><strong>Installation &amp; requirements →</strong></a>
+  </nav>
+        </article>
+        <aside class="docs-toc" aria-label="On this page">
+          <div class="docs-toc-title">On this page</div>
+          <nav class="docs-toc-list"><a href="#quick-start" class="is-active">Quick start</a><a href="#chat-and-calls">Chat, voice &amp; remote desktop</a><a href="#file-sharing">Browser file sharing</a><a href="#print-sharing">Printer sharing &amp; screenshots</a></nav>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="narrow"><div><span>GoIM · Windows, macOS and Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache License 2.0</a></div></footer>
+  <dialog id="search-dialog" aria-label="Search the site">
+    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"></use></svg><input type="search" aria-label="Search the site" placeholder="Search the site" autocomplete="off"><button type="button" aria-label="Close search"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#x"></use></svg></button></div>
+    <ul class="results">
+      <li data-keywords="download install windows macos linux x64 arm64 deb dmg exe zip"><a href="../../en/download/">Download GoIM</a></li>
+      <li data-keywords="docs documentation quick start guide chat voice share"><a href="../../en/docs/">Docs · Quick start &amp; overview</a></li>
+      <li data-keywords="install windows setup portable macos linux deb kylin uos glibc gstreamer"><a href="../../en/docs/install/">Docs · Installation &amp; requirements</a></li>
+      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 9011 2425 53317"><a href="../../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
+      <li data-keywords="update online self-update lan mirror offline upgrade ed25519"><a href="../../en/docs/updates/">Docs · Online updates &amp; LAN mirror</a></li>
+      <li data-keywords="security privacy tls sha256 app lock windows hello touch id clear data"><a href="../../en/docs/security/">Docs · Privacy &amp; security lock</a></li>
+      <li data-keywords="build source go viva shotlet apache license"><a href="../../en/docs/building/">Docs · Build from source &amp; license</a></li>
+      <li data-keywords="changelog release notes history versions 0.3.6 0.3.5"><a href="../../en/changelog/">Changelog · All stable releases</a></li>
+      <li data-keywords="compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos"><a href="../../en/compatibility/">Compatibility · Clients &amp; OS matrix</a></li>
+    </ul>
+    <p class="empty" role="status" hidden>No results. Try “Kylin”, “Neiwangtong”, “ports” or “download”.</p>
+  </dialog>
+</body>
+</html>

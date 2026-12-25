@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>兼容性 · GoIM</title>
+  <meta name="description" content="GoIM 与内网通、飞秋、飞鸽、LocalSend 互通进度及信创操作系统兼容性说明。">
+  <meta name="theme-color" content="#1a1a1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="兼容性 · GoIM">
+  <meta property="og:description" content="GoIM 与内网通、飞秋、飞鸽、LocalSend 互通进度及信创操作系统兼容性说明。">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.3.1">
+  <meta property="og:url" content="https://ytltt.cn/goim/compatibility/">
+  <link rel="canonical" href="https://ytltt.cn/goim/compatibility/">
+  <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/compatibility/">
+  <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/compatibility/">
+  <link rel="icon" href="../assets/goim.png">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/inter-latin.woff2">
+  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="../style.css?v=5">
+  <script defer src="../site.js?v=5"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header>
+    <div class="nav-inner">
+      <a class="brand" href="../" aria-label="GoIM 首页"><img src="../assets/goim.png" width="26" height="26" alt="">GoIM</a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="../docs/">文档</a>
+        <a href="../download/">下载</a>
+        <a href="../changelog/">更新日志</a>
+        <a href="../compatibility/" aria-current="page">兼容性</a>
+      </nav>
+      <div class="tools">
+        <button class="search-open js-only" type="button" aria-label="搜索网站"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"></use></svg><span>搜索</span><kbd>Ctrl K</kbd></button>
+        <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"></use></svg></button>
+        <details class="language"><summary aria-label="选择语言"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#languages"></use></svg></summary>
+          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../compatibility/" aria-current="page">简体中文</a><a hreflang="en" lang="en" href="../en/compatibility/">English</a></div>
+        </details>
+        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub 仓库"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#github"></use></svg></a>
+        <details class="mobile-menu"><summary aria-label="菜单"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"></use></svg></summary>
+          <nav class="popover">
+            <a href="../docs/">文档</a>
+            <a href="../download/">下载</a>
+            <a href="../changelog/">更新日志</a>
+            <a href="../compatibility/" aria-current="page">兼容性</a>
+            <a href="../en/compatibility/" lang="en">English</a>
+            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
+            <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"></use></svg></button>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="narrow compat-page">
+      <h1>兼容性与跨客户端互通</h1>
+      <p class="compat-intro">GoIM 会按对端自动识别并选择协议，助力政企与办公团队从传统局域网工具平滑迁移，同时原生覆盖 Windows、macOS、Linux 以及银河麒麟、统信 UOS 桌面。</p>
+
+      <section class="compat-section" id="clients">
+        <h2>跨客户端互通矩阵</h2>
+        <p>可在「设置 → 网络与互通」按需开关旧协议互通或修改监听端口，也可用 <code>--no-compatibility</code> 启动纯 GoIM 模式。</p>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>客户端 / 协议</th><th>已验证版本</th><th>状态</th><th>已验证的核心能力</th></tr></thead>
+          <tbody>
+            <tr>
+              <th>内网通</th>
+              <td><code>3.4.3055</code></td>
+              <td><span class="status-pill">双向实测通过</span></td>
+              <td>自动发现与跨网段 IP 扫描；单聊与群聊双向文字、84 个内置表情映射、内联图片（PNG／JPEG／GIF）、普通文件（单聊突破 4 GiB）、大文件夹／超百文件目录分批传输与时间戳还原、撤回、离线补投、个人与群头像同步、自动同意入群与引用回复纯文本降级。</td>
+            </tr>
+            <tr>
+              <th>飞秋 2013</th>
+              <td><code>3.0.0.2</code></td>
+              <td><span class="status-pill">双向实测通过</span></td>
+              <td>自动发现与跨网段单播保活、扩展头协商、双向中文与 80+ 表情、窗口抖动、双向内联图片（含 LZW 大图）、普通文件与嵌套文件夹直传、拒收同步、基础群消息与引用文本降级。</td>
+            </tr>
+            <tr>
+              <th>飞鸽 IP Messenger</th>
+              <td><code>5.9.1</code></td>
+              <td><span class="status-pill">12 项自动验收通过</span></td>
+              <td>自动发现、双向中文消息、普通文件收发、中断恢复、离线文字补投与引用回复纯文本降级。</td>
+            </tr>
+            <tr>
+              <th>LocalSend</th>
+              <td><code>v2.2</code></td>
+              <td><span class="status-pill">内置支持</span></td>
+              <td>与 Android、iOS、macOS、Windows、Linux 版 LocalSend 双向互传文件、文件夹与文本，支持按文件勾选和接收 PIN。</td>
+            </tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section class="compat-section" id="os">
+        <h2>操作系统与信创桌面支持</h2>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>系统平台</th><th>支持架构</th><th>安装包</th><th>关键特性与运行条件</th></tr></thead>
+          <tbody>
+            <tr><th>Windows 10 / 11</th><td>x64、ARM64</td><td><code>Setup.exe</code>、<code>.zip</code></td><td>原生 Viva 渲染、Shotlet 截图标注与录屏、Windows Hello 解锁（Win 11）、安装版与便携版均支持签名自更新。</td></tr>
+            <tr><th>macOS 13+</th><td>Apple 芯片、Intel</td><td><code>.dmg</code>、<code>.zip</code></td><td>原生应用包、Shotlet 截图助手、Touch ID 锁屏解锁、可写目录支持签名自更新。</td></tr>
+            <tr><th>Ubuntu / Debian</th><td>x64、ARM64</td><td><code>.deb</code>、<code>.tar.gz</code></td><td>纯 Go 构建严格遵循 GLIBC 2.28 基线，内置离线文件选择器兜底，支持 GStreamer 1.10+ 视频播放。</td></tr>
+            <tr><th>银河麒麟 / 统信 UOS V20</th><td>x64、ARM64</td><td><code>.deb</code>、<code>.tar.gz</code></td><td><code>xz</code> 压缩 DEB 包并在 Debian 10 / GLIBC 2.28 环境逐版自动校验。<code>uname -m</code> 为 <code>x86_64</code> 选 amd64，<code>aarch64</code> 选 arm64。</td></tr>
+          </tbody>
+        </table></div>
+        <p><a href="../download/">前往选择对应安装包</a> · <a href="../docs/install/">查看详细安装条件</a> · <a href="../docs/networking/">查看防火墙端口清单</a></p>
+      </section>
+
+      <section class="compat-section" id="notes">
+        <h2>常见兼容边界与说明</h2>
+        <div class="faq-grid">
+          <article class="card"><h3>内网通大文件与大文件夹</h3><p>单聊普通文件已与 Windows 原版 3.4.3055 实测双向突破 4 GiB（群聊单文件仍须小于 4 GiB）。自 v0.3.6 起支持超 100 个文件／100 MiB 的分批目录清单、500 ms 进度确认与源文件修改时间还原。</p></article>
+          <article class="card"><h3>旧协议引用回复兼容</h3><p>内网通、飞鸽与飞秋协议本身不支持结构化引用。GoIM 本地继续渲染引用气泡，发往旧协议对端时自动在消息前拼接 <code>[引用 发送者：原文摘要…]</code> 文本前缀，确保完整可读。</p></article>
+          <article class="card"><h3>Linux 桌面与远程协助</h3><p>需要 X11 或 XWayland 会话及 X11、XKB、Vulkan、ALSA 运行库；Wayland 下使用远程桌面被协助端需桌面环境提供屏幕共享与远程桌面门户。</p></article>
+          <article class="card"><h3>完全离线内网使用</h3><p>日常聊天、传文件、网页分享、打印共享与旧客户端互通均不依赖外网；管理员可开启内置「局域网更新源」完成全员离线签名升级。</p></article>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="narrow"><div><span>GoIM · Windows、macOS 与 Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache 许可证 2.0</a></div></footer>
+  <dialog id="search-dialog" aria-label="搜索网站">
+    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"></use></svg><input type="search" aria-label="搜索网站" placeholder="搜索网站" autocomplete="off"><button type="button" aria-label="关闭搜索"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"></use></svg></button></div>
+    <ul class="results">
+      <li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="../download/">下载 GoIM</a></li>
+      <li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="../docs/">文档 · 快速开始与核心功能</a></li>
+      <li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="../docs/install/">文档 · 安装与系统运行条件</a></li>
+      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 9011 2425 53317"><a href="../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
+      <li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="../docs/updates/">文档 · 在线更新与局域网更新源</a></li>
+      <li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="../docs/security/">文档 · 隐私安全与应用锁</a></li>
+      <li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="../docs/building/">文档 · 从源码构建与开源许可</a></li>
+      <li data-keywords="更新日志 版本历史 发布说明 0.3.6 0.3.5"><a href="../changelog/">更新日志 · 全部稳定版本</a></li>
+      <li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="../compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li>
+    </ul>
+    <p class="empty" role="status" hidden>没有找到结果。可试试「麒麟」「内网通」「端口」或「下载」。</p>
+  </dialog>
+</body>
+</html>

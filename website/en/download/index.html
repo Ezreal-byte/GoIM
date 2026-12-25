@@ -17,8 +17,8 @@
   <link rel="icon" href="../../assets/goim.png">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
   <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="../../style.css?v=3">
-  <script defer src="../../site.js?v=4"></script>
+  <link rel="stylesheet" href="../../style.css?v=5">
+  <script defer src="../../site.js?v=5"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -26,10 +26,10 @@
     <div class="nav-inner">
       <a class="brand" href="../" aria-label="GoIM Home"><img src="../../assets/goim.png" width="26" height="26" alt="">GoIM</a>
       <nav class="nav-links" aria-label="Navigation">
-          <a href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md">Documentation</a>
+          <a href="../docs/">Documentation</a>
           <a href="./" aria-current="page">Download</a>
-          <a href="https://github.com/Ezreal-byte/GoIM/releases">Changelog</a>
-          <a href="../#compatibility">Compatibility</a>
+          <a href="../changelog/">Changelog</a>
+          <a href="../compatibility/">Compatibility</a>
       </nav>
       <div class="tools">
         <button class="search-open js-only" type="button" aria-label="Search the site"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"></use></svg><span>Search</span><kbd>Ctrl K</kbd></button>
@@ -39,10 +39,10 @@
         </details>
         <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub repository"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#github"></use></svg></a>
         <details class="mobile-menu"><summary aria-label="Menu"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#chevron-down"></use></svg></summary>
-          <nav class="popover"><a href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md">Documentation</a>
+          <nav class="popover"><a href="../docs/">Documentation</a>
           <a href="./" aria-current="page">Download</a>
-          <a href="https://github.com/Ezreal-byte/GoIM/releases">Changelog</a>
-          <a href="../#compatibility">Compatibility</a>
+          <a href="../changelog/">Changelog</a>
+          <a href="../compatibility/">Compatibility</a>
             <a href="../../download/" lang="zh-CN">简体中文</a>
             <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
             <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#moon"></use></svg></button>
@@ -54,57 +54,53 @@
   <main id="main">
     <div class="narrow download-content">
       <h1>Download GoIM</h1>
-      <p>Choose a package for your operating system and processor. <a class="release-version" href="https://github.com/Ezreal-byte/GoIM/releases/latest">Stable release <span>latest</span></a></p>
+      <p>Choose a package for your operating system and processor. <a class="release-version" href="https://github.com/Ezreal-byte/GoIM/releases/tag/v0.3.6">Stable release <span>v0.3.6</span></a></p>
       <div class="platforms">
         <section class="card platform" id="windows">
           <h2><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#monitor"></use></svg></span>Windows<small hidden>Your system</small></h2>
           <ul>
-            <li><a class="package-link" data-package="windows_amd64-Setup.exe" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.exe</code><span>x64</span><small>Installer</small></a></li>
-            <li><a class="package-link" data-package="windows_arm64-Setup.exe" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.exe</code><span>ARM64</span><small>Installer</small></a></li>
-            <li><a class="package-link" data-package="windows_amd64.zip" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.zip</code><span>x64</span><small>Portable</small></a></li>
-            <li><a class="package-link" data-package="windows_arm64.zip" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.zip</code><span>ARM64</span><small>Portable</small></a></li>
+            <li><a class="package-link" data-package="windows_amd64-Setup.exe" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_windows_amd64-Setup.exe"><code>.exe</code><span>x64</span><small>Installer</small></a></li>
+            <li><a class="package-link" data-package="windows_arm64-Setup.exe" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_windows_arm64-Setup.exe"><code>.exe</code><span>ARM64</span><small>Installer</small></a></li>
+            <li><a class="package-link" data-package="windows_amd64.zip" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_windows_amd64.zip"><code>.zip</code><span>x64</span><small>Portable</small></a></li>
+            <li><a class="package-link" data-package="windows_arm64.zip" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_windows_arm64.zip"><code>.zip</code><span>ARM64</span><small>Portable</small></a></li>
           </ul>
         </section>
         <section class="card platform" id="macos">
           <h2><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#laptop"></use></svg></span>macOS<small hidden>Your system</small></h2>
           <ul>
-            <li><a class="package-link" data-package="darwin_amd64.dmg" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.dmg</code><span>Intel</span><small>Installer</small></a></li>
-            <li><a class="package-link" data-package="darwin_arm64.dmg" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.dmg</code><span>Apple silicon</span><small>Installer</small></a></li>
-            <li><a class="package-link" data-package="darwin_amd64.zip" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.zip</code><span>Intel</span><small>Portable</small></a></li>
-            <li><a class="package-link" data-package="darwin_arm64.zip" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.zip</code><span>Apple silicon</span><small>Portable</small></a></li>
+            <li><a class="package-link" data-package="darwin_amd64.dmg" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_darwin_amd64.dmg"><code>.dmg</code><span>Intel</span><small>Installer</small></a></li>
+            <li><a class="package-link" data-package="darwin_arm64.dmg" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_darwin_arm64.dmg"><code>.dmg</code><span>Apple silicon</span><small>Installer</small></a></li>
+            <li><a class="package-link" data-package="darwin_amd64.zip" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_darwin_amd64.zip"><code>.zip</code><span>Intel</span><small>Portable</small></a></li>
+            <li><a class="package-link" data-package="darwin_arm64.zip" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_darwin_arm64.zip"><code>.zip</code><span>Apple silicon</span><small>Portable</small></a></li>
           </ul>
         </section>
         <section class="card platform" id="linux">
           <h2><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#terminal"></use></svg></span>Linux<small hidden>Your system</small></h2>
           <ul>
-            <li><a class="package-link" data-package="linux_amd64.deb" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.deb</code><span>x64</span><small>Installer</small></a></li>
-            <li><a class="package-link" data-package="linux_arm64.deb" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.deb</code><span>ARM64</span><small>Installer</small></a></li>
-            <li><a class="package-link" data-package="linux_amd64.tar.gz" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.tar.gz</code><span>x64</span><small>Portable</small></a></li>
-            <li><a class="package-link" data-package="linux_arm64.tar.gz" href="https://github.com/Ezreal-byte/GoIM/releases/latest"><code>.tar.gz</code><span>ARM64</span><small>Portable</small></a></li>
+            <li><a class="package-link" data-package="linux_amd64.deb" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_linux_amd64.deb"><code>.deb</code><span>x64</span><small>Installer</small></a></li>
+            <li><a class="package-link" data-package="linux_arm64.deb" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_linux_arm64.deb"><code>.deb</code><span>ARM64</span><small>Installer</small></a></li>
+            <li><a class="package-link" data-package="linux_amd64.tar.gz" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_linux_amd64.tar.gz"><code>.tar.gz</code><span>x64</span><small>Portable</small></a></li>
+            <li><a class="package-link" data-package="linux_arm64.tar.gz" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.6/GoIM_0.3.6_linux_arm64.tar.gz"><code>.tar.gz</code><span>ARM64</span><small>Portable</small></a></li>
           </ul>
         </section>
       </div>
-      <p>macOS 13 or later. Linux requires X11 or XWayland. <a href="../#kylin">Kylin, UOS and Linux requirements</a></p>
-      <p><a href="https://github.com/Ezreal-byte/GoIM/releases/latest">All releases and SHA256 checksums</a></p>
+      <p>macOS 13 or later. Linux requires X11 or XWayland. <a href="../docs/install/#linux">Kylin, UOS and Linux requirements</a></p>
+      <p class="download-meta-links"><a href="../changelog/">View changelog</a> · <a href="../docs/install/">Installation guide</a> · <a href="../compatibility/">Compatibility matrix</a> · <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">GitHub Releases &amp; SHA256SUMS</a></p>
     </div>
   </main>
   <footer class="narrow"><div><span>GoIM · Windows, macOS and Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache License 2.0</a></div></footer>
   <dialog id="search-dialog" aria-label="Search the site">
     <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"></use></svg><input type="search" aria-label="Search the site" placeholder="Search the site" autocomplete="off"><button type="button" aria-label="Close search"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#x"></use></svg></button></div>
     <ul class="results">
-      <li data-keywords="install Windows macOS Linux x64 ARM64"><a href="./">Download GoIM</a></li>
-      <li data-keywords="getting started contacts connect by IP"><a href="../#start">Quick start</a></li>
-      <li data-keywords="3.4.3055 group folders transfers over 4 GiB"><a href="../#nwt">What works with Neiwangtong?</a></li>
-      <li data-keywords="Kylin UnionTech UOS Linux amd64 arm64 architecture package"><a href="../#kylin">Does GoIM run on Kylin and UnionTech UOS?</a></li>
-      <li data-keywords="X11 XWayland XKB Vulkan ALSA input methods distributions"><a href="../#linux-requirements">What does the Linux desktop need?</a></li>
-      <li data-keywords="IPMSG FeiQ Chinese broadcast 2013"><a href="../#ipmsg">Can I use IP Messenger or FeiQ?</a></li>
-      <li data-keywords="DNS entry point routed subnets IP"><a href="../#discovery">Can devices on different subnets find each other?</a></li>
-      <li data-keywords="QR browser upload folder link"><a href="../#browser">Can someone share files with just a browser?</a></li>
-      <li data-keywords="offline local network account"><a href="../#offline">Does GoIM work without internet access?</a></li>
-      <li data-keywords="history attachments search progress"><a href="../#history">Where can I find messages and transfer progress?</a></li>
-      <li data-keywords="chat files panel"><a href="../#screen-chat-dark">Conversation files, next to the chat</a></li>
-      <li data-keywords="browser directory upload"><a href="../#screen-lan-share-directory">Send a folder as a link</a></li>
-      <li data-keywords="printer paper duplex"><a href="../#screen-print-sharing">Use a teammate’s printer</a></li>
+      <li data-keywords="download install windows macos linux x64 arm64 deb dmg exe zip"><a href="../../en/download/">Download GoIM</a></li>
+      <li data-keywords="docs documentation quick start guide chat voice share"><a href="../../en/docs/">Docs · Quick start &amp; overview</a></li>
+      <li data-keywords="install windows setup portable macos linux deb kylin uos glibc gstreamer"><a href="../../en/docs/install/">Docs · Installation &amp; requirements</a></li>
+      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 9011 2425 53317"><a href="../../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
+      <li data-keywords="update online self-update lan mirror offline upgrade ed25519"><a href="../../en/docs/updates/">Docs · Online updates &amp; LAN mirror</a></li>
+      <li data-keywords="security privacy tls sha256 app lock windows hello touch id clear data"><a href="../../en/docs/security/">Docs · Privacy &amp; security lock</a></li>
+      <li data-keywords="build source go viva shotlet apache license"><a href="../../en/docs/building/">Docs · Build from source &amp; license</a></li>
+      <li data-keywords="changelog release notes history versions 0.3.6 0.3.5"><a href="../../en/changelog/">Changelog · All stable releases</a></li>
+      <li data-keywords="compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos"><a href="../../en/compatibility/">Compatibility · Clients &amp; OS matrix</a></li>
     </ul>
     <p class="empty" role="status" hidden>No results. Try “Kylin”, “Neiwangtong” or “download”.</p>
   </dialog>

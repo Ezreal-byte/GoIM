@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隐私安全与应用锁 · GoIM 文档</title>
+  <meta name="description" content="本地优先存储、mTLS 加密传输、Windows Hello / Touch ID 系统验证锁屏与清除本机数据。">
+  <meta name="theme-color" content="#1a1a1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="隐私安全与应用锁 · GoIM 文档">
+  <meta property="og:description" content="本地优先存储、mTLS 加密传输、Windows Hello / Touch ID 系统验证锁屏与清除本机数据。">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.3.1">
+  <meta property="og:url" content="https://ytltt.cn/goim/docs/security/">
+  <link rel="canonical" href="https://ytltt.cn/goim/docs/security/">
+  <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/security/">
+  <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/docs/security/">
+  <link rel="icon" href="../../assets/goim.png">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="../../style.css?v=5">
+  <script defer src="../../site.js?v=5"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header>
+    <div class="nav-inner">
+      <a class="brand" href="../../" aria-label="GoIM 首页"><img src="../../assets/goim.png" width="26" height="26" alt="">GoIM</a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="../../docs/" aria-current="page">文档</a>
+        <a href="../../download/">下载</a>
+        <a href="../../changelog/">更新日志</a>
+        <a href="../../compatibility/">兼容性</a>
+      </nav>
+      <div class="tools">
+        <button class="search-open js-only" type="button" aria-label="搜索网站"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"></use></svg><span>搜索</span><kbd>Ctrl K</kbd></button>
+        <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#moon"></use></svg></button>
+        <details class="language"><summary aria-label="选择语言"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#languages"></use></svg></summary>
+          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../../docs/security/" aria-current="page">简体中文</a><a hreflang="en" lang="en" href="../../en/docs/security/">English</a></div>
+        </details>
+        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub 仓库"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#github"></use></svg></a>
+        <details class="mobile-menu"><summary aria-label="菜单"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#chevron-down"></use></svg></summary>
+          <nav class="popover">
+            <a href="../../docs/" aria-current="page">文档</a>
+            <a href="../../download/">下载</a>
+            <a href="../../changelog/">更新日志</a>
+            <a href="../../compatibility/">兼容性</a>
+            <a href="../../en/docs/security/" lang="en">English</a>
+            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
+            <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#moon"></use></svg></button>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="page-wide">
+      <div class="docs-shell">
+        <aside class="docs-sidebar" aria-label="文档导航"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../../docs/">快速开始与核心功能</a></li><li><a href="../../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../../docs/security/" aria-current="page">隐私安全与应用锁</a></li><li><a href="../../docs/building/">从源码构建与开源许可</a></li></ul></div></aside>
+        <article class="docs-article">
+          <details class="docs-mobile-nav">
+            <summary><span>文档目录</span><span>▾</span></summary>
+            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../../docs/">快速开始与核心功能</a></li><li><a href="../../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../../docs/security/" aria-current="page">隐私安全与应用锁</a></li><li><a href="../../docs/building/">从源码构建与开源许可</a></li></ul></div></div>
+          </details>
+          <p class="docs-kicker">安全与开发</p>
+          <h1>隐私安全与应用锁</h1>
+          <p class="docs-lead">本地优先存储、mTLS 加密传输、Windows Hello / Touch ID 系统验证锁屏与清除本机数据。</p>
+          <div class="prose">
+        <h2 id="local-first">本地存储与 mTLS 加密</h2>
+        <ul>
+          <li>身份密钥、联系人、聊天记录与设置全部保存在各自电脑的独立用户数据目录中，不上传云端。</li>
+          <li>GoIM 原生设备之间采用 mTLS 双向加密通信，传输文件自动校验 SHA-256。</li>
+          <li>排障时可在「设置 → 安全与数据」复制或导出<strong>脱敏诊断报告</strong>，不包含私人聊天正文与凭据。</li>
+        </ul>
+
+        <h2 id="app-lock">应用锁与系统生物验证</h2>
+        <p>在「设置 → 安全与数据 → 应用锁定」设置 GoIM 锁定密码后，可开启「使用系统验证解锁」：</p>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>系统</th><th>可用的系统验证方式</th></tr></thead>
+          <tbody>
+            <tr><th>Windows 11</th><td>Windows Hello（已配置的 PIN、指纹或人脸）。</td></tr>
+            <tr><th>Windows 10</th><td>桌面 Hello 需 Windows 11，自动使用 GoIM 锁定密码。</td></tr>
+            <tr><th>macOS</th><td>Touch ID；无 Touch ID 时使用当前 macOS 登录密码。</td></tr>
+            <tr><th>Linux</th><td>使用 GoIM 锁定密码。</td></tr>
+          </tbody>
+        </table></div>
+        <p>GoIM 仅接收系统验证通过或失败的结果，不读取、保存或传输系统密码与生物特征。</p>
+
+        <h2 id="clear-data">清除本机数据</h2>
+        <p>在「设置 → 安全与数据 → 清除所有用户数据」确认后，GoIM 会停止网络与后台任务并清除本机身份密钥、联系人、聊天记录、密码、设置与缓存。已下载、分享的原始文件及截图文件不会删除，也不影响其他设备的数据。</p>
+      </div>
+          <nav class="docs-pager" aria-label="上下篇">
+    <a href="../../docs/updates/"><small>上一篇</small><strong>← 在线更新与局域网更新源</strong></a>
+    <a class="next" href="../../docs/building/"><small>下一篇</small><strong>从源码构建与开源许可 →</strong></a>
+  </nav>
+        </article>
+        <aside class="docs-toc" aria-label="本页目录">
+          <div class="docs-toc-title">本页目录</div>
+          <nav class="docs-toc-list"><a href="#local-first" class="is-active">本地存储与 mTLS 加密</a><a href="#app-lock">应用锁与系统生物验证</a><a href="#clear-data">清除本机数据</a></nav>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="narrow"><div><span>GoIM · Windows、macOS 与 Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache 许可证 2.0</a></div></footer>
+  <dialog id="search-dialog" aria-label="搜索网站">
+    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"></use></svg><input type="search" aria-label="搜索网站" placeholder="搜索网站" autocomplete="off"><button type="button" aria-label="关闭搜索"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#x"></use></svg></button></div>
+    <ul class="results">
+      <li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="../../download/">下载 GoIM</a></li>
+      <li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="../../docs/">文档 · 快速开始与核心功能</a></li>
+      <li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="../../docs/install/">文档 · 安装与系统运行条件</a></li>
+      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 9011 2425 53317"><a href="../../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
+      <li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="../../docs/updates/">文档 · 在线更新与局域网更新源</a></li>
+      <li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="../../docs/security/">文档 · 隐私安全与应用锁</a></li>
+      <li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="../../docs/building/">文档 · 从源码构建与开源许可</a></li>
+      <li data-keywords="更新日志 版本历史 发布说明 0.3.6 0.3.5"><a href="../../changelog/">更新日志 · 全部稳定版本</a></li>
+      <li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="../../compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li>
+    </ul>
+    <p class="empty" role="status" hidden>没有找到结果。可试试「麒麟」「内网通」「端口」或「下载」。</p>
+  </dialog>
+</body>
+</html>
