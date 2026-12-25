@@ -36,8 +36,10 @@ func validTransferFile(f domain.File) bool {
 	if f.ShareFolder {
 		return false
 	}
-	if f.Folder && (f.Shared || f.InlineImage) {
-		return false
+	if f.Folder {
+		if f.Shared || f.InlineImage || f.Size > maxGoIMFolderTotalBytes {
+			return false
+		}
 	}
 	return validFileIdentity(f)
 }

@@ -70,6 +70,11 @@ type fileCardClickState struct {
 	bounds    ui.Rect
 }
 
+type chatImageVisibility struct {
+	path string
+	box  ui.Box
+}
+
 func (u *UI) captureUnreadBanner(conversationID string) {
 	u.chatUnreadBanner = chatUnreadBannerState{}
 	if conversationID == "" {
@@ -132,6 +137,7 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 	var timeline, moreButton ui.Box
 	u.locateMessageBox = ui.Box{}
 	u.unreadAnchorBox = ui.Box{}
+	u.chatImageBoxes = u.chatImageBoxes[:0]
 	wasScrollingToEnd := u.chatScrollToEnd
 	u.chatPage.Draw(canvas, bounds, func() {
 		ui.Column().Fill().Children(func() {
@@ -175,6 +181,7 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 			u.locateMessageID = ""
 			canvas.RequestFrame()
 		}
+		u.scheduleVisibleChatGIFs(canvas, timeline.Rect())
 		u.drawChatJumpPills(canvas, timeline.Rect(), conversation, wasScrollingToEnd)
 	}
 	u.chatFind.restorePending = false
@@ -398,6 +405,11 @@ func (u *UI) drawChatTimeline(conversation domain.Conversation) ui.Box {
 					box.Background(u.palette.selected).Radius(10).PadY(6)
 				}
 				box.Children(func() { u.drawMessage(conversation, message) })
+				if message.Kind == "image" && message.FileID != "" && !message.Recalled {
+					if imgPath := u.fileLocalPath[message.FileID]; imgPath != "" {
+						u.chatImageBoxes = append(u.chatImageBoxes, chatImageVisibility{path: imgPath, box: box})
+					}
+				}
 				if u.locateMessageID == message.ID {
 					u.locateMessageBox = box
 				}
@@ -681,7 +693,7 @@ func (u *UI) ownMessageAvatar() {
 func (u *UI) drawImageMessage(conversation domain.Conversation, message domain.Message, own bool, maxWidth float32) {
 	file := u.state.File(message.FileID)
 	path := u.fileLocalPath[file.ID]
-	bitmap := u.liveBitmap(ui.Canvas(), path)
+	bitmap := u.cachedAnimatedFrame(path)
 	if !bitmapReady(bitmap) {
 		u.drawFileMessage(conversation, message, own, maxWidth)
 		return

@@ -117,3 +117,129 @@ func TestGoIMNativeFolderRejectsOldPeerAndInvalidRelPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestGoIMFolderQuotaAndDiskSpacePrecheck(t *testing.T) {
+	// H1: Reject oversized folder offers in validTransferFile.
+	oversized := domain.File{
+		ID:     strings.Repeat("a", 32),
+		Hash:   strings.Repeat("b", 64),
+		Name:   "huge",
+		Folder: true,
+		Size:   maxGoIMFolderTotalBytes + 1,
+	}
+	if validTransferFile(oversized) {
+		t.Fatal("validTransferFile accepted folder offer exceeding total byte quota")
+	}
+	oversized.Size = 1<<63 - 1
+	if validTransferFile(oversized) {
+		t.Fatal("validTransferFile accepted math.MaxInt64 folder offer")
+	}
+
+	// H1: Insufficient disk space fails before writing and leaves no staging dir behind.
+	a, b := testNode(t, "发送方"), testNode(t, "接收方")
+	connectNodes(t, a, b)
+	conv := direct(t, a, b)
+
+	src := filepath.Join(t.TempDir(), "disk-check-dir")
+	if err := os.MkdirAll(src, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "payload.bin"), bytes.Repeat([]byte("A"), 4096), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.sendFile(conv, src, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	var recv domain.Transfer
+	eventually(t, "B receives folder offer", func() bool {
+		for _, tr := range b.Snapshot().Transfers {
+			if tr.Direction == "receive" && tr.Name == "disk-check-dir" && tr.Status == "offered" {
+				recv = tr
+				return true
+			}
+		}
+		return false
+	})
+
+	origAvail := goimDirAvailableBytes
+	goimDirAvailableBytes = func(string) (uint64, error) { return 1024, nil }
+	defer func() { goimDirAvailableBytes = origAvail }()
+
+	if err := b.execute(domain.Command{Kind: domain.AcceptTransfer, TransferID: recv.ID}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "B fails folder download on insufficient disk space", func() bool {
+		for _, tr := range b.Snapshot().Transfers {
+			if tr.ID == recv.ID && tr.Status == "failed" && strings.Contains(tr.Error, "空间不足") {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func TestGoIMFolderDetectsSameSizeMidTransferModification(t *testing.T) {
+	// M3: Modifying a file with the same size mid-transfer must fail both sides and never complete.
+	a, b := testNode(t, "发送方"), testNode(t, "接收方")
+	connectNodes(t, a, b)
+	conv := direct(t, a, b)
+
+	src := filepath.Join(t.TempDir(), "toctou-dir")
+	if err := os.MkdirAll(src, 0700); err != nil {
+		t.Fatal(err)
+	}
+	targetFile := filepath.Join(src, "big.bin")
+	origData := bytes.Repeat([]byte{0x11}, 512<<10) // 512 KiB (> 256 KiB read chunk)
+	if err := os.WriteFile(targetFile, origData, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.sendFile(conv, src, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	var recv domain.Transfer
+	eventually(t, "B receives toctou offer", func() bool {
+		for _, tr := range b.Snapshot().Transfers {
+			if tr.Direction == "receive" && tr.Name == "toctou-dir" && tr.Status == "offered" {
+				recv = tr
+				return true
+			}
+		}
+		return false
+	})
+
+	origHook := goimDirBeforeReadHook
+	goimDirBeforeReadHook = func(rel string) {
+		if rel == "big.bin" {
+			mutated := bytes.Repeat([]byte{0x22}, len(origData))
+			_ = os.WriteFile(targetFile, mutated, 0600)
+			future := os.FileMode(0)
+			_ = future
+			// Ensure mtime visibly advances even on coarse filesystem timestamps.
+			if info, err := os.Stat(targetFile); err == nil {
+				next := info.ModTime().Add(5 * 1e9)
+				_ = os.Chtimes(targetFile, next, next)
+			}
+		}
+	}
+	defer func() { goimDirBeforeReadHook = origHook }()
+
+	if err := b.execute(domain.Command{Kind: domain.AcceptTransfer, TransferID: recv.ID}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "receiver fails on mid-transfer file mutation", func() bool {
+		for _, tr := range b.Snapshot().Transfers {
+			if tr.ID == recv.ID && tr.Status == "failed" {
+				return true
+			}
+		}
+		return false
+	})
+	eventually(t, "sender fails on mid-transfer file mutation", func() bool {
+		for _, tr := range a.Snapshot().Transfers {
+			if tr.Direction == "send" && tr.Name == "toctou-dir" && tr.Status == "failed" {
+				return true
+			}
+		}
+		return false
+	})
+}

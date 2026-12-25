@@ -27,15 +27,6 @@ func (u *UI) drawEmojiPicker(c *gfx.Canvas, viewport ui.Rect) {
 		u.closeEmojiPicker()
 		return
 	}
-	if u.emojiTab == emojiTabStickers {
-		for _, stk := range u.state.Stickers {
-			u.ensureID(u.stickerTileIDs, u.ids.chat, "sticker:", stk.ID)
-			u.markImage(stk.Path)
-			if _, ok := u.imageCache[stk.Path]; !ok {
-				u.queueImage(stk.Path)
-			}
-		}
-	}
 
 	anchor := u.emojiButton.Rect()
 	size := ui.Size{Width: 476, Height: min(432, max(anchor.Y-viewport.Y-16, 210))}
@@ -76,18 +67,13 @@ func (u *UI) drawEmojiPicker(c *gfx.Canvas, viewport ui.Rect) {
 					if u.emojiTab != emojiTabDefault {
 						u.emojiTab = emojiTabDefault
 						u.stickerMenuID = ""
+						u.stickerDesiredPaths = make(map[string]bool)
 						u.refreshImages()
 					}
 				}
 				if u.emojiTabButton(u.ids.emojiTabStickers, Heart, i18n.T("收藏表情包"), u.emojiTab == emojiTabStickers).Clicked() {
 					u.emojiTab = emojiTabStickers
 					u.stickerMenuID = ""
-					for _, stk := range u.state.Stickers {
-						u.markImage(stk.Path)
-						if _, ok := u.imageCache[stk.Path]; !ok {
-							u.queueImage(stk.Path)
-						}
-					}
 				}
 			})
 		})
@@ -131,6 +117,7 @@ func (u *UI) closeEmojiPicker() {
 	u.emojiOpen = false
 	u.stickerMenuID = ""
 	if wasOpen {
+		u.stickerDesiredPaths = make(map[string]bool)
 		u.refreshImages()
 	}
 }
@@ -199,29 +186,66 @@ func (u *UI) drawStickerPickerContent(c *gfx.Canvas, sendSticker *domain.Sticker
 	const stickerCols = 5
 	const tileSize = float32(82)
 	const tileGap = float32(8)
+	const prefetchRows = 2
 	ui.Part("favorite-stickers")
 	scrollBox := ui.Scroll().Scrollbars().FillWidth().Grow(1).PadSides(8, 12, 12, 12)
 	scrollOffset := scrollBox.ScrollState().Offset
 	viewH := max(u.emojiPanel.Height-78, tileSize*3)
+	prefetch := float32(prefetchRows) * (tileSize + tileGap)
+
+	windowDesired := make(map[string]bool)
 	scrollBox.Children(func() {
 		ui.Column().FillWidth().Gap(tileGap).Children(func() {
 			rowIdx := 0
 			for start := 0; start < len(stickers); start += stickerCols {
 				rowTop := float32(rowIdx) * (tileSize + tileGap)
 				visibleRow := rowTop+tileSize >= scrollOffset && rowTop <= scrollOffset+viewH
+				inPrefetch := rowTop+tileSize >= scrollOffset-prefetch && rowTop <= scrollOffset+viewH+prefetch
 				rowStickers := stickers[start:min(start+stickerCols, len(stickers))]
+				if inPrefetch {
+					for _, stk := range rowStickers {
+						if stk.Path != "" {
+							windowDesired[stk.Path] = true
+						}
+					}
+				}
 				ui.Row().Height(tileSize).Gap(tileGap).Children(func() {
 					for _, stk := range rowStickers {
-						u.drawStickerTile(c, stk, tileSize, visibleRow, sendSticker)
+						u.drawStickerTile(c, stk, tileSize, visibleRow, inPrefetch, sendSticker)
 					}
 				})
 				rowIdx++
 			}
 		})
 	})
+
+	if !sameStringSet(u.stickerDesiredPaths, windowDesired) {
+		u.stickerDesiredPaths = windowDesired
+		u.refreshImages()
+	}
+	for p := range windowDesired {
+		u.markImage(p)
+		if _, cached := u.imageCache[p]; !cached {
+			if _, failed := u.imageFailed[p]; !failed {
+				u.queueImage(p)
+			}
+		}
+	}
 }
 
-func (u *UI) drawStickerTile(c *gfx.Canvas, stk domain.Sticker, tileSize float32, visible bool, sendSticker *domain.Sticker) {
+func sameStringSet(a, b map[string]bool) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k := range a {
+		if !b[k] {
+			return false
+		}
+	}
+	return true
+}
+
+func (u *UI) drawStickerTile(c *gfx.Canvas, stk domain.Sticker, tileSize float32, visible, inPrefetch bool, sendSticker *domain.Sticker) {
 	id := u.ensureID(u.stickerTileIDs, u.ids.chat, "sticker:", stk.ID)
 	label := stk.Name
 	if label == "" {
@@ -230,7 +254,7 @@ func (u *UI) drawStickerTile(c *gfx.Canvas, stk domain.Sticker, tileSize float32
 	var bitmap gfx.Bitmap
 	if visible {
 		bitmap = u.liveBitmap(c, stk.Path)
-	} else {
+	} else if inPrefetch {
 		bitmap = u.fileBitmap(stk.Path)
 	}
 	tile := ui.Stack().Size(tileSize, tileSize).Radius(8).Clip().
@@ -318,12 +342,8 @@ func (u *UI) drawStickerContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 }
 
 func (u *UI) chooseStickerImport(canvas *gfx.Canvas) {
-	if u.filePickerOpen {
-		return
-	}
-	u.filePickerOpen = true
 	canvas.AfterPaint(func() {
-		defer func() { u.filePickerOpen = false; canvas.RequestFrame() }()
+		defer canvas.RequestFrame()
 		paths, err := u.openFilePicker(app.OpenFileOptions{
 			Title:         i18n.T("批量导入表情包"),
 			AllowMultiple: true,

@@ -314,3 +314,180 @@ func TestStickerSendAfterPickerCloseReDecodesWithoutStaleStampPoison(t *testing.
 		t.Fatal("reopened sticker picker lost decoded sticker preview")
 	}
 }
+
+func TestStickerPickerLazyLoadsOnlyViewportWindowAndRespectsGIFLRU(t *testing.T) {
+	state := shellTestState(t)
+	tmp := t.TempDir()
+	// H3: Create 100 stickers, open sticker tab, and verify only viewport+prefetch window is desired.
+	var stickers []domain.Sticker
+	for i := 0; i < 100; i++ {
+		p := filepath.Join(tmp, fmt.Sprintf("stk-%03d.png", i))
+		stickers = append(stickers, domain.Sticker{
+			ID: fmt.Sprintf("stk-%03d", i), Name: fmt.Sprintf("s%d", i), Path: p,
+			Hash: fmt.Sprintf("h%d", i), MIME: "image/png", AddedAt: time.Now(),
+		})
+	}
+	state.Stickers = stickers
+	h := newShellTestHarness(t, state)
+	h.clickID(h.ui.ids.chatEmoji)
+	h.clickID(h.ui.ids.emojiTabStickers)
+	if got := len(h.ui.stickerDesiredPaths); got == 0 || got > 40 {
+		t.Fatalf("stickerDesiredPaths = %d, want bounded viewport+prefetch window (1..40), not all 100", got)
+	}
+
+	// H2: Fill gifCache beyond maxCachedAnimatedGIFs and verify LRU victim is tracked in gifEvicted and re-queued on liveBitmap.
+	dummyBM := gfx.Bitmap{Width: 4, Height: 4, Stride: 16, Pix: make([]byte, 64), Version: 1}
+	frames := []animatedBitmapFrame{
+		{bitmap: dummyBM, delay: 80 * time.Millisecond},
+		{bitmap: dummyBM, delay: 80 * time.Millisecond},
+	}
+	for i := 0; i <= maxCachedAnimatedGIFs; i++ {
+		p := filepath.Join(tmp, fmt.Sprintf("anim-%02d.gif", i))
+		h.ui.mediaDesiredImages[p] = true
+		h.ui.mediaImageQueued[p] = uint64(i + 100)
+		h.ui.applyMediaBatch(mediaResultBatch{images: []mediaImageResult{{
+			path: p, generation: uint64(i + 100), stamp: imageStamp{modified: int64(i + 1), size: 100},
+			bitmap: dummyBM, frames: frames, decoded: true,
+		}}})
+	}
+	oldestPath := filepath.Join(tmp, "anim-00.gif")
+	if !h.ui.gifEvicted[oldestPath] {
+		t.Fatal("oldest GIF should be marked gifEvicted after LRU eviction")
+	}
+	// Viewing the evicted GIF via liveBitmap clears gifEvicted and queues a fresh decode (not unchanged).
+	_ = h.ui.liveBitmap(nil, oldestPath)
+	if h.ui.gifEvicted[oldestPath] {
+		t.Fatal("liveBitmap should clear gifEvicted and re-queue decode")
+	}
+	if _, queued := h.ui.mediaImageQueued[oldestPath]; !queued {
+		t.Fatal("liveBitmap did not re-queue evicted GIF for animation decode")
+	}
+}
+
+func TestCorruptImageNegativeCachePreventsDecodeLoopAndShareFolderSuffix(t *testing.T) {
+	// L1: ShareFolder uses " · 文件夹" suffix even when name has an extension.
+	if got := fileTypeSuffix(domain.File{Name: "目录.png", ShareFolder: true, Size: 3200}); got != " · 文件夹" {
+		t.Fatalf("fileTypeSuffix(ShareFolder) = %q, want ' · 文件夹'", got)
+	}
+
+	// M2: Corrupt PNG fails once, stays in imageFailed across refresh/queue/unchanged cycles, and decodes after file changes.
+	state := shellTestState(t)
+	convID := state.Conversations[0].ID
+	badPath := filepath.Join(t.TempDir(), "corrupt.png")
+	if err := os.WriteFile(badPath, []byte("not a valid png"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	state.Files = append(state.Files, domain.File{
+		ID: "bad-img", Name: "corrupt.png", MIME: "image/png", InlineImage: true,
+		ConversationID: convID, SenderID: "peer-a", SourcePath: badPath, Size: 15,
+	})
+	state.Messages = append(state.Messages, domain.Message{
+		ID: "msg-bad-img", ConversationID: convID, SenderID: "peer-a",
+		Kind: "image", FileID: "bad-img", Text: "[图片]", CreatedAt: time.Now(), Status: "delivered",
+	})
+	h := newShellTestHarness(t, state)
+	h.waitFor(func() bool {
+		_, failed := h.ui.imageFailed[badPath]
+		return failed
+	})
+	failedStamp := h.ui.imageFailed[badPath]
+
+	// Simulating repeated unchanged stat results must NOT re-queue a fresh decode loop.
+	h.ui.mediaImageQueued[badPath] = 999
+	h.ui.applyMediaBatch(mediaResultBatch{images: []mediaImageResult{{
+		path: badPath, generation: 999, stamp: failedStamp, unchanged: true,
+	}}})
+	if _, requeued := h.ui.mediaImageQueued[badPath]; requeued {
+		t.Fatal("corrupt image triggered a re-decode loop on unchanged result")
+	}
+
+	// Replacing the file with a valid PNG (new size/mtime) must clear imageFailed and decode cleanly.
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	var validBuf bytes.Buffer
+	if err := png.Encode(&validBuf, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(badPath, validBuf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	nextTime := time.Now().Add(5 * time.Second)
+	_ = os.Chtimes(badPath, nextTime, nextTime)
+	h.ui.queueImage(badPath)
+	h.waitFor(func() bool { return bitmapReady(h.ui.fileBitmap(badPath)) })
+	if _, stillFailed := h.ui.imageFailed[badPath]; stillFailed {
+		t.Fatal("imageFailed was not cleared after replacing corrupt file with valid PNG")
+	}
+}
+
+func TestOffscreenChatGIFDoesNotAdvanceLRUOrSpinFrames(t *testing.T) {
+	// M1: GIF scrolled above the viewport must not be touched by scheduleVisibleChatGIFs.
+	state := shellTestState(t)
+	convID := state.Conversations[0].ID
+	gifPath := filepath.Join(t.TempDir(), "top.gif")
+	pal := color.Palette{color.RGBA{255, 0, 0, 255}, color.RGBA{0, 0, 255, 255}}
+	f1 := image.NewPaletted(image.Rect(0, 0, 12, 12), pal)
+	f2 := image.NewPaletted(image.Rect(0, 0, 12, 12), pal)
+	for i := range f1.Pix {
+		f1.Pix[i] = 0
+		f2.Pix[i] = 1
+	}
+	var buf bytes.Buffer
+	if err := gif.EncodeAll(&buf, &gif.GIF{Image: []*image.Paletted{f1, f2}, Delay: []int{8, 8}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gifPath, buf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Add(-time.Hour)
+	state.Files = append(state.Files, domain.File{
+		ID: "top-gif", Name: "top.gif", MIME: "image/gif", InlineImage: true,
+		ConversationID: convID, SenderID: "peer-a", SourcePath: gifPath, Size: int64(buf.Len()),
+	})
+	state.Messages = []domain.Message{{
+		ID: "msg-top-gif", ConversationID: convID, SenderID: "peer-a",
+		Kind: "image", FileID: "top-gif", Text: "[图片]", CreatedAt: now, Status: "delivered",
+	}}
+	for i := 0; i < 45; i++ {
+		state.Messages = append(state.Messages, domain.Message{
+			ID: fmt.Sprintf("pad-%02d", i), ConversationID: convID, SenderID: "peer-a",
+			Kind: "text", Text: fmt.Sprintf("填充消息 %d，用于将顶部的 GIF 推离当前可视区域。", i),
+			CreatedAt: now.Add(time.Duration(i+1) * time.Minute), Status: "delivered",
+		})
+	}
+	h := newShellTestHarness(t, state)
+	h.waitFor(func() bool { return len(h.ui.gifCache[gifPath].frames) == 2 })
+	beforeSeq := h.ui.gifLastUsed[gifPath]
+	h.settle()
+	if afterSeq := h.ui.gifLastUsed[gifPath]; afterSeq != beforeSeq {
+		t.Fatalf("offscreen GIF had gifLastUsed updated (%d -> %d); expected zero scheduling offscreen", beforeSeq, afterSeq)
+	}
+}
+
+func TestStickerImportButtonOpensFilePickerAndSubmitsCommand(t *testing.T) {
+	state := shellTestState(t)
+	h := newShellTestHarness(t, state)
+	h.clickID(h.ui.ids.chatEmoji)
+	h.settle()
+	h.clickID(h.ui.ids.emojiTabStickers)
+	h.settle()
+
+	sample := writeShellTestPNG(t, "sticker-import.png", 32, 32)
+	if err := h.driver.QueueOpenFiles([]string{sample}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h.clickID(h.ui.ids.stickerImport)
+	h.settle()
+
+	var imported []string
+	for _, cmd := range h.backend.commandLog() {
+		if cmd.Kind == domain.ImportStickers {
+			imported = append(imported, cmd.Paths...)
+		}
+	}
+	if len(imported) != 1 || imported[0] != sample {
+		t.Fatalf("clicking 批量导入 submitted ImportStickers=%v, want [%s] (filePickerOpen=%v)", imported, sample, h.ui.filePickerOpen)
+	}
+	if h.ui.filePickerOpen {
+		t.Fatal("filePickerOpen remained true after sticker import picker closed")
+	}
+}

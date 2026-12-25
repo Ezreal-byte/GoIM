@@ -21,8 +21,18 @@ import (
 )
 
 const (
-	maxGoIMFolderItems     = 50_000
-	maxGoIMFolderPathBytes = 4096
+	maxGoIMFolderItems       = 50_000
+	maxGoIMFolderPathBytes   = 4096
+	maxGoIMFolderFileBytes   = int64(64 << 30)  // 64 GiB per file
+	maxGoIMFolderTotalBytes  = int64(256 << 30) // 256 GiB total per folder transfer
+	minGoIMFolderFreeMargin  = uint64(64 << 20) // keep 64 MiB free space margin on target volume
+	goimDirDiskRecheckStride = int64(32 << 20)  // re-verify free space every 32 MiB written
+)
+
+// Overridable hooks for deterministic unit tests (disk-full and mid-transfer TOCTOU).
+var (
+	goimDirAvailableBytes = availableReceiveBytes
+	goimDirBeforeReadHook func(rel string)
 )
 
 type goimDirectoryItem struct {
@@ -88,8 +98,8 @@ func inspectGoIMDirectory(dirPath string) (goimDirectory, error) {
 			return nil
 		}
 		size := itemInfo.Size()
-		if size < 0 || dir.size > math.MaxInt64-size {
-			return errors.New("文件夹体积超出限制")
+		if size < 0 || size > maxGoIMFolderFileBytes || dir.size > math.MaxInt64-size || dir.size+size > maxGoIMFolderTotalBytes {
+			return errors.New("文件夹或单文件体积超出传输上限")
 		}
 		dir.items = append(dir.items, goimDirectoryItem{
 			relative: relative,
@@ -271,13 +281,19 @@ func (n *Node) serveGoIMDirectory(ctx context.Context, conn *tls.Conn, t domain.
 			return
 		}
 		finfo, statErr := file.Stat()
-		if statErr != nil || !finfo.Mode().IsRegular() || finfo.Size() != item.size {
+		if statErr != nil || !finfo.Mode().IsRegular() || finfo.Size() != item.size || finfo.ModTime().UnixNano() != item.modified.UnixNano() {
 			file.Close()
+			_ = writeFileControlFrame(conn, envelope{
+				Type:   "file_error",
+				Status: "源文件夹已变化，请重新发送",
+				Error:  "源文件夹已变化，请重新发送",
+			})
 			n.setTransfer(t.ID, "failed", done, 0, "源文件夹已变化，请重新发送")
 			return
 		}
 		h := sha256.New()
 		var sent int64
+		firstChunk := true
 		for sent < item.size {
 			if ctx.Err() != nil {
 				file.Close()
@@ -289,6 +305,10 @@ func (n *Node) serveGoIMDirectory(ctx context.Context, conn *tls.Conn, t domain.
 			}
 			nr, rerr := file.Read(buf[:want])
 			if nr > 0 {
+				if firstChunk && goimDirBeforeReadHook != nil {
+					firstChunk = false
+					goimDirBeforeReadHook(item.relative)
+				}
 				_ = conn.SetWriteDeadline(time.Now().Add(20 * time.Second))
 				if _, werr := conn.Write(buf[:nr]); werr != nil {
 					file.Close()
@@ -314,7 +334,17 @@ func (n *Node) serveGoIMDirectory(ctx context.Context, conn *tls.Conn, t domain.
 				return
 			}
 		}
+		afterInfo, afterErr := file.Stat()
 		file.Close()
+		if afterErr != nil || !afterInfo.Mode().IsRegular() || afterInfo.Size() != item.size || afterInfo.ModTime().UnixNano() != item.modified.UnixNano() {
+			_ = writeFileControlFrame(conn, envelope{
+				Type:   "file_error",
+				Status: "源文件夹已变化，请重新发送",
+				Error:  "源文件夹已变化，请重新发送",
+			})
+			n.setTransfer(t.ID, "failed", done, 0, "源文件夹已变化，请重新发送")
+			return
+		}
 		_ = conn.SetWriteDeadline(time.Now().Add(20 * time.Second))
 		if err := writeFrame(conn, envelope{
 			Type:   "dir_entry_done",
@@ -357,8 +387,14 @@ func (n *Node) downloadGoIMDirectory(ctx context.Context, t domain.Transfer, f d
 	if err != nil {
 		return err
 	}
+	if f.Size < 0 || f.Size > maxGoIMFolderTotalBytes {
+		return errors.New("文件夹体积超出传输上限")
+	}
 	parent := filepath.Dir(destination)
 	if err := os.MkdirAll(parent, 0700); err != nil {
+		return err
+	}
+	if err := checkGoIMFolderDiskSpace(parent, f.Size); err != nil {
 		return err
 	}
 	stage, err := os.MkdirTemp(parent, directoryStagePrefix+t.ID+"-")
@@ -504,7 +540,7 @@ func (n *Node) downloadGoIMDirectory(ctx context.Context, t domain.Transfer, f d
 			}
 			continue
 		}
-		if frame.Status != "file" || frame.Offset < 0 || frame.Offset > f.Size-done {
+		if frame.Status != "file" || frame.Offset < 0 || frame.Offset > maxGoIMFolderFileBytes || frame.Offset > f.Size-done {
 			return errors.New("文件夹文件大小异常")
 		}
 		if parentRel := path.Dir(frame.Target); parentRel != "." && parentRel != "" {
@@ -518,6 +554,7 @@ func (n *Node) downloadGoIMDirectory(ctx context.Context, t domain.Transfer, f d
 		}
 		h := sha256.New()
 		var got int64
+		nextDiskCheck := done + goimDirDiskRecheckStride
 		for got < frame.Offset {
 			if ctx.Err() != nil {
 				outFile.Close()
@@ -533,11 +570,21 @@ func (n *Node) downloadGoIMDirectory(ctx context.Context, t domain.Transfer, f d
 				nw, werr := outFile.Write(buf[:nwCount(nr)])
 				if werr != nil {
 					outFile.Close()
+					if receiveDiskFull(werr) {
+						return errors.New("目标磁盘空间不足，请清理空间或另存到其他磁盘后重试")
+					}
 					return werr
 				}
 				_, _ = h.Write(buf[:nw])
 				got += int64(nw)
 				done += int64(nw)
+				if done >= nextDiskCheck {
+					if derr := checkGoIMFolderDiskSpace(parent, f.Size-done); derr != nil {
+						outFile.Close()
+						return derr
+					}
+					nextDiskCheck = done + goimDirDiskRecheckStride
+				}
 				if time.Since(last) >= 200*time.Millisecond {
 					elapsed := time.Since(start).Seconds()
 					speed := 0.0
@@ -563,6 +610,16 @@ func (n *Node) downloadGoIMDirectory(ctx context.Context, t domain.Transfer, f d
 		endFrame, err := readFrame(conn)
 		if err != nil {
 			return err
+		}
+		if endFrame.Type == "file_error" {
+			msg := strings.TrimSpace(endFrame.Error)
+			if msg == "" {
+				msg = strings.TrimSpace(endFrame.Status)
+			}
+			if msg != "" {
+				return errors.New(msg)
+			}
+			return errSourceChanged
 		}
 		if endFrame.Type != "dir_entry_done" || endFrame.Status != hex.EncodeToString(h.Sum(nil)) {
 			return errInvalidPrefix
@@ -601,6 +658,22 @@ func (n *Node) downloadGoIMDirectory(ctx context.Context, t domain.Transfer, f d
 }
 
 func nwCount(nr int) int { return nr }
+
+func checkGoIMFolderDiskSpace(dir string, remaining int64) error {
+	if remaining <= 0 {
+		return nil
+	}
+	free, err := goimDirAvailableBytes(dir)
+	if err != nil {
+		return nil
+	}
+	need := uint64(remaining)
+	if need > math.MaxUint64-minGoIMFolderFreeMargin || need+minGoIMFolderFreeMargin > free {
+		return fmt.Errorf("接收目录空间不足：还需写入 %.2f GiB，当前可用 %.2f GiB。请另存到其他磁盘或释放空间后重试",
+			float64(remaining)/(1<<30), float64(free)/(1<<30))
+	}
+	return nil
+}
 
 func mkdirAllInRoot(root *os.Root, rel string) error {
 	parts := strings.Split(rel, "/")

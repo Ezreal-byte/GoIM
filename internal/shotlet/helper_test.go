@@ -2,11 +2,14 @@ package shotlet
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
+	"errors"
 	"image"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestLinuxHelperPathMatchesTarAndDeb(t *testing.T) {
@@ -89,5 +92,55 @@ func TestHelperVerificationCacheTracksStatAndInvalidates(t *testing.T) {
 	invalidateHelperVerification(path)
 	if isHelperVerified(path) {
 		t.Fatal("explicit invalidation should clear cached verification")
+	}
+}
+
+func TestEnsureHelperVerifiedDecouplesFirstCallerCancel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shotlet-capture.exe")
+	if err := os.WriteFile(path, []byte("helper-bin"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	invalidateHelperVerification(path)
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	origCheck := checkHelperFunc
+	checkHelperFunc = func(ctx context.Context, _ string) error {
+		close(started)
+		select {
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	defer func() { checkHelperFunc = origCheck }()
+
+	ctx1, cancel1 := context.WithCancel(context.Background())
+	err1Ch := make(chan error, 1)
+	go func() {
+		err1Ch <- ensureHelperVerified(ctx1, path)
+	}()
+	<-started
+
+	err2Ch := make(chan error, 1)
+	go func() {
+		err2Ch <- ensureHelperVerified(context.Background(), path)
+	}()
+	time.Sleep(20 * time.Millisecond)
+
+	// Cancel caller 1 while the probe is mid-flight.
+	cancel1()
+	if err := <-err1Ch; !errors.Is(err, context.Canceled) {
+		t.Fatalf("caller 1 err = %v, want context.Canceled", err)
+	}
+
+	// Release the shared probe: caller 2 must succeed and cache must be marked verified.
+	close(release)
+	if err := <-err2Ch; err != nil {
+		t.Fatalf("caller 2 failed after caller 1 canceled: %v", err)
+	}
+	if !isHelperVerified(path) {
+		t.Fatal("helper should be marked verified after shared probe succeeded")
 	}
 }

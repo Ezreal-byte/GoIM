@@ -670,6 +670,12 @@ type UI struct {
 
 	imageCache          map[string]gfx.Bitmap
 	gifCache            map[string]animatedBitmap
+	gifLastUsed         map[string]uint64
+	gifUseSeq           uint64
+	gifEvicted          map[string]bool
+	imageFailed         map[string]imageStamp
+	stickerDesiredPaths map[string]bool
+	chatImageBoxes      []chatImageVisibility
 	avatarCache         map[string]gfx.Bitmap
 	imageStamps         map[string]imageStamp
 	nextImageID         uint64
@@ -811,6 +817,10 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 		messageAvatarIDs:    make(map[string]gfx.ID),
 		imageCache:          make(map[string]gfx.Bitmap),
 		gifCache:            make(map[string]animatedBitmap),
+		gifLastUsed:         make(map[string]uint64),
+		gifEvicted:          make(map[string]bool),
+		imageFailed:         make(map[string]imageStamp),
+		stickerDesiredPaths: make(map[string]bool),
 		avatarCache:         make(map[string]gfx.Bitmap),
 		imageStamps:         make(map[string]imageStamp),
 		avatarImagePaths:    make(map[string]bool),
@@ -1254,8 +1264,12 @@ func (u *UI) applyMediaBatch(batch mediaResultBatch) {
 		delete(u.mediaPendingBitmaps, result.path)
 		u.imageStamps[result.path] = result.stamp
 		if result.unchanged {
-			if _, cached := u.imageCache[result.path]; !cached {
+			if failedStamp, failed := u.imageFailed[result.path]; failed && failedStamp == result.stamp {
+				continue
+			}
+			if _, cached := u.imageCache[result.path]; !cached || u.gifEvicted[result.path] {
 				delete(u.imageStamps, result.path)
+				delete(u.gifEvicted, result.path)
 				u.queueImage(result.path)
 				continue
 			}
@@ -1271,8 +1285,11 @@ func (u *UI) applyMediaBatch(batch mediaResultBatch) {
 		}
 		u.revealDraftEditorAfterThumbnailChange(result.path)
 		if !result.decoded {
+			u.imageFailed[result.path] = result.stamp
 			delete(u.imageCache, result.path)
 			delete(u.gifCache, result.path)
+			delete(u.gifLastUsed, result.path)
+			delete(u.gifEvicted, result.path)
 			delete(u.avatarCache, result.path)
 			u.rejectAvatarImage(result.path, result.err)
 			if u.profile.open && u.profile.avatar == result.path {
@@ -1280,18 +1297,33 @@ func (u *UI) applyMediaBatch(batch mediaResultBatch) {
 			}
 			continue
 		}
+		delete(u.imageFailed, result.path)
+		delete(u.gifEvicted, result.path)
 		u.nextImageID++
 		bitmap := result.bitmap
 		bitmap.ID = u.nextImageID
 		bitmap.Version = 1
 		u.imageCache[result.path] = bitmap
 		if len(result.frames) > 1 {
-			if len(u.gifCache) >= maxCachedAnimatedGIFs {
-				for oldPath := range u.gifCache {
-					if oldPath != result.path {
-						delete(u.gifCache, oldPath)
-						break
+			if _, exists := u.gifCache[result.path]; !exists && len(u.gifCache) >= maxCachedAnimatedGIFs {
+				var victim string
+				var oldest uint64
+				first := true
+				for p := range u.gifCache {
+					if p == result.path {
+						continue
 					}
+					used := u.gifLastUsed[p]
+					if first || used < oldest {
+						victim = p
+						oldest = used
+						first = false
+					}
+				}
+				if victim != "" {
+					delete(u.gifCache, victim)
+					delete(u.gifLastUsed, victim)
+					u.gifEvicted[victim] = true
 				}
 			}
 			frames := make([]animatedBitmapFrame, len(result.frames))
@@ -1305,8 +1337,11 @@ func (u *UI) applyMediaBatch(batch mediaResultBatch) {
 				total += f.delay
 			}
 			u.gifCache[result.path] = animatedBitmap{frames: frames, total: total}
+			u.gifUseSeq++
+			u.gifLastUsed[result.path] = u.gifUseSeq
 		} else {
 			delete(u.gifCache, result.path)
+			delete(u.gifLastUsed, result.path)
 		}
 		delete(u.avatarCache, result.path)
 		if u.avatarImagePaths[result.path] {
@@ -3999,22 +4034,43 @@ func (u *UI) refreshImages() {
 		u.markImage(u.viewerPath())
 	}
 	if u.emojiOpen && u.emojiTab == emojiTabStickers {
-		for _, stk := range u.state.Stickers {
-			u.markImage(stk.Path)
+		if len(u.stickerDesiredPaths) > 0 {
+			for p := range u.stickerDesiredPaths {
+				u.markImage(p)
+			}
+		} else {
+			const initialStickerWindow = 35
+			for i, stk := range u.state.Stickers {
+				if i >= initialStickerWindow {
+					break
+				}
+				u.markImage(stk.Path)
+			}
 		}
 	}
 	for path := range u.imageCache {
 		if !u.mediaDesiredImages[path] {
 			delete(u.imageCache, path)
 			delete(u.gifCache, path)
+			delete(u.gifLastUsed, path)
+			delete(u.gifEvicted, path)
 			delete(u.avatarCache, path)
 			delete(u.imageStamps, path)
+			delete(u.imageFailed, path)
 			delete(u.mediaImageQueued, path)
 		}
 	}
 	for path := range u.imageStamps {
 		if !u.mediaDesiredImages[path] {
 			delete(u.imageStamps, path)
+			delete(u.imageFailed, path)
+			delete(u.gifEvicted, path)
+			delete(u.mediaImageQueued, path)
+		}
+	}
+	for path := range u.imageFailed {
+		if !u.mediaDesiredImages[path] {
+			delete(u.imageFailed, path)
 			delete(u.mediaImageQueued, path)
 		}
 	}
@@ -4048,7 +4104,13 @@ func (u *UI) queueImage(path string) {
 		return
 	}
 	previous, previousSet := u.imageStamps[path]
-	if previousSet {
+	if u.gifEvicted[path] {
+		previousSet = false
+		delete(u.imageStamps, path)
+		delete(u.gifEvicted, path)
+	} else if failedStamp, failed := u.imageFailed[path]; failed {
+		previous, previousSet = failedStamp, true
+	} else if previousSet {
 		if _, cached := u.imageCache[path]; !cached {
 			previousSet = false
 			delete(u.imageStamps, path)
@@ -4084,6 +4146,8 @@ func (u *UI) queueImage(path string) {
 		limit = 192
 	} else if path == u.state.Settings.Background {
 		limit = 1024
+	} else if u.stickerOnlyImage(path) {
+		limit = 192
 	}
 	u.media.submitOne(mediaJob{
 		key: mediaJobKey{kind: mediaJobImage, name: path}, kind: mediaJobImage,
@@ -4263,9 +4327,35 @@ func circularBitmap(bitmap gfx.Bitmap) (gfx.Bitmap, bool) {
 	}, true
 }
 
+func (u *UI) stickerOnlyImage(path string) bool {
+	if !u.emojiOpen || u.emojiTab != emojiTabStickers || !u.stickerDesiredPaths[path] {
+		return false
+	}
+	if u.surface.viewer.open && u.viewerPath() == path {
+		return false
+	}
+	for _, m := range u.messages {
+		if m.FileID != "" && u.fileLocalPath[m.FileID] == path {
+			return false
+		}
+	}
+	return true
+}
+
 func (u *UI) fileBitmap(path string) gfx.Bitmap {
 	if path == "" {
 		return gfx.Bitmap{}
+	}
+	return u.imageCache[path]
+}
+
+func (u *UI) cachedAnimatedFrame(path string) gfx.Bitmap {
+	if path == "" {
+		return gfx.Bitmap{}
+	}
+	if anim, ok := u.gifCache[path]; ok && len(anim.frames) > 1 {
+		frame, _ := anim.frameAt(time.Now())
+		return frame
 	}
 	return u.imageCache[path]
 }
@@ -4274,7 +4364,15 @@ func (u *UI) liveBitmap(canvas *gfx.Canvas, path string) gfx.Bitmap {
 	if path == "" {
 		return gfx.Bitmap{}
 	}
+	if u.gifEvicted[path] {
+		delete(u.gifEvicted, path)
+		delete(u.imageStamps, path)
+		u.queueImage(path)
+		return u.imageCache[path]
+	}
 	if anim, ok := u.gifCache[path]; ok && len(anim.frames) > 1 {
+		u.gifUseSeq++
+		u.gifLastUsed[path] = u.gifUseSeq
 		frame, delay := anim.frameAt(time.Now())
 		if canvas != nil && delay > 0 {
 			canvas.RequestFrameIn(delay)
@@ -4282,6 +4380,39 @@ func (u *UI) liveBitmap(canvas *gfx.Canvas, path string) gfx.Bitmap {
 		return frame
 	}
 	return u.imageCache[path]
+}
+
+func (u *UI) scheduleVisibleChatGIFs(canvas *gfx.Canvas, viewport ui.Rect) {
+	if canvas == nil || viewport.Width <= 0 || viewport.Height <= 0 || len(u.chatImageBoxes) == 0 {
+		return
+	}
+	var soonest time.Duration
+	for _, entry := range u.chatImageBoxes {
+		if entry.path == "" || !entry.box.Valid() {
+			continue
+		}
+		r := entry.box.Rect()
+		if r.Bottom() <= viewport.Y || r.Y >= viewport.Bottom() {
+			continue // Offscreen: do not spin RequestFrameIn or thrash LRU.
+		}
+		if u.gifEvicted[entry.path] {
+			delete(u.gifEvicted, entry.path)
+			delete(u.imageStamps, entry.path)
+			u.queueImage(entry.path)
+			continue
+		}
+		if anim, ok := u.gifCache[entry.path]; ok && len(anim.frames) > 1 {
+			u.gifUseSeq++
+			u.gifLastUsed[entry.path] = u.gifUseSeq
+			_, delay := anim.frameAt(time.Now())
+			if delay > 0 && (soonest == 0 || delay < soonest) {
+				soonest = delay
+			}
+		}
+	}
+	if soonest > 0 {
+		canvas.RequestFrameIn(soonest)
+	}
 }
 
 func bitmapReady(bitmap gfx.Bitmap) bool {

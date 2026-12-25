@@ -1246,8 +1246,12 @@ func (u *UI) redownloadCandidate(file domain.File) domain.Transfer {
 	return candidate
 }
 
+func isDirectoryFile(file domain.File) bool {
+	return file.Folder || file.ShareFolder
+}
+
 func fileTypeSuffix(file domain.File) string {
-	if file.Folder {
+	if isDirectoryFile(file) {
 		return " · " + i18n.T("文件夹")
 	}
 	if ext := strings.TrimPrefix(strings.ToLower(filepathExt(file.Name)), "."); ext != "" {

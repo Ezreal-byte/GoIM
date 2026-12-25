@@ -85,6 +85,8 @@ func Warmup(ctx context.Context, path string) {
 	_ = ensureHelperVerified(ctx, path)
 }
 
+var checkHelperFunc = checkHelper
+
 func ensureHelperVerified(ctx context.Context, path string) error {
 	clean, beforeFP, beforeOK := helperStatFingerprint(path)
 	verifiedMu.Lock()
@@ -94,32 +96,34 @@ func ensureHelperVerified(ctx context.Context, path string) error {
 			return nil
 		}
 	}
-	if inflight, exists := verifyInflight[clean]; exists {
-		verifiedMu.Unlock()
-		select {
-		case <-inflight.done:
-			return inflight.err
-		case <-ctx.Done():
-			return ctx.Err()
-		}
+	call, exists := verifyInflight[clean]
+	if !exists {
+		call = &verifyCall{done: make(chan struct{})}
+		verifyInflight[clean] = call
+		go func() {
+			// Decouple the shared probe from the first caller's cancellation so
+			// other concurrent waiters are not aborted if caller 1 cancels.
+			probeErr := checkHelperFunc(context.Background(), path)
+			verifiedMu.Lock()
+			if probeErr == nil && beforeOK {
+				if _, afterFP, afterOK := helperStatFingerprint(path); afterOK && afterFP == beforeFP {
+					verifiedHelpers[clean] = afterFP
+				}
+			}
+			call.err = probeErr
+			close(call.done)
+			delete(verifyInflight, clean)
+			verifiedMu.Unlock()
+		}()
 	}
-	call := &verifyCall{done: make(chan struct{})}
-	verifyInflight[clean] = call
 	verifiedMu.Unlock()
 
-	err := checkHelper(ctx, path)
-
-	verifiedMu.Lock()
-	if err == nil && beforeOK {
-		if _, afterFP, afterOK := helperStatFingerprint(path); afterOK && afterFP == beforeFP {
-			verifiedHelpers[clean] = afterFP
-		}
+	select {
+	case <-call.done:
+		return call.err
+	case <-ctx.Done():
+		return ctx.Err()
 	}
-	call.err = err
-	close(call.done)
-	delete(verifyInflight, clean)
-	verifiedMu.Unlock()
-	return err
 }
 
 const (
