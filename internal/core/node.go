@@ -481,15 +481,15 @@ func cloneSnapshotPeer(peer domain.Peer) domain.Peer {
 
 func cloneSnapshotState(state domain.State) domain.State {
 	snapshot := domain.State{
-		Self:          cloneSnapshotPeer(state.Self),
-		ContactGroups: slices.Clone(state.ContactGroups),
-		Settings:      state.Settings,
-		Error:         state.Error,
-		Notice:        state.Notice,
-		Locked:        state.Locked,
-		ListenAddress: state.ListenAddress,
-		Version:       state.Version,
-		Revision:      state.Revision,
+		Self:           cloneSnapshotPeer(state.Self),
+		ContactGroups:  slices.Clone(state.ContactGroups),
+		Settings:       state.Settings,
+		Error:          state.Error,
+		Notice:         state.Notice,
+		Locked:         state.Locked,
+		ListenAddress:  state.ListenAddress,
+		Version:        state.Version,
+		Revision:       state.Revision,
 		GroupNicknames: slices.Clone(state.GroupNicknames),
 	}
 

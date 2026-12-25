@@ -555,12 +555,12 @@ func (s *Service) broadcastFor(peer netip.Addr) netip.Addr {
 }
 
 const (
-	heartbeatInterval        = 12 * time.Second
-	heartbeatActiveSkip      = 10 * time.Second
-	heartbeatBatchSize       = 16
-	heartbeatBatchPause      = 40 * time.Millisecond
-	broadcastInterval        = 45 * time.Second
-	coldBroadcastBackoff     = 5 * time.Second
+	heartbeatInterval    = 12 * time.Second
+	heartbeatActiveSkip  = 10 * time.Second
+	heartbeatBatchSize   = 16
+	heartbeatBatchPause  = 40 * time.Millisecond
+	broadcastInterval    = 45 * time.Second
+	coldBroadcastBackoff = 5 * time.Second
 )
 
 func (s *Service) maintain() {

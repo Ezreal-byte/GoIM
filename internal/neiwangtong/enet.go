@@ -78,21 +78,21 @@ type reliableChannel struct {
 }
 
 type enetSession struct {
-	target     netip.AddrPort
-	localSlot  uint16
-	remoteSlot uint16
-	incoming   byte
-	outgoing   byte
-	cookie     [4]byte
-	connecting bool
-	ready      chan struct{}
-	done       chan struct{}
+	target           netip.AddrPort
+	localSlot        uint16
+	remoteSlot       uint16
+	incoming         byte
+	outgoing         byte
+	cookie           [4]byte
+	connecting       bool
+	ready            chan struct{}
+	done             chan struct{}
 	active           bool
 	closed           bool
 	lastSeen         time.Time
 	missedHeartbeats int
 	mtu              int
-	verify     []byte
+	verify           []byte
 
 	mu        sync.Mutex
 	sendMu    sync.Mutex
