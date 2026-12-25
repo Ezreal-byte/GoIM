@@ -11,6 +11,7 @@
     <a href="#跨客户端互通与兼容">兼容进度</a>
   </p>
   <p>
+    <a href="https://atomgit.com/Ezreal-byte/GoIM"><img alt="AtomGit G-Star" src="https://atomgit.com/Ezreal-byte/GoIM/star/new_badge.svg" /></a>
     <a href="https://qm.qq.com/cgi-bin/qm/qr?k=&amp;group_code=1084364974"><img src="docs/assets/community/qq.svg" alt="QQ 群 1084364974" /></a>
     <a href="https://www.kdocs.cn/l/cdcdb0XI3TTt"><img src="docs/assets/community/wechat.svg" alt="微信群" /></a>
     <a href="https://linux.do/"><img src="docs/assets/community/linuxdo.svg" alt="LINUX DO 首页" /></a>
