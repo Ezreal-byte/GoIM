@@ -257,3 +257,60 @@ func TestChatFolderAvailableForGoIMChatsAndScreenshotDelays(t *testing.T) {
 		t.Fatalf("hideWindows screenshot delay = %v, want < 200ms", d)
 	}
 }
+
+func TestStickerSendAfterPickerCloseReDecodesWithoutStaleStampPoison(t *testing.T) {
+	state := shellTestState(t)
+	convID := state.Conversations[0].ID
+	gifPath := filepath.Join(t.TempDir(), "1ba30aabd55ea310.gif")
+	pal := color.Palette{color.RGBA{255, 0, 0, 255}, color.RGBA{0, 255, 0, 255}}
+	f1 := image.NewPaletted(image.Rect(0, 0, 16, 16), pal)
+	f2 := image.NewPaletted(image.Rect(0, 0, 16, 16), pal)
+	for i := range f1.Pix {
+		f1.Pix[i] = 0
+		f2.Pix[i] = 1
+	}
+	var buf bytes.Buffer
+	if err := gif.EncodeAll(&buf, &gif.GIF{Image: []*image.Paletted{f1, f2}, Delay: []int{8, 8}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gifPath, buf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	state.Stickers = []domain.Sticker{
+		{ID: "stk-gif", Name: "spin", Path: gifPath, Hash: "abc", MIME: "image/gif", Animated: true, AddedAt: time.Now()},
+	}
+	h := newShellTestHarness(t, state)
+
+	// Open stickers tab -> wait for GIF to decode -> click sticker to send & close picker.
+	h.clickID(h.ui.ids.chatEmoji)
+	h.clickID(h.ui.ids.emojiTabStickers)
+	h.waitFor(func() bool { return bitmapReady(h.ui.fileBitmap(gifPath)) && len(h.ui.gifCache[gifPath].frames) == 2 })
+
+	// Simulate an in-flight unchanged stat result arriving after closeEmojiPicker() evicts cache.
+	staleStamp := h.ui.imageStamps[gifPath]
+	h.ui.queueImage(gifPath)
+	staleGen := h.ui.mediaImageQueued[gifPath]
+	h.clickID(h.ui.stickerTileIDs["stk-gif"]) // sends and closes picker (evicts gifPath)
+	h.ui.applyMediaBatch(mediaResultBatch{images: []mediaImageResult{{
+		path: gifPath, generation: staleGen, stamp: staleStamp, unchanged: true,
+	}}})
+
+	// Now core publishes the sent inline GIF message pointing to the same sticker path.
+	state.Files = append(state.Files, domain.File{
+		ID: "sent-stk", Name: filepath.Base(gifPath), MIME: "image/gif", InlineImage: true,
+		ConversationID: convID, SenderID: state.Self.ID, SourcePath: gifPath, Size: int64(buf.Len()),
+	})
+	state.Messages = append(state.Messages, domain.Message{
+		ID: "msg-sent-stk", ConversationID: convID, SenderID: state.Self.ID,
+		Kind: "image", FileID: "sent-stk", Text: filepath.Base(gifPath), CreatedAt: time.Now(), Status: "sent",
+	})
+	state.Revision++
+	h.publish(state)
+	h.waitFor(func() bool { return bitmapReady(h.ui.fileBitmap(gifPath)) && len(h.ui.gifCache[gifPath].frames) == 2 })
+
+	// Reopening the sticker picker must also show the decoded sticker thumbnail immediately.
+	h.clickID(h.ui.ids.chatEmoji)
+	if !bitmapReady(h.ui.fileBitmap(gifPath)) {
+		t.Fatal("reopened sticker picker lost decoded sticker preview")
+	}
+}

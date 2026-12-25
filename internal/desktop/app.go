@@ -1254,17 +1254,18 @@ func (u *UI) applyMediaBatch(batch mediaResultBatch) {
 		delete(u.mediaPendingBitmaps, result.path)
 		u.imageStamps[result.path] = result.stamp
 		if result.unchanged {
+			if _, cached := u.imageCache[result.path]; !cached {
+				delete(u.imageStamps, result.path)
+				u.queueImage(result.path)
+				continue
+			}
 			if u.avatarImagePaths[result.path] {
 				u.cacheAvatarBitmap(result.path)
 			}
 			u.syncProfileAvatarCrop(result.path)
 			u.syncGroupAvatarCrop(result.path)
 			if u.profile.open && u.profile.avatar == result.path {
-				if _, ok := u.imageCache[result.path]; ok {
-					u.profile.err = ""
-				} else {
-					u.profile.err = i18n.T("无法读取这张图片")
-				}
+				u.profile.err = ""
 			}
 			continue
 		}
@@ -4008,6 +4009,13 @@ func (u *UI) refreshImages() {
 			delete(u.gifCache, path)
 			delete(u.avatarCache, path)
 			delete(u.imageStamps, path)
+			delete(u.mediaImageQueued, path)
+		}
+	}
+	for path := range u.imageStamps {
+		if !u.mediaDesiredImages[path] {
+			delete(u.imageStamps, path)
+			delete(u.mediaImageQueued, path)
 		}
 	}
 }
@@ -4040,6 +4048,12 @@ func (u *UI) queueImage(path string) {
 		return
 	}
 	previous, previousSet := u.imageStamps[path]
+	if previousSet {
+		if _, cached := u.imageCache[path]; !cached {
+			previousSet = false
+			delete(u.imageStamps, path)
+		}
+	}
 	validatingAvatar := u.profile.crop.pending && u.profile.crop.source == path ||
 		u.groupAvatar.pending && u.groupAvatar.source == path
 	generation, queued := u.mediaImageQueued[path]

@@ -30,7 +30,10 @@ func (u *UI) drawEmojiPicker(c *gfx.Canvas, viewport ui.Rect) {
 	if u.emojiTab == emojiTabStickers {
 		for _, stk := range u.state.Stickers {
 			u.ensureID(u.stickerTileIDs, u.ids.chat, "sticker:", stk.ID)
-			u.ensureImage(stk.Path)
+			u.markImage(stk.Path)
+			if _, ok := u.imageCache[stk.Path]; !ok {
+				u.queueImage(stk.Path)
+			}
 		}
 	}
 
@@ -80,7 +83,10 @@ func (u *UI) drawEmojiPicker(c *gfx.Canvas, viewport ui.Rect) {
 					u.emojiTab = emojiTabStickers
 					u.stickerMenuID = ""
 					for _, stk := range u.state.Stickers {
-						u.ensureImage(stk.Path)
+						u.markImage(stk.Path)
+						if _, ok := u.imageCache[stk.Path]; !ok {
+							u.queueImage(stk.Path)
+						}
 					}
 				}
 			})
