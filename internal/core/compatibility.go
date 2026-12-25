@@ -400,7 +400,7 @@ func (n *Node) applyNeiwangtong(cfg domain.CompatibilityConfig) error {
 }
 
 const (
-	compatProbeInterval        = 15 * time.Second
+	compatProbeInterval        = 60 * time.Second
 	compatProbePendingInterval = 5 * time.Second
 )
 

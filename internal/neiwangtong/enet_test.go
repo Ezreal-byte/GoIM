@@ -366,3 +366,83 @@ func TestENetReliableRetrySurvivesTransientPacketLoss(t *testing.T) {
 		t.Fatal("session was unexpectedly dropped after transient packet loss")
 	}
 }
+
+func TestSendHeartbeatToleratesSingleTransientTimeoutBeforeDropping(t *testing.T) {
+	oldRetries := enetReliableRetries
+	enetReliableRetries = []time.Duration{20 * time.Millisecond, 20 * time.Millisecond}
+	defer func() { enetReliableRetries = oldRetries }()
+
+	rawServer, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rawServer.Close()
+	serverAddr := rawServer.LocalAddr().(*net.UDPAddr).AddrPort()
+
+	lost := make(chan netip.AddrPort, 1)
+	client, err := newENetTransport(netip.MustParseAddr("127.0.0.1"), 0,
+		func(netip.AddrPort, uint32, []byte) {},
+		func(addr netip.AddrPort) { lost <- addr })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	go client.readLoop()
+
+	go func() {
+		var buf [4096]byte
+		_ = rawServer.SetReadDeadline(time.Now().Add(3 * time.Second))
+		n, from, err := rawServer.ReadFromUDPAddrPort(buf[:])
+		if err != nil || n < 48 {
+			return
+		}
+		clientSlot := binary.BigEndian.Uint16(buf[8:10])
+		verify := make([]byte, 48)
+		timedHeader(verify, clientSlot)
+		copy(verify[4:], buf[4:48])
+		verify[4] = enetAckFlag | enetVerify
+		binary.BigEndian.PutUint16(verify[6:], 1)
+		binary.BigEndian.PutUint16(verify[8:], 5)
+		verify[10], verify[11] = 0, 0
+		binary.BigEndian.PutUint32(verify[12:], 1400)
+		binary.BigEndian.PutUint32(verify[20:], 1)
+		copy(verify[44:], buf[44:48])
+		_, _ = rawServer.WriteToUDPAddrPort(verify, from)
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := client.Connect(ctx, serverAddr); err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+
+	hb := []byte(`<X_HEARTBEAT docver="1" />`)
+	// 1st and 2nd missed heartbeats must keep the live session intact.
+	if err := client.SendHeartbeat(serverAddr, hb); err == nil {
+		t.Fatal("expected 1st unacked heartbeat to report timeout error")
+	}
+	if !client.connected(serverAddr) {
+		t.Fatal("session dropped prematurely on 1st missed heartbeat")
+	}
+	if err := client.SendHeartbeat(serverAddr, hb); err == nil {
+		t.Fatal("expected 2nd unacked heartbeat to report timeout error")
+	}
+	if !client.connected(serverAddr) {
+		t.Fatal("session dropped prematurely on 2nd missed heartbeat")
+	}
+	// 3rd consecutive missed heartbeat must drop the dead peer.
+	if err := client.SendHeartbeat(serverAddr, hb); err == nil {
+		t.Fatal("expected 3rd unacked heartbeat to report timeout error")
+	}
+	if client.connected(serverAddr) {
+		t.Fatal("session stayed connected after 3 consecutive missed heartbeats")
+	}
+	select {
+	case addr := <-lost:
+		if addr != serverAddr {
+			t.Fatalf("lost addr = %s, want %s", addr, serverAddr)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("expected onLost callback after 3rd missed heartbeat")
+	}
+}

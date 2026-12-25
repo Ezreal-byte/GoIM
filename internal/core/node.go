@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/tls"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -121,6 +120,13 @@ type Node struct {
 	compatPeers              map[compatibilityEndpoint]domain.Peer
 	compatProbeAt            map[string]time.Time
 	compatProbeCursor        int
+	compatDirty              bool
+	compatDirtySince         time.Time
+	compatSyncLegacy         bool
+	compatSignalScheduled    bool
+	compatLastSignal         time.Time
+	compatSignalTimer        *time.Timer
+	compatSaveTimer          *time.Timer
 	ipmsgStatus              domain.CompatibilityStatus
 	neiwangtongStatus        domain.CompatibilityStatus
 	ipmsgOverride            bool
@@ -461,22 +467,59 @@ func (n *Node) snapshot(urls bool) domain.State {
 	return s
 }
 
+func cloneSnapshotPeer(peer domain.Peer) domain.Peer {
+	peer.Remark = ""
+	peer.ContactHidden = false
+	peer.ContactDeleted = false
+	peer.RemoteDesktopSupported = false
+	peer.RemoteDesktopAssistSupported = false
+	peer.UpdateMirror = nil
+	peer.LastSeen = peer.LastSeen.Round(0)
+	peer.PublicKey = slices.Clone(peer.PublicKey)
+	return peer
+}
+
 func cloneSnapshotState(state domain.State) domain.State {
-	// History is the largest part of a busy snapshot. Copy messages directly
-	// and keep the JSON projection for the rest of the state, which omits
-	// transient fields and applies the stored settings' normalization.
-	messages := state.Messages
-	state.Messages = nil
-	var snapshot domain.State
-	encoded, err := json.Marshal(state)
-	if err != nil {
-		return snapshot
+	snapshot := domain.State{
+		Self:          cloneSnapshotPeer(state.Self),
+		ContactGroups: slices.Clone(state.ContactGroups),
+		Settings:      state.Settings,
+		Error:         state.Error,
+		Notice:        state.Notice,
+		Locked:        state.Locked,
+		ListenAddress: state.ListenAddress,
+		Version:       state.Version,
+		Revision:      state.Revision,
+		GroupNicknames: slices.Clone(state.GroupNicknames),
 	}
-	_ = json.Unmarshal(encoded, &snapshot)
-	snapshot.Messages = slices.Clone(messages)
+
+	snapshot.Settings.LocalSend.PIN = ""
+	snapshot.Settings.PinnedPrinters = slices.Clone(state.Settings.PinnedPrinters)
+	snapshot.Settings.RecentEmoji = slices.Clone(state.Settings.RecentEmoji)
+	snapshot.Settings.Shortcuts = slices.Clone(state.Settings.Shortcuts)
+	snapshot.Settings.SubnetScan.Ranges = slices.Clone(state.Settings.SubnetScan.Ranges)
+	if !domain.ValidColorScheme(snapshot.Settings.ColorScheme) {
+		snapshot.Settings.ColorScheme = "classic"
+	}
+
+	if state.Peers != nil {
+		snapshot.Peers = make([]domain.Peer, len(state.Peers))
+		for i, peer := range state.Peers {
+			snapshot.Peers[i] = cloneSnapshotPeer(peer)
+		}
+	}
+	if state.Conversations != nil {
+		snapshot.Conversations = make([]domain.Conversation, len(state.Conversations))
+		for i, conv := range state.Conversations {
+			conv.UpdatedAt = conv.UpdatedAt.Round(0)
+			conv.DraftParts = slices.Clone(conv.DraftParts)
+			snapshot.Conversations[i] = conv
+		}
+	}
+	snapshot.Messages = slices.Clone(state.Messages)
 	for i := range snapshot.Messages {
 		message := &snapshot.Messages[i]
-		message.CreatedAt = message.CreatedAt.Round(0) // JSON snapshots omit monotonic time.
+		message.CreatedAt = message.CreatedAt.Round(0)
 		if message.Voice != nil {
 			voice := *message.Voice
 			message.Voice = &voice
@@ -488,6 +531,78 @@ func cloneSnapshotState(state domain.State) domain.State {
 		if message.Quote != nil {
 			quote := *message.Quote
 			message.Quote = &quote
+		}
+	}
+	if state.Groups != nil {
+		snapshot.Groups = make([]domain.Group, len(state.Groups))
+		for i, group := range state.Groups {
+			group.Avatar = ""
+			group.OwnerKey = slices.Clone(group.OwnerKey)
+			group.Members = slices.Clone(group.Members)
+			group.Pending = slices.Clone(group.Pending)
+			group.Signature = slices.Clone(group.Signature)
+			group.RootKey = slices.Clone(group.RootKey)
+			if group.Ownership != nil {
+				ownership := make([]domain.Ownership, len(group.Ownership))
+				for j, item := range group.Ownership {
+					item.ToKey = slices.Clone(item.ToKey)
+					item.Signature = slices.Clone(item.Signature)
+					ownership[j] = item
+				}
+				group.Ownership = ownership
+			}
+			snapshot.Groups[i] = group
+		}
+	}
+	if state.Invitations != nil {
+		snapshot.Invitations = make([]domain.Invitation, len(state.Invitations))
+		for i, inv := range state.Invitations {
+			inv.CreatedAt = inv.CreatedAt.Round(0)
+			snapshot.Invitations[i] = inv
+		}
+	}
+	if state.Files != nil {
+		snapshot.Files = make([]domain.File, len(state.Files))
+		for i, file := range state.Files {
+			file.CreatedAt = file.CreatedAt.Round(0)
+			file.ShareUnavailable = false
+			file.ShareVersion = 0
+			file.MemberURL = ""
+			file.ShareURL = ""
+			file.ShareProtected = false
+			file.ShareQR = nil
+			file.ShareEntryCount = 0
+			file.ShareDownloadCount = 0
+			file.ShareContents = nil
+			snapshot.Files[i] = file
+		}
+	}
+	if state.Transfers != nil {
+		snapshot.Transfers = make([]domain.Transfer, len(state.Transfers))
+		for i, transfer := range state.Transfers {
+			transfer.UpdatedAt = transfer.UpdatedAt.Round(0)
+			transfer.LocalSendItems = slices.Clone(transfer.LocalSendItems)
+			snapshot.Transfers[i] = transfer
+		}
+	}
+	if state.Printers != nil {
+		snapshot.Printers = make([]domain.PrinterShare, len(state.Printers))
+		for i, printer := range state.Printers {
+			printer.CreatedAt = printer.CreatedAt.Round(0)
+			printer.AuthSalt = slices.Clone(printer.AuthSalt)
+			printer.Capabilities.Papers = slices.Clone(printer.Capabilities.Papers)
+			printer.Capabilities.Orientations = slices.Clone(printer.Capabilities.Orientations)
+			printer.Capabilities.ColorModes = slices.Clone(printer.Capabilities.ColorModes)
+			printer.Capabilities.DuplexModes = slices.Clone(printer.Capabilities.DuplexModes)
+			snapshot.Printers[i] = printer
+		}
+	}
+	if state.PrintJobs != nil {
+		snapshot.PrintJobs = make([]domain.PrintJob, len(state.PrintJobs))
+		for i, job := range state.PrintJobs {
+			job.CreatedAt = job.CreatedAt.Round(0)
+			job.UpdatedAt = job.UpdatedAt.Round(0)
+			snapshot.PrintJobs[i] = job
 		}
 	}
 	return snapshot
@@ -543,6 +658,15 @@ func (n *Node) Close() error {
 		return nil
 	}
 	n.closing = true
+	if n.compatSignalTimer != nil {
+		n.compatSignalTimer.Stop()
+		n.compatSignalTimer = nil
+	}
+	n.compatSignalScheduled = false
+	if n.compatSaveTimer != nil {
+		n.compatSaveTimer.Stop()
+		n.compatSaveTimer = nil
+	}
 	n.cancel()
 	n.listener.Close()
 	web := n.webServer

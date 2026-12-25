@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -206,7 +207,7 @@ func (n *Node) discoveryLoop() {
 			c, err := net.ListenMulticastUDP("udp4", &iface, address)
 			if err == nil {
 				connections = append(connections, c)
-				_ = c.SetReadBuffer(64 << 10)
+				_ = c.SetReadBuffer(512 << 10)
 				n.async(func() { n.readDiscovery(c) })
 			}
 			// On Linux/macOS, ListenMulticastUDP binds the multicast group address
@@ -220,7 +221,7 @@ func (n *Node) discoveryLoop() {
 							if ip4 := ipNet.IP.To4(); ip4 != nil {
 								if uc, err := net.ListenUDP("udp4", &net.UDPAddr{IP: ip4, Port: discoveryPort}); err == nil {
 									connections = append(connections, uc)
-									_ = uc.SetReadBuffer(64 << 10)
+									_ = uc.SetReadBuffer(512 << 10)
 									n.async(func() { n.readDiscovery(uc) })
 								}
 							}
@@ -234,9 +235,26 @@ func (n *Node) discoveryLoop() {
 		}
 	}
 	announce := func(force bool) {
-		s := n.snapshot(false)
-		enabled := n.discovery && !s.Settings.DisableAutoDiscovery && s.Self.Presence != domain.PresenceInvisible
-		network := s.Settings.Network + "|" + networkFingerprint(n.discoveryInterfaces())
+		type offlineGoIM struct {
+			id      string
+			address string
+		}
+		n.mu.Lock()
+		self := n.data.State.Self
+		self.PublicKey = slices.Clone(self.PublicKey)
+		disableAuto := n.data.State.Settings.DisableAutoDiscovery
+		settingNetwork := n.data.State.Settings.Network
+		nickname := n.data.State.Settings.Nickname
+		var offlinePeers []offlineGoIM
+		for _, p := range n.data.State.Peers {
+			if p.Transport == domain.TransportGoIM && !p.Online && p.Address != "" {
+				offlinePeers = append(offlinePeers, offlineGoIM{id: p.ID, address: p.Address})
+			}
+		}
+		n.mu.Unlock()
+
+		enabled := n.discovery && !disableAuto && self.Presence != domain.PresenceInvisible
+		network := settingNetwork + "|" + networkFingerprint(n.discoveryInterfaces())
 		if previousNetwork != "" && previousNetwork != network {
 			n.refreshNetworkConnections()
 		}
@@ -245,10 +263,10 @@ func (n *Node) discoveryLoop() {
 		n.tickDNSDiscovery(network, force)
 		n.tickSubnetScan(force)
 		if service := n.localSend.Load(); service != nil {
-			service.UpdateProfile(s.Settings.Nickname, s.Settings.Network)
+			service.UpdateProfile(nickname, settingNetwork)
 		}
 		if enabled {
-			raw := n.signedAnnouncement(s)
+			raw := n.signedAnnouncement(domain.State{Self: self})
 			for _, iface := range n.discoveryInterfaces() {
 				addresses, _ := iface.Addrs()
 				for _, local := range addresses {
@@ -284,12 +302,10 @@ func (n *Node) discoveryLoop() {
 		for id := range queued {
 			n.flushPeer(id, true)
 		}
-		for _, p := range s.Peers {
-			if p.Transport == domain.TransportGoIM && !p.Online && p.Address != "" {
-				n.dialTo(p.Address, p.ID, true)
-			}
+		for _, p := range offlinePeers {
+			n.dialTo(p.address, p.id, true)
 		}
-		if (n.discovery && !s.Settings.DisableAutoDiscovery) || force {
+		if (n.discovery && !disableAuto) || force {
 			n.probePersistedCompatibility(force)
 		}
 	}

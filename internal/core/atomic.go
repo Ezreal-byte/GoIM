@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"time"
 
 	"goim/internal/domain"
 )
@@ -47,6 +48,14 @@ func (n *Node) durable(mutator func(*persisted) []pending) error {
 	n.data.State.Revision++
 	network := n.data.State.Settings.Network
 	err := saveStore(n.db, &n.data)
+	if err == nil {
+		n.compatDirty = false
+		n.compatDirtySince = time.Time{}
+		if n.compatSaveTimer != nil {
+			n.compatSaveTimer.Stop()
+			n.compatSaveTimer = nil
+		}
+	}
 	if err != nil {
 		var restored persisted
 		_ = json.Unmarshal(backup, &restored)

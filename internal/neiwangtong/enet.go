@@ -87,10 +87,11 @@ type enetSession struct {
 	connecting bool
 	ready      chan struct{}
 	done       chan struct{}
-	active     bool
-	closed     bool
-	lastSeen   time.Time
-	mtu        int
+	active           bool
+	closed           bool
+	lastSeen         time.Time
+	missedHeartbeats int
+	mtu              int
 	verify     []byte
 
 	mu        sync.Mutex
@@ -126,7 +127,7 @@ func newENetTransport(bind netip.Addr, port int, onCommand func(netip.AddrPort, 
 	if err != nil {
 		return nil, err
 	}
-	_ = conn.SetReadBuffer(512 << 10)
+	_ = conn.SetReadBuffer(2 << 20)
 	return &ENetTransport{
 		conn: conn, localAddr: conn.LocalAddr().(*net.UDPAddr),
 		sessions: make(map[netip.AddrPort]*enetSession), stopped: make(chan struct{}),
@@ -315,6 +316,7 @@ func (t *ENetTransport) handlePacket(remote netip.AddrPort, packet []byte) {
 			activated = s.activateLocked()
 		case s.active:
 			s.lastSeen = time.Now()
+			s.missedHeartbeats = 0
 			switch kind {
 			case enetAck:
 				key := fragmentKey{channel, binary.BigEndian.Uint16(c[4:])}
@@ -654,12 +656,36 @@ func (t *ENetTransport) activeSession(target netip.AddrPort) *enetSession {
 	return s
 }
 
+func (t *ENetTransport) sessionLastSeen(target netip.AddrPort) (time.Time, bool) {
+	s := t.session(target, false)
+	if s == nil {
+		return time.Time{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.active || s.closed {
+		return time.Time{}, false
+	}
+	return s.lastSeen, true
+}
+
 func (t *ENetTransport) SendAppCommand(target netip.AddrPort, kind uint32, payload []byte) error {
+	return t.sendAppCommand(target, kind, payload, true)
+}
+
+// SendHeartbeat sends a reliable heartbeat frame without immediately tearing
+// down the session on a single transient LAN burst; three consecutive missed
+// heartbeats (or enetTimeout) still take a dead peer offline.
+func (t *ENetTransport) SendHeartbeat(target netip.AddrPort, payload []byte) error {
+	return t.sendAppCommand(target, CmdHeartbeat, payload, false)
+}
+
+func (t *ENetTransport) sendAppCommand(target netip.AddrPort, kind uint32, payload []byte, dropOnFirstTimeout bool) error {
 	if len(payload) > maxAppFrame-8 {
 		return errors.New("内网通消息超出大小限制")
 	}
 	if kind == uint32(ControlProfile) {
-		err := t.sendReliable(target, payload, false)
+		err := t.sendReliable(target, payload, false, dropOnFirstTimeout)
 		if t.trace != nil {
 			t.trace(fmt.Sprintf("ENet send %s event %d (%d bytes): %v", target, kind, len(payload), err))
 		}
@@ -673,7 +699,7 @@ func (t *ENetTransport) SendAppCommand(target netip.AddrPort, kind uint32, paylo
 	binary.BigEndian.PutUint32(frame, uint32(len(frame)))
 	binary.BigEndian.PutUint32(frame[4:], kind)
 	copy(frame[8:], cipher)
-	err = t.sendReliable(target, frame, false)
+	err = t.sendReliable(target, frame, false, dropOnFirstTimeout)
 	if t.trace != nil {
 		t.trace(fmt.Sprintf("ENet send %s event %d (%d bytes): %v", target, kind, len(frame), err))
 	}
@@ -681,10 +707,10 @@ func (t *ENetTransport) SendAppCommand(target netip.AddrPort, kind uint32, paylo
 }
 
 func (t *ENetTransport) Ping(target netip.AddrPort) error {
-	return t.sendReliable(target, nil, true)
+	return t.sendReliable(target, nil, true, true)
 }
 
-func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping bool) error {
+func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping, dropOnFirstTimeout bool) error {
 	s := t.session(target, false)
 	if s == nil {
 		return ErrNotConnected
@@ -817,7 +843,16 @@ func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping b
 			}
 		}
 	}
-	t.drop(s)
+	shouldDrop := dropOnFirstTimeout
+	if !shouldDrop {
+		s.mu.Lock()
+		s.missedHeartbeats++
+		shouldDrop = s.missedHeartbeats >= 3
+		s.mu.Unlock()
+	}
+	if shouldDrop {
+		t.drop(s)
+	}
 	if sent {
 		return ErrDeliveryUncertain
 	}

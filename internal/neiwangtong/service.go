@@ -115,6 +115,8 @@ type Service struct {
 	groupFolders       map[groupFileKey]groupFolderOffer
 	groupFileWorkers   chan struct{}
 	handshakeSem       chan struct{}
+	avatarSem          chan struct{}
+	heartbeatRunning   atomic.Bool
 	cfg                Config
 	ctx                context.Context
 	cancel             context.CancelFunc
@@ -194,6 +196,7 @@ func Start(cfg Config) (*Service, error) {
 		groupFolders:       make(map[groupFileKey]groupFolderOffer),
 		groupFileWorkers:   make(chan struct{}, 16),
 		handshakeSem:       make(chan struct{}, 32),
+		avatarSem:          make(chan struct{}, 8),
 		discProbes:         make(map[netip.AddrPort][]chan Discovery),
 		reverseMediaLocks:  make(map[netip.Addr]*sync.Mutex),
 		broadcast:          !cfg.DisableBroadcast}
@@ -288,7 +291,7 @@ func (s *Service) PrepareDiscovery(port int) (*net.UDPConn, error) {
 	if err != nil {
 		return nil, fmt.Errorf("内网通 UDP 发现端口 %d: %w", port, err)
 	}
-	_ = conn.SetReadBuffer(512 << 10)
+	_ = conn.SetReadBuffer(2 << 20)
 	return conn, nil
 }
 
@@ -552,9 +555,12 @@ func (s *Service) broadcastFor(peer netip.Addr) netip.Addr {
 }
 
 const (
-	heartbeatInterval    = 6 * time.Second
-	broadcastInterval    = 45 * time.Second
-	coldBroadcastBackoff = 5 * time.Second
+	heartbeatInterval        = 12 * time.Second
+	heartbeatActiveSkip      = 10 * time.Second
+	heartbeatBatchSize       = 16
+	heartbeatBatchPause      = 40 * time.Millisecond
+	broadcastInterval        = 45 * time.Second
+	coldBroadcastBackoff     = 5 * time.Second
 )
 
 func (s *Service) maintain() {
@@ -570,16 +576,22 @@ func (s *Service) maintain() {
 		case now := <-heartbeatTick.C:
 			s.enet.expire(now)
 			s.mu.Lock()
+			onlineCount := 0
 			var targets []netip.AddrPort
 			for _, p := range s.peers {
-				if p.peer.Online {
-					targets = append(targets, p.control)
+				if !p.peer.Online {
+					continue
 				}
+				onlineCount++
+				if lastSeen, ok := s.enet.sessionLastSeen(p.control); ok && now.Sub(lastSeen) < heartbeatActiveSkip {
+					continue
+				}
+				targets = append(targets, p.control)
 			}
 			s.mu.Unlock()
 			if !now.Before(nextBroadcast) {
 				s.broadcastAnnounce()
-				if coldRetries > 0 && len(targets) == 0 {
+				if coldRetries > 0 && onlineCount == 0 {
 					coldRetries--
 					nextBroadcast = now.Add(coldBroadcastBackoff)
 				} else {
@@ -587,13 +599,45 @@ func (s *Service) maintain() {
 					nextBroadcast = now.Add(broadcastInterval)
 				}
 			}
-			for _, target := range targets {
-				go func(dst netip.AddrPort) {
-					_ = s.enet.SendAppCommand(dst, CmdHeartbeat, []byte(`<X_HEARTBEAT docver="1" />`))
-				}(target)
+			if len(targets) > 0 && s.heartbeatRunning.CompareAndSwap(false, true) {
+				go s.runHeartbeatSweep(targets)
 			}
 		}
 	}
+}
+
+func (s *Service) runHeartbeatSweep(targets []netip.AddrPort) {
+	defer s.heartbeatRunning.Store(false)
+	sem := make(chan struct{}, heartbeatBatchSize)
+	var wg sync.WaitGroup
+	for i, target := range targets {
+		if s.ctx.Err() != nil {
+			break
+		}
+		select {
+		case sem <- struct{}{}:
+		case <-s.ctx.Done():
+			wg.Wait()
+			return
+		}
+		wg.Add(1)
+		go func(dst netip.AddrPort) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			_ = s.enet.SendHeartbeat(dst, []byte(`<X_HEARTBEAT docver="1" />`))
+		}(target)
+		if (i+1)%heartbeatBatchSize == 0 && i+1 < len(targets) {
+			timer := time.NewTimer(heartbeatBatchPause)
+			select {
+			case <-s.ctx.Done():
+				timer.Stop()
+				wg.Wait()
+				return
+			case <-timer.C:
+			}
+		}
+	}
+	wg.Wait()
 }
 
 func (s *Service) onENetConnected(remote netip.AddrPort, _ *enetSession) {
@@ -2154,6 +2198,17 @@ func (s *Service) fetchAvatar(peerID string, force bool) {
 	p.avatarFetching = true
 	s.mu.Unlock()
 	go func() {
+		if s.avatarSem != nil {
+			select {
+			case s.avatarSem <- struct{}{}:
+				defer func() { <-s.avatarSem }()
+			case <-s.ctx.Done():
+				s.mu.Lock()
+				p.avatarFetching = false
+				s.mu.Unlock()
+				return
+			}
+		}
 		for {
 			s.mu.Lock()
 			rev, control, tcp, avatar, online := p.avatarRevision, p.control, p.tcp, p.avatar, p.peer.Online

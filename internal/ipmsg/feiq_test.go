@@ -483,3 +483,49 @@ func TestProbeUnicastMarksRemoteForCrossSubnetKeepalive(t *testing.T) {
 		t.Fatalf("unexpected keepalive packet: %+v, %v", pkt, err)
 	}
 }
+
+func TestProbeUnicastLocalSubnetDoesNotLatchCrossSubnetKeepalive(t *testing.T) {
+	port := freeIPMSGPort(t)
+	svc, err := Start(Config{
+		Host: "goim-host", User: "goim", Name: "同网段不误标",
+		Port: port, BindIP: netip.MustParseAddr("127.0.0.1"),
+		DisableBroadcast: false, RequireFiles: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+
+	// Seed localSubnets with 10.10.0.0/24 so we can deterministically verify
+	// local-LAN vs cross-subnet classification without touching host NICs.
+	svc.mu.Lock()
+	svc.localSubnets = []netip.Prefix{netip.MustParsePrefix("10.10.0.0/24")}
+	svc.localSubnetsAt = time.Now()
+	svc.recentUnicastProbes = map[netip.Addr]time.Time{
+		netip.MustParseAddr("10.10.0.55"): time.Now(),
+		netip.MustParseAddr("10.20.0.55"): time.Now(),
+	}
+	svc.mu.Unlock()
+
+	gbkName, _ := simplifiedchinese.GBK.NewEncoder().String("同事")
+	localPkt := []byte("1_lbt6_0#128#AABBCCDDEEFF#0#0#0#4001#9:10:u_local:h_local:3:" + gbkName + "\x00\x00")
+	remotePkt := []byte("1_lbt6_0#128#AABBCCDDEEFF#0#0#0#4001#9:11:u_remote:h_remote:3:" + gbkName + "\x00\x00")
+
+	svc.handleDatagram(localPkt, &net.UDPAddr{IP: net.IPv4(10, 10, 0, 55), Port: port})
+	svc.handleDatagram(remotePkt, &net.UDPAddr{IP: net.IPv4(10, 20, 0, 55), Port: port})
+
+	svc.mu.Lock()
+	localState := svc.peers[peerID("h_local", "u_local")]
+	remoteState := svc.peers[peerID("h_remote", "u_remote")]
+	svc.mu.Unlock()
+
+	if localState == nil || remoteState == nil {
+		t.Fatalf("expected both peers recorded: local=%v remote=%v", localState, remoteState)
+	}
+	if localState.probed {
+		t.Fatal("local-subnet peer was wrongly latched as probed for cross-subnet keepalive")
+	}
+	if !remoteState.probed {
+		t.Fatal("cross-subnet peer should be marked probed for unicast keepalive")
+	}
+}

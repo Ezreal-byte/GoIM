@@ -132,23 +132,32 @@ func (n *Node) compatibilitySenderLocked(transport, id string) domain.Peer {
 	return peer
 }
 
+const (
+	compatSignalCoalesce = 120 * time.Millisecond
+	compatSaveDebounce   = 2500 * time.Millisecond
+	compatSaveMaxDelay   = 6 * time.Second
+)
+
 func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 	// The adapter tracks liveness on every packet. An unchanged announcement
-	// does not change the contact or require another database transaction.
+	// does not change the contact or require another state update.
 	n.mu.Lock()
+	if n.closing {
+		n.mu.Unlock()
+		return
+	}
 	previous, known := n.compatPeers[compatibilityEndpoint{value.Transport, value.ID}]
-	n.mu.Unlock()
 	if known && previous.Online == value.Online && previous.Presence == value.Presence &&
 		previous.Name == value.Name && previous.Address == value.Address && previous.ClientType == value.ClientType &&
 		previous.Signature == value.Signature && previous.Details == value.Details && previous.Version == value.Version &&
 		previous.ContactGroup == value.ContactGroup && previous.NudgeSupported == value.NudgeSupported &&
 		previous.NativeDirectReceive == value.NativeDirectReceive {
+		n.mu.Unlock()
 		return
 	}
 	if value.IsLegacyNeiwangtong() {
-		n.mu.Lock()
 		saved := n.data.State.Peer(value.ID)
-		if n.closing || saved.ID == "" || saved.Transport == domain.TransportGoIM {
+		if saved.ID == "" || saved.Transport == domain.TransportGoIM {
 			n.mu.Unlock()
 			return
 		}
@@ -157,34 +166,158 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 			n.mu.Unlock()
 			return // only old transfers need this wire now; the contact did not change
 		}
-		n.mu.Unlock()
 	}
-	var linked []string
-	_ = n.durable(func(data *persisted) []pending {
-		s := &data.State
-		if value.Transport == transportNWT && goIMPeerForNativeID(s, value.ID) != "" {
-			return nil
-		}
-		i := peerIndex(s, value.ID)
-		if i >= 0 && s.Peers[i].Transport == domain.TransportGoIM {
-			return nil
-		}
-		// The version marker identifies the Neiwangtong 2425 announcement,
-		// but does not prove it belongs to any particular native identity.
-		// Keep it only for history and transfers already bound to that wire ID.
-		if i < 0 && value.IsLegacyNeiwangtong() {
-			return nil
-		}
-		n.rememberCompatibilityRouteLocked(value)
-		if i < 0 {
-			value.ContactGroup = ""
-			s.Peers = append(s.Peers, value)
-		}
-		linked = n.refreshCompatibilityContactLocked(data, value.ID)
-		return nil
-	})
+
+	s := &n.data.State
+	if value.Transport == transportNWT && goIMPeerForNativeID(s, value.ID) != "" {
+		n.mu.Unlock()
+		return
+	}
+	i := peerIndex(s, value.ID)
+	if i >= 0 && s.Peers[i].Transport == domain.TransportGoIM {
+		n.mu.Unlock()
+		return
+	}
+	// The version marker identifies the Neiwangtong 2425 announcement,
+	// but does not prove it belongs to any particular native identity.
+	// Keep it only for history and transfers already bound to that wire ID.
+	if i < 0 && value.IsLegacyNeiwangtong() {
+		n.mu.Unlock()
+		return
+	}
+
+	n.rememberCompatibilityRouteLocked(value)
+	if i < 0 {
+		value.ContactGroup = ""
+		s.Peers = append(s.Peers, value)
+	}
+	linked := n.refreshCompatibilityContactLocked(&n.data, value.ID)
+	var toReplay []string
 	for _, id := range linked {
+		if n.needsCompatReplayLocked(id) {
+			toReplay = append(toReplay, id)
+		}
+	}
+	n.data.State.Revision++
+	if value.Transport == transportNWT {
+		n.compatSyncLegacy = true
+	}
+	signalNow, syncLegacyNow := n.scheduleCompatFlushLocked()
+	n.mu.Unlock()
+
+	if syncLegacyNow {
+		n.syncLegacyNativePeers()
+	}
+	if signalNow {
+		n.signal()
+	}
+	for _, id := range toReplay {
 		n.async(func() { n.replay(id) })
+	}
+}
+
+func (n *Node) needsCompatReplayLocked(peerID string) bool {
+	for _, delivery := range n.data.Outbox {
+		if delivery.PeerID == peerID {
+			return true
+		}
+	}
+	for _, task := range n.data.State.Transfers {
+		if task.PeerID == peerID && !terminalTransfer(task.Status) {
+			return true
+		}
+	}
+	for _, group := range n.data.State.Groups {
+		if group.Transport == transportNWT && group.OwnerID == peerID && !group.Left && !group.Dissolved {
+			return true
+		}
+	}
+	for _, ng := range n.data.NativeGroups {
+		if ng.Owner == peerID && !ng.SelfLeft {
+			return true
+		}
+	}
+	return false
+}
+
+// scheduleCompatFlushLocked coalesces high-frequency compatibility contact
+// presence/avatar bursts so UDP reader loops never block on BoltDB fsync or
+// flood the UI with hundreds of full snapshots per second.
+func (n *Node) scheduleCompatFlushLocked() (signalNow, syncLegacyNow bool) {
+	now := time.Now()
+	n.compatDirty = true
+	if n.compatDirtySince.IsZero() {
+		n.compatDirtySince = now
+	}
+	if n.compatSaveTimer == nil {
+		n.compatSaveTimer = time.AfterFunc(compatSaveDebounce, func() {
+			n.async(n.flushCompatSave)
+		})
+	} else if now.Sub(n.compatDirtySince) < compatSaveMaxDelay {
+		n.compatSaveTimer.Reset(compatSaveDebounce)
+	}
+
+	if !n.compatSignalScheduled {
+		if now.Sub(n.compatLastSignal) >= compatSignalCoalesce {
+			n.compatLastSignal = now
+			signalNow = true
+			syncLegacyNow = n.compatSyncLegacy
+			n.compatSyncLegacy = false
+		} else {
+			n.compatSignalScheduled = true
+			delay := compatSignalCoalesce - now.Sub(n.compatLastSignal)
+			if delay < time.Millisecond {
+				delay = time.Millisecond
+			}
+			n.compatSignalTimer = time.AfterFunc(delay, func() {
+				n.async(n.flushCompatSignal)
+			})
+		}
+	}
+	return signalNow, syncLegacyNow
+}
+
+func (n *Node) flushCompatSignal() {
+	n.mu.Lock()
+	if n.closing {
+		n.compatSignalScheduled = false
+		n.compatSignalTimer = nil
+		n.mu.Unlock()
+		return
+	}
+	n.compatSignalScheduled = false
+	n.compatSignalTimer = nil
+	n.compatLastSignal = time.Now()
+	syncLegacy := n.compatSyncLegacy
+	n.compatSyncLegacy = false
+	n.mu.Unlock()
+
+	if syncLegacy {
+		n.syncLegacyNativePeers()
+	}
+	n.signal()
+}
+
+func (n *Node) flushCompatSave() {
+	n.mu.Lock()
+	if n.closing || !n.compatDirty {
+		n.compatSaveTimer = nil
+		n.compatDirty = false
+		n.compatDirtySince = time.Time{}
+		n.mu.Unlock()
+		return
+	}
+	err := saveStore(n.db, &n.data)
+	n.compatSaveTimer = nil
+	if err == nil {
+		n.compatDirty = false
+		n.compatDirtySince = time.Time{}
+	} else {
+		n.data.State.Error = "保存失败: " + err.Error()
+	}
+	n.mu.Unlock()
+	if err != nil {
+		n.signal()
 	}
 }
 

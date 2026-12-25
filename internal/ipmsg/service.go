@@ -119,6 +119,8 @@ type Service struct {
 	peers               map[string]*peerState
 	nativePeers         map[netip.Addr]bool
 	recentUnicastProbes map[netip.Addr]time.Time
+	localSubnets        []netip.Prefix
+	localSubnetsAt      time.Time
 	files               map[fileKey]servingFile
 	probes              map[netip.AddrPort][]chan Peer
 	receipts            map[messageReceiptKey]messageReceipt
@@ -155,7 +157,7 @@ func Start(cfg Config) (*Service, error) {
 		return nil, fmt.Errorf("IPMSG UDP %d: %w", cfg.Port, err)
 	}
 	// Many classic clients answer one broadcast at once; keep their replies.
-	_ = packet.SetReadBuffer(512 << 10)
+	_ = packet.SetReadBuffer(2 << 20)
 	ctx, cancel := context.WithCancel(context.Background())
 	mac := cfg.MAC
 	if mac == "" {
@@ -711,7 +713,12 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 		if fromAddr, ok := netip.AddrFromSlice(from.IP); ok {
 			fromAddr = fromAddr.Unmap()
 			if probedAt, found := s.recentUnicastProbes[fromAddr]; found && time.Since(probedAt) <= 30*time.Second {
-				probing = true
+				// Only treat unicast-probed peers outside local broadcast subnets
+				// (or on a non-default port) as cross-subnet probed peers; local-LAN
+				// peers already receive broadcasts and must keep staggered answers.
+				if from.Port != s.cfg.Port || !s.isLocalBroadcastIPLocked(fromAddr) {
+					probing = true
+				}
 			}
 		}
 	}
@@ -1192,6 +1199,7 @@ func (s *Service) keepaliveCrossSubnetPeers() {
 		return
 	}
 	broadcastOff := !s.broadcast.Load()
+	now := time.Now()
 	s.mu.Lock()
 	type target struct {
 		addr netip.AddrPort
@@ -1207,12 +1215,23 @@ func (s *Service) keepaliveCrossSubnetPeers() {
 		if state.peer.Neiwangtong && s.nativePeers[addr.Addr()] {
 			continue
 		}
-		if state.probed || broadcastOff || addr.Port() != uint16(s.cfg.Port) {
-			targets = append(targets, target{addr: addr, feiq: state.feiq})
+		needsUnicast := broadcastOff || addr.Port() != uint16(s.cfg.Port) ||
+			(state.probed && !s.isLocalBroadcastIPLocked(addr.Addr()))
+		if !needsUnicast {
+			continue
 		}
+		// Stale threshold is 3m; skip peers that already spoke very recently
+		// unless there are only a few cross-subnet peers.
+		if len(s.peers) > 32 && now.Sub(state.seen) < 45*time.Second {
+			continue
+		}
+		targets = append(targets, target{addr: addr, feiq: state.feiq})
 	}
 	s.mu.Unlock()
-	for _, t := range targets {
+	for i, t := range targets {
+		if s.ctx.Err() != nil {
+			return
+		}
 		var pkt []byte
 		if t.feiq {
 			pkt = s.feiqPresencePacket(profile, s.feiqStatusCommand(commandEntry, profile))
@@ -1220,7 +1239,55 @@ func (s *Service) keepaliveCrossSubnetPeers() {
 			pkt = s.presencePacket(profile, commandEntry)
 		}
 		_, _ = s.udp.WriteToUDPAddrPort(pkt, t.addr)
+		if (i+1)%32 == 0 && i+1 < len(targets) {
+			timer := time.NewTimer(25 * time.Millisecond)
+			select {
+			case <-s.ctx.Done():
+				timer.Stop()
+				return
+			case <-timer.C:
+			}
+		}
 	}
+}
+
+func (s *Service) isLocalBroadcastIPLocked(ip netip.Addr) bool {
+	if !s.broadcast.Load() || !ip.Is4() || ip.IsLoopback() {
+		return false
+	}
+	now := time.Now()
+	if now.Sub(s.localSubnetsAt) > 15*time.Second {
+		s.localSubnets = localBroadcastPrefixes(s.cfg.BindIP)
+		s.localSubnetsAt = now
+	}
+	for _, prefix := range s.localSubnets {
+		if prefix.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+func localBroadcastPrefixes(bind netip.Addr) []netip.Prefix {
+	var prefixes []netip.Prefix
+	interfaces, _ := net.Interfaces()
+	for _, iface := range interfaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 || iface.Flags&net.FlagBroadcast == 0 {
+			continue
+		}
+		addresses, _ := iface.Addrs()
+		for _, address := range addresses {
+			prefix, err := netip.ParsePrefix(address.String())
+			if err != nil || !prefix.Addr().Is4() || prefix.Bits() >= 31 {
+				continue
+			}
+			if bind.IsValid() && !bind.IsUnspecified() && prefix.Addr() != bind {
+				continue
+			}
+			prefixes = append(prefixes, prefix.Masked())
+		}
+	}
+	return prefixes
 }
 
 func (s *Service) markStalePeersOffline() {

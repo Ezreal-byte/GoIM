@@ -295,7 +295,6 @@ func (n *Node) receiveNeiwangtongPeer(peer neiwangtong.Peer) {
 		Details:   domain.ProfileDetails{Gender: peer.Gender, Company: peer.Company, Department: peer.Department, Phone: peer.Phone, Mobile: peer.Mobile, Email: peer.Email},
 		Transport: transportNWT, ClientType: domain.ClientNeiwangtong,
 	})
-	n.syncLegacyNativePeers()
 }
 
 func (n *Node) receiveNeiwangtongFile(peerID string, offer neiwangtong.XMLSendFile) {
@@ -610,22 +609,37 @@ func (n *Node) receiveNeiwangtongAvatar(service *neiwangtong.Service, peerID str
 		if err != nil {
 			return
 		}
-		_ = n.durable(func(data *persisted) []pending {
-			if n.neiwangtong != service || !service.AvatarCurrent(peerID, revision) {
-				return nil
+		n.mu.Lock()
+		if n.closing || n.neiwangtong != service || !service.AvatarCurrent(peerID, revision) {
+			n.mu.Unlock()
+			return
+		}
+		canonical := n.compatibilitySenderLocked(transportNWT, peerID)
+		if canonical.ID == "" {
+			n.mu.Unlock()
+			return
+		}
+		changed := false
+		for i := range n.data.State.Peers {
+			p := &n.data.State.Peers[i]
+			if (p.ID == canonical.ID || p.CompatibilityAliasOf == canonical.ID) && p.Avatar != path {
+				p.Avatar = path
+				changed = true
 			}
-			canonical := n.compatibilitySenderLocked(transportNWT, peerID)
-			if canonical.ID == "" {
-				return nil
-			}
-			for i := range data.State.Peers {
-				p := &data.State.Peers[i]
-				if p.ID == canonical.ID || p.CompatibilityAliasOf == canonical.ID {
-					p.Avatar = path
-				}
-			}
-			return nil
-		})
+		}
+		if !changed {
+			n.mu.Unlock()
+			return
+		}
+		n.data.State.Revision++
+		signalNow, syncLegacyNow := n.scheduleCompatFlushLocked()
+		n.mu.Unlock()
+		if syncLegacyNow {
+			n.syncLegacyNativePeers()
+		}
+		if signalNow {
+			n.signal()
+		}
 	})
 }
 
