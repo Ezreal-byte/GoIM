@@ -743,6 +743,8 @@ func (u *UI) selectBuiltinProfileAvatar(index int) {
 	u.profile.builtinID = preset.id
 	u.profile.avatarPreview = preview
 	u.profile.avatarPreviewRound = round
+	u.profile.avatarPreviewGIF = animatedBitmap{}
+	u.profile.avatarCrop = nil
 	u.profile.err = ""
 	u.profile.builtinOpen = false
 }

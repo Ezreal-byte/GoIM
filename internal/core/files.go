@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"goim/internal/domain"
@@ -815,10 +816,11 @@ func (n *Node) download(ctx context.Context, id, destination string) error {
 	}
 	if destination == "" {
 		var err error
+		baseDir := receiveBaseDir(s, s.Settings.DownloadDir, t.PeerID, time.Now())
 		if t.ShareRequestID != "" && t.FromShare {
-			destination, err = n.shareDestination(ctx, t, s.Settings.DownloadDir)
+			destination, err = n.shareDestination(ctx, t, baseDir)
 		} else {
-			destination, err = receiveDestination(s.Settings.DownloadDir, f.Name, s.Settings.DuplicatePolicy)
+			destination, err = receiveDestination(baseDir, f.Name, s.Settings.DuplicatePolicy)
 		}
 		if err != nil {
 			return err
@@ -1148,6 +1150,73 @@ func (n *Node) offerShared(peer, id, requestID string) error {
 		return errors.New("此分享已不可用")
 	}
 	return err
+}
+
+// receiveBaseDir resolves the target folder beneath baseDir according to the
+// user's ReceiveFolderPolicy: flat ("default"), per-sender remark/name ("sender"),
+// or per-day YYYY-MM-DD ("date").
+func receiveBaseDir(s domain.State, baseDir, peerID string, now time.Time) string {
+	if strings.TrimSpace(baseDir) == "" {
+		return baseDir
+	}
+	switch domain.NormalizeReceiveFolderPolicy(s.Settings.ReceiveFolderPolicy) {
+	case domain.ReceiveFolderDate:
+		if now.IsZero() {
+			now = time.Now()
+		}
+		return filepath.Join(baseDir, now.Local().Format("2006-01-02"))
+	case domain.ReceiveFolderSender:
+		label := ""
+		if peerID != "" {
+			label = s.Peer(peerID).DisplayName()
+		}
+		return filepath.Join(baseDir, sanitizeReceiveFolderSegment(label))
+	default:
+		return baseDir
+	}
+}
+
+var windowsReservedNames = map[string]bool{
+	"CON": true, "PRN": true, "AUX": true, "NUL": true,
+	"COM1": true, "COM2": true, "COM3": true, "COM4": true, "COM5": true,
+	"COM6": true, "COM7": true, "COM8": true, "COM9": true,
+	"LPT1": true, "LPT2": true, "LPT3": true, "LPT4": true, "LPT5": true,
+	"LPT6": true, "LPT7": true, "LPT8": true, "LPT9": true,
+}
+
+func sanitizeReceiveFolderSegment(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "未知联系人"
+	}
+	var b strings.Builder
+	count := 0
+	for _, r := range raw {
+		if count >= 80 {
+			break
+		}
+		switch {
+		case r < 0x20 || r == 0x7f:
+			continue
+		case strings.ContainsRune(`/\:*?"<>|`, r):
+			b.WriteByte('_')
+		default:
+			b.WriteRune(r)
+		}
+		count++
+	}
+	cleaned := strings.TrimFunc(b.String(), func(r rune) bool { return r == '.' || unicode.IsSpace(r) })
+	if cleaned == "" || cleaned == "." || cleaned == ".." {
+		return "未知联系人"
+	}
+	base := cleaned
+	if dot := strings.IndexByte(base, '.'); dot >= 0 {
+		base = base[:dot]
+	}
+	if windowsReservedNames[strings.ToUpper(strings.TrimSpace(base))] {
+		cleaned = "_" + cleaned
+	}
+	return cleaned
 }
 
 // receiveDestination chooses the first available name. Publication still checks

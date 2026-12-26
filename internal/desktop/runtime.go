@@ -318,6 +318,16 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 			shell.SetWindowVisible(true)
 		}
 		shell.unlockForVoice = show
+		shell.hideToTray = func() {
+			if r.window == nil || r.tray == nil || r.window.Hidden() {
+				return
+			}
+			if r.screenshotRunning.Load() {
+				r.captureDismissed = true
+			}
+			shell.SetWindowVisible(false)
+			r.window.Hide()
+		}
 		application.OnReopen(show)
 		// Background work can finish between constructing the UI and binding its
 		// invalidator to a native window. Wake once after binding to collect it.
@@ -467,8 +477,9 @@ func (r *desktopRuntime) observe() {
 			attentionConversations = make(map[string]bool)
 		}
 		attentionConversations[m.ConversationID] = true
-		name := s.Peer(m.SenderID).Name
-		if m.Nickname != "" {
+		peer := s.Peer(m.SenderID)
+		name := peer.DisplayName()
+		if peer.Remark == "" && m.Nickname != "" {
 			name = m.Nickname
 		}
 		body := m.Text

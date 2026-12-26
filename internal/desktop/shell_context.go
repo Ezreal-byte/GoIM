@@ -459,7 +459,7 @@ func (u *UI) drawOrganizeDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 				ui.Row().Items(ui.Center).Gap(9).Children(func() {
 					u.avatarStatus(peer.Name, peer.Avatar, 28, peer.Online)
 					ui.Column().Grow(1).Gap(2).Children(func() {
-						ui.Text(peer.Name).FontSize(textSize(12.5)).Weight(gfx.WeightMedium).Ellipsis()
+						ui.Text(peer.DisplayName()).FontSize(textSize(12.5)).Weight(gfx.WeightMedium).Ellipsis()
 						current := strings.TrimSpace(peer.ContactGroup)
 						if current == "" {
 							current = "未分组"

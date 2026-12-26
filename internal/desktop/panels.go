@@ -962,7 +962,7 @@ func (p *Panels) rebuildTransfers(state domain.State) {
 
 func panelBuildTransfer(state domain.State, transfer domain.Transfer, file domain.File) panelTransferEntry {
 	peer := state.Peer(transfer.PeerID)
-	name := peer.Name
+	name := peer.DisplayName()
 	if transfer.LegacyTransport == domain.TransportLocalSend {
 		name = transfer.LocalSendPeer
 	}
@@ -1172,7 +1172,7 @@ func (p *Panels) rebuildShares(state domain.State) {
 		}
 		own := file.SenderID != "" && file.SenderID == state.Self.ID
 		peer := state.Peer(file.SenderID)
-		sender := peer.Name
+		sender := peer.DisplayName()
 		if own {
 			sender = i18n.T("我")
 		} else if strings.TrimSpace(sender) == "" {
@@ -1509,6 +1509,8 @@ func (pending *panelPendingSetting) matches(settings domain.Settings) bool {
 			return settings.Theme == pending.value
 		case "download_dir":
 			return settings.DownloadDir == pending.value
+		case "receive_folder_policy":
+			return domain.NormalizeReceiveFolderPolicy(settings.ReceiveFolderPolicy) == domain.NormalizeReceiveFolderPolicy(pending.value)
 		case "duplicate_policy":
 			return settings.DuplicatePolicy == pending.value
 		case "network":

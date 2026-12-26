@@ -456,7 +456,8 @@ func (n *Node) downloadLegacy(ctx context.Context, transfer domain.Transfer, fil
 		destination = filepath.Join(n.dir, "chat-images", file.ID+imageSuffix(file.MIME))
 	}
 	if destination == "" {
-		path, err := receiveDestination(s.Settings.DownloadDir, file.Name, s.Settings.DuplicatePolicy)
+		baseDir := receiveBaseDir(s, s.Settings.DownloadDir, transfer.PeerID, time.Now())
+		path, err := receiveDestination(baseDir, file.Name, s.Settings.DuplicatePolicy)
 		if err != nil {
 			return err
 		}

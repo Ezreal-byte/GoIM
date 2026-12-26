@@ -224,7 +224,8 @@ func (n *Node) downloadShare(ctx context.Context, t domain.Transfer, session dom
 	if err != nil {
 		return err
 	}
-	dest, err := n.shareDestination(ctx, t, s.Settings.DownloadDir)
+	baseDir := receiveBaseDir(s, s.Settings.DownloadDir, t.PeerID, time.Now())
+	dest, err := n.shareDestination(ctx, t, baseDir)
 	if err != nil {
 		return err
 	}

@@ -57,6 +57,15 @@ func (n *Node) cacheAvatar(id string, data []byte) (string, error) {
 	if len(data) > 1<<20 {
 		return "", errors.New("联系人头像文件过大")
 	}
+	if isAnimatedGIFBytes(data) {
+		sanitized, animated, err := encodeCroppedAvatarGIF(data, nil, true)
+		if err != nil {
+			return "", err
+		}
+		if animated {
+			return n.writeAsset("avatars", id+"-", ".gif", sanitized)
+		}
+	}
 	source, err := decodePersonalImage(bytes.NewReader(data), 512*512)
 	if err != nil {
 		return "", err
@@ -186,10 +195,10 @@ func (n *Node) setProfile(name, path string) error {
 	return n.setProfilePixels(name, path, nil, 0)
 }
 func (n *Node) setProfilePixels(name, path string, preview []byte, size int) error {
-	return n.updateProfile(name, path, preview, size, "", "", nil, false)
+	return n.updateProfile(name, path, preview, size, nil, "", "", nil, false)
 }
 
-func (n *Node) updateProfile(name, path string, preview []byte, size int, signature string, presence domain.Presence, details *domain.ProfileDetails, removeAvatar bool) error {
+func (n *Node) updateProfile(name, path string, preview []byte, size int, crop *domain.AvatarCrop, signature string, presence domain.Presence, details *domain.ProfileDetails, removeAvatar bool) error {
 	name = strings.TrimSpace(name)
 	if name == "" || utf8.RuneCountInString(name) > 40 {
 		return errors.New("昵称需为 1 至 40 个字符")
@@ -218,19 +227,38 @@ func (n *Node) updateProfile(name, path string, preview []byte, size int, signat
 	if removeAvatar {
 		avatar = ""
 	} else if path != "" && path != avatar {
-		var source image.Image
-		var err error
-		if len(preview) > 0 {
-			source, err = imageFromPreview(preview, size)
-		} else {
-			source, err = openPersonalImage(path, 8<<20)
+		handledGIF := false
+		if crop != nil || len(preview) == 0 {
+			if raw, rerr := readAvatar(path); rerr == nil && isAnimatedGIFBytes(raw) {
+				gifBytes, animated, gerr := encodeCroppedAvatarGIF(raw, crop, false)
+				if gerr != nil {
+					return gerr
+				}
+				if animated {
+					saved, werr := n.writeAsset("avatars", s.Self.ID+"-", ".gif", gifBytes)
+					if werr != nil {
+						return werr
+					}
+					avatar = saved
+					handledGIF = true
+				}
+			}
 		}
-		if err != nil {
-			return err
-		}
-		avatar, err = n.writeAvatar(s.Self.ID, source)
-		if err != nil {
-			return err
+		if !handledGIF {
+			var source image.Image
+			var err error
+			if len(preview) > 0 {
+				source, err = imageFromPreview(preview, size)
+			} else {
+				source, err = openPersonalImage(path, 8<<20)
+			}
+			if err != nil {
+				return err
+			}
+			avatar, err = n.writeAvatar(s.Self.ID, source)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if err := n.durable(func(p *persisted) []pending {
@@ -264,11 +292,7 @@ func (n *Node) updateProfile(name, path string, preview []byte, size int, signat
 			presence == domain.PresenceInvisible, presence == domain.PresenceAway, presence == domain.PresenceBusy)
 	}
 	if native != nil {
-		var png []byte
-		if avatar != "" {
-			png, _ = readAvatar(avatar)
-		}
-		native.UpdateProfile(nativeLocalProfile(self, name, settings), png)
+		native.UpdateProfile(nativeLocalProfile(self, name, settings), neiwangtongStaticAvatarBytes(avatar))
 	}
 	return nil
 }
@@ -284,15 +308,11 @@ func (n *Node) refreshNativeProfile() {
 	if native == nil {
 		return
 	}
-	var png []byte
-	if settings.Avatar != "" {
-		png, _ = readAvatar(settings.Avatar)
-	}
 	name := strings.TrimSpace(settings.Nickname)
 	if name == "" {
 		name = "GoIM"
 	}
-	native.UpdateProfile(nativeLocalProfile(self, name, settings), png)
+	native.UpdateProfile(nativeLocalProfile(self, name, settings), neiwangtongStaticAvatarBytes(settings.Avatar))
 }
 
 func validContactDetails(details domain.ProfileDetails) bool {

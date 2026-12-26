@@ -129,6 +129,9 @@ func (u *UI) authoritativeQuoteSender(conversation domain.Conversation, orig dom
 	if orig.SenderID == u.state.Self.ID {
 		return i18n.T("我")
 	}
+	if peer, ok := u.state.LookupPeer(orig.SenderID); ok && peer.Remark != "" {
+		return peer.Remark
+	}
 	if conversation.Kind == "group" {
 		if nick := strings.TrimSpace(orig.Nickname); nick != "" {
 			return nick
@@ -149,6 +152,9 @@ func (u *UI) quoteSenderLabel(conversation domain.Conversation, senderID, fallba
 	if senderID != "" {
 		if senderID == u.state.Self.ID {
 			return i18n.T("我")
+		}
+		if peer, ok := u.state.LookupPeer(senderID); ok && peer.Remark != "" {
+			return peer.Remark
 		}
 		if conversation.Kind == "group" {
 			for _, nickname := range u.state.GroupNicknames {
@@ -387,7 +393,10 @@ func (v *historyWindowView) formatHistoryQuote(conversation domain.Conversation,
 		if orig.SenderID == v.state.Self.ID {
 			sender = i18n.T("我")
 		} else {
-			if conversation.Kind == "group" {
+			if p, exists := v.state.LookupPeer(orig.SenderID); exists && p.Remark != "" {
+				sender = p.Remark
+			}
+			if sender == "" && conversation.Kind == "group" {
 				if nick := strings.TrimSpace(orig.Nickname); nick != "" {
 					sender = nick
 				} else {
@@ -413,7 +422,10 @@ func (v *historyWindowView) formatHistoryQuote(conversation domain.Conversation,
 		if q.SenderID == v.state.Self.ID {
 			sender = i18n.T("我")
 		} else {
-			if conversation.Kind == "group" {
+			if p, exists := v.state.LookupPeer(q.SenderID); exists && p.Remark != "" {
+				sender = p.Remark
+			}
+			if sender == "" && conversation.Kind == "group" {
 				for _, nickname := range v.state.GroupNicknames {
 					if nickname.GroupID == conversation.GroupID && nickname.PeerID == q.SenderID && strings.TrimSpace(nickname.Name) != "" {
 						sender = strings.TrimSpace(nickname.Name)

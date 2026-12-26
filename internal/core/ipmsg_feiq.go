@@ -121,7 +121,8 @@ func (n *Node) downloadLegacyDirectory(ctx context.Context, service *ipmsgproto.
 		destination = transfer.Path
 	}
 	if destination == "" {
-		path, err := receiveDestination(s.Settings.DownloadDir, file.Name, s.Settings.DuplicatePolicy)
+		baseDir := receiveBaseDir(s, s.Settings.DownloadDir, transfer.PeerID, time.Now())
+		path, err := receiveDestination(baseDir, file.Name, s.Settings.DuplicatePolicy)
 		if err != nil {
 			return err
 		}

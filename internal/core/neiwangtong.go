@@ -109,12 +109,7 @@ func (n *Node) newNeiwangtong(port int, live *atomic.Bool) (*neiwangtong.Service
 		}
 	}
 
-	var avatarBytes []byte
-	if s.Self.Avatar != "" {
-		if b, err := readAvatar(s.Self.Avatar); err == nil && len(b) <= 1<<20 {
-			avatarBytes = b
-		}
-	}
+	avatarBytes := neiwangtongStaticAvatarBytes(s.Self.Avatar)
 
 	var trace func(string)
 	if strings.TrimSpace(os.Getenv("GOIM_NWT_TRACE")) == "1" {
@@ -991,7 +986,8 @@ func (n *Node) downloadNeiwangtong(ctx context.Context, t domain.Transfer, f dom
 		if t.DirectDelivery {
 			policy = "rename"
 		}
-		path, err := receiveDestination(s.Settings.DownloadDir, f.Name, policy)
+		baseDir := receiveBaseDir(s, s.Settings.DownloadDir, t.PeerID, time.Now())
+		path, err := receiveDestination(baseDir, f.Name, policy)
 		if err != nil {
 			return err
 		}

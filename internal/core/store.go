@@ -31,6 +31,7 @@ type persisted struct {
 	ContactVisibility       map[string]contactVisibility `json:",omitempty"`
 	ManualContactGroups     map[string]bool              `json:",omitempty"`
 	PeerRemarks             map[string]string            `json:",omitempty"`
+	TotalOnlineSeconds      int64                        `json:",omitempty"`
 	MessageTargets          map[string][]string
 	MessageRecalls          map[string]bool
 	MemberProjects          map[string]memberCatalog `json:",omitempty"`

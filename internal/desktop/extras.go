@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -44,6 +45,8 @@ func (u *UI) openProfile() {
 	u.profile.avatar = u.selfAvatarPath()
 	u.profile.avatarPreview = gfx.Bitmap{}
 	u.profile.avatarPreviewRound = gfx.Bitmap{}
+	u.profile.avatarPreviewGIF = animatedBitmap{}
+	u.profile.avatarCrop = nil
 	u.profile.builtinOpen = false
 	u.profile.builtinID = ""
 	u.profile.crop = profileAvatarCropState{}
@@ -54,6 +57,8 @@ func (u *UI) closeProfile() {
 	u.profile.err = ""
 	u.profile.avatarPreview = gfx.Bitmap{}
 	u.profile.avatarPreviewRound = gfx.Bitmap{}
+	u.profile.avatarPreviewGIF = animatedBitmap{}
+	u.profile.avatarCrop = nil
 	u.profile.builtinOpen = false
 	u.profile.builtinID = ""
 	u.profile.crop = profileAvatarCropState{}
@@ -117,7 +122,10 @@ func (u *UI) saveProfile() {
 		Company: values[0], Department: values[1], Phone: values[2], Mobile: values[3], Email: values[4]}
 	cmd := domain.Command{Kind: domain.SetProfile, Name: name, Value: avatar, Signature: signature, Presence: u.profile.presence, ProfileDetails: details,
 		RemoveAvatar: avatar == "" && u.selfAvatarPath() != ""}
-	if avatar != "" && bitmapReady(u.profile.avatarPreview) {
+	if avatar != "" && u.profile.avatarCrop != nil {
+		cropCopy := *u.profile.avatarCrop
+		cmd.AvatarCrop = &cropCopy
+	} else if avatar != "" && bitmapReady(u.profile.avatarPreview) {
 		cmd.AvatarBGRA, cmd.AvatarSize = u.profile.avatarPreview.Pix, u.profile.avatarPreview.Width
 	} else if avatar != "" && avatar != u.selfAvatarPath() {
 		if !bitmapReady(u.profile.avatarPreview) {
@@ -133,94 +141,106 @@ func (u *UI) drawProfileDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 	dialog := components.BeginDialog(canvas, u.theme, viewport, components.DialogOptions{
 		Layer: 74, Scope: u.ids.profileScope, DismissID: u.ids.profileDismiss,
 		CloseID: u.ids.profileClose, InitialFocusID: u.ids.profileField,
-		ContentSize: ui.Size{Width: 584}, FitBody: true, BodyHeight: 484,
+		ContentSize: ui.Size{Width: 584}, FitBody: true, BodyHeight: 506,
 		ButtonSize: dialogActionButtonSize,
 	})
 	layout := dialog.Begin(i18n.T("个人资料"), i18n.T("已填写的资料对已连接的 GoIM 和内网通联系人可见。"))
 	var chooseClicked, submitted bool
 	u.dialogPage.Draw(canvas, layout.Body, func() {
-		ui.Column().Fill().Gap(8).Children(func() {
-			ui.Row().Items(ui.Center).Gap(14).Children(func() {
-				avatarName := strings.TrimSpace(u.profile.nickname.Text())
-				if avatarName == "" {
-					avatarName = u.state.Self.Name
-				}
-				avatar := ui.Row().Size(72, 72).Pad(4).Radius(36).Items(ui.Center).Justify(ui.Center).
-					Hover(ui.Look{}.Background(u.palette.hover)).
-					HitWith(u.ids.profileChooseImage, i18n.T("更换头像"), gfx.HitOptions{
-						Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, Hint: i18n.T("选择图片并调整裁切"),
-					})
-				avatar.Children(func() {
-					u.avatarStatus(avatarName, u.profile.avatar, 64, true)
-				})
-				if avatar.Clicked() {
-					chooseClicked = true
-				}
-				ui.Column().Grow(1).Gap(6).Children(func() {
-					ui.Text(i18n.T("头像")).FontSize(textSize(12)).Weight(gfx.WeightMedium)
-					ui.Row().Gap(6).Children(func() {
-						if namedButton(u.ids.profileBuiltinButton, i18n.T("内置头像")).XSmall().Outline().Clicked() {
-							u.profile.builtinOpen = true
-							u.profile.err = ""
-						}
-						if u.profile.avatar != "" && namedButton(u.ids.profileRemoveImage, i18n.T("移除头像")).XSmall().Ghost().Clicked() {
-							u.profile.avatar = ""
-							u.profile.builtinID = ""
-							u.profile.avatarPreview = gfx.Bitmap{}
-							u.profile.avatarPreviewRound = gfx.Bitmap{}
-							u.profile.err = ""
-						}
-					})
-					ui.Text(i18n.T("点击头像上传图片，或选用内置小动物头像。")).FontSize(textSize(10.5)).Muted()
-				})
-			})
-			ui.Row().FillWidth().Gap(16).Children(func() {
-				profileFormColumn(i18n.T("昵称"), func() {
-					submitted = ui.TextField(&u.profile.nickname, i18n.T("昵称"), i18n.T("输入昵称"), ui.WithID(u.ids.profileField)).
-						Height(38).FillWidth().Submitted()
-				})
-				profileFormColumn(i18n.T("个性签名"), func() {
-					submitted = ui.TextField(&u.profile.signature, i18n.T("个性签名"), i18n.T("写一句介绍，最多 80 字"), ui.WithID(u.ids.profileSignature)).
-						Height(38).FillWidth().Submitted() || submitted
-				})
-			})
-			ui.Row().Items(ui.Center).Gap(8).Children(func() {
-				ui.Text(i18n.T("状态")).FontSize(textSize(12)).Weight(gfx.WeightMedium)
-				ui.Text(i18n.T(profilePresenceName(u.profile.presence))).FontSize(textSize(11)).Muted()
-			})
-			ui.Row().FillWidth().Gap(8).Children(func() {
-				for index, presence := range profilePresences {
-					active := presence.value == u.profile.presence
-					tint := presence.color
-					if u.isDark() {
-						tint = tint.Mix(ui.RGB(255, 255, 255), 0.32)
+		ui.Part("profile-dialog-body")
+		ui.Scroll().Fill().Scrollbars().Children(func() {
+			ui.Column().FillWidth().Gap(8).Children(func() {
+				ui.Row().Items(ui.Center).Gap(14).Children(func() {
+					avatarName := strings.TrimSpace(u.profile.nickname.Text())
+					if avatarName == "" {
+						avatarName = u.state.Self.Name
 					}
-					label := i18n.T(presence.label)
-					button := ui.Row().Size(42, 36).Radius(8).Items(ui.Center).Justify(ui.Center).
+					avatar := ui.Row().Size(72, 72).Pad(4).Radius(36).Items(ui.Center).Justify(ui.Center).
 						Hover(ui.Look{}.Background(u.palette.hover)).
-						HitWith(u.ids.profilePresence.At(index), label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active, Hint: label})
-					if active {
-						button.Background(u.palette.selected).Stroke(1, u.palette.selectedText)
+						HitWith(u.ids.profileChooseImage, i18n.T("更换头像"), gfx.HitOptions{
+							Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand, Hint: i18n.T("选择图片并调整裁切"),
+						})
+					avatar.Children(func() {
+						u.withAnimatedAvatar(func() {
+							u.avatarStatus(avatarName, u.profile.avatar, 64, true)
+						})
+					})
+					if avatar.Clicked() {
+						chooseClicked = true
 					}
-					if ui.Canvas().FocusVisible() == u.ids.profilePresence.At(index) {
-						button.Stroke(1.5, u.theme.Ring)
+					ui.Column().Grow(1).Gap(6).Children(func() {
+						ui.Text(i18n.T("头像")).FontSize(textSize(12)).Weight(gfx.WeightMedium)
+						ui.Row().Gap(6).Children(func() {
+							if namedButton(u.ids.profileBuiltinButton, i18n.T("内置头像")).XSmall().Outline().Clicked() {
+								u.profile.builtinOpen = true
+								u.profile.err = ""
+							}
+							if u.profile.avatar != "" && namedButton(u.ids.profileRemoveImage, i18n.T("移除头像")).XSmall().Ghost().Clicked() {
+								u.profile.avatar = ""
+								u.profile.builtinID = ""
+								u.profile.avatarPreview = gfx.Bitmap{}
+								u.profile.avatarPreviewRound = gfx.Bitmap{}
+								u.profile.avatarPreviewGIF = animatedBitmap{}
+								u.profile.avatarCrop = nil
+								u.profile.err = ""
+							}
+						})
+						ui.Text(i18n.T("点击头像上传图片（支持 GIF 动图），或选用内置小动物头像。")).FontSize(textSize(10.5)).Muted()
+					})
+				})
+				ui.Row().FillWidth().Gap(16).Children(func() {
+					profileFormColumn(i18n.T("昵称"), func() {
+						submitted = ui.TextField(&u.profile.nickname, i18n.T("昵称"), i18n.T("输入昵称"), ui.WithID(u.ids.profileField)).
+							Height(38).FillWidth().Submitted()
+					})
+					profileFormColumn(i18n.T("个性签名"), func() {
+						submitted = ui.TextField(&u.profile.signature, i18n.T("个性签名"), i18n.T("写一句介绍，最多 80 字"), ui.WithID(u.ids.profileSignature)).
+							Height(38).FillWidth().Submitted() || submitted
+					})
+				})
+				ui.Row().Items(ui.Center).Gap(8).Children(func() {
+					ui.Text(i18n.T("状态")).FontSize(textSize(12)).Weight(gfx.WeightMedium)
+					ui.Text(i18n.T(profilePresenceName(u.profile.presence))).FontSize(textSize(11)).Muted()
+				})
+				ui.Row().FillWidth().Gap(8).Children(func() {
+					for index, presence := range profilePresences {
+						active := presence.value == u.profile.presence
+						tint := presence.color
+						if u.isDark() {
+							tint = tint.Mix(ui.RGB(255, 255, 255), 0.32)
+						}
+						label := i18n.T(presence.label)
+						button := ui.Row().Size(42, 36).Radius(8).Items(ui.Center).Justify(ui.Center).
+							Hover(ui.Look{}.Background(u.palette.hover)).
+							HitWith(u.ids.profilePresence.At(index), label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active, Hint: label})
+						if active {
+							button.Background(u.palette.selected).Stroke(1, u.palette.selectedText)
+						}
+						if ui.Canvas().FocusVisible() == u.ids.profilePresence.At(index) {
+							button.Stroke(1.5, u.theme.Ring)
+						}
+						button.Children(func() { ui.Icon(presence.icon).Size(19, 19).Color(tint) })
+						if button.Clicked() {
+							u.profile.presence = presence.value
+						}
 					}
-					button.Children(func() { ui.Icon(presence.icon).Size(19, 19).Color(tint) })
-					if button.Clicked() {
-						u.profile.presence = presence.value
-					}
+				})
+				u.drawProfileDetails()
+				ui.Row().FillWidth().Gap(16).Children(func() {
+					ui.Text(i18n.T("版本") + "  " + defaultIfEmpty(u.state.Self.Version, "—")).FontSize(textSize(11)).Muted().Grow(1).Ellipsis()
+					ui.Text("IP  " + defaultIfEmpty(u.state.LocalIP, "—")).FontSize(textSize(11)).Muted().Grow(1).Ellipsis()
+				})
+				if sessionText, totalText, ok := u.selfOnlineDurationSummary(time.Now()); ok {
+					ui.Text(i18n.T("在线时长") + "  " + i18n.T("本次 ") + sessionText + " · " + i18n.T("累计 ") + totalText + i18n.T("（仅自己可见）")).
+						FontSize(textSize(11)).Muted().Ellipsis()
+					canvas.RequestFrameIn(30 * time.Second)
+				}
+				if u.profile.err != "" {
+					ui.Text(u.profile.err).FontSize(textSize(11)).Color(u.palette.danger).MaxLines(2)
+				} else {
+					ui.Text(i18n.T("隐身时不广播上线，已连接的会话仍可收发。")).FontSize(textSize(10.5)).Muted()
 				}
 			})
-			u.drawProfileDetails()
-			ui.Row().FillWidth().Gap(16).Children(func() {
-				ui.Text(i18n.T("版本") + "  " + defaultIfEmpty(u.state.Self.Version, "—")).FontSize(textSize(11)).Muted().Grow(1).Ellipsis()
-				ui.Text("IP  " + defaultIfEmpty(u.state.LocalIP, "—")).FontSize(textSize(11)).Muted().Grow(1).Ellipsis()
-			})
-			if u.profile.err != "" {
-				ui.Text(u.profile.err).FontSize(textSize(11)).Color(u.palette.danger).MaxLines(2)
-			} else {
-				ui.Text(i18n.T("隐身时不广播上线，已连接的会话仍可收发。")).FontSize(textSize(10.5)).Muted()
-			}
 		})
 	})
 	paintDialogActions(canvas, u.theme, layout.Footer,
@@ -284,7 +304,7 @@ func (u *UI) activeAvatarCrop() *profileAvatarCropState {
 
 func (u *UI) drawProfileAvatarEditor(canvas *gfx.Canvas, viewport ui.Rect) {
 	crop := &u.profile.crop
-	bitmap := u.imageCache[crop.source]
+	bitmap := u.liveBitmap(canvas, crop.source)
 	stageSize := float32(456)
 	controlHeight := max(float32(32), u.theme.Metrics.ControlHeight)
 	dialog := components.BeginDialog(canvas, u.theme, viewport, components.DialogOptions{
@@ -365,6 +385,31 @@ func (u *UI) commitProfileAvatarCrop() {
 	u.profile.builtinID = ""
 	u.profile.avatarPreview = preview
 	u.profile.avatarPreviewRound = round
+	u.profile.avatarPreviewGIF = animatedBitmap{}
+	u.profile.avatarCrop = nil
+	if anim, ok := u.gifCache[crop.source]; ok && len(anim.frames) > 1 && source.Width > 0 && source.Height > 0 {
+		u.profile.avatarCrop = &domain.AvatarCrop{
+			X: float64(crop.layout.Crop.X) / float64(source.Width),
+			Y: float64(crop.layout.Crop.Y) / float64(source.Height),
+			W: float64(crop.layout.Crop.Width) / float64(source.Width),
+			H: float64(crop.layout.Crop.Height) / float64(source.Height),
+		}
+		previewFrames := make([]animatedBitmapFrame, 0, len(anim.frames))
+		var total time.Duration
+		for _, f := range anim.frames {
+			cropped, ok := cropScaledBitmap(f.bitmap, crop.layout.Crop, 128)
+			if !ok {
+				continue
+			}
+			u.nextImageID++
+			cropped.ID, cropped.Version = u.nextImageID, 1
+			previewFrames = append(previewFrames, animatedBitmapFrame{bitmap: cropped, delay: f.delay})
+			total += f.delay
+		}
+		if len(previewFrames) > 1 {
+			u.profile.avatarPreviewGIF = animatedBitmap{frames: previewFrames, total: total}
+		}
+	}
 	u.profile.err = ""
 	u.markAvatarImage(crop.source)
 	u.closeProfileAvatarEditor()
@@ -384,6 +429,42 @@ func profileFormColumn(label string, control func()) {
 		ui.Text(label).FontSize(textSize(12)).Weight(gfx.WeightMedium)
 		control()
 	})
+}
+
+func formatOnlineDuration(d time.Duration) string {
+	if d < time.Minute {
+		return i18n.T("不到 1 分钟")
+	}
+	totalMinutes := int(d / time.Minute)
+	days := totalMinutes / (24 * 60)
+	hours := (totalMinutes % (24 * 60)) / 60
+	mins := totalMinutes % 60
+	var parts []string
+	if days > 0 {
+		parts = append(parts, intString(days)+" "+i18n.T("天"))
+	}
+	if hours > 0 {
+		parts = append(parts, intString(hours)+" "+i18n.T("小时"))
+	}
+	if mins > 0 || len(parts) == 0 {
+		parts = append(parts, intString(mins)+" "+i18n.T("分钟"))
+	}
+	return strings.Join(parts, " ")
+}
+
+func (u *UI) selfOnlineDurationSummary(now time.Time) (sessionText, totalText string, ok bool) {
+	if u.state.SessionStartedAt.IsZero() && u.state.PriorOnlineSeconds <= 0 {
+		return "", "", false
+	}
+	var session time.Duration
+	if !u.state.SessionStartedAt.IsZero() {
+		session = now.Sub(u.state.SessionStartedAt)
+		if session < 0 {
+			session = 0
+		}
+	}
+	total := time.Duration(max(int64(0), u.state.PriorOnlineSeconds))*time.Second + session
+	return formatOnlineDuration(session), formatOnlineDuration(total), true
 }
 
 func (u *UI) drawProfileDetails() {
@@ -499,11 +580,20 @@ func (u *UI) syncMention() {
 			continue
 		}
 		name := u.groupMemberName(group.ID, peer.ID)
-		if name == "" || query != "" && !containsFold(name, query) && !containsFold(peer.Name, query) {
+		nick := u.groupNickname(group.ID, peer.ID)
+		if name == "" || query != "" && !containsFold(name, query) && !containsFold(peer.Name, query) && !containsFold(nick, query) {
 			continue
 		}
+		// Never leak private local contact remarks into outgoing @mention text.
+		insertName := nick
+		if insertName == "" {
+			insertName = peer.Name
+		}
+		if insertName == "" {
+			insertName = name
+		}
 		candidates = append(candidates, mentionCandidate{
-			peerID: peer.ID, name: name, online: peer.Online, avatar: peer.Avatar,
+			peerID: peer.ID, name: name, insertName: insertName, online: peer.Online, avatar: peer.Avatar,
 		})
 		if len(candidates) >= 8 {
 			break
@@ -572,7 +662,11 @@ func (u *UI) insertMention() bool {
 	}
 	defer u.beginDraftEdit()()
 	u.chatEditor.SetSelection(text.Range{Start: u.mention.start, End: end})
-	u.chatEditor.Insert("@" + choice.name + " ")
+	mentionText := choice.insertName
+	if mentionText == "" {
+		mentionText = choice.name
+	}
+	u.chatEditor.Insert("@" + mentionText + " ")
 	u.closeMention()
 	if u.selected != "" {
 		u.drafts[u.selected] = u.chatEditor.String()
@@ -689,9 +783,19 @@ func (u *UI) avatarPresence(name, path string, size float32, status domain.Prese
 		avatar := ui.Stack().Size(size, size).Radius(size / 2).Clip().
 			Background(u.palette.mutedAvatar)
 		avatar.Children(func() {
-			bitmap := u.avatarBitmap(path)
-			if path != "" && path == u.profile.avatar && bitmapReady(u.profile.avatarPreviewRound) {
-				bitmap = u.profile.avatarPreviewRound
+			bitmap := u.liveAvatarBitmap(ui.Canvas(), path)
+			if path != "" && path == u.profile.avatar {
+				if len(u.profile.avatarPreviewGIF.frames) > 1 {
+					frame, delay := u.profile.avatarPreviewGIF.frameAt(time.Now())
+					if bitmapReady(frame) {
+						if c := ui.Canvas(); c != nil && delay > 0 && !u.avatarTimelineMode {
+							c.RequestFrameIn(delay)
+						}
+						bitmap = frame
+					}
+				} else if bitmapReady(u.profile.avatarPreviewRound) {
+					bitmap = u.profile.avatarPreviewRound
+				}
 			}
 			if bitmapReady(bitmap) {
 				ui.Image(bitmap).Fill()
@@ -725,20 +829,27 @@ func (u *UI) groupNickname(groupID, peerID string) string {
 }
 
 func (u *UI) groupMemberName(groupID, peerID string) string {
+	peer := u.state.Peer(peerID)
+	if peer.Remark != "" {
+		return peer.Remark
+	}
 	if name := u.groupNickname(groupID, peerID); name != "" {
 		return name
 	}
-	return u.state.Peer(peerID).Name
+	return peer.DisplayName()
 }
 
 func (u *UI) messageSenderName(conversation domain.Conversation, message domain.Message) string {
 	if conversation.Kind == "group" {
+		if peer := u.state.Peer(message.SenderID); peer.Remark != "" {
+			return peer.Remark
+		}
 		if name := strings.TrimSpace(message.Nickname); name != "" {
 			return name
 		}
 		return u.groupMemberName(conversation.GroupID, message.SenderID)
 	}
-	return u.state.Peer(message.SenderID).Name
+	return u.state.Peer(message.SenderID).DisplayName()
 }
 
 func (u *UI) openGroupNicknameEdit(group domain.Group) {
@@ -958,12 +1069,16 @@ func (u *UI) drawOutgoingOwnershipInvites(group domain.Group, owner bool) {
 			continue
 		}
 		peer := u.state.Peer(invitation.ToID)
-		status := i18n.T("等待 ") + peer.Name + i18n.T(" 接受群主转让")
+		peerLabel := u.groupMemberName(group.ID, peer.ID)
+		if peerLabel == "" {
+			peerLabel = peer.DisplayName()
+		}
+		status := i18n.T("等待 ") + peerLabel + i18n.T(" 接受群主转让")
 		switch invitation.Status {
 		case "failed":
 			status = i18n.T("群主转让邀请发送失败")
 		case "rejected":
-			status = peer.Name + i18n.T(" 已拒绝群主转让")
+			status = peerLabel + i18n.T(" 已拒绝群主转让")
 		case "accepted":
 			status = i18n.T("已接受，正在完成群主转让")
 		case "completed":
@@ -972,9 +1087,9 @@ func (u *UI) drawOutgoingOwnershipInvites(group domain.Group, owner bool) {
 			status = i18n.T("群主转让邀请已过期")
 		}
 		ui.Row().FillWidth().MinHeight(42).PadX(8).Items(ui.Center).Gap(9).Children(func() {
-			u.avatarStatus(peer.Name, peer.Avatar, 26, peerOnline(u, peer.ID))
+			u.avatarStatus(peerLabel, peer.Avatar, 26, peerOnline(u, peer.ID))
 			ui.Column().Grow(1).Gap(2).Children(func() {
-				ui.Text(i18n.T("群主转让给 ") + peer.Name).FontSize(textSize(12)).Weight(gfx.WeightMedium).Ellipsis()
+				ui.Text(i18n.T("群主转让给 ") + peerLabel).FontSize(textSize(12)).Weight(gfx.WeightMedium).Ellipsis()
 				ui.Text(status).FontSize(textSize(10.5)).Muted().Ellipsis()
 			})
 		})
@@ -984,11 +1099,15 @@ func (u *UI) drawOutgoingOwnershipInvites(group domain.Group, owner bool) {
 func (u *UI) drawOutgoingInviteRow(group domain.Group, peerID string,
 	invitation domain.Invitation, status string, owner bool, action string) {
 	peer := u.state.Peer(peerID)
+	peerLabel := u.groupMemberName(group.ID, peer.ID)
+	if peerLabel == "" {
+		peerLabel = peer.DisplayName()
+	}
 	key := groupInviteKey(group.ID, peerID)
 	ui.Row().Height(42).PadX(8).Items(ui.Center).Gap(9).Children(func() {
-		u.avatarStatus(peer.Name, peer.Avatar, 26, peerOnline(u, peer.ID))
+		u.avatarStatus(peerLabel, peer.Avatar, 26, peerOnline(u, peer.ID))
 		ui.Column().Grow(1).Gap(2).Children(func() {
-			ui.Text(peer.Name).FontSize(textSize(12)).Weight(gfx.WeightMedium).Ellipsis()
+			ui.Text(peerLabel).FontSize(textSize(12)).Weight(gfx.WeightMedium).Ellipsis()
 			ui.Text(status).FontSize(textSize(10.5)).Muted().Ellipsis()
 		})
 		if !owner {

@@ -16,10 +16,11 @@ import (
 )
 
 var (
-	panelThemes            = [...]string{"light", "dark"}
-	panelLanguages         = [...]string{i18n.Chinese, i18n.English}
-	panelSendKeys          = [...]string{"Enter", "Ctrl+Enter"}
-	panelDuplicatePolicies = [...]string{"rename", "ask"}
+	panelThemes                = [...]string{"light", "dark"}
+	panelLanguages             = [...]string{i18n.Chinese, i18n.English}
+	panelSendKeys              = [...]string{"Enter", "Ctrl+Enter"}
+	panelDuplicatePolicies     = [...]string{"rename", "ask"}
+	panelReceiveFolderPolicies = [...]string{domain.ReceiveFolderDefault, domain.ReceiveFolderSender, domain.ReceiveFolderDate}
 )
 
 func panelThemeLabel(theme string) string {
@@ -48,6 +49,17 @@ func panelDuplicateLabel(policy string) string {
 		return i18n.T("每次询问")
 	}
 	return i18n.T("自动重命名")
+}
+
+func panelReceiveFolderLabel(policy string) string {
+	switch domain.NormalizeReceiveFolderPolicy(policy) {
+	case domain.ReceiveFolderSender:
+		return i18n.T("按用户（备注/名称）")
+	case domain.ReceiveFolderDate:
+		return i18n.T("按时间（按天）")
+	default:
+		return i18n.T("默认（直接平铺）")
+	}
 }
 
 const (
@@ -589,6 +601,16 @@ func (p *Panels) drawSettingsTransfers(theme ui.Theme, state domain.State, submi
 					Disabled(strings.TrimSpace(path) == "")
 				if open.Clicked() {
 					panelOpenLocal(ui.Canvas(), p, path, true)
+				}
+			})
+		})
+		p.settingsRow(theme, i18n.T("文件归类方式"), i18n.T("按发送者备注/名称或接收日期自动创建子文件夹保存"), func() {
+			p.settingsControl(250, func() {
+				policy := domain.NormalizeReceiveFolderPolicy(settings.ReceiveFolderPolicy)
+				ui.Part("receive-folder-policy")
+				if ui.Select(&policy, panelReceiveFolderPolicies[:], panelReceiveFolderLabel).
+					FillWidth().Label(i18n.T("文件归类方式")).Changed() {
+					p.submitString(submit, state, "receive_folder_policy", policy)
 				}
 			})
 		})

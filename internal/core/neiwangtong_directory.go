@@ -197,8 +197,10 @@ func (n *Node) downloadNeiwangtongDirectory(ctx context.Context, service *neiwan
 		destination = t.Path
 	}
 	if destination == "" {
-		settings := n.snapshot(false).Settings
-		destination = filepath.Join(settings.DownloadDir, f.Name)
+		snap := n.snapshot(false)
+		settings := snap.Settings
+		baseDir := receiveBaseDir(snap, settings.DownloadDir, t.PeerID, time.Now())
+		destination = filepath.Join(baseDir, f.Name)
 		for index := 1; ; index++ {
 			_, err := os.Lstat(destination)
 			if os.IsNotExist(err) {
@@ -210,7 +212,7 @@ func (n *Node) downloadNeiwangtongDirectory(ctx context.Context, service *neiwan
 			if settings.DuplicatePolicy == "ask" {
 				return errors.New("同名文件夹已存在，请选择另存为")
 			}
-			destination = filepath.Join(settings.DownloadDir, fmt.Sprintf("%s (%d)", f.Name, index))
+			destination = filepath.Join(baseDir, fmt.Sprintf("%s (%d)", f.Name, index))
 		}
 	}
 	absolute, err := filepath.Abs(destination)

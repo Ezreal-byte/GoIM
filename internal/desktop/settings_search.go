@@ -58,6 +58,7 @@ var searchableSettings = []settingSearchItem{
 	{panelSettingsNetwork, "发现状态", "高级网络设置 跨网段发现 DNS status"},
 	{panelSettingsNetwork, "跨网段 IP 扫描", "网段 扫描 跨网段 飞秋 IP 段 CIDR subnet scan range"},
 	{panelSettingsTransfers, "默认保存位置", "文件接收 下载目录 download folder"},
+	{panelSettingsTransfers, "文件归类方式", "子文件夹 按用户 按时间 按天 发送者 备注 日期 organize folder sender date"},
 	{panelSettingsTransfers, "同名文件", "重命名 duplicate rename"},
 	{panelSettingsTransfers, "允许接收方重复下载", "聊天文件 再次下载 download again repeat"},
 	{panelSettingsTransfers, "网页上传需要确认", "网页接收 临时免确认 web upload approval"},

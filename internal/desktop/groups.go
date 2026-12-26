@@ -131,10 +131,11 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 					shown := 0
 					for _, peer := range members {
 						name := u.groupMemberName(group.ID, peer.ID)
-						if peer.ID == u.state.Self.ID && u.groupNickname(group.ID, peer.ID) == "" {
+						nick := u.groupNickname(group.ID, peer.ID)
+						if peer.ID == u.state.Self.ID && nick == "" {
 							name = i18n.T("我")
 						}
-						if query != "" && !containsFold(peer.Name, query) && !containsFold(name, query) {
+						if query != "" && !containsFold(peer.Name, query) && !containsFold(name, query) && !containsFold(nick, query) {
 							continue
 						}
 						shown++
@@ -146,7 +147,7 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 							return ui.Color{}
 						}()).Hover(ui.Look{}.Background(u.palette.hover))
 						if peer.ID != u.state.Self.ID {
-							row = row.HitWith(u.memberMenuIDs[peer.ID], peer.Name,
+							row = row.HitWith(u.memberMenuIDs[peer.ID], name,
 								gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("成员操作")})
 						}
 						if peer.ID == u.memberMenu {
@@ -586,7 +587,7 @@ func (u *UI) requestRemoveMember(group domain.Group, peer domain.Peer) {
 	u.confirm = confirmation{
 		open:  true,
 		title: i18n.T("移出群聊？"),
-		body:  i18n.T("确定将 ") + peer.Name + i18n.T(" 移出「") + group.Name + i18n.T("」吗？对方将不再收到新的群消息。"),
+		body:  i18n.T("确定将 ") + u.groupMemberName(group.ID, peer.ID) + i18n.T(" 移出「") + group.Name + i18n.T("」吗？对方将不再收到新的群消息。"),
 		action: func() {
 			u.submit(domain.Command{Kind: domain.RemoveMember, GroupID: group.ID, PeerID: peer.ID})
 		},
@@ -597,7 +598,7 @@ func (u *UI) requestTransferOwner(group domain.Group, peer domain.Peer) {
 	u.confirm = confirmation{
 		open:  true,
 		title: i18n.T("转让群主？"),
-		body:  i18n.T("将群主转让给 ") + peer.Name + i18n.T("，对方确认后生效。"),
+		body:  i18n.T("将群主转让给 ") + u.groupMemberName(group.ID, peer.ID) + i18n.T("，对方确认后生效。"),
 		action: func() {
 			u.submit(domain.Command{Kind: domain.TransferOwner, GroupID: group.ID, PeerID: peer.ID})
 		},
@@ -679,7 +680,7 @@ func (u *UI) transferPeerNames(transfers []domain.Transfer) string {
 	names := make([]string, 0, len(transfers))
 	seen := make(map[string]bool, len(transfers))
 	for _, transfer := range transfers {
-		name := u.state.Peer(transfer.PeerID).Name
+		name := u.state.Peer(transfer.PeerID).DisplayName()
 		if name == "" || seen[name] {
 			continue
 		}
@@ -880,7 +881,7 @@ func (u *UI) drawFileList() {
 							ui.Text(file.Name).FontSize(textSize(12.5)).Weight(gfx.WeightMedium).Ellipsis()
 							sender := i18n.T("我")
 							if file.SenderID != "" && file.SenderID != u.state.Self.ID {
-								sender = u.state.Peer(file.SenderID).Name
+								sender = u.state.Peer(file.SenderID).DisplayName()
 							}
 							ui.Text(sender + " · " + shortFileDate(file.CreatedAt) + " · " + formatBytes(file.Size)).
 								FontSize(textSize(10.5)).Muted().Ellipsis()
@@ -1180,11 +1181,11 @@ func senderName(state domain.State, file domain.File) string {
 	if file.SenderID == state.Self.ID {
 		return i18n.T("我")
 	}
-	return state.Peer(file.SenderID).Name
+	return state.Peer(file.SenderID).DisplayName()
 }
 
 func transferPeerLabel(u *UI, transfer domain.Transfer) string {
-	name := u.state.Peer(transfer.PeerID).Name
+	name := u.state.Peer(transfer.PeerID).DisplayName()
 	if transfer.PeerID == u.state.Self.ID || transfer.PeerID == "" {
 		name = i18n.T("我")
 	}
@@ -1527,12 +1528,13 @@ func (u *UI) drawComposeBody(create bool, group domain.Group) {
 					}
 					for _, id := range selected {
 						peer := u.state.Peer(id)
+						label := peer.DisplayName()
 						ui.Row().Height(38).Items(ui.Center).Gap(8).Children(func() {
 							u.avatarStatus(peer.Name, peer.Avatar, 26, true)
-							ui.Text(peer.Name).FontSize(textSize(12)).Grow(1).Ellipsis()
+							ui.Text(label).FontSize(textSize(12)).Grow(1).Ellipsis()
 							remove := ui.Row().Size(24, 24).Radius(radiusControl).Items(ui.Center).
 								Justify(ui.Center).Hover(ui.Look{}.Background(u.palette.hover)).
-								HitWith(u.groupRemoveIDs[peer.ID], i18n.T("移除 ")+peer.Name,
+								HitWith(u.groupRemoveIDs[peer.ID], i18n.T("移除 ")+label,
 									gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("移除")}).
 								Children(func() {
 									ui.Icon(u.iconX).Size(14, 14).Color(u.palette.secondaryText)
@@ -1589,7 +1591,7 @@ func (u *UI) composeSelectableOnlinePeers(create bool, group domain.Group) []str
 			if !create && (containsString(group.Members, peer.ID) || containsString(group.Pending, peer.ID)) {
 				continue
 			}
-			if query != "" && !containsFold(peer.Name, query) && !containsFold(peer.ContactGroup, query) {
+			if query != "" && !containsFold(peer.Name, query) && !containsFold(peer.Remark, query) && !containsFold(peer.ContactGroup, query) {
 				continue
 			}
 			if !peer.Online || peer.ContactHidden || !peer.SupportsGroups() {
@@ -1646,7 +1648,7 @@ func (u *UI) drawComposeCandidates(create bool, group domain.Group) {
 			if !create && (containsString(group.Members, peer.ID) || containsString(group.Pending, peer.ID)) {
 				continue
 			}
-			if query != "" && !containsFold(peer.Name, query) && !containsFold(peer.ContactGroup, query) {
+			if query != "" && !containsFold(peer.Name, query) && !containsFold(peer.Remark, query) && !containsFold(peer.ContactGroup, query) {
 				continue
 			}
 			peers = append(peers, peer)
@@ -1690,15 +1692,16 @@ func (u *UI) drawComposeCandidates(create bool, group domain.Group) {
 					}
 					return ui.Color{}
 				}()).Hover(ui.Look{}.Background(u.palette.hover))
+			label := peer.DisplayName()
 			if available {
-				row = row.HitWith(u.groupSelectRows[peer.ID], peer.Name,
+				row = row.HitWith(u.groupSelectRows[peer.ID], label,
 					gfx.HitOptions{Role: gfx.RoleButton, Selected: selected})
 			}
 			var picked bool
 			row.Children(func() {
 				u.avatarStatus(peer.Name, peer.Avatar, 30, peer.Online)
-				ui.Column().Grow(1).Gap(2).Justify(ui.Center).Children(func() {
-					ui.Text(peer.Name).FontSize(textSize(12.5)).Weight(gfx.WeightMedium).Ellipsis()
+				ui.Column().Grow(1).MinWidth(0).Gap(2).Justify(ui.Center).Children(func() {
+					u.peerNameLine(label, remarkUsername(peer), 12.5)
 					status := i18n.T("在线")
 					if !peer.Online {
 						status = i18n.T("离线 · 上线后可邀请")
@@ -1715,7 +1718,7 @@ func (u *UI) drawComposeCandidates(create bool, group domain.Group) {
 				})
 				checked := ui.State[bool]("selected")
 				*checked = selected
-				picked = ui.Checkbox(checked, "").Hit(u.groupSelectIDs[peer.ID], i18n.T("选择 ")+peer.Name).
+				picked = ui.Checkbox(checked, "").Hit(u.groupSelectIDs[peer.ID], i18n.T("选择 ")+label).
 					Disabled(!available).Changed()
 			})
 			if available && (row.Clicked() || picked) {

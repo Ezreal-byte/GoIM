@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"time"
 
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
@@ -149,7 +150,9 @@ func (u *UI) contactIdentity(peer domain.Peer, name string, avatarSize float32, 
 		}
 	}
 	ui.Row().FillWidth().Items(ui.Center).Gap(13).Children(func() {
-		u.avatarWithPresence(name, peer.Avatar, avatarSize, false, false, u.theme.Background)
+		u.withAnimatedAvatar(func() {
+			u.avatarWithPresence(name, peer.Avatar, avatarSize, false, false, u.theme.Background)
+		})
 		ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(5).Children(func() {
 			if peer.Remark != "" {
 				name = peer.Remark
@@ -263,7 +266,16 @@ func (u *UI) contactProfileFacts(peer domain.Peer, group domain.Group, allowRefr
 	}
 	refresh := allowRefresh && peer.Transport == domain.TransportNeiwangtong && peer.VisibleOnline()
 	address := displayPeerAddress(u.state, peer)
-	if address != "" || peer.Version != "" || refresh {
+	selfOnline := ""
+	if peer.ID == u.state.Self.ID {
+		if sessionText, totalText, ok := u.selfOnlineDurationSummary(time.Now()); ok {
+			selfOnline = i18n.T("本次 ") + sessionText + " · " + i18n.T("累计 ") + totalText + i18n.T("（仅自己可见）")
+			if c := ui.Canvas(); c != nil {
+				c.RequestFrameIn(30 * time.Second)
+			}
+		}
+	}
+	if address != "" || peer.Version != "" || refresh || selfOnline != "" {
 		ui.Divider()
 		ui.Column().FillWidth().Gap(8).Children(func() {
 			ui.Row().FillWidth().MinHeight(26).Gap(8).Items(ui.Center).Children(func() {
@@ -272,7 +284,11 @@ func (u *UI) contactProfileFacts(peer domain.Peer, group domain.Group, allowRefr
 					u.submit(domain.Command{Kind: domain.RefreshPeerAvatar, PeerID: peer.ID})
 				}
 			})
-			u.contactValues([]contactValue{{"设备地址", address}, {"版本", peer.Version}}, wide)
+			facts := []contactValue{{"设备地址", address}, {"版本", peer.Version}}
+			if selfOnline != "" {
+				facts = append(facts, contactValue{"在线时长", selfOnline})
+			}
+			u.contactValues(facts, wide)
 		})
 	}
 }

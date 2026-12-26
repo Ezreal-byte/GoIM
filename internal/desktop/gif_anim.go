@@ -189,8 +189,12 @@ func decodeAnimatedGIFChecked(path string, limit int) ([]animatedBitmapFrame, er
 	}
 
 	outW, outH := canvasW, canvasH
-	if limit > 0 && (outW > limit || outH > limit) {
-		scale := min(float64(limit)/float64(outW), float64(limit)/float64(outH))
+	animLimit := limit
+	if animLimit > 512 {
+		animLimit = 512
+	}
+	if animLimit > 0 && (outW > animLimit || outH > animLimit) {
+		scale := min(float64(animLimit)/float64(outW), float64(animLimit)/float64(outH))
 		outW = max(1, int(float64(outW)*scale))
 		outH = max(1, int(float64(outH)*scale))
 	}

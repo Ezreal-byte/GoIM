@@ -168,6 +168,9 @@ type Node struct {
 	subnetScanStatus       domain.SubnetScanStatus
 	subnetScanNextPeriodic time.Time
 	subnetScanPort         int
+
+	sessionStartedAt   time.Time
+	priorOnlineSeconds int64
 }
 
 func New(opts Options) (*Node, error) {
@@ -297,6 +300,10 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 	n.data.WebAutoUntil = time.Time{}
 	n.data.State.ListenAddress = listener.Addr().String()
 	n.data.State.Version = opts.Version
+	n.sessionStartedAt = time.Now()
+	if n.data.TotalOnlineSeconds > 0 {
+		n.priorOnlineSeconds = n.data.TotalOnlineSeconds
+	}
 	n.peerUpdateMirrors = make(map[string]domain.PeerUpdateMirror)
 	n.updateMirrorKey = opts.UpdatePublicKey
 	if n.updateMirrorKey == "" {
@@ -426,6 +433,8 @@ func (n *Node) snapshot(urls bool) domain.State {
 	}
 	s.DataResetPending = n.dataResetPending
 	s.LocalIP = n.localIP
+	s.SessionStartedAt = n.sessionStartedAt
+	s.PriorOnlineSeconds = n.priorOnlineSeconds
 	s.LocalPrinters = append([]domain.LocalPrinter(nil), n.localPrinters...)
 	s.PrintersLoading = n.printersLoading
 	s.PrintError = n.printError
@@ -731,6 +740,7 @@ func (n *Node) Close() error {
 	for i := range n.data.State.Peers {
 		n.data.State.Peers[i].Online = false
 	}
+	n.data.TotalOnlineSeconds = n.priorOnlineSeconds + n.currentSessionSeconds()
 	err := saveStore(n.db, &n.data)
 	e := n.db.Close()
 	if e == nil {
@@ -746,8 +756,32 @@ func (n *Node) Close() error {
 	}
 	return e
 }
+func (n *Node) currentSessionSeconds() int64 {
+	if n.sessionStartedAt.IsZero() {
+		return 0
+	}
+	elapsed := int64(time.Since(n.sessionStartedAt) / time.Second)
+	if elapsed < 0 {
+		return 0
+	}
+	return elapsed
+}
+
+func (n *Node) checkpointOnlineDuration() {
+	n.mu.Lock()
+	if n.closing {
+		n.mu.Unlock()
+		return
+	}
+	n.data.TotalOnlineSeconds = n.priorOnlineSeconds + n.currentSessionSeconds()
+	_ = saveStore(n.db, &n.data)
+	n.mu.Unlock()
+}
+
 func (n *Node) commandLoop() {
 	defer n.wg.Done()
+	onlineTicker := time.NewTicker(5 * time.Minute)
+	defer onlineTicker.Stop()
 	for {
 		select {
 		case c := <-n.commands:
@@ -758,6 +792,8 @@ func (n *Node) commandLoop() {
 				continue
 			}
 			n.completeCommand(c, n.execute(c))
+		case <-onlineTicker.C:
+			n.checkpointOnlineDuration()
 		case <-n.ctx.Done():
 			return
 		}

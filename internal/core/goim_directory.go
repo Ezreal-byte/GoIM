@@ -378,7 +378,8 @@ func (n *Node) downloadGoIMDirectory(ctx context.Context, t domain.Transfer, f d
 	}
 	if destination == "" {
 		var err error
-		destination, err = receiveDestination(s.Settings.DownloadDir, f.Name, s.Settings.DuplicatePolicy)
+		baseDir := receiveBaseDir(s, s.Settings.DownloadDir, t.PeerID, time.Now())
+		destination, err = receiveDestination(baseDir, f.Name, s.Settings.DuplicatePolicy)
 		if err != nil {
 			return err
 		}

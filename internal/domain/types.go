@@ -551,6 +551,23 @@ type Shortcut struct {
 
 const ShortcutScreenshot = "截图标注"
 
+const (
+	ReceiveFolderDefault = "default"
+	ReceiveFolderSender  = "sender"
+	ReceiveFolderDate    = "date"
+)
+
+func NormalizeReceiveFolderPolicy(value string) string {
+	switch strings.TrimSpace(value) {
+	case ReceiveFolderSender:
+		return ReceiveFolderSender
+	case ReceiveFolderDate:
+		return ReceiveFolderDate
+	default:
+		return ReceiveFolderDefault
+	}
+}
+
 type Settings struct {
 	LocalSendDownloadDir         string `json:",omitempty"`
 	LocalSend                    LocalSendConfig
@@ -608,6 +625,7 @@ type Settings struct {
 	DisableVoiceEchoCancellation bool `json:",omitempty"` // zero value enables acoustic echo cancellation
 	DisableVoiceNoiseSuppression bool `json:",omitempty"` // zero value enables noise suppression
 	DownloadDir                  string
+	ReceiveFolderPolicy          string `json:",omitempty"`
 	DuplicatePolicy              string
 	ShareDownloadStats           bool `json:",omitempty"`
 	AutoAccept                   bool
@@ -832,7 +850,9 @@ type State struct {
 	SubnetScanStatus   SubnetScanStatus   `json:"-"`
 	DataResetPending   bool               `json:"-"`
 	ListenAddress      string
-	LocalIP            string `json:"-"`
+	LocalIP            string    `json:"-"`
+	SessionStartedAt   time.Time `json:"-"`
+	PriorOnlineSeconds int64     `json:"-"`
 	Version            string
 	Revision           uint64
 	GroupNicknames     []GroupNickname
@@ -1067,6 +1087,11 @@ const (
 	TriggerSubnetScan         CommandKind = "trigger_subnet_scan"
 )
 
+// AvatarCrop is an optional normalized [0..1] crop region on an animated GIF avatar.
+type AvatarCrop struct {
+	X, Y, W, H float64
+}
+
 type Command struct {
 	LocalSend      LocalSendRequest
 	DraftParts     []ChatDraftPart
@@ -1097,6 +1122,7 @@ type Command struct {
 	Password       string // local secret, never serialized into app state or wire messages
 	AvatarBGRA     []byte // optional immutable preview pixels in premultiplied BGRA
 	AvatarSize     int
+	AvatarCrop     *AvatarCrop
 	RemoveAvatar   bool
 	Signature      string
 	ProfileDetails *ProfileDetails

@@ -254,7 +254,7 @@ func (n *Node) execute(c domain.Command) error {
 	case domain.SetSetting:
 		return n.setting(c)
 	case domain.SetProfile:
-		return n.updateProfile(c.Name, c.Value, c.AvatarBGRA, c.AvatarSize, c.Signature, c.Presence, c.ProfileDetails, c.RemoveAvatar)
+		return n.updateProfile(c.Name, c.Value, c.AvatarBGRA, c.AvatarSize, c.AvatarCrop, c.Signature, c.Presence, c.ProfileDetails, c.RemoveAvatar)
 	case domain.SetLockPassword, domain.SetSystemUnlock, domain.LockApp, domain.UnlockApp, domain.UnlockAppSystem:
 		err := n.updateLock(c)
 		if err == nil && c.Kind == domain.LockApp {
@@ -790,6 +790,17 @@ func (n *Node) setting(c domain.Command) error {
 			settings.LocalSendDownloadDir = c.Value
 		} else {
 			settings.DownloadDir = c.Value
+		}
+	case "receive_folder_policy":
+		switch strings.TrimSpace(c.Value) {
+		case "", domain.ReceiveFolderDefault:
+			settings.ReceiveFolderPolicy = domain.ReceiveFolderDefault
+		case domain.ReceiveFolderSender:
+			settings.ReceiveFolderPolicy = domain.ReceiveFolderSender
+		case domain.ReceiveFolderDate:
+			settings.ReceiveFolderPolicy = domain.ReceiveFolderDate
+		default:
+			return errors.New("无效的文件归类方式")
 		}
 	case "duplicate_policy":
 		if c.Value != "rename" && c.Value != "ask" {

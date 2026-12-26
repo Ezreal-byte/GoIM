@@ -154,6 +154,8 @@ type profileState struct {
 	// replaces it with its normalized avatar asset.
 	avatarPreview      gfx.Bitmap
 	avatarPreviewRound gfx.Bitmap
+	avatarPreviewGIF   animatedBitmap
+	avatarCrop         *domain.AvatarCrop
 	builtinOpen        bool
 	builtinID          string
 	crop               profileAvatarCropState
@@ -170,10 +172,11 @@ type profileAvatarCropState struct {
 }
 
 type mentionCandidate struct {
-	peerID string
-	name   string
-	online bool
-	avatar string
+	peerID     string
+	name       string
+	insertName string
+	online     bool
+	avatar     string
 }
 
 type mentionState struct {
@@ -292,6 +295,7 @@ type appIDs struct {
 	emojiDismiss                                                                                                                              gfx.ID
 	emojiTabDefault, emojiTabStickers, stickerImport                                                                                          gfx.ID
 	stickerMenuScope, stickerMenuDismiss, stickerMenuPinTop, stickerMenuDelete                                                                gfx.ID
+	escapeToTray                                                                                                                              gfx.ID
 
 	connectScope         gfx.ID
 	titleLAN             gfx.ID
@@ -601,6 +605,8 @@ type UI struct {
 
 	clipboardImage    func() ([]byte, error)
 	clipboardCacheDir func() (string, error)
+	hideToTray        func()
+	lastEscapeMods    gfx.Modifiers
 
 	windowVisible    atomic.Bool
 	windowActive     bool
@@ -677,6 +683,8 @@ type UI struct {
 	stickerDesiredPaths map[string]bool
 	chatImageBoxes      []chatImageVisibility
 	avatarCache         map[string]gfx.Bitmap
+	avatarAnimate       bool
+	avatarTimelineMode  bool
 	imageStamps         map[string]imageStamp
 	nextImageID         uint64
 	builtinAvatarThumbs [24]gfx.Bitmap
@@ -1542,6 +1550,7 @@ func (u *UI) initIDs() {
 	u.ids.shellMenuExpand = u.tree.ID(u.ids.menu, "shell-expand")
 	u.ids.shellMenuCollapse = u.tree.ID(u.ids.menu, "shell-collapse")
 	u.ids.shellMenuScope = u.tree.ID(u.ids.menu, "shell-menu-scope")
+	u.ids.escapeToTray = u.tree.ID(u.ids.page, "escape-to-tray")
 
 	u.ids.connectScope = u.tree.ID(u.ids.dialog, "connect-scope")
 	u.ids.connectDismiss = u.tree.ID(u.ids.dialog, "connect-dismiss")
@@ -1711,6 +1720,16 @@ func (u *UI) paint(canvas *gfx.Canvas, size ui.Size) {
 		u.markSelectedConversationRead()
 		return
 	}
+	if !u.detachedWindow && !u.voiceVisible() && !u.inlineVoiceInvitationActive() && u.hideToTray != nil {
+		canvas.SetEscapeTarget(u.ids.escapeToTray)
+		if canvas.Clicked(u.ids.escapeToTray) && u.lastEscapeMods == 0 {
+			canvas.AfterPaint(func() {
+				if u.hideToTray != nil {
+					u.hideToTray()
+				}
+			})
+		}
+	}
 
 	u.panels.dialogViewport = bounds
 	u.drawMainBody(canvas, body)
@@ -1731,13 +1750,17 @@ func (u *UI) paint(canvas *gfx.Canvas, size ui.Size) {
 	u.drawToasts(canvas, body)
 	u.drawOverlays(canvas, bounds)
 	u.drawChatImageViewer(canvas)
-	if u.inlineVoiceID != "" && u.inlineVoiceID == u.state.VoiceCall.ID && incomingVoiceInvitation(u.state.VoiceCall) {
+	if u.inlineVoiceInvitationActive() {
 		width, height := u.voiceInvitationSize()
 		card := ui.Rect{Width: min(float32(width), body.Width), Height: min(float32(height), body.Height)}
 		card.X, card.Y = max(0, size.Width-card.Width-12), max(body.Y, size.Height-card.Height-12)
 		u.drawVoiceInvitation(canvas, card, u.inlineVoiceID)
 	}
 	u.markSelectedConversationRead()
+}
+
+func (u *UI) inlineVoiceInvitationActive() bool {
+	return u.inlineVoiceID != "" && u.inlineVoiceID == u.state.VoiceCall.ID && incomingVoiceInvitation(u.state.VoiceCall)
 }
 
 func (u *UI) isPanelSection() bool {
@@ -1929,7 +1952,9 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 			avatarSlot = ui.Stack().Size(avatarSize, avatarSize).HitWith(u.ids.profileAvatar, i18n.T("编辑个人资料"),
 				gfx.HitOptions{Role: gfx.RoleButton, Hint: i18n.T("编辑昵称和头像")}).
 				Children(func() {
-					u.avatarPresence(selfName, selfAvatar, avatarSize, u.state.Self.Presence, true, u.palette.rail)
+					u.withAnimatedAvatar(func() {
+						u.avatarPresence(selfName, selfAvatar, avatarSize, u.state.Self.Presence, true, u.palette.rail)
+					})
 				})
 			ui.Row().Height(avatarGap)
 			messages = u.railItemBadged(u.ids.navMessages, u.iconMessage, i18n.T("消息"),
@@ -2326,9 +2351,12 @@ func (u *UI) invitationCard(invitation domain.Invitation, ownership bool) {
 					name = i18n.T("群聊")
 				}
 				ui.Text(name).FontSize(textSize(13)).Weight(gfx.WeightMedium).Ellipsis()
-				from := invitation.FromName
+				from := ""
+				if peer := u.state.Peer(invitation.FromID); peer.DisplayName() != "" {
+					from = peer.DisplayName()
+				}
 				if from == "" {
-					from = u.state.Peer(invitation.FromID).Name
+					from = invitation.FromName
 				}
 				description := from + i18n.T(" 邀请你加入")
 				if ownership {
@@ -2373,7 +2401,7 @@ func (u *UI) invitationMemberLine(invitation domain.Invitation) string {
 	}
 	names := make([]string, 0, len(group.Members))
 	for _, peerID := range group.Members {
-		name := u.state.Peer(peerID).Name
+		name := u.groupMemberName(group.ID, peerID)
 		if peerID == u.state.Self.ID {
 			name = i18n.T("我")
 		}
@@ -3635,6 +3663,14 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 	if u.contactDrag.Dragging() && event.Key == gfx.KeyEscape {
 		return u.sidebarPage.Key(event)
 	}
+	if u.conversationDrag.dragging && event.Key == gfx.KeyEscape && !event.Release {
+		preview := u.conversationDrag.preview
+		u.conversationDrag = conversationDragState{}
+		if preview != nil {
+			preview.Close()
+		}
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
 	if u.mention.open && u.fieldFocused(u.activeChatField()) && !event.Release &&
 		event.Modifiers == 0 && u.chatEditor != nil {
 		if _, composing := u.chatEditor.Composition(); !composing {
@@ -3653,6 +3689,7 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 		}
 	}
 	if event.Key == gfx.KeyEscape && !event.Release {
+		u.lastEscapeMods = event.Modifiers
 		switch {
 		case u.updateOpen:
 			return gfx.EventResult{}
@@ -3719,6 +3756,12 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 			return gfx.EventResult{Handled: true, Repaint: true}
 		case (u.detachedWindow || u.section == sectionMessages) && u.selected != "" && u.replyTargets[u.selected] != "":
 			u.clearReplyTarget(u.selected)
+			return gfx.EventResult{Handled: true, Repaint: true}
+		case !u.detachedWindow && !u.isPanelSection() && event.Target == u.ids.sidebarSearch && u.sidebarSearch.Text() != "" && !u.fieldComposing(&u.sidebarSearch):
+			u.sidebarSearch.SetText("")
+			return gfx.EventResult{Handled: true, Repaint: true}
+		case u.textSelection.selected() != "":
+			u.textSelection.clear()
 			return gfx.EventResult{Handled: true, Repaint: true}
 		}
 	}
@@ -3833,6 +3876,16 @@ func (u *UI) onShortcut(event gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	return gfx.EventResult{}
+}
+
+func (u *UI) fieldComposing(field *ui.Field) bool {
+	if field == nil {
+		return false
+	}
+	if input := ui.Fields(field)(app.TextInputContext{ID: u.focusedID}); input != nil {
+		return input.State.Composing
+	}
+	return false
 }
 
 func (u *UI) fieldFocused(field *ui.Field) bool {
@@ -4174,6 +4227,38 @@ func (u *UI) avatarBitmap(path string) gfx.Bitmap {
 		}
 	}
 	return gfx.Bitmap{}
+}
+
+func (u *UI) withAnimatedAvatar(fn func()) {
+	prev := u.avatarAnimate
+	u.avatarAnimate = true
+	defer func() { u.avatarAnimate = prev }()
+	fn()
+}
+
+func (u *UI) liveAvatarBitmap(canvas *gfx.Canvas, path string) gfx.Bitmap {
+	if path == "" {
+		return gfx.Bitmap{}
+	}
+	if u.avatarTimelineMode {
+		if anim, ok := u.gifCache[path]; ok && len(anim.frames) > 1 {
+			if bm := u.cachedAnimatedFrame(path); bitmapReady(bm) {
+				return bm
+			}
+		}
+		return u.avatarBitmap(path)
+	}
+	if u.avatarAnimate {
+		if u.gifEvicted[path] {
+			return u.liveBitmap(canvas, path)
+		}
+		if anim, ok := u.gifCache[path]; ok && len(anim.frames) > 1 {
+			if bm := u.liveBitmap(canvas, path); bitmapReady(bm) {
+				return bm
+			}
+		}
+	}
+	return u.avatarBitmap(path)
 }
 
 func (u *UI) selfDisplayName() string {

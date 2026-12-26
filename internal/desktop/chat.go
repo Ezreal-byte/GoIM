@@ -271,11 +271,13 @@ func (u *UI) drawChatHeader(conversation domain.Conversation) ui.Box {
 					avatarName = peer.Name
 				}
 			}
-			if conversation.Kind == "direct" {
-				u.chatPeerAvatar(u.ids.chatHeaderAvatar, conversation.PeerID, avatarName, avatar, 34)
-			} else {
-				u.avatarWithPresence(avatarName, avatar, 34, online, false, u.palette.chat)
-			}
+			u.withAnimatedAvatar(func() {
+				if conversation.Kind == "direct" {
+					u.chatPeerAvatar(u.ids.chatHeaderAvatar, conversation.PeerID, avatarName, avatar, 34)
+				} else {
+					u.avatarWithPresence(avatarName, avatar, 34, online, false, u.palette.chat)
+				}
+			})
 			ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(1).Justify(ui.Center).Children(func() {
 				username := ""
 				if conversation.Kind == "direct" {
@@ -404,10 +406,23 @@ func (u *UI) drawChatTimeline(conversation domain.Conversation) ui.Box {
 				if u.highlightMessageID == message.ID {
 					box.Background(u.palette.selected).Radius(10).PadY(6)
 				}
+				u.avatarTimelineMode = true
 				box.Children(func() { u.drawMessage(conversation, message) })
+				u.avatarTimelineMode = false
 				if message.Kind == "image" && message.FileID != "" && !message.Recalled {
 					if imgPath := u.fileLocalPath[message.FileID]; imgPath != "" {
 						u.chatImageBoxes = append(u.chatImageBoxes, chatImageVisibility{path: imgPath, box: box})
+					}
+				}
+				if message.SenderID != "" && message.Kind != "system" && !message.Recalled {
+					avatarPath := ""
+					if message.SenderID == u.state.Self.ID {
+						avatarPath = u.selfAvatarPath()
+					} else {
+						avatarPath = u.state.Peer(message.SenderID).Avatar
+					}
+					if avatarPath != "" && (len(u.gifCache[avatarPath].frames) > 1 || u.gifEvicted[avatarPath]) {
+						u.chatImageBoxes = append(u.chatImageBoxes, chatImageVisibility{path: avatarPath, box: box})
 					}
 				}
 				if u.locateMessageID == message.ID {
