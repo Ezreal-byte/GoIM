@@ -239,16 +239,19 @@ func stripFeiQFont(text string) string {
 	return text
 }
 
-// normalizeLegacyLineEndings converts Windows CRLF, bare CR, and RichEdit
-// soft line breaks (VT '\v' / U+000B, U+2028, U+2029) into LF so chat bubbles
-// never render control-character hex boxes ([000D], [000B]).
+// normalizeLegacyLineEndings converts Windows CRLF, bare CR, RichEdit soft
+// line breaks (VT '\v' / U+000B), form feed (U+000C), and Unicode line/paragraph
+// breaks (U+0085, U+2028, U+2029) into LF so chat bubbles never clip lines or
+// render control-character hex boxes ([000D], [000B]).
 func normalizeLegacyLineEndings(text string) string {
-	if !strings.ContainsAny(text, "\r\v\u2028\u2029") {
+	if !strings.ContainsAny(text, "\r\v\f\u0085\u2028\u2029") {
 		return text
 	}
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
 	text = strings.ReplaceAll(text, "\v", "\n")
+	text = strings.ReplaceAll(text, "\f", "\n")
+	text = strings.ReplaceAll(text, "\u0085", "\n")
 	text = strings.ReplaceAll(text, "\u2028", "\n")
 	return strings.ReplaceAll(text, "\u2029", "\n")
 }

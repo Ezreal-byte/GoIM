@@ -379,7 +379,7 @@ func (p *Panels) drawLocalSendReceive(theme ui.Theme, width float32, state domai
 			})
 			c := domain.Command{Kind: domain.LocalSendAnswer, TransferID: offer.ID}
 			if offer.IsText {
-				ui.Wrap(offer.Text).FontSize(textSize(15))
+				ui.Wrap(normalizeDisplayLineBreaks(offer.Text)).FontSize(textSize(15))
 			} else {
 				p.localSendTable(theme, "操作", func() {
 					for _, file := range offer.Files {

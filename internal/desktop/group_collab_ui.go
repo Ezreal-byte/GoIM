@@ -142,7 +142,7 @@ func (u *UI) openGroupAnnouncementModal(groupID string) {
 	u.moreOpen = false
 	content := ""
 	if ann := u.state.GroupCollabFor(group.ID).Announcement; ann != nil {
-		content = ann.Content
+		content = normalizeDisplayLineBreaks(ann.Content)
 	}
 	u.groupAnnModal = groupAnnouncementModalState{
 		open:       true,
@@ -525,7 +525,7 @@ func (u *UI) drawGroupAnnouncementModal(canvas *gfx.Canvas, viewport ui.Rect) {
 					if current == "" {
 						ui.Text(i18n.T("暂未设置群公告")).FontSize(textSize(13)).Muted()
 					} else {
-						ui.Wrap(current).FillWidth().FontSize(textSize(13.5)).LineHeight(textSize(21))
+						ui.Wrap(normalizeDisplayLineBreaks(current)).FillWidth().FontSize(textSize(13.5)).LineHeight(textSize(21))
 					}
 				})
 			}

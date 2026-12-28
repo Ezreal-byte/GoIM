@@ -431,7 +431,7 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 					})
 
 					if peer.Signature != "" {
-						ui.Wrap(peer.Signature).FillWidth().FontSize(textSize(12)).Muted().MaxLines(2)
+						ui.Wrap(normalizeDisplayLineBreaks(peer.Signature)).FillWidth().FontSize(textSize(12)).Muted().MaxLines(2)
 					}
 				})
 

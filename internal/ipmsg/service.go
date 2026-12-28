@@ -923,7 +923,7 @@ func (s *Service) handleGetAbsenceInfo(message packet, from *net.UDPAddr) {
 
 func (s *Service) handleSendAbsenceInfo(message packet, from *net.UDPAddr) {
 	text, _ := decodeMessage(message.Extra, message.has(optionUTF8))
-	text = strings.TrimSpace(text)
+	text = strings.TrimSpace(normalizeLegacyLineEndings(text))
 	if text == "" || text == "无离开模式" || len(text) > 512 {
 		return
 	}

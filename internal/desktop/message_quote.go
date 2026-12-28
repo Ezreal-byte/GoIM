@@ -292,6 +292,7 @@ func formatStoredQuoteText(q *domain.MessageQuote) string {
 
 func compactSingleLine(value string) string {
 	var out strings.Builder
+	out.Grow(len(value))
 	prevSpace := false
 	for _, r := range value {
 		if unicode.IsSpace(r) {

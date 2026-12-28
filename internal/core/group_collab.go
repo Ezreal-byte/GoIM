@@ -101,6 +101,11 @@ func sanitizeAnnouncementContent(raw string) (string, error) {
 	raw = strings.ReplaceAll(raw, "\x00", "")
 	raw = strings.ReplaceAll(raw, "\r\n", "\n")
 	raw = strings.ReplaceAll(raw, "\r", "\n")
+	raw = strings.ReplaceAll(raw, "\v", "\n")
+	raw = strings.ReplaceAll(raw, "\f", "\n")
+	raw = strings.ReplaceAll(raw, "\u0085", "\n")
+	raw = strings.ReplaceAll(raw, "\u2028", "\n")
+	raw = strings.ReplaceAll(raw, "\u2029", "\n")
 	content := strings.TrimSpace(raw)
 	if utf8.RuneCountInString(content) > domain.MaxGroupAnnouncementRunes {
 		return "", errors.New("群公告最多 1000 个字符")

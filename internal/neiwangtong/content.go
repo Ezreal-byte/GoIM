@@ -23,11 +23,13 @@ const maxLinkLength = 2048
 var linkKeys = [...]string{"href", "url", "lnk", "link", "hyperlink"}
 
 type chatEntry struct {
-	text  string
-	link  bool
-	image *ChatImageRef
-	file  *GroupFileRef
-	known bool
+	text           string
+	linkFragment   bool
+	targetReplaced bool
+	rawText        bool
+	image          *ChatImageRef
+	file           *GroupFileRef
+	known          bool
 }
 
 // readChatEntry reads one dt item. An item it cannot interpret returns
@@ -93,7 +95,7 @@ func readChatEntry(raw json.RawMessage, hasFile bool) chatEntry {
 func textEntry(value json.RawMessage, hasFile bool) chatEntry {
 	var text string
 	if json.Unmarshal(value, &text) == nil {
-		return chatEntry{text: text, known: true}
+		return chatEntry{text: text, rawText: true, known: true}
 	}
 	var fragment map[string]json.RawMessage
 	if json.Unmarshal(value, &fragment) != nil {
@@ -112,7 +114,7 @@ func textEntry(value json.RawMessage, hasFile bool) chatEntry {
 	if json.Unmarshal(fragment["v"], &text) != nil {
 		return chatEntry{}
 	}
-	return chatEntry{text: text, known: true}
+	return chatEntry{text: text, rawText: true, known: true}
 }
 
 func plainTextKind(kind string) bool {
@@ -176,6 +178,7 @@ func linkEntry(value json.RawMessage, explicit bool) chatEntry {
 		value = fragment[key]
 	}
 	var address string
+	var targetReplaced bool
 	trimmedRaw := strings.TrimSpace(string(value))
 	if fromTarget && trimmedRaw == "null" {
 		if len(fallback) == 0 || json.Unmarshal(fallback, &address) != nil {
@@ -189,14 +192,20 @@ func linkEntry(value json.RawMessage, explicit bool) chatEntry {
 			if !fromTarget || len(fallback) == 0 || json.Unmarshal(fallback, &address) != nil {
 				return chatEntry{}
 			}
+		} else if fromTarget && len(fallback) > 0 {
+			var label string
+			if json.Unmarshal(fallback, &label) == nil && strings.TrimSpace(label) != "" &&
+				strings.TrimSpace(label) != strings.TrimSpace(address) {
+				targetReplaced = true
+			}
 		}
 	}
 	if address, ok := webAddress(address); ok {
-		return chatEntry{text: address, link: true, known: true}
+		return chatEntry{text: address, linkFragment: true, targetReplaced: targetReplaced, known: true}
 	}
 	if explicit {
-		if address, link, ok := plainAddress(address); ok {
-			return chatEntry{text: address, link: link, known: true}
+		if address, ok := plainAddress(address); ok {
+			return chatEntry{text: address, linkFragment: true, targetReplaced: targetReplaced, known: true}
 		}
 	}
 	return chatEntry{}
@@ -229,14 +238,14 @@ func webAddress(value string) (string, bool) {
 // [::1]:8080, www.example.com, or example.com/path) that the original client
 // auto-wraps as explicit link fragments. Non-HTTP schemes such as javascript:,
 // vbscript:, file:, or data: are rejected.
-func plainAddress(value string) (string, bool, bool) {
+func plainAddress(value string) (string, bool) {
 	address := strings.TrimSpace(value)
 	if address == "" || len(address) > maxLinkLength || !utf8.ValidString(address) {
-		return "", false, false
+		return "", false
 	}
 	for _, r := range address {
 		if unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune(`<>"\`, r) {
-			return "", false, false
+			return "", false
 		}
 	}
 	authority := address
@@ -244,41 +253,41 @@ func plainAddress(value string) (string, bool, bool) {
 		authority = address[:cut]
 	}
 	if authority == "" {
-		return "", false, false
+		return "", false
 	}
 	if strings.ContainsRune(authority, ':') {
 		if ap, err := netip.ParseAddrPort(authority); err == nil {
 			if ap.Port() == 0 {
-				return "", false, false
+				return "", false
 			}
 			// Reject leading zeros on explicit ports such as 192.168.10.1:080.
 			if _, portText, err := net.SplitHostPort(authority); err != nil || !validPlainPort(portText) {
-				return "", false, false
+				return "", false
 			}
-			return address, false, true
+			return address, true
 		}
 		if strings.HasPrefix(authority, "[") && strings.HasSuffix(authority, "]") {
 			if addr, err := netip.ParseAddr(authority[1 : len(authority)-1]); err == nil && addr.Is6() {
-				return address, false, true
+				return address, true
 			}
-			return "", false, false
+			return "", false
 		}
 		if addr, err := netip.ParseAddr(authority); err == nil && addr.Is6() && authority == address {
-			return address, false, true
+			return address, true
 		}
 		host, portText, err := net.SplitHostPort(authority)
 		if err != nil || !validPlainPort(portText) || isUnsafeSchemeName(host) || !validPlainHost(host, true) {
-			return "", false, false
+			return "", false
 		}
-		return address, isWWWHost(host), true
+		return address, true
 	}
 	if _, err := netip.ParseAddr(authority); err == nil {
-		return address, false, true
+		return address, true
 	}
 	if !validPlainHost(authority, false) {
-		return "", false, false
+		return "", false
 	}
-	return address, isWWWHost(authority), true
+	return address, true
 }
 
 func isUnsafeSchemeName(host string) bool {
@@ -288,10 +297,6 @@ func isUnsafeSchemeName(host string) bool {
 	default:
 		return false
 	}
-}
-
-func isWWWHost(host string) bool {
-	return strings.HasPrefix(strings.ToLower(host), "www.") && strings.Count(host, ".") >= 2
 }
 
 func validPlainPort(portText string) bool {
@@ -357,15 +362,37 @@ func formatBreak(value json.RawMessage) string {
 			name = fragment.V
 		}
 	}
-	if name == "nl" || name == "br" || name == "\n" {
+	if name == "nl" || name == "br" || name == "\n" || name == "\r" || name == "\r\n" {
 		return "\n"
 	}
 	return ""
 }
 
-// spaceLink keeps a link apart from the surrounding words, so the desktop's
-// link detection sees the same URL the sender meant.
-func spaceLink(previous string, previousLink bool, value string, link bool) string {
+// normalizeNativeLineEndings converts Windows CRLF, bare CR (U+000D, emitted by
+// stock RichEdit), RichEdit soft breaks (VT U+000B), form feed (U+000C), and
+// Unicode line/paragraph separators (U+0085, U+2028, U+2029) into LF so chat
+// bubbles split every line identically to DirectWrite/CoreText/Pango.
+func normalizeNativeLineEndings(s string) string {
+	if !strings.ContainsAny(s, "\r\v\f\u0085\u2028\u2029") {
+		return s
+	}
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	s = strings.ReplaceAll(s, "\v", "\n")
+	s = strings.ReplaceAll(s, "\f", "\n")
+	s = strings.ReplaceAll(s, "\u0085", "\n")
+	s = strings.ReplaceAll(s, "\u2028", "\n")
+	return strings.ReplaceAll(s, "\u2029", "\n")
+}
+
+// spaceLink separates adjacent link fragments (including scheme-less addresses),
+// links adjacent to a synthesized placeholder (UnsupportedContent), or a
+// hyperlink whose explicit target replaced a distinct visible label before
+// following text. It never injects a space between a normal link fragment and
+// adjacent message text: stock Neiwangtong preserves spaces inside its txt runs
+// and splits custom intranet TLDs (such as .ccdcpro) into a lnk fragment
+// ("...cc") followed immediately by a txt remainder ("dcpro:9080/").
+func spaceLink(previous string, previousLink, previousSynthetic, previousTargetReplaced bool, value string, link, synthetic bool) string {
 	if previous == "" || value == "" {
 		return value
 	}
@@ -374,7 +401,13 @@ func spaceLink(previous string, previousLink bool, value string, link bool) stri
 	if unicode.IsSpace(first) || unicode.IsSpace(last) {
 		return value
 	}
-	if previousLink && !strings.ContainsRune("，。！？；：、", first) || link && last < utf8.RuneSelf {
+	if previousLink && (link || synthetic) {
+		return " " + value
+	}
+	if previousSynthetic && link {
+		return " " + value
+	}
+	if previousTargetReplaced && !strings.ContainsRune("，。！？；：、.,!?;:)]}>”’", first) {
 		return " " + value
 	}
 	return value

@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/vivaui/viva/base"
 	"github.com/vivaui/viva/gfx"
@@ -28,6 +29,115 @@ func (s *messageTextSelection) selected() string {
 		return ""
 	}
 	return s.text[min(a, b):max(a, b)]
+}
+
+func needsDisplayLineBreakNormalization(s string) bool {
+	for i := 0; i < len(s); {
+		b := s[i]
+		if b < 0x80 {
+			if b == '\v' || b == '\f' || (b == '\r' && (i+1 >= len(s) || s[i+1] != '\n')) {
+				return true
+			}
+			i++
+			continue
+		}
+		r, sz := utf8.DecodeRuneInString(s[i:])
+		if r == '\u0085' || r == '\u2028' || r == '\u2029' {
+			return true
+		}
+		i += sz
+	}
+	return false
+}
+
+// normalizeDisplayLineBreaks converts line-breaking characters that Viva's
+// paragraph wrapper does not split (bare CR, VT, FF, NEL, LS, PS) into LF so
+// DirectWrite never places continuation lines below a single line's rasterized
+// clip rect. Valid CRLF sequences are preserved untouched, and clean strings
+// return with zero allocations.
+func normalizeDisplayLineBreaks(s string) string {
+	if !needsDisplayLineBreakNormalization(s) {
+		return s
+	}
+	var out strings.Builder
+	out.Grow(len(s))
+	for i := 0; i < len(s); {
+		b := s[i]
+		if b < 0x80 {
+			switch b {
+			case '\r':
+				if i+1 < len(s) && s[i+1] == '\n' {
+					out.WriteString("\r\n")
+					i += 2
+					continue
+				}
+				out.WriteByte('\n')
+			case '\v', '\f':
+				out.WriteByte('\n')
+			default:
+				out.WriteByte(b)
+			}
+			i++
+			continue
+		}
+		r, sz := utf8.DecodeRuneInString(s[i:])
+		if r == '\u0085' || r == '\u2028' || r == '\u2029' {
+			out.WriteByte('\n')
+		} else {
+			out.WriteString(s[i : i+sz])
+		}
+		i += sz
+	}
+	return out.String()
+}
+
+// normalizeRobotDisplay returns r unchanged when every display string is already
+// free of control line breaks; otherwise it returns a cloned copy with all robot
+// titles, field labels/values, and link descriptions normalized once outside Paint.
+func normalizeRobotDisplay(r *domain.RobotMessage) *domain.RobotMessage {
+	if r == nil {
+		return nil
+	}
+	dirty := false
+	if r.Markdown != nil && needsDisplayLineBreakNormalization(r.Markdown.Title) {
+		dirty = true
+	}
+	if !dirty && r.Card != nil {
+		if needsDisplayLineBreakNormalization(r.Card.Title) {
+			dirty = true
+		} else {
+			for _, f := range r.Card.Fields {
+				if strings.ContainsAny(f.Label, "\r\n\v\f\u0085\u2028\u2029") || needsDisplayLineBreakNormalization(f.Value) {
+					dirty = true
+					break
+				}
+			}
+		}
+	}
+	if !dirty && r.Link != nil && (needsDisplayLineBreakNormalization(r.Link.Title) || needsDisplayLineBreakNormalization(r.Link.Text)) {
+		dirty = true
+	}
+	if !dirty {
+		return r
+	}
+	out := r.Clone()
+	if out.Markdown != nil {
+		out.Markdown.Title = normalizeDisplayLineBreaks(out.Markdown.Title)
+	}
+	if out.Card != nil {
+		out.Card.Title = normalizeDisplayLineBreaks(out.Card.Title)
+		for i := range out.Card.Fields {
+			if strings.ContainsAny(out.Card.Fields[i].Label, "\r\n\v\f\u0085\u2028\u2029") {
+				out.Card.Fields[i].Label = compactSingleLine(out.Card.Fields[i].Label)
+			}
+			out.Card.Fields[i].Value = normalizeDisplayLineBreaks(out.Card.Fields[i].Value)
+		}
+	}
+	if out.Link != nil {
+		out.Link.Title = normalizeDisplayLineBreaks(out.Link.Title)
+		out.Link.Text = normalizeDisplayLineBreaks(out.Link.Text)
+	}
+	return out
 }
 
 func (u *UI) messageParagraph(m domain.Message, limit int, size, height float32) {
