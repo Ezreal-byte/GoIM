@@ -310,6 +310,8 @@ type appIDs struct {
 	connectField         gfx.ID
 	contactTalk          gfx.ID
 	contactCall          gfx.ID
+	contactVideoCall     gfx.ID
+	contactRemoteDesktop gfx.ID
 	contactRefreshAvatar gfx.ID
 	contactMemberScope   gfx.Scope
 	chatHeaderAvatar     gfx.ID
@@ -1625,6 +1627,8 @@ func (u *UI) initIDs() {
 	contacts := u.tree.Feature("contact-details")
 	u.ids.contactTalk = u.tree.ID(contacts, "primary-action")
 	u.ids.contactCall = u.tree.ID(contacts, "call-action")
+	u.ids.contactVideoCall = u.tree.ID(contacts, "video-call-action")
+	u.ids.contactRemoteDesktop = u.tree.ID(contacts, "remote-desktop-action")
 	u.ids.contactRefreshAvatar = u.tree.ID(contacts, "refresh-avatar")
 	u.ids.contactMemberScope = u.tree.Sub(contacts, u.tree.Name("members"))
 	u.ids.chatHeaderAvatar = u.tree.ID(u.ids.chat, "peer-avatar")

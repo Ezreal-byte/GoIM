@@ -115,17 +115,40 @@ func (u *UI) drawContactEmpty() {
 
 func (u *UI) contactPeerActions(peer domain.Peer) {
 	height := u.textExtent(40, 16)
-	button := func(id gfx.ID, icon gfx.Icon, label string) ui.Box {
-		return ui.Button(label).Icon(icon).MinWidth(124).Height(height).
-			PadX(16).Gap(8).Radius(height/2).
-			HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Hint: label})
-	}
-	ui.Row().FillWidth().Justify(ui.Center).PadTop(4).Gap(12).Children(func() {
-		if peer.VoiceSupported && button(u.ids.contactCall, u.iconPhone, i18n.T("语音通话")).
-			Outline().Disabled(!peer.VisibleOnline()).Clicked() {
-			u.startVoiceCall(peer.ID)
+	button := func(id gfx.ID, icon gfx.Icon, label, disabledReason string) ui.Box {
+		tip := label
+		if disabledReason != "" {
+			tip = disabledReason
 		}
-		if button(u.ids.contactTalk, u.iconMessage, i18n.T("发消息")).Clicked() {
+		return ui.Button(label).Icon(icon).MinWidth(116).Height(height).
+			PadX(14).Gap(6).Radius(height/2).
+			Tooltip(tip).
+			HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Hint: tip})
+	}
+	isGoIM := peer.Transport == domain.TransportGoIM
+	ui.Flow().FillWidth().Justify(ui.Center).PadTop(4).Gap(10).Children(func() {
+		if isGoIM && peer.VoiceSupported {
+			reason := profileVoiceCallUnavailable(u.state, peer)
+			if button(u.ids.contactCall, u.iconPhone, i18n.T("语音通话"), reason).
+				Outline().Disabled(reason != "").Clicked() && reason == "" {
+				u.startVoiceCall(peer.ID)
+			}
+		}
+		if isGoIM && peer.VideoSupported {
+			reason := profileVideoCallUnavailable(u.state, peer)
+			if button(u.ids.contactVideoCall, videoCallIcon, i18n.T("视频通话"), reason).
+				Outline().Disabled(reason != "").Clicked() && reason == "" {
+				u.startVideoCall(peer.ID)
+			}
+		}
+		if isGoIM && peer.RemoteDesktopSupported {
+			reason := remoteDesktopUnavailable(u.state, peer)
+			if button(u.ids.contactRemoteDesktop, remoteDesktopIcon, i18n.T("远程桌面"), reason).
+				Outline().Disabled(reason != "").Clicked() && reason == "" {
+				u.submit(domain.Command{Kind: domain.StartRemoteDesktop, PeerID: peer.ID})
+			}
+		}
+		if button(u.ids.contactTalk, u.iconMessage, i18n.T("发消息"), "").Clicked() {
 			u.startDirectFromMembers(peer.ID)
 		}
 	})

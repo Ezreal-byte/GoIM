@@ -71,8 +71,12 @@ func TestContactActionsBelowProfile(t *testing.T) {
 			h.clickID(h.ui.peerRowIDs[peer.ID])
 			call, hasCall := h.findHit(h.ui.ids.contactCall)
 			talk, hasTalk := h.findHit(h.ui.ids.contactTalk)
+			wantCallHint := call.Label
+			if !tc.online {
+				wantCallHint = "联系人上线后即可发起语音通话。"
+			}
 			if !hasCall || !hasTalk || call.Disabled != !tc.online || talk.Disabled ||
-				call.Label != "语音通话" || talk.Label != "发消息" || call.Hint != call.Label || talk.Hint != talk.Label {
+				call.Label != "语音通话" || talk.Label != "发消息" || call.Hint != wantCallHint || talk.Hint != talk.Label {
 				t.Fatalf("unexpected profile actions: call=%+v talk=%+v", call, talk)
 			}
 			if call.Bounds.Y != talk.Bounds.Y || call.Bounds.Right() >= talk.Bounds.X {
@@ -94,6 +98,67 @@ func TestContactActionsBelowProfile(t *testing.T) {
 				h.clickHit(call)
 				if cmd := h.lastCommand(); cmd.Kind != domain.StartVoiceCall || cmd.PeerID != peer.ID {
 					t.Fatalf("voice button submitted %+v", cmd)
+				}
+			}
+		})
+	}
+}
+
+func TestContactDetailsShowsVoiceVideoAndRemoteDesktopActions(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		width           int
+		online          bool
+		remoteAvailable bool
+		font            int
+	}{
+		{"wide-online", 1440, true, true, 14},
+		{"narrow-online", 780, true, true, 14},
+		{"offline", 1200, false, true, 14},
+		{"remote-helper-missing", 1200, true, false, 14},
+		{"large-type", 1000, true, true, domain.InterfaceFontSizeMaximum},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := shellTestState(t)
+			state.Settings.InterfaceFontSize = tc.font
+			state.RemoteDesktopAvailable = tc.remoteAvailable
+			peer := &state.Peers[0]
+			peer.Transport = domain.TransportGoIM
+			peer.Online = tc.online
+			peer.VoiceSupported = true
+			peer.VideoSupported = true
+			peer.RemoteDesktopSupported = true
+			h := newShellTestHarnessAtSize(t, state, tc.width, 960)
+			h.clickID(h.ui.ids.navContacts)
+			h.clickID(h.ui.peerRowIDs[peer.ID])
+
+			call, hasCall := h.findHit(h.ui.ids.contactCall)
+			video, hasVideo := h.findHit(h.ui.ids.contactVideoCall)
+			remote, hasRemote := h.findHit(h.ui.ids.contactRemoteDesktop)
+			talk, hasTalk := h.findHit(h.ui.ids.contactTalk)
+			if !hasCall || !hasVideo || !hasRemote || !hasTalk {
+				t.Fatalf("missing contact actions: call=%v video=%v remote=%v talk=%v", hasCall, hasVideo, hasRemote, hasTalk)
+			}
+			if call.Disabled != !tc.online || video.Disabled != !tc.online || remote.Disabled != (!tc.online || !tc.remoteAvailable) || talk.Disabled {
+				t.Fatalf("unexpected disabled states: call=%v video=%v remote=%v talk=%v", call.Disabled, video.Disabled, remote.Disabled, talk.Disabled)
+			}
+			if tc.name == "wide-online" {
+				if call.Bounds.Y != video.Bounds.Y || video.Bounds.Y != remote.Bounds.Y || remote.Bounds.Y != talk.Bounds.Y {
+					t.Fatalf("wide actions should align on one row: call=%v video=%v remote=%v talk=%v", call.Bounds, video.Bounds, remote.Bounds, talk.Bounds)
+				}
+			}
+			requireShellLayout(t, h.snapshot())
+
+			if tc.online {
+				h.clickHit(video)
+				if cmd := h.lastCommand(); cmd.Kind != domain.StartVideoCall || cmd.PeerID != peer.ID {
+					t.Fatalf("video button submitted %+v", cmd)
+				}
+				if tc.remoteAvailable {
+					h.clickHit(remote)
+					if cmd := h.lastCommand(); cmd.Kind != domain.StartRemoteDesktop || cmd.PeerID != peer.ID {
+						t.Fatalf("remote desktop button submitted %+v", cmd)
+					}
 				}
 			}
 		})

@@ -385,7 +385,8 @@ func promoState(t *testing.T) domain.State {
 			{ID: "android", Name: "会议室工作平板", Model: "Android", Type: "tablet", Address: "192.168.50.63:53317"},
 			{ID: "mac", Name: "许知远的 MacBook Pro", Model: "macOS", Type: "desktop", Address: "192.168.50.22:53317"},
 		}},
-		TypingPeers: []string{"su"},
+		TypingPeers:            []string{"su"},
+		RemoteDesktopAvailable: true,
 		RobotServer: domain.RobotServerStatus{
 			Running:      true,
 			Port:         domain.DefaultRobotWebhookPort,
@@ -428,10 +429,14 @@ func promoState(t *testing.T) domain.State {
 				Company: "星河数科 · 研发中心", Department: spec.dept,
 				Mobile: spec.mobile, Email: spec.email,
 			},
-			ReactionSupported:    true,
-			GroupCollabSupported: true,
-			TypingSupported:      true,
-			RobotSupported:       true,
+			VoiceSupported:               true,
+			VideoSupported:               true,
+			RemoteDesktopSupported:       true,
+			RemoteDesktopAssistSupported: true,
+			ReactionSupported:            true,
+			GroupCollabSupported:         true,
+			TypingSupported:              true,
+			RobotSupported:               true,
 		})
 	}
 
