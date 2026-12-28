@@ -1228,8 +1228,9 @@ func (u *UI) drawComposerToolbar() {
 				u.remoteDesktopMenuOpen = false
 				u.startVoiceCall(conversation.PeerID)
 			}
-			videoCall := u.composerActionButton(u.ids.chatHeaderVideoCall, videoCallIcon, i18n.T("视频通话"), "").
-				Disabled(peer.ID == "")
+			videoReason := profileVideoCallUnavailable(u.state, peer)
+			videoCall := u.composerActionButton(u.ids.chatHeaderVideoCall, videoCallIcon, i18n.T("视频通话"), videoReason).
+				Disabled(videoReason != "")
 			if videoCall.Clicked() {
 				u.remoteDesktopMenuOpen = false
 				u.startVideoCall(conversation.PeerID)

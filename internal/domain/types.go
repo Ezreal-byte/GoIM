@@ -21,6 +21,7 @@ type Peer struct {
 	ReactionSupported     bool   `json:"ReactionSupported,omitempty"`
 	TypingSupported       bool   `json:"TypingSupported,omitempty"`
 	GroupCollabSupported  bool   `json:"GroupCollabSupported,omitempty"`
+	GroupCollabVersion    uint8  `json:",omitempty"`
 	PrintCancelSupported  bool   `json:"PrintCancelSupported,omitempty"`
 	PrintSupported        bool   `json:"PrintSupported,omitempty"`
 	VoiceSupported        bool   `json:",omitempty"`
@@ -207,6 +208,11 @@ func (s State) QuoteUnsupportedReason(conv Conversation) string {
 
 func (p Peer) ListedContact() bool {
 	return !p.ContactDeleted && p.CompatibilityAliasOf == "" && !p.IsLegacyNeiwangtong()
+}
+
+// SupportsVideoCall includes the audio channel required by a video session.
+func (p Peer) SupportsVideoCall() bool {
+	return p.Transport == TransportGoIM && p.VoiceSupported && p.VideoSupported
 }
 
 func (p Peer) SupportsGroups() bool {

@@ -121,7 +121,7 @@ func (n *Node) startCall(peerID string, video bool) error {
 		}
 		return errors.New("对方当前不在线，无法发起语音通话")
 	}
-	if video && !peer.VideoSupported {
+	if video && !peer.SupportsVideoCall() {
 		n.mu.Unlock()
 		return errors.New("对方客户端版本不支持视频通话")
 	}

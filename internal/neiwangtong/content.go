@@ -163,10 +163,10 @@ func linkEntry(value json.RawMessage, explicit bool) chatEntry {
 			}
 		}
 		for _, link := range linkKeys {
-			if _, ok := fragment[link]; ok {
+			if _, ok := fragment[link]; ok && !fromTarget {
 				key = link
-				fromTarget = false
-				fallback = nil
+				fromTarget = true
+				fallback = fragment["v"]
 				break
 			}
 		}

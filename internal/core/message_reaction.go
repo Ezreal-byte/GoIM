@@ -123,7 +123,9 @@ func (n *Node) receiveMessageReaction(peer string, e envelope) error {
 		}
 		idx := messageIndex(s, convID, r.MessageID)
 		if idx < 0 {
-			if len(r.MessageID) <= maxQuoteIDRunes && len(convID) <= 256 && !s.Conversation(convID).Hidden && !p.MessageRecalls[messageRecallKey(peer, convID, r.MessageID)] {
+			// A deleted conversation stays hidden until the first new message.
+			// Its reaction can arrive first via another group member.
+			if len(r.MessageID) <= maxQuoteIDRunes && len(convID) <= 256 && !p.MessageRecalls[messageRecallKey(peer, convID, r.MessageID)] {
 				p.deferReaction(pendingReaction{ConversationID: convID, MessageID: r.MessageID, PeerID: peer, Emoji: emoji, Expires: time.Now().Add(24 * time.Hour)}, r.Action)
 			}
 			return nil
@@ -260,7 +262,9 @@ func (p *persisted) normalizeStoredReactions() {
 				if id == "" {
 					continue
 				}
-				if id != s.Self.ID && !(c.Kind == "direct" && c.PeerID == id || c.Kind == "group" && contains(s.Group(c.GroupID).Members, id)) {
+				// Group membership is checked at receipt and pending merge. The
+				// current roster cannot tell who belonged when this was recorded.
+				if id != s.Self.ID && c.Kind != "group" && !(c.Kind == "direct" && c.PeerID == id) {
 					continue
 				}
 				applyMessageReactionAction(m, emoji, id, "add")

@@ -34,6 +34,8 @@ type quickSwitchMessageHit struct {
 // state changes, never in a paint that has neither.
 type quickSwitchState struct {
 	index         []quickSearchText
+	indexRevision uint64
+	build         *quickIndexBuild
 	conversations map[string]domain.Conversation
 	open          bool
 	query         ui.Field
@@ -73,7 +75,6 @@ func (u *UI) openQuickSwitch() {
 	q := &u.quickSwitch
 	q.open = true
 	q.query.SetText("")
-	u.indexQuickSwitchMessages()
 	u.filterQuickSwitch(true)
 }
 
@@ -82,6 +83,7 @@ func (u *UI) closeQuickSwitch() {
 	q.open = false
 	q.query.SetText("")
 	q.filtered = ""
+	q.cancelIndex()
 	q.index, q.conversations = nil, nil
 	q.peers, q.details, q.groups, q.messages = nil, nil, nil, nil
 }
@@ -161,7 +163,10 @@ func (u *UI) filterQuickSwitch(reset bool) {
 			q.groups = append(q.groups, conversation)
 		}
 	}
-	if query != "" {
+	if query == "" {
+		q.cancelIndex()
+		q.index, q.conversations = nil, nil
+	} else if u.quickSwitchIndexReady() {
 		u.collectQuickSwitchMessages(query)
 	}
 	q.selected = min(q.selected, max(q.count()-1, 0))
@@ -173,40 +178,93 @@ func (u *UI) filterQuickSwitch(reset bool) {
 
 type quickSearchText struct{ raw, text, folded string }
 
-// Retain normalized text only for the lifetime of the search dialog. Reuse
-// unchanged plain text across updates, including transient typing events.
+// A worker only reads an immutable backend snapshot. The dialog owns the
+// result channel, so a cancelled job can never publish into a later search.
+type quickIndexBuild struct {
+	cancel chan struct{}
+	ready  chan struct{}
+	index  []quickSearchText
+}
+
+func (q *quickSwitchState) cancelIndex() {
+	if q.build != nil {
+		close(q.build.cancel)
+		q.build = nil
+	}
+}
+
+const quickSwitchAsyncThreshold = 2048
+
+func (u *UI) quickSwitchIndexReady() bool {
+	q := &u.quickSwitch
+	if q.indexRevision != u.state.Revision {
+		q.cancelIndex()
+		q.conversations = nil
+	}
+	if q.build != nil {
+		select {
+		case <-q.build.ready:
+			q.index = q.build.index
+			q.build = nil
+		default:
+			return false
+		}
+	}
+	if q.conversations == nil || len(q.index) != len(u.state.Messages) {
+		u.indexQuickSwitchMessages()
+	}
+	return q.build == nil
+}
+
 func (u *UI) indexQuickSwitchMessages() {
 	q := &u.quickSwitch
+	q.cancelIndex()
+	q.indexRevision = u.state.Revision
 	q.conversations = make(map[string]domain.Conversation, len(u.state.Conversations))
 	for _, c := range u.state.Conversations {
 		if !c.Hidden {
 			q.conversations[c.ID] = c
 		}
 	}
-	names := make(map[string]string, len(u.state.Files))
-	for _, file := range u.state.Files {
+	messages, files, conversations, previous := u.state.Messages, u.state.Files, q.conversations, q.index
+	if len(messages) < quickSwitchAsyncThreshold {
+		q.index = buildQuickIndex(messages, files, conversations, previous, nil)
+		return
+	}
+	job := &quickIndexBuild{cancel: make(chan struct{}), ready: make(chan struct{})}
+	q.build, q.index = job, nil
+	wake := u.invalidator.Invalidate
+	go func() {
+		job.index = buildQuickIndex(messages, files, conversations, previous, job.cancel)
+		close(job.ready)
+		if job.index != nil {
+			wake()
+		}
+	}()
+}
+
+func buildQuickIndex(messages []domain.Message, files []domain.File, conversations map[string]domain.Conversation, previous []quickSearchText, cancel <-chan struct{}) []quickSearchText {
+	names := make(map[string]string, len(files))
+	for _, file := range files {
 		names[file.ID] = file.Name
 	}
-	n := len(u.state.Messages)
-	if q.index == nil {
-		q.index = make([]quickSearchText, n)
-	}
-	if n < len(q.index) {
-		clear(q.index[n:])
-		q.index = q.index[:n]
-	}
-	for i := range u.state.Messages {
-		m := &u.state.Messages[i]
-		if i == len(q.index) {
-			q.index = append(q.index, quickSearchText{})
+	index := make([]quickSearchText, len(messages))
+	for i := range messages {
+		if i%128 == 0 {
+			select {
+			case <-cancel:
+				return nil
+			default:
+			}
 		}
-		e := &q.index[i]
-		if m.Deleted || m.Recalled || (m.Kind == "system" && !isRecordMessage(*m)) || q.conversations[m.ConversationID].ID == "" {
-			*e = quickSearchText{}
+		m := &messages[i]
+		e := &index[i]
+		if m.Deleted || m.Recalled || (m.Kind == "system" && !isRecordMessage(*m)) || conversations[m.ConversationID].ID == "" {
 			continue
 		}
 		plain := m.Kind == "text" && !m.IsRobot() && m.FileID == "" && m.RemoteDesktop == nil && !isVoiceRecord(*m)
-		if plain && e.raw != "" && e.raw == m.Text {
+		if plain && i < len(previous) && m.Text != "" && previous[i].raw == m.Text {
+			*e = previous[i]
 			continue
 		}
 		text := quickSwitchMessageText(*m, names[m.FileID])
@@ -215,6 +273,7 @@ func (u *UI) indexQuickSwitchMessages() {
 			e.raw = m.Text
 		}
 	}
+	return index
 }
 
 func (u *UI) collectQuickSwitchMessages(query string) {
@@ -466,6 +525,10 @@ func (u *UI) drawQuickSwitch(canvas *gfx.Canvas, viewport ui.Rect) {
 			}
 			ui.Row().Height(8)
 			if q.count() == 0 {
+				if q.build != nil {
+					u.emptyListMessage(i18n.T("正在搜索聊天记录…"), "")
+					return
+				}
 				u.emptyListMessage(i18n.T("无匹配结果"), i18n.T("换一个昵称、分组、IP 或聊天记录关键词试试。"))
 				return
 			}

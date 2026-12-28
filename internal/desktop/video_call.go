@@ -74,7 +74,7 @@ func (u *UI) startVideoCall(peerID string) {
 	case !peer.VisibleOnline():
 		u.showToast(i18n.T("对方当前不在线"), i18n.T("联系人上线后即可发起视频通话。"), components.ToastWarning)
 		return
-	case peer.Transport != domain.TransportGoIM || !peer.VideoSupported:
+	case !peer.SupportsVideoCall():
 		u.showToast(i18n.T("无法发起视频通话"), i18n.T("对方客户端版本不支持视频通话"), components.ToastWarning)
 		return
 	}

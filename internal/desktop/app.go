@@ -1055,6 +1055,7 @@ func (u *UI) Config() app.Config {
 // intentionally safe to call both directly and from Config.OnClosed.
 func (u *UI) Close() {
 	u.closeOnce.Do(func() {
+		u.quickSwitch.cancelIndex()
 		if u.detachedWindow {
 			u.stopTyping(u.selected)
 		}
@@ -2984,7 +2985,6 @@ func (u *UI) rebuildPresentation(oldError string) {
 		if u.state.Locked {
 			u.closeQuickSwitch()
 		} else {
-			u.indexQuickSwitchMessages()
 			u.filterQuickSwitch(false)
 		}
 	}

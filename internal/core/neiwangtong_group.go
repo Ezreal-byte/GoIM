@@ -17,6 +17,8 @@ type nativeGroup struct {
 	PhotoVersion                uint64 `json:",omitempty"`
 	SelfLeft                    bool   `json:",omitempty"`
 	KickedAtMembersVersion      uint64 `json:",omitempty"`
+	// A 3000 can be accepted (and revoked) before its full roster arrives.
+	InvitedAtMembersVersion uint64 `json:",omitempty"`
 }
 
 type nativeGroupInvite struct {
@@ -26,6 +28,61 @@ type nativeGroupInvite struct {
 	Explicit      bool                         `json:",omitempty"`
 	Info          *neiwangtong.GroupInviteInfo `json:",omitempty"`
 	PendingRoster *neiwangtong.GroupRoster     `json:",omitempty"`
+	Announcement  *pendingNativeAnnouncement   `json:",omitempty"`
+}
+
+type pendingNativeAnnouncement struct {
+	Version uint64
+	Content string
+}
+
+func (room nativeGroup) departed(g domain.Group) bool {
+	return room.SelfLeft || room.KickedAtMembersVersion != 0 || g.Left
+}
+
+func (room nativeGroup) blocksRejoin(g domain.Group, version uint64) bool {
+	return room.departed(g) && version <= max(room.MembersVersion, room.KickedAtMembersVersion, room.InvitedAtMembersVersion)
+}
+
+// Membership, group details and explicit announcement updates can arrive in
+// different packets. Missing announcement fields do not advance their version.
+func (inv *nativeGroupInvite) rememberInfo(info neiwangtong.GroupInviteInfo) {
+	if (info.AnnouncementPresent || info.Announcement != "") &&
+		(inv.Announcement == nil || info.InfoVersion > inv.Announcement.Version) {
+		inv.Announcement = &pendingNativeAnnouncement{info.InfoVersion, info.Announcement}
+	}
+	if old := inv.Info; old != nil {
+		members := max(old.MembersVersion, info.MembersVersion)
+		if info.InfoVersion <= old.InfoVersion {
+			info = *old
+		}
+		info.MembersVersion = members
+	}
+	inv.Info = &info
+}
+
+func (inv *nativeGroupInvite) collectInfo() {
+	// Also hydrate invitations persisted before separate announcement tracking.
+	if inv.Info != nil {
+		inv.rememberInfo(*inv.Info)
+	}
+	if inv.PendingRoster != nil {
+		inv.rememberInfo(inv.PendingRoster.InviteInfo())
+	}
+}
+
+func (inv *nativeGroupInvite) merge(next nativeGroupInvite) {
+	inv.collectInfo()
+	if next.Info != nil {
+		inv.rememberInfo(*next.Info)
+	}
+	if r := next.PendingRoster; r != nil {
+		inv.rememberInfo(r.InviteInfo())
+		if inv.PendingRoster == nil || r.MembersVersion >= inv.PendingRoster.MembersVersion {
+			inv.PendingRoster = r
+		}
+	}
+	inv.Explicit = inv.Explicit || next.Explicit
 }
 
 const (
@@ -184,8 +241,7 @@ func (n *Node) receiveNeiwangtongGroupInvite(peerID string, info neiwangtong.Gro
 		id := nativeGroupID(info.ID)
 		current, known := p.NativeGroups[id]
 		currentGroup := s.Group(id)
-		if known && (current.Owner != peerID || currentGroup.Dissolved ||
-			current.SelfLeft && info.MembersVersion > 0 && info.MembersVersion <= current.MembersVersion) {
+		if known && (current.Owner != peerID || currentGroup.Dissolved || current.blocksRejoin(currentGroup, info.MembersVersion)) {
 			return nil
 		}
 		if known && currentGroup.ID != "" && !currentGroup.Left && !currentGroup.Dissolved &&
@@ -201,7 +257,7 @@ func (n *Node) receiveNeiwangtongGroupInvite(peerID string, info neiwangtong.Gro
 			Info:     &info,
 		}
 		if s.Settings.AutoAcceptGroupInvites {
-			cancelPendingNativeGroupInvitesLocked(p, id, peerID)
+			meta = consumeNativeInviteLocked(p, meta)
 			var out []pending
 			out, fetchPhotoOwner = n.acceptNativeGroupInviteLocked(p, owner.ID, info.Name, meta)
 			s.Notice = "已自动加入群聊"
@@ -255,18 +311,9 @@ func upsertNativeGroupInviteLocked(p *persisted, fromID, groupID, groupName stri
 		if !ok || existing.Owner != meta.Owner {
 			continue
 		}
-		if meta.Info != nil && (existing.Info == nil || meta.Info.InfoVersion > existing.Info.InfoVersion || (meta.Info.InfoVersion == existing.Info.InfoVersion && !existing.Info.AnnouncementPresent)) {
-			existing.Info = meta.Info
-		}
-		if groupName != "" {
-			inv.GroupName = groupName
-		}
-		if meta.PendingRoster != nil && (existing.PendingRoster == nil || meta.PendingRoster.MembersVersion >= existing.PendingRoster.MembersVersion) {
-			rosterCopy := *meta.PendingRoster
-			existing.PendingRoster = &rosterCopy
-		}
-		if meta.Explicit {
-			existing.Explicit = true
+		existing.merge(meta)
+		if existing.Info != nil && existing.Info.Name != "" {
+			inv.GroupName = existing.Info.Name
 		}
 		p.NativeGroupInvites[inv.ID] = existing
 		return
@@ -284,17 +331,20 @@ func upsertNativeGroupInviteLocked(p *persisted, fromID, groupID, groupName stri
 	p.NativeGroupInvites[inv.ID] = meta
 }
 
-func cancelPendingNativeGroupInvitesLocked(p *persisted, groupID, owner string) {
+func consumeNativeInviteLocked(p *persisted, incoming nativeGroupInvite) nativeGroupInvite {
 	for i := range p.State.Invitations {
 		inv := &p.State.Invitations[i]
-		if inv.Status != "pending" || inv.GroupID != groupID {
+		if inv.Status != "pending" || inv.GroupID != incoming.GroupID {
 			continue
 		}
-		if meta, ok := p.NativeGroupInvites[inv.ID]; ok && meta.Owner == owner {
+		if meta, ok := p.NativeGroupInvites[inv.ID]; ok && meta.Owner == incoming.Owner {
+			meta.merge(incoming)
+			incoming = meta
 			inv.Status = "expired"
 			delete(p.NativeGroupInvites, inv.ID)
 		}
 	}
+	return incoming
 }
 
 func (n *Node) answerNativeGroupInvite(inv domain.Invitation, accept bool) (bool, error) {
@@ -329,29 +379,23 @@ func (n *Node) answerNativeGroupInvite(inv domain.Invitation, accept bool) (bool
 			out, fetchPhotoOwner = n.acceptNativeGroupInviteLocked(p, inv.FromID, inv.GroupName, current)
 			return out
 		}
-		// Declined invitation.
+		// Record the highest membership version seen before declining, even
+		// for an unversioned 3000 or a newer 3003 received while pending.
+		room := p.NativeGroups[current.GroupID]
+		room.WireID, room.Owner, room.SelfLeft = current.WireID, current.Owner, true
+		if current.Info != nil {
+			room.MembersVersion = max(room.MembersVersion, current.Info.MembersVersion)
+		}
+		if current.PendingRoster != nil {
+			room.MembersVersion = max(room.MembersVersion, current.PendingRoster.MembersVersion)
+		}
+		p.NativeGroups[current.GroupID] = room
 		if current.Explicit {
-			// The matching roster can still be in flight when a user declines.
-			if current.Info != nil && current.Info.MembersVersion > 0 {
-				room := p.NativeGroups[current.GroupID]
-				room.WireID, room.Owner, room.SelfLeft = current.WireID, current.Owner, true
-				room.MembersVersion = max(room.MembersVersion, current.Info.MembersVersion)
-				p.NativeGroups[current.GroupID] = room
-			}
 			return []pending{{
 				PeerID: inv.FromID, WireTransport: transportNWT, WirePeerID: current.Owner,
 				Envelope: envelope{Type: nativeGroupInviteReplyDelivery, Target: current.WireID, Status: "rejected"},
 			}}
 		}
-		room := p.NativeGroups[current.GroupID]
-		room.WireID = current.WireID
-		room.Owner = current.Owner
-		room.SelfLeft = true
-		if current.PendingRoster != nil {
-			room.InfoVersion = max(room.InfoVersion, current.PendingRoster.InfoVersion)
-			room.MembersVersion = max(room.MembersVersion, current.PendingRoster.MembersVersion)
-		}
-		p.NativeGroups[current.GroupID] = room
 		return []pending{{
 			PeerID: inv.FromID, WireTransport: transportNWT, WirePeerID: current.Owner,
 			Envelope: envelope{Type: nativeGroupExitDelivery, Target: current.WireID},
@@ -368,9 +412,13 @@ func (n *Node) acceptNativeGroupInviteLocked(p *persisted, fromID, groupName str
 	if p.NativeGroups == nil {
 		p.NativeGroups = make(map[string]nativeGroup)
 	}
+	current.collectInfo()
 	applyInviteInfo := func() {
 		if current.Info != nil {
 			applyNativeGroupInfoLocked(p, current.GroupID, fromID, *current.Info)
+		}
+		if ann := current.Announcement; ann != nil {
+			applyNativeGroupAnnouncementLocked(s, current.GroupID, fromID, ann.Content, ann.Version, true)
 		}
 	}
 	if current.PendingRoster != nil {
@@ -391,6 +439,10 @@ func (n *Node) acceptNativeGroupInviteLocked(p *persisted, fromID, groupName str
 	existing.Owner = current.Owner
 	existing.SelfLeft = false
 	existing.KickedAtMembersVersion = 0
+	if current.Info != nil {
+		existing.InvitedAtMembersVersion = current.Info.MembersVersion
+		groupName = current.Info.Name
+	}
 	p.NativeGroups[current.GroupID] = existing
 	if idx := groupIndex(s, current.GroupID); idx < 0 {
 		g := domain.Group{
@@ -441,11 +493,10 @@ func (n *Node) handleNativeGroupRoster(peerID string, roster neiwangtong.GroupRo
 		}
 		// Metadata and membership advance independently. A delayed roster
 		// must not revert a newer name, undo a departure, or recreate a declined group.
-		if known && (current.SelfLeft || current.KickedAtMembersVersion != 0 || currentGroup.Left) &&
-			(fromSync || roster.MembersVersion <= max(current.MembersVersion, current.KickedAtMembersVersion)) {
+		if known && (current.blocksRejoin(currentGroup, roster.MembersVersion) || fromSync && current.departed(currentGroup)) {
 			return nil
 		}
-		if known && (roster.MembersVersion < current.MembersVersion ||
+		if known && (roster.MembersVersion < max(current.MembersVersion, current.InvitedAtMembersVersion) ||
 			!fromSync && roster.MembersVersion == current.MembersVersion && roster.InfoVersion <= current.InfoVersion) {
 			applyNativeGroupInfoLocked(p, id, owner.ID, roster.InviteInfo())
 			return nil
@@ -456,14 +507,13 @@ func (n *Node) handleNativeGroupRoster(peerID string, roster neiwangtong.GroupRo
 			found = found || member.ID == self
 		}
 		if !found && !known {
-			cancelPendingNativeGroupInvitesLocked(p, id, peerID)
+			consumeNativeInviteLocked(p, nativeGroupInvite{GroupID: id, Owner: peerID})
 			return nil // an unrelated group's announcement must not create a conversation
 		}
 		// Require user confirmation before joining any new native group, or re-joining
 		// one that the user previously left/declined/was removed from when re-added at a
 		// strictly newer MembersVersion.
-		reinvitedAfterLeave := known && (current.SelfLeft || current.KickedAtMembersVersion != 0 || currentGroup.Left) &&
-			found && roster.MembersVersion > max(current.MembersVersion, current.KickedAtMembersVersion)
+		reinvitedAfterLeave := known && current.departed(currentGroup) && found
 		if !fromSync && ((!known && found) || reinvitedAfterLeave) {
 			rosterCopy := roster
 			meta := nativeGroupInvite{
@@ -474,7 +524,7 @@ func (n *Node) handleNativeGroupRoster(peerID string, roster neiwangtong.GroupRo
 				PendingRoster: &rosterCopy,
 			}
 			if s.Settings.AutoAcceptGroupInvites {
-				cancelPendingNativeGroupInvitesLocked(p, id, peerID)
+				meta = consumeNativeInviteLocked(p, meta)
 				out, photoOwner := n.acceptNativeGroupInviteLocked(p, owner.ID, roster.Name, meta)
 				shouldFetchAvatar = photoOwner != ""
 				s.Notice = "已自动加入群聊"
@@ -586,6 +636,15 @@ func (n *Node) receiveNeiwangtongGroupInfo(peerID string, info neiwangtong.Group
 	id := nativeGroupID(info.ID)
 	_ = n.durableFromReader(func(p *persisted) []pending {
 		owner := n.compatibilitySenderLocked(transportNWT, peerID)
+		if owner.ID == "" {
+			return nil
+		}
+		for _, pending := range p.NativeGroupInvites {
+			if pending.GroupID == id && pending.Owner == peerID {
+				upsertNativeGroupInviteLocked(p, owner.ID, id, info.Name, nativeGroupInvite{GroupID: id, Owner: peerID, Info: &info})
+				return nil
+			}
+		}
 		applyNativeGroupInfoLocked(p, id, owner.ID, info)
 		return nil
 	})

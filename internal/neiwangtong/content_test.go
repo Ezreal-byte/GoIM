@@ -48,6 +48,8 @@ func TestChatPartsReadLinksBreaksAndUnknownContent(t *testing.T) {
 			"https://ft.dmc-shepl.ccdcpro:9080/"},
 		{"long link keys", `{"href":"http://a.example"},{"url":"https://b.example"},{"link":{"v":"https://c.example"}},{"hyperlink":{"target":"https://d.example","v":"label"}}`,
 			"http://a.example https://b.example https://c.example https://d.example"},
+		{"replaced href and url keep word boundaries", `{"hyperlink":{"href":"https://d.example","v":"docs"}},{"txt":"next "},{"txt":{"t":"lnk","url":"https://e.example","v":"page"}},{"txt":"word"}`, "https://d.example next https://e.example word"},
+		{"matching href and label still rejoin intranet TLD", `{"hyperlink":{"href":"https://ft.dmc-shepl.cc","v":"https://ft.dmc-shepl.cc"}},{"txt":"dcpro:9080/"}`, "https://ft.dmc-shepl.ccdcpro:9080/"},
 		{"text as string", `{"txt":"plain"},{"text":{"t":"sys","v":" system"}},{"txt":{"t":"md","v":" **md**"}}`, "plain system **md**"},
 		{"breaks", `{"txt":{"t":"normal","v":"a"}},{"fmt":"nl"},{"txt":{"t":"normal","v":"b"}},{"nl":1},{"txt":"c"},{"br":{}},{"txt":"d"},{"fmt":"\r"},{"txt":"e"},{"fmt":{"t":"bold"}},{"txt":"f"}`,
 			"a\nb\nc\nd\nef"},

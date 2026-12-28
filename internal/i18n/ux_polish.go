@@ -2,6 +2,9 @@ package i18n
 
 func init() {
 	for label, english := range map[string]string{
+		"部分成员需升级 GoIM 才能同步群主转让后的公告和置顶": "Some members need to update GoIM to sync announcements and pins after ownership changes.",
+		"请对方升级 GoIM 后再转让群主，以保留群公告和置顶":  "Ask the next owner to update GoIM before transferring ownership to preserve announcements and pins.",
+		"正在搜索聊天记录…":    "Searching chat history…",
 		"消息不存在或已撤回":    "Message missing or recalled",
 		"重新编辑":         "Re-edit",
 		"将已撤回的消息填回输入框": "Restore recalled text to composer",

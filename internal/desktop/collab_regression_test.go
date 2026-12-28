@@ -113,6 +113,51 @@ func TestMosaicFitsCircleAndStatusTextContrast(t *testing.T) {
 	}
 }
 
+func TestQuickSwitchLazyIndexLifetime(t *testing.T) {
+	u := &UI{}
+	u.state.Conversations = []domain.Conversation{{ID: "c", Kind: "direct"}}
+	u.state.Messages = make([]domain.Message, quickSwitchAsyncThreshold)
+	u.state.Messages[0] = domain.Message{ID: "first", ConversationID: "c", Kind: "text", Text: "hello world"}
+	u.openQuickSwitch()
+	q := &u.quickSwitch
+	if q.index != nil || q.build != nil || q.conversations != nil {
+		t.Fatal("empty search scanned history")
+	}
+	q.query.SetText("hello")
+	u.filterQuickSwitch(true)
+	job := q.build
+	if job == nil {
+		t.Fatal("large index built synchronously")
+	}
+	q.query.SetText("world")
+	u.filterQuickSwitch(true)
+	<-job.ready
+	u.filterQuickSwitch(false)
+	if len(q.messages) != 1 || q.messages[0].messageID != "first" {
+		t.Fatal("missing asynchronous result")
+	}
+	u.state.Revision++
+	u.state.Messages[0].Recalled = true
+	u.filterQuickSwitch(false)
+	if len(q.messages) != 0 {
+		t.Fatal("stale hit")
+	}
+	job = q.build
+	<-job.ready
+	u.filterQuickSwitch(false)
+	if len(q.messages) != 0 || q.index[0].raw != "" {
+		t.Fatal("retained recalled text")
+	}
+	u.state.Revision++
+	u.filterQuickSwitch(false)
+	job = q.build
+	u.closeQuickSwitch()
+	<-job.ready
+	if q.index != nil || q.build != nil || q.messages != nil {
+		t.Fatal("closed dialog retained results")
+	}
+}
+
 func BenchmarkQuickSwitchHistory(b *testing.B) {
 	for _, n := range []int{10000, 100000} {
 		u := &UI{}
@@ -122,7 +167,25 @@ func BenchmarkQuickSwitchHistory(b *testing.B) {
 			u.state.Messages[i] = domain.Message{ID: fmt.Sprint(i), ConversationID: "c", Kind: "text", Text: "项目进展 Status update"}
 		}
 		u.state.Messages[0].Text = "needle"
+		b.Run(fmt.Sprintf("%d/open", n), func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				u.openQuickSwitch()
+				u.closeQuickSwitch()
+			}
+		})
+		b.Run(fmt.Sprintf("%d/cold", n), func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				u.quickSwitch.index = nil
+				u.indexQuickSwitchMessages()
+				<-u.quickSwitch.build.ready
+				u.quickSwitchIndexReady()
+			}
+		})
 		u.indexQuickSwitchMessages()
+		<-u.quickSwitch.build.ready
+		u.quickSwitchIndexReady()
 		for _, query := range []string{"absent", "needle"} {
 			b.Run(fmt.Sprintf("%d/%s", n, query), func(b *testing.B) {
 				b.ReportAllocs()

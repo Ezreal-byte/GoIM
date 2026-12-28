@@ -12,6 +12,15 @@ import (
 	"goim/internal/domain"
 )
 
+// Unversioned peers only guarantee the original, pre-transfer wire format.
+// Never strip an ownership epoch to make a snapshot look like a v1 frame.
+const groupCollabVersion = 2
+const collabUpgradeNotice = "部分成员需升级 GoIM 才能同步群主转让后的公告和置顶"
+
+func supportsGroupCollab(peer domain.Peer, epoch uint64) bool {
+	return peer.GroupCollabSupported && (epoch == 0 || peer.GroupCollabVersion >= groupCollabVersion)
+}
+
 // wireGroupCollab syncs group announcement and pinned messages independently of
 // signed domain.Group so GoIM <0.4 peers keep verifying group_state cleanly.
 type wireGroupCollab struct {
@@ -201,7 +210,7 @@ func (n *Node) sendOwnedGroupCollabToPeer(peerID string) {
 	}
 	var envelopes []envelope
 	for _, g := range s.Groups {
-		if g.Transport != domain.TransportGoIM || g.OwnerID != s.Self.ID || g.Left || g.Dissolved || !contains(g.Members, peerID) {
+		if g.Transport != domain.TransportGoIM || g.OwnerID != s.Self.ID || g.Left || g.Dissolved || !contains(g.Members, peerID) || !supportsGroupCollab(s.Peer(peerID), ownerEpoch(g)) {
 			continue
 		}
 		entry := s.GroupCollabFor(g.ID)
@@ -464,6 +473,15 @@ func (n *Node) receiveGroupCollab(peer string, e envelope) error {
 		s := &p.State
 		g := s.Group(w.GroupID)
 		if g.ID == "" || g.Transport != domain.TransportGoIM || g.Left || g.Dissolved || !contains(g.Members, s.Self.ID) {
+			return nil
+		}
+		// A legacy owner may keep retrying a v1 frame after a transfer.
+		// Acknowledge the unsupported frame without installing any of its data.
+		sender := s.Peer(peer)
+		if peer == g.OwnerID && w.OwnerID == peer && w.OwnerEpoch == 0 && ownerEpoch(g) != 0 &&
+			p.CapabilitiesKnown[peer] && sender.GroupCollabSupported && sender.GroupCollabVersion < groupCollabVersion {
+			s.Notice = collabUpgradeNotice
+			s.NoticeSeq++
 			return nil
 		}
 		if peer != g.OwnerID || !verifyGroupCollab(g, *w) {

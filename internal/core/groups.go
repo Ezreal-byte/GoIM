@@ -474,6 +474,9 @@ func (n *Node) manageGroup(c domain.Command) error {
 		if !contains(g.Members, target.ID) || target.ID == s.Self.ID || !target.Online {
 			return errors.New("请选择一位在线群成员")
 		}
+		if target.GroupCollabSupported && target.GroupCollabVersion < groupCollabVersion {
+			return errors.New("请对方升级 GoIM 后再转让群主，以保留群公告和置顶")
+		}
 		inv := domain.Invitation{ID: newID(), GroupID: g.ID, GroupName: g.Name, FromID: s.Self.ID, FromName: s.Self.Name, ToID: target.ID, Kind: "ownership", Status: "pending", CreatedAt: time.Now()}
 		return n.durable(func(p *persisted) []pending {
 			var out []pending
@@ -767,7 +770,9 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 		if offer.PeerID != peer || offer.GroupID != g.ID || offer.Stage != "offered" || e.Invitation.Kind != "ownership" || e.Invitation.FromID != s.Self.ID {
 			return nil
 		}
-		if time.Since(offer.CreatedAt) > 5*time.Minute || g.OwnerID != s.Self.ID || g.Dissolved || !contains(g.Members, peer) {
+		target := s.Peer(peer)
+		if time.Since(offer.CreatedAt) > 5*time.Minute || g.OwnerID != s.Self.ID || g.Dissolved || !contains(g.Members, peer) ||
+			target.GroupCollabSupported && target.GroupCollabVersion < groupCollabVersion {
 			return n.durable(func(p *persisted) []pending {
 				delete(p.OwnerOffers, e.Invitation.ID)
 				for i := range p.State.Invitations {
@@ -789,7 +794,6 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 				return nil
 			})
 		}
-		target := s.Peer(peer)
 		proof := domain.Ownership{FromID: s.Self.ID, ToID: peer, ToKey: target.PublicKey, Epoch: g.Epoch + 1}
 		proof.Signature = ed25519.Sign(n.key, proofBody(g.ID, proof))
 		if err := n.durable(func(p *persisted) []pending {
@@ -842,6 +846,7 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			p.ReactionSupported = false
 			p.TypingSupported = false
 			p.GroupCollabSupported = false
+			p.GroupCollabVersion = 0
 			n.change(func(st *domain.State) {
 				if peerIndex(st, p.ID) < 0 {
 					st.Peers = append(st.Peers, p)

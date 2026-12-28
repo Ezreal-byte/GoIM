@@ -134,7 +134,7 @@ func (u *UI) contactPeerActions(peer domain.Peer) {
 				u.startVoiceCall(peer.ID)
 			}
 		}
-		if isGoIM && peer.VideoSupported {
+		if peer.SupportsVideoCall() {
 			reason := profileVideoCallUnavailable(u.state, peer)
 			if button(u.ids.contactVideoCall, videoCallIcon, i18n.T("视频通话"), reason).
 				Outline().Disabled(reason != "").Clicked() && reason == "" {

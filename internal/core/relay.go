@@ -92,7 +92,7 @@ func (n *Node) sendRelayed(target string, message envelope) error {
 		if connection.peer.RelaySupported && n.relayRoutes[id][target] {
 			if optionalGroupFrame(message.Type) {
 				gid := deliveryGroup(&n.data, pending{Envelope: message})
-				if !contains(n.data.State.Group(gid).Members, id) || !supportsFrame(connection.peer, message.Type) {
+				if !contains(n.data.State.Group(gid).Members, id) || !supportsFrame(connection.peer, message) {
 					continue
 				}
 			}
@@ -156,7 +156,7 @@ func (n *Node) receiveRelayed(via string, packet *relayPacket) error {
 	if via != packet.From || target == nil {
 		return nil
 	}
-	if optionalGroupFrame(message.Type) && !supportsFrame(target.peer, message.Type) {
+	if optionalGroupFrame(message.Type) && !supportsFrame(target.peer, message) {
 		// A route is not a capability advertisement. Leave the sender's work
 		// unacknowledged until the destination negotiates directly.
 		return nil

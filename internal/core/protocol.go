@@ -39,6 +39,7 @@ type envelope struct {
 	ReactionSupported            bool         `json:",omitempty"`
 	TypingSupported              bool         `json:",omitempty"`
 	GroupCollabSupported         bool         `json:",omitempty"`
+	GroupCollabVersion           uint8        `json:",omitempty"`
 	NudgeSupported               bool         `json:",omitempty"`
 	PrintCancelSupported         bool         `json:",omitempty"`
 	PrintSupported               bool         `json:",omitempty"`
@@ -165,6 +166,7 @@ func (n *Node) hello() envelope {
 	e.ReactionSupported = true
 	e.TypingSupported = true
 	e.GroupCollabSupported = true
+	e.GroupCollabVersion = groupCollabVersion
 	e.NudgeSupported = true
 	e.PrintSupported = true
 	e.PrintCancelSupported = true
@@ -289,6 +291,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 	hello.Peer.ReactionSupported = hello.ReactionSupported
 	hello.Peer.TypingSupported = hello.TypingSupported
 	hello.Peer.GroupCollabSupported = hello.GroupCollabSupported
+	hello.Peer.GroupCollabVersion = hello.GroupCollabVersion
 	hello.Peer.NudgeSupported = hello.NudgeSupported
 	hello.Peer.PrintSupported = hello.PrintSupported
 	hello.Peer.PrintCancelSupported = hello.PrintCancelSupported
@@ -544,10 +547,10 @@ func (n *Node) flushPeer(peer string, replay bool) {
 func optionalGroupFrame(kind string) bool {
 	return kind == "group_collab" || kind == "message_reaction" || kind == "group_robots"
 }
-func supportsFrame(p domain.Peer, kind string) bool {
-	switch kind {
+func supportsFrame(p domain.Peer, e envelope) bool {
+	switch e.Type {
 	case "group_collab":
-		return p.GroupCollabSupported
+		return e.GroupCollab != nil && supportsGroupCollab(p, e.GroupCollab.OwnerEpoch)
 	case "message_reaction":
 		return p.ReactionSupported
 	case "group_robots":
@@ -628,14 +631,18 @@ func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 				remote := n.data.State.Peer(peer)
 				known := n.data.CapabilitiesKnown[peer]
 				n.mu.Unlock()
-				if !supportsFrame(remote, out.Type) && (known || online) {
+				if !supportsFrame(remote, out) && (known || online) {
 					// A peer learned from a group roster has not necessarily sent a hello.
 					// A relay checks the target connection before forwarding. Keep
 					// unconfirmed work queued until acknowledged or a direct hello.
 					if known {
 						_ = n.durable(func(data *persisted) []pending {
-							if data.CapabilitiesKnown[peer] && !supportsFrame(data.State.Peer(peer), out.Type) {
+							if data.CapabilitiesKnown[peer] && !supportsFrame(data.State.Peer(peer), out) {
 								delete(data.Outbox, p.Envelope.ID)
+								if out.Type == "group_collab" && data.State.Peer(peer).GroupCollabSupported {
+									data.State.Notice = collabUpgradeNotice
+									data.State.NoticeSeq++
+								}
 							}
 							return nil
 						})

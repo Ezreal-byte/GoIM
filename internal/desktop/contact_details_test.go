@@ -165,6 +165,22 @@ func TestContactDetailsShowsVoiceVideoAndRemoteDesktopActions(t *testing.T) {
 	}
 }
 
+func TestContactVideoRequiresAudio(t *testing.T) {
+	s := shellTestState(t)
+	p := &s.Peers[0]
+	p.Transport, p.Online = domain.TransportGoIM, true
+	p.VoiceSupported, p.VideoSupported = false, true
+	h := newShellTestHarnessAtSize(t, s, 1440, 960)
+	h.clickID(h.ui.ids.navContacts)
+	h.clickID(h.ui.peerRowIDs[p.ID])
+	if v, ok := h.findHit(h.ui.ids.contactVideoCall); ok && !v.Disabled {
+		t.Fatal("offered video without audio")
+	}
+	if profileVideoCallUnavailable(s, *p) == "" {
+		t.Fatal("profile allowed video without audio")
+	}
+}
+
 func BenchmarkContactDetailsPaint(b *testing.B) {
 	state := domain.State{
 		Self:     domain.Peer{ID: "self", Name: "我", Online: true},

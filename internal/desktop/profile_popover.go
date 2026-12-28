@@ -110,7 +110,7 @@ func profileVideoCallUnavailable(state domain.State, peer domain.Peer) string {
 		return i18n.T("请先结束当前语音通话。")
 	case peer.ID == "" || peer.ID == state.Self.ID || !peer.VisibleOnline():
 		return i18n.T("联系人上线后即可发起视频通话。")
-	case peer.Transport != domain.TransportGoIM || !peer.VideoSupported:
+	case !peer.SupportsVideoCall():
 		return i18n.T("对方客户端版本不支持视频通话")
 	default:
 		return ""
