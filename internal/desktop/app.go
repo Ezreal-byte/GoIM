@@ -24,6 +24,7 @@ import (
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/text"
 	"github.com/vivaui/viva/ui"
+	_ "golang.org/x/image/webp"
 
 	"goim/internal/buildinfo"
 	"goim/internal/domain"
@@ -4796,7 +4797,7 @@ func decodeBitmapChecked(path string, limit int) (gfx.Bitmap, error) {
 	config, format, err := image.DecodeConfig(io.LimitReader(file, maxBytes+1))
 	if err != nil {
 		if errors.Is(err, image.ErrFormat) {
-			return gfx.Bitmap{}, errors.New("不支持的图片格式，请选择 PNG、JPEG 或 GIF 图片。")
+			return gfx.Bitmap{}, errors.New("不支持的图片格式，请选择 PNG、JPEG、GIF 或 WebP 图片。")
 		}
 		return gfx.Bitmap{}, errors.New("图片已损坏或无法解码，请选择其他图片。")
 	}

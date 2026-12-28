@@ -289,8 +289,7 @@ func (p *Panels) drawShareProjectRow(theme ui.Theme, columns shareColumns, entry
 	}
 	row := ui.Row().FillWidth().Height(panelTableRowHeight).PadX(15).Gap(12).Items(ui.Center).Radius(radiusControl).
 		Hover(ui.Look{}.Background(theme.Hover)).
-		HitWith(entry.rowID, entry.title, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected, Hint: entry.title}).
-		Tooltip(entry.title)
+		HitWith(entry.rowID, entry.title, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected, Hint: entry.title})
 	if selected || canvas.FocusVisible() == entry.rowID {
 		row.Background(panelAccentSurface(theme)).Stroke(1, panelAccentText(theme))
 	}
@@ -322,7 +321,7 @@ func (p *Panels) drawShareProjectRow(theme ui.Theme, columns shareColumns, entry
 				id := ui.ID()
 				label := i18n.T("在浏览器中打开")
 				accessIcon.Radius(radiusControl).Hover(ui.Look{}.Background(theme.Hover)).
-					HitWith(id, label, gfx.HitOptions{Role: gfx.RoleLink, Cursor: gfx.PointerCursorHand}).Tooltip(label)
+					HitWith(id, label, gfx.HitOptions{Role: gfx.RoleLink, Cursor: gfx.PointerCursorHand, Hint: label})
 				if canvas.FocusVisible() == id {
 					accessIcon.Stroke(1.5, theme.Ring)
 				}

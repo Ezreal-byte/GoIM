@@ -306,8 +306,7 @@ func (p *Panels) drawTransferRow(theme ui.Theme, columns panelTableColumns, entr
 	}
 	row := ui.Row().FillWidth().MinHeight(rowHeight).PadSides(4, 15, 4, 15).Gap(12).Items(ui.Center).Radius(radiusControl).
 		Hover(ui.Look{}.Background(theme.Hover)).
-		HitWith(rowID, entry.name, gfx.HitOptions{Role: gfx.RoleButton, Hint: hint}).
-		Tooltip(tooltip)
+		HitWith(rowID, entry.name, gfx.HitOptions{Role: gfx.RoleButton, Hint: tooltip})
 	row.Children(func() {
 		ui.Row().Grow(1).MinWidth(0).Gap(11).Items(ui.Center).Children(func() {
 

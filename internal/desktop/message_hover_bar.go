@@ -294,7 +294,6 @@ func (u *UI) drawMessageHoverBar(canvas *gfx.Canvas, timelineRect ui.Rect, conve
 							SkipFocus: true,
 							Hint:      tip,
 						}).
-						Tooltip(tip).
 						Children(func() {
 							if bm, ok := reactionEmojiBitmap(meta.emoji); ok {
 								ui.Image(bm).Size(15, 15)
@@ -403,7 +402,6 @@ func (u *UI) hoverBarPinButton(id gfx.ID, icon gfx.Icon, label string, active bo
 			SkipFocus: true,
 			Hint:      label,
 		}).
-		Tooltip(label).
 		Children(func() {
 			ui.Icon(icon).Size(13.5, 13.5).Color(fg)
 		})
@@ -425,7 +423,6 @@ func (u *UI) hoverBarIconButton(id gfx.ID, icon gfx.Icon, label string, danger b
 			SkipFocus: true,
 			Hint:      label,
 		}).
-		Tooltip(label).
 		Children(func() {
 			ui.Icon(icon).Size(13.5, 13.5).Color(fg)
 		})

@@ -511,7 +511,7 @@ func (u *UI) drawDraftFileBox(draft *mixedChatDraft, attachment draftFile, right
 		Background(u.palette.fileCard).Border(1, u.palette.fileBorder).
 		Hover(ui.Look{}.Background(u.palette.selected)).
 		Focus(ui.Look{}.Ring(1.5, u.theme.Ring)).
-		HitWith(attachment.id, label, gfx.HitOptions{Role: gfx.RoleTextField, Multiline: true, Selected: selected, Disabled: u.chatDraftPending()}).Tooltip(file.Name)
+		HitWith(attachment.id, label, gfx.HitOptions{Role: gfx.RoleTextField, Multiline: true, Selected: selected, Disabled: u.chatDraftPending(), Hint: file.Name})
 	if selected {
 		box.Background(u.palette.selected).Border(2, u.theme.Ring)
 	}

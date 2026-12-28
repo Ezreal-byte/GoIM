@@ -30,7 +30,7 @@ func (s *panelTableSort) header(label string, width float32, apply func()) {
 	title := i18n.T(label)
 	box := ui.Row().Height(panelTableHeadHeight-4).Gap(3).MinWidth(0).Radius(radiusControl).
 		Items(ui.Center).Hover(ui.Look{}.Background(theme.Hover)).
-		HitWith(id, title, gfx.HitOptions{Role: gfx.RoleButton, Hint: hint}).Tooltip(hint)
+		HitWith(id, title, gfx.HitOptions{Role: gfx.RoleButton, Hint: hint})
 	if width == 0 {
 		box.Grow(1)
 	} else {

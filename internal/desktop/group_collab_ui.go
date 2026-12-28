@@ -281,7 +281,7 @@ func (u *UI) drawGroupCollabStickyBars(conv domain.Conversation) ui.Box {
 							Cursor:    gfx.PointerCursorHand,
 							SkipFocus: true,
 							Hint:      i18n.T("取消置顶"),
-						}).Tooltip(i18n.T("取消置顶")).Children(func() {
+						}).Children(func() {
 						ui.Icon(u.iconX).Size(12.5, 12.5).Color(u.palette.secondaryText)
 					})
 					if unpin.Clicked() {
@@ -415,7 +415,7 @@ func (u *UI) drawGroupPinListPopover(canvas *gfx.Canvas, viewport ui.Rect) {
 									Cursor:    gfx.PointerCursorHand,
 									SkipFocus: true,
 									Hint:      i18n.T("取消置顶"),
-								}).Tooltip(i18n.T("取消置顶")).Children(func() {
+								}).Children(func() {
 								ui.Icon(u.iconX).Size(13, 13).Color(u.palette.danger)
 							})
 							if rm.Clicked() {

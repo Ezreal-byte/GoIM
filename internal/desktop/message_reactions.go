@@ -174,14 +174,13 @@ func (u *UI) drawMessageReactions(conv domain.Conversation, m domain.Message, ow
 						Selected:  mine,
 						SkipFocus: true,
 						Hint:      tip,
-					}).
-					Tooltip(tip)
+					})
 			} else if !id.IsZero() {
 				pill = pill.HitWith(id, rx.label, gfx.HitOptions{
 					Role:      gfx.RoleGroup,
 					SkipFocus: true,
 					Hint:      tip,
-				}).Tooltip(tip)
+				})
 			}
 			pill.Children(func() {
 				if bm, ok := reactionEmojiBitmap(rx.emoji); ok {

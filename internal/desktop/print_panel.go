@@ -693,7 +693,7 @@ func (p *Panels) drawPrinterActions(theme ui.Theme, card panelPrintCard, compact
 	if card.own {
 		action := func(id gfx.ID, label string, icon gfx.Icon) ui.Box {
 			if compact {
-				return panelActionIcon(theme, id, icon, label, false, false).Tooltip(label)
+				return panelActionIcon(theme, id, icon, label, false, false)
 			}
 			return namedButton(id, label).Small().MinHeight(printControlHeight(theme)).Outline()
 		}
@@ -824,7 +824,7 @@ func (p *Panels) drawPrintRecords(theme ui.Theme, width float32, records []panel
 					ui.Part("cancel-print")
 					button := ui.Button(i18n.T("取消打印")).Small().Outline().Disabled(record.cancelReason != "")
 					if record.cancelReason != "" {
-						button.Tooltip(record.cancelReason)
+						button.HitWith(ui.ID(), i18n.T("取消打印"), gfx.HitOptions{Role: gfx.RoleButton, Disabled: true, Hint: record.cancelReason})
 					}
 					if button.Clicked() {
 						submit(domain.Command{Kind: domain.CancelPrintJob, PrintJobID: record.job.ID})

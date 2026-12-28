@@ -46,6 +46,14 @@ func (u *UI) imageViewerConfig() app.Config {
 		},
 		OnKey: u.imageViewerKey, OnScroll: u.imageViewerWheel,
 		OnFullscreen: func(active bool) { u.surface.viewer.fullscreen = active },
+		OnDeactivate: func() gfx.EventResult {
+			if u.surface.viewer.videoScrubbing || u.surface.viewer.drag {
+				u.surface.viewer.videoScrubbing = false
+				u.surface.viewer.drag = false
+				return gfx.EventResult{Repaint: true}
+			}
+			return gfx.EventResult{}
+		},
 	}
 }
 

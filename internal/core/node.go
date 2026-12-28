@@ -309,6 +309,7 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 	n.data.State.Self.PrintSupported = true
 	n.data.State.Self.QuoteSupported = true
 	n.data.State.Self.FolderSupported = true
+	n.data.State.Self.WebPImageSupported = true
 	n.data.State.Self.UpdateMirrorSupported = true
 	n.data.State.Self.RobotSupported = true
 	n.data.State.Self.Signature = n.data.State.Settings.Signature

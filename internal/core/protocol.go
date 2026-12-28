@@ -34,6 +34,7 @@ type envelope struct {
 	RecallSupported              bool         `json:",omitempty"`
 	QuoteSupported               bool         `json:",omitempty"`
 	FolderSupported              bool         `json:",omitempty"`
+	WebPImageSupported           bool         `json:",omitempty"`
 	UpdateMirrorSupported        bool         `json:",omitempty"`
 	RobotSupported               bool         `json:",omitempty"`
 	ReactionSupported            bool         `json:",omitempty"`
@@ -161,6 +162,7 @@ func (n *Node) hello() envelope {
 	e.RecallSupported = true
 	e.QuoteSupported = true
 	e.FolderSupported = true
+	e.WebPImageSupported = true
 	e.UpdateMirrorSupported = true
 	e.RobotSupported = true
 	e.ReactionSupported = true
@@ -286,6 +288,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 	hello.Peer.RecallSupported = hello.RecallSupported
 	hello.Peer.QuoteSupported = hello.QuoteSupported
 	hello.Peer.FolderSupported = hello.FolderSupported
+	hello.Peer.WebPImageSupported = hello.WebPImageSupported
 	hello.Peer.UpdateMirrorSupported = hello.UpdateMirrorSupported
 	hello.Peer.RobotSupported = hello.RobotSupported
 	hello.Peer.ReactionSupported = hello.ReactionSupported
@@ -615,6 +618,14 @@ func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 					})
 					*nativeSequence = p.Sequence
 					continue
+				}
+			}
+			if out.Type == "file_offer" && out.File.InlineImage && out.File.MIME == "image/webp" {
+				n.mu.Lock()
+				webpOK := n.data.State.Peer(peer).WebPImageSupported
+				n.mu.Unlock()
+				if !webpOK {
+					out.File.InlineImage = false
 				}
 			}
 			if out.Type == "message" && out.Message.Quote != nil {

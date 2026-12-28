@@ -18,6 +18,17 @@ func TestKind(t *testing.T) {
 		{".gitignore", "", false, "git"}, {".profile", "", false, "settings"}, {"talk.key", "", false, "powerpoint"}, {"id_rsa.pub", "", false, "key"},
 		{"client.deb", "", false, "exe"}, {"unnamed", "text/css", false, "css"}, {"", "", false, "file"},
 		{"unusual.unknown", "application/octet-stream", false, "file"},
+		{"proposal.docx", "", false, "word"}, {"report.wps", "", false, "word"},
+		{"MainActivity.kt", "", false, "kotlin"}, {"build.gradle.kts", "", false, "kotlin"},
+		{"app.dart", "", false, "dart"}, {"logo.svg", "", false, "svg"},
+		{"Inter.woff2", "", false, "font"}, {"manual.epub", "", false, "ebook"},
+		{"GoIM.apk", "", false, "android"}, {"GoIM.dmg", "", false, "apple"},
+		{"part.step", "", false, "cad"}, {"drawing.dwg", "", false, "cad"},
+		{"service.proto", "", false, "proto"}, {"schema.graphql", "", false, "proto"},
+		{"ubuntu.iso", "", false, "disc"},
+		{"doc-mime", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", false, "word"},
+		{"apk-mime", "application/vnd.android.package-archive", false, "android"},
+		{"svg-mime", "image/svg+xml", false, "svg"},
 	}
 	for _, tc := range cases {
 		if got := Kind(tc.name, tc.mime, tc.folder); got != tc.want {
@@ -33,5 +44,12 @@ func TestKind(t *testing.T) {
 		if len(SVG(kind)) == 0 {
 			t.Fatalf("%s refers to missing SVG %q", ext, kind)
 		}
+	}
+	entries, err := sources.ReadDir("svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) < 60 {
+		t.Fatalf("expected at least 60 file-type SVG icons, got %d", len(entries))
 	}
 }

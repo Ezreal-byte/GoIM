@@ -144,6 +144,12 @@ func (u *UI) drawVideoPreview(target gfx.ID, key, path string, width, height flo
 	}).Children(func() {
 		if p != nil {
 			video.View("", p).Fill().LabelFor(target)
+			if dur := p.Duration(); dur > 0 && width >= 88 {
+				ui.Row().Absolute().Left(5).Bottom(4).PadSides(1, 5, 1, 5).Radius(4).
+					Background(ui.RGBA(0, 0, 0, .60)).Items(ui.Center).Children(func() {
+					ui.Text(formatVideoDuration(dur)).FontSize(11).Color(ui.RGB(255, 255, 255))
+				})
+			}
 		} else {
 			ui.Row().Fill().Items(ui.Center).Justify(ui.Center).Children(func() { ui.Icon(Play).Size(20, 20).Color(u.palette.secondaryText) })
 		}

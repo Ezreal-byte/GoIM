@@ -122,7 +122,6 @@ func (u *UI) contactPeerActions(peer domain.Peer) {
 		}
 		return ui.Button(label).Icon(icon).MinWidth(116).Height(height).
 			PadX(14).Gap(6).Radius(height/2).
-			Tooltip(tip).
 			HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Hint: tip})
 	}
 	isGoIM := peer.Transport == domain.TransportGoIM

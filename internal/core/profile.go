@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
+
+	_ "golang.org/x/image/webp"
 )
 
 func avatarPNG(source image.Image) ([]byte, error) {
@@ -117,7 +119,7 @@ func (n *Node) writeAsset(folder, prefix, ext string, data []byte) (string, erro
 func decodePersonalImage(r io.ReadSeeker, maxPixels int64) (image.Image, error) {
 	c, format, err := image.DecodeConfig(r)
 	if err != nil {
-		return nil, errors.New("无法读取图片，支持 PNG、JPEG 和 GIF")
+		return nil, errors.New("无法读取图片，支持 PNG、JPEG、GIF 和 WebP")
 	}
 	// A compressed file size is not a decode memory bound. PNG may expand to
 	// eight bytes per pixel; JPEG decoding normally uses a smaller YCbCr buffer.

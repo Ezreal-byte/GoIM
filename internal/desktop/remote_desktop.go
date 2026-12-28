@@ -45,8 +45,10 @@ func (u *UI) drawRemoteDesktopButton(peer domain.Peer) {
 		u.remoteDesktopMenuOpen = false
 	}
 	ui.Row().Items(ui.Center).Gap(0).Children(func() {
-		if u.composerActionButton(u.ids.chatRemoteDesktop, remoteDesktopIcon, label, reason).
-			Disabled(reason != "").Tooltip(defaultIfEmpty(reason, label)).Clicked() && reason == "" {
+		if u.composerActionButton(u.ids.chatRemoteDesktop, remoteDesktopIcon, label, "").
+			Disabled(reason != "").
+			HitWith(u.ids.chatRemoteDesktop, label, gfx.HitOptions{Role: gfx.RoleButton, Disabled: reason != "", Hint: defaultIfEmpty(reason, label)}).
+			Clicked() && reason == "" {
 			u.remoteDesktopMenuOpen = false
 			u.submit(domain.Command{Kind: domain.StartRemoteDesktop, PeerID: peer.ID})
 		}
@@ -62,7 +64,6 @@ func (u *UI) drawRemoteDesktopButton(peer domain.Peer) {
 			HitWith(u.ids.chatRemoteDesktopMore, moreLabel, gfx.HitOptions{
 				Role: gfx.RoleButton, Selected: u.remoteDesktopMenuOpen, Hint: defaultIfEmpty(reason, moreLabel),
 			}).
-			Tooltip(defaultIfEmpty(reason, moreLabel)).
 			Children(func() {
 				ui.Icon(ChevronDown).Size(14, 14).Color(u.theme.MutedForeground)
 			})

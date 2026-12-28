@@ -29,25 +29,33 @@ var byName = map[string]string{
 var byExtension = func() map[string]string {
 	result := make(map[string]string)
 	for kind, extensions := range map[string]string{
-		"archive":     "7z bz2 cab gz iso jar lz rar tar tgz war xz zip zst",
+		"android":     "aab apk",
+		"apple":       "dmg ipa pkg",
+		"archive":     "7z bz2 cab gz jar lz rar tar tgz war xz zip zst",
 		"audio":       "aac flac m4a mp3 ogg opus wav wma",
 		"c":           "c h",
+		"cad":         "3mf dwg dxf fbx iges igs obj step stl stp",
 		"certificate": "cer crt csr p12 pem pfx",
 		"console":     "bash bat cmd fish sh zsh",
 		"cpp":         "cc cpp hpp",
 		"csharp":      "cs",
 		"css":         "css less",
+		"dart":        "dart",
 		"database":    "db sql sqlite sqlite3",
-		"document":    "doc docx odt pages rst rtf tex txt wps",
-		"exe":         "apk app appimage deb dmg exe msi pkg rpm",
+		"disc":        "img iso vhd vhdx vmdk",
+		"document":    "rst tex txt",
+		"ebook":       "azw3 chm djvu epub mobi",
+		"exe":         "app appimage deb exe msi rpm",
+		"font":        "eot fon otf ttf woff woff2",
 		"go":          "go",
 		"gradle":      "gradle",
 		"html":        "htm html xhtml",
-		"image":       "avif bmp gif heic ico jfif jpeg jpg png svg tif tiff webp",
+		"image":       "avif bmp gif heic ico jfif jpeg jpg png tif tiff webp",
 		"java":        "java",
 		"javascript":  "cjs js mjs",
 		"json":        "json json5 jsonc jsonl ndjson",
 		"key":         "asc gpg p8 pub",
+		"kotlin":      "kt kts",
 		"lock":        "lock",
 		"log":         "log",
 		"lua":         "lua",
@@ -56,19 +64,22 @@ var byExtension = func() map[string]string {
 		"php":         "php",
 		"powerpoint":  "dps key odp pps ppsx ppt pptx",
 		"powershell":  "ps1",
+		"proto":       "gql graphql proto",
 		"python":      "py",
 		"react":       "jsx tsx",
 		"ruby":        "rb",
 		"rust":        "rs",
 		"sass":        "sass scss",
 		"settings":    "cfg conf dll dylib env ini properties so",
+		"svg":         "svg",
 		"swift":       "swift",
 		"table":       "csv et numbers ods tsv xls xlsm xlsx",
 		"toml":        "toml",
 		"typescript":  "ts",
 		"video":       "avi flv m4v mkv mov mp4 mpeg mpg webm wmv",
 		"vue":         "vue",
-		"xml":         "kt plist xml",
+		"word":        "doc docx odt pages rtf wps",
+		"xml":         "plist xml",
 		"yaml":        "yaml yml",
 	} {
 		for _, ext := range strings.Fields(extensions) {
@@ -107,7 +118,15 @@ func Kind(name, mediaType string, folder bool) string {
 	case "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.oasis.opendocument.presentation":
 		return "powerpoint"
 	case "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.oasis.opendocument.text":
-		return "document"
+		return "word"
+	case "application/vnd.android.package-archive":
+		return "android"
+	case "image/svg+xml":
+		return "svg"
+	case "application/epub+zip":
+		return "ebook"
+	case "font/ttf", "font/otf", "font/woff", "font/woff2":
+		return "font"
 	case "application/zip", "application/x-7z-compressed", "application/gzip", "application/x-tar":
 		return "archive"
 	case "application/json":

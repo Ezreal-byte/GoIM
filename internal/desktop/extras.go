@@ -69,7 +69,7 @@ func (u *UI) chooseProfileAvatar() {
 		Title:         i18n.T("选择头像"),
 		AllowMultiple: false,
 		Filters: []app.FileFilter{
-			{Name: i18n.T("图片"), Pattern: "*.png;*.jpg;*.jpeg;*.gif"},
+			{Name: i18n.T("图片"), Pattern: "*.png;*.jpg;*.jpeg;*.gif;*.webp"},
 			{Name: i18n.T("所有文件"), Pattern: "*.*"},
 		},
 	})

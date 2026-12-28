@@ -378,8 +378,7 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 									Role:   gfx.RoleButton,
 									Cursor: gfx.PointerCursorHand,
 									Hint:   i18n.T("点击查看大图"),
-								}).
-								Tooltip(i18n.T("点击查看大图"))
+								})
 						}
 						avatarFrame.Children(func() {
 							ui.Stack().Size(54, 54).Radius(27).Clip().Background(u.palette.mutedAvatar).Children(func() {
@@ -610,8 +609,7 @@ func (u *UI) drawProfileActionTile(id gfx.ID, icon gfx.Icon, label, disabledReas
 			Role:   gfx.RoleButton,
 			Cursor: gfx.PointerCursorHand,
 			Hint:   hint,
-		}).
-		Tooltip(hint)
+		})
 	if grow {
 		tile.Grow(1).Basis(0).MinWidth(0)
 	} else {

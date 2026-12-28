@@ -228,7 +228,7 @@ func drawShareFolderHeading(id gfx.ID, location string, disabled bool, back func
 	}
 	ui.Row().Width(1).Height(ui.PageTheme().Metrics.ScaledText(18)).Background(ui.PageTheme().Border)
 	ui.Text(location).MinWidth(0).Grow(1).Ellipsis().Weight(gfx.WeightMedium).
-		HitWith(id, location, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).Tooltip(location)
+		HitWith(id, location, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true, Hint: location})
 }
 
 func (p *Panels) drawOwnedShare(theme ui.Theme, project panelShareEntry, submit func(domain.Command)) {
@@ -290,7 +290,7 @@ func (p *Panels) drawOwnedShare(theme ui.Theme, project panelShareEntry, submit 
 		}
 		ui.List(&v.list, len(v.rows), func(row ui.ListRow) {
 			item := v.rows[row.Index]
-			row.Element.Height(max(44, theme.Metrics.ScaledText(36))).Tooltip(item.name).Children(func() {
+			row.Element.Height(max(44, theme.Metrics.ScaledText(36))).Children(func() {
 				ui.KeyInt(row.Key)
 				ui.Column().Fill().Children(func() {
 					ui.Row().FillWidth().Grow(1).PadX(15).Gap(12).Items(ui.Center).Children(func() {

@@ -60,7 +60,7 @@ func (n *Node) importStickers(paths []string) error {
 		if lastErr != nil {
 			return lastErr
 		}
-		return errors.New("未找到受支持的图片文件（支持 PNG、JPEG 和 GIF）")
+		return errors.New("未找到受支持的图片文件（支持 PNG、JPEG、GIF 和 WebP）")
 	}
 
 	added, moved := 0, 0
@@ -170,7 +170,7 @@ func prepareStickerFile(srcPath, destDir string) (domain.Sticker, error) {
 	mime := inspectInlineImage(bytes.NewReader(data))
 	ext := imageSuffix(mime)
 	if mime == "" || ext == "" {
-		return domain.Sticker{}, errors.New("不支持的图片格式，请选择 PNG、JPEG 或 GIF 图片")
+		return domain.Sticker{}, errors.New("不支持的图片格式，请选择 PNG、JPEG、GIF 或 WebP 图片")
 	}
 
 	animated := false

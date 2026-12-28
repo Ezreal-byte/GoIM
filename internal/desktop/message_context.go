@@ -351,15 +351,15 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 
 func isSupportedStickerFile(f domain.File, path string) bool {
 	switch strings.ToLower(strings.TrimSpace(f.MIME)) {
-	case "image/png", "image/jpeg", "image/jpg", "image/gif":
+	case "image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp":
 		return true
 	}
 	switch strings.ToLower(filepath.Ext(f.Name)) {
-	case ".png", ".jpg", ".jpeg", ".gif":
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp":
 		return true
 	}
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".png", ".jpg", ".jpeg", ".gif":
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp":
 		return true
 	}
 	return false

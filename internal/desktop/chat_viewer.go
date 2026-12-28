@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/ui"
@@ -23,25 +24,30 @@ type imageViewerState struct {
 	fromDraft      bool // images holds the selected draft's local file
 	standalone     bool // images holds a standalone local image (e.g. avatar preview)
 
-	pinned        bool
-	menuOpen      bool
-	menuAtPointer bool
-	menuAt        ui.Rect
-	video         *video.Player
-	videoPending  bool
-	videoError    string
-	hover         components.HoverTooltip
-	fullscreen    bool
-	fit           bool
-	zoom          float32
-	rotation      int
-	panX          float32
-	panY          float32
-	fitScale      float32
-	imageRect     ui.Rect
-	drag          bool
-	dragX         float32
-	dragY         float32
+	pinned            bool
+	menuOpen          bool
+	menuAtPointer     bool
+	menuAt            ui.Rect
+	video             *video.Player
+	videoPending      bool
+	videoError        string
+	videoRate         float64
+	videoRateMenuOpen bool
+	videoMuted        bool
+	videoScrubbing    bool
+	videoScrubPos     time.Duration
+	hover             components.HoverTooltip
+	fullscreen        bool
+	fit               bool
+	zoom              float32
+	rotation          int
+	panX              float32
+	panY              float32
+	fitScale          float32
+	imageRect         ui.Rect
+	drag              bool
+	dragX             float32
+	dragY             float32
 
 	original     gfx.Bitmap
 	originalPath string
@@ -157,7 +163,7 @@ func (u *UI) openMediaViewer(view imageViewerState) {
 	u.closeChatPickers()
 	u.moreOpen = false
 	u.memberMenu = ""
-	view.open, view.fit, view.zoom, view.fitScale = true, true, 1, 1
+	view.open, view.fit, view.zoom, view.fitScale, view.videoRate = true, true, 1, 1, 1
 	u.surface.viewer = view
 	if u.viewerFile().Video() {
 		u.startViewerVideo(0)
@@ -251,6 +257,11 @@ func (u *UI) selectImageViewerFile(fileID string) {
 	state := &u.surface.viewer
 	u.stopViewerVideo()
 	state.videoError = ""
+	state.videoRate = 1
+	state.videoRateMenuOpen = false
+	state.videoMuted = false
+	state.videoScrubbing = false
+	state.videoScrubPos = 0
 	state.fileID = fileID
 	state.fit = true
 	state.zoom = 1
@@ -330,11 +341,37 @@ func (u *UI) imageViewerKey(event gfx.KeyEvent) gfx.EventResult {
 		}
 		return gfx.EventResult{}
 	}
-	if event.Key == gfx.KeySpace && u.viewerFile().Video() {
-		if !event.Repeat {
-			u.toggleViewerVideo()
+	if state.videoRateMenuOpen {
+		if event.Key == gfx.KeyEscape {
+			state.videoRateMenuOpen = false
+			return gfx.EventResult{Handled: true, Repaint: true, Focus: u.surface.ids.videoSpeed}
 		}
-		return gfx.EventResult{Handled: true, Repaint: true}
+		return gfx.EventResult{}
+	}
+	if u.viewerFile().Video() {
+		switch event.Key {
+		case gfx.KeySpace:
+			if !event.Repeat {
+				u.toggleViewerVideo()
+			}
+			return gfx.EventResult{Handled: true, Repaint: true}
+		case gfx.KeyLeft:
+			if state.video != nil {
+				u.seekViewerVideo(state.video.Position() - 5*time.Second)
+			}
+			return gfx.EventResult{Handled: true, Repaint: true}
+		case gfx.KeyRight:
+			if state.video != nil {
+				u.seekViewerVideo(state.video.Position() + 5*time.Second)
+			}
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
+		if event.Modifiers&(gfx.ModifierControl|gfx.ModifierMeta|gfx.ModifierAlt) == 0 && strings.EqualFold(event.Text, "m") {
+			if !event.Repeat {
+				u.toggleViewerVideoMute()
+			}
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
 	}
 	switch event.Key {
 	case gfx.KeyTab:
@@ -444,7 +481,11 @@ func (u *UI) drawImageViewer(canvas *gfx.Canvas, viewport ui.Rect, detached bool
 	if u.isDark() {
 		theme, background, muted = u.theme, u.palette.chat, u.palette.secondaryText
 	}
+	file := files[index]
 	topHeight, bottomHeight := float32(58), float32(82)
+	if !detached && file.Video() {
+		bottomHeight = 12
+	}
 	if detached {
 		theme = themeForSettings(u.state.Settings)
 		colors := paletteFor(theme, u.state.Settings.ColorScheme)
@@ -462,7 +503,6 @@ func (u *UI) drawImageViewer(canvas *gfx.Canvas, viewport ui.Rect, detached bool
 		X: viewport.X, Y: viewport.Y + top.Height,
 		Width: viewport.Width, Height: max(viewport.Height-top.Height-bottomHeight, 1),
 	}
-	file := files[index]
 	path := u.viewerPath()
 	source := u.fileBitmap(path)
 	bitmap := source
@@ -515,11 +555,20 @@ func (u *UI) drawImageViewer(canvas *gfx.Canvas, viewport ui.Rect, detached bool
 	if state.imageRect.Width > stage.Width || state.imageRect.Height > stage.Height {
 		cursor = gfx.PointerCursorHand
 	}
-	canvas.HitWithOptions(ids.viewerStage, stage, i18n.T("拖动查看图片"), gfx.HitOptions{
+	stageHit := stage
+	if file.Video() {
+		stageHit.Height = max(0, stage.Height-videoControlsHeight)
+	}
+	stageLabel := i18n.T("拖动查看图片")
+	if file.Video() {
+		stageLabel = i18n.T("点击播放或暂停视频")
+	}
+	canvas.HitWithOptions(ids.viewerStage, stageHit, stageLabel, gfx.HitOptions{
 		Role: gfx.RoleGroup, SkipFocus: true, Cursor: cursor,
 	})
 	if event, ok := canvas.PointerOn(ids.viewerStage); ok {
 		if detached && event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonSecondary {
+			state.videoRateMenuOpen = false
 			state.menuOpen, state.menuAtPointer = true, true
 			state.menuAt = ui.Rect{X: event.X, Y: event.Y}
 			state.drag = false
@@ -527,11 +576,15 @@ func (u *UI) drawImageViewer(canvas *gfx.Canvas, viewport ui.Rect, detached bool
 			canvas.RequestFrame()
 		} else if !file.Video() {
 			u.handleImageViewerPointer(canvas, state, event, stage, detached)
+		} else if event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonPrimary && !state.videoRateMenuOpen {
+			u.toggleViewerVideo()
+			canvas.Consume()
+			canvas.RequestFrame()
 		}
 	}
 
 	if file.Video() {
-		u.drawVideoControls(canvas, stage, theme)
+		u.drawVideoControls(canvas, stage, viewport, theme)
 	}
 	if detached {
 		u.drawViewerTitlebar(canvas, top, viewport, theme, ids, state, index, len(files), path)
@@ -560,7 +613,9 @@ func (u *UI) drawImageViewer(canvas *gfx.Canvas, viewport ui.Rect, detached bool
 		return
 	}
 
-	u.drawImageViewerToolbar(canvas, viewport, ids, state)
+	if !file.Video() {
+		u.drawImageViewerToolbar(canvas, viewport, ids, state)
+	}
 	canvas.TrapFocus(ids.viewerScope)
 	canvas.SetInitialFocus(ids.viewerClose)
 	canvas.SetEscapeTarget(ids.viewerClose)

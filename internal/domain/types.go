@@ -16,6 +16,7 @@ type Peer struct {
 	RecallSupported       bool   `json:"RecallSupported,omitempty"`
 	QuoteSupported        bool   `json:"QuoteSupported,omitempty"`
 	FolderSupported       bool   `json:"FolderSupported,omitempty"`
+	WebPImageSupported    bool   `json:"WebPImageSupported,omitempty"`
 	UpdateMirrorSupported bool   `json:"UpdateMirrorSupported,omitempty"`
 	RobotSupported        bool   `json:"RobotSupported,omitempty"`
 	ReactionSupported     bool   `json:"ReactionSupported,omitempty"`

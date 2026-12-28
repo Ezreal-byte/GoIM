@@ -209,7 +209,7 @@ func (p *Panels) drawLocalSendReceiveAddress(theme ui.Theme, endpoint string) {
 	id := p.tree.ID(p.localSend.scope, "copy-receive-address")
 	copyAddress := ui.Row().Height(32).PadX(10).Items(ui.Center).Gap(8).Radius(radiusControl).
 		Border(1, theme.Border).Background(theme.Background).Hover(ui.Look{}.Background(theme.Hover)).
-		HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Hint: endpoint}).Tooltip(label)
+		HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Hint: label})
 	copyAddress.Children(func() {
 		ui.Text(endpoint).FontSize(textSize(13)).Weight(gfx.WeightMedium)
 		ui.Icon(Copy).Size(14, 14).Color(theme.MutedForeground)

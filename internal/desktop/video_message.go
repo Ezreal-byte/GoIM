@@ -36,7 +36,7 @@ func (u *UI) drawVideoMessage(conversation domain.Conversation, message domain.M
 		ui.Column().MaxWidth(maxWidth).Gap(4).Items(align).Children(func() {
 			u.drawMessageHeader(conversation, message, own, maxWidth)
 			preview := ui.Stack().Size(width, height).Radius(radiusBubble).Clip().Border(1, u.palette.border).
-				HitWith(u.fileButtonIDs[file.ID], i18n.T("播放视频")+" · "+displayFileName(file, message), gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(file.Name).
+				HitWith(u.fileButtonIDs[file.ID], i18n.T("播放视频")+" · "+displayFileName(file, message), gfx.HitOptions{Role: gfx.RoleButton, Hint: file.Name}).
 				Children(func() { u.drawVideoPreview(u.fileButtonIDs[file.ID], key, path, width, height) })
 			u.messageContextPointer(ui.Canvas(), u.fileButtonIDs[file.ID], message)
 			u.recordMessageHoverTarget(message, own, preview)

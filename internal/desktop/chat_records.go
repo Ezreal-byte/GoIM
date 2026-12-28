@@ -250,7 +250,6 @@ func (u *UI) drawVoiceRecord(conversation domain.Conversation, message domain.Me
 				Cursor: gfx.PointerCursorHand,
 				Hint:   hint,
 			}).
-			Tooltip(hint).
 			Children(func() {
 				if u.messageOnRight(own) {
 					ui.Wrap(voiceOutcomeText(message)).MaxWidth(textMaxW).FontSize(textSize(u.chatText(13.5))).Color(u.theme.Foreground)
@@ -415,8 +414,7 @@ func (u *UI) drawRemoteDesktopRecord(conversation domain.Conversation, message d
 					Role:   gfx.RoleButton,
 					Cursor: gfx.PointerCursorHand,
 					Hint:   hint,
-				}).
-				Tooltip(hint)
+				})
 		} else {
 			bubble = bubble.HitWith(u.messageIDs[message.ID], remoteDesktopRecordLabel(record), gfx.HitOptions{
 				Role:      gfx.RoleGroup,

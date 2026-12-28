@@ -50,6 +50,7 @@ button { cursor:pointer }
 .g-alert { mask-image:url('{{icon "circle-alert"}}') }
 .g-upload { mask-image:url('{{icon "upload"}}') }
 .g-close { mask-image:url('{{icon "x"}}') }
+.g-search { mask-image:url('{{icon "search"}}') }
 main { padding-block:32px 56px }
 .heading { margin-bottom:20px }
 h1,h2,p { margin:0 }
@@ -62,16 +63,33 @@ h1 { font-size:clamp(22px,2vw,28px); font-weight:650; line-height:1.23; letter-s
 .directory { position:relative; border:1px solid var(--line); border-radius:8px; overflow:hidden }
 .entries li:last-child .entry { border-bottom:0 }
 .columns,.entry { display:grid; grid-template-columns:minmax(0,56fr) minmax(0,17fr) minmax(0,15fr) minmax(5em,12fr); align-items:center; padding-inline:16px }
-.columns { min-height:32px; background:var(--head); border-bottom:1px solid var(--line); color:var(--muted); font-weight:550; font-size:12px }
+.columns { min-height:36px; background:var(--head); border-bottom:1px solid var(--line); color:var(--muted); font-weight:550; font-size:12px }
+.sort-btn { display:inline-flex; align-items:center; gap:5px; width:fit-content; padding:4px 6px; margin-left:-6px; border:0; border-radius:5px; background:transparent; color:inherit; font-weight:inherit; font-size:inherit; text-align:left }
+.sort-btn:hover { background:var(--hover); color:var(--ink) }
+.sort-btn[aria-sort="ascending"],.sort-btn[aria-sort="descending"] { color:var(--accent) }
+.sort-indicator { display:inline-block; min-width:10px; font-size:11px; opacity:.55 }
+.sort-btn[aria-sort="ascending"] .sort-indicator,.sort-btn[aria-sort="descending"] .sort-indicator { opacity:1 }
 .entries,.crumbs { list-style:none; padding:0; margin:0 }
-.batch-tools { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px 14px; padding:7px 12px; border-bottom:1px solid var(--line) }
+.batch-tools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 14px; padding:8px 12px; border-bottom:1px solid var(--line) }
+.table-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px; flex:1 1 240px; min-width:0 }
+.batch-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; margin-left:auto }
+.search-box { position:relative; display:flex; align-items:center; flex:1 1 200px; max-width:300px; min-width:140px }
+.search-box .g-search { position:absolute; left:10px; width:15px; height:15px; color:var(--muted); pointer-events:none }
+.search-box input { width:100%; height:34px; padding:5px 30px 5px 32px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); font-size:13px }
+.search-box input::placeholder { color:var(--muted) }
+.search-box input:focus { border-color:var(--accent); outline:none; box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent) }
+.search-clear { position:absolute; right:4px; display:inline-grid; place-items:center; width:26px; height:26px; padding:0; border:0; border-radius:4px; background:transparent; color:var(--muted) }
+.search-clear:hover { background:var(--hover); color:var(--ink) }
+.search-clear .glyph { width:13px; height:13px }
+.filter-count { color:var(--muted); font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums }
+.mobile-sort { display:none; height:34px; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); font-size:13px }
 .batch-all,.pick { display:inline-flex; align-items:center; justify-content:center; min-height:36px; cursor:pointer }
-.batch-tools input,.pick input { margin:0; width:17px; height:17px; accent-color:var(--button) }
+.batch-actions input,.pick input { margin:0; width:17px; height:17px; accent-color:var(--button) }
 .batch-all { gap:7px }
-.batch-tools button { display:inline-flex; align-items:center; gap:7px; min-height:36px; padding:5px 12px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:var(--paper) }
-.batch-tools button:not(:disabled):hover { background:var(--hover) }
-.batch-tools button:disabled { color:var(--muted); opacity:.6; cursor:default }
-.batch-tools .glyph { width:16px; height:16px }
+.batch-actions button { display:inline-flex; align-items:center; gap:7px; min-height:36px; padding:5px 12px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:var(--paper) }
+.batch-actions button:not(:disabled):hover { background:var(--hover) }
+.batch-actions button:disabled { color:var(--muted); opacity:.6; cursor:default }
+.batch-actions .glyph { width:16px; height:16px }
 .selectable .columns { margin:0; padding-left:50px }
 .selectable li { display:flex; flex-wrap:wrap; align-items:stretch; border-bottom:1px solid var(--line) }
 .selectable li:last-child { border-bottom:0 }
@@ -153,9 +171,11 @@ h1 { font-size:clamp(22px,2vw,28px); font-weight:650; line-height:1.23; letter-s
   .heading .primary { font-size:15px }
   .columns,.entry { grid-template-columns:minmax(0,1fr) auto; padding-inline:8px }
   .columns { min-height:38px; font-size:13px }
-  .columns span:not(:first-child),.kind,.size { display:none }
+  .columns > :not(:first-child),.kind,.size { display:none }
+  .search-box { max-width:none }
+  .mobile-sort { display:inline-block }
   .entry { min-height:52px; font-size:14px }
-  .batch-tools button,.batch-all { min-height:44px }
+  .batch-actions button,.batch-all { min-height:44px }
   .identity { gap:9px }
   .mobile-meta { display:block; margin-top:2px; font-size:12px }
   .name-line { gap:1px 6px }
@@ -178,16 +198,16 @@ h1 { font-size:clamp(22px,2vw,28px); font-weight:650; line-height:1.23; letter-s
   {{if .Uploaded}}<p class="upload-success" role="status">上传完成，文件已发送到这台设备。</p>{{end}}
   <section class="directory{{if .Catalog}} selectable{{end}}" id="upload-drop" aria-label="分享目录">
     {{if .Catalog}}{{template "batch-tools" .}}{{end}}
-    {{template "columns"}}
+    {{template "columns" (gt (len .Catalog) 0)}}
     {{if .Catalog}}<ul class="entries">
-      {{range .Catalog}}<li>{{template "pick" .}}<a class="entry" href="{{.URL}}" aria-label="{{if .Folder}}打开{{else}}查看{{end}}{{.Name}}{{if .Protected}}，需密码{{end}}">
+      {{range .Catalog}}<li data-name="{{.Name}}" data-type="{{template "type" .}}" data-size="{{if .Folder}}-1{{else}}{{.Bytes}}{{end}}" data-folder="{{if .Folder}}1{{else}}0{{end}}">{{template "pick" .}}<a class="entry" href="{{.URL}}" aria-label="{{if .Folder}}打开{{else}}查看{{end}}{{.Name}}{{if .Protected}}，需密码{{end}}">
         <span class="identity"><span class="file-type type-{{.Style}}" aria-hidden="true"></span>
           <span><span class="name-line"><span class="filename">{{.Name}}</span>{{if .Protected}}<span class="protected"><span class="glyph g-lock" aria-hidden="true"></span>需密码</span>{{end}}</span>{{template "mobile-meta" .}}</span>
         </span>
         {{template "cells" .}}
         <span class="action">{{if .Folder}}打开{{else}}查看{{end}}<span class="glyph g-next" aria-hidden="true"></span></span>
       </a>{{if .Protected}}<label class="batch-password">分享密码<input type="password" name="password-{{.SelectID}}" form="batch-download" maxlength="256" autocomplete="off" aria-label="{{.Name}}的分享密码"></label>{{end}}</li>{{end}}
-    </ul>{{else}}<p class="empty"><span class="glyph g-empty" aria-hidden="true"></span>暂时没有分享项目</p>{{end}}
+    </ul><p class="empty" id="share-empty-filter" hidden><span class="glyph g-search" aria-hidden="true"></span>没有匹配的文件</p>{{else}}<p class="empty"><span class="glyph g-empty" aria-hidden="true"></span>暂时没有分享项目</p>{{end}}
     <div class="drop-hint" aria-hidden="true">松开以上传文件</div>
   </section>
   <dialog class="upload-dialog" id="upload-dialog" aria-labelledby="upload-dialog-title" {{if .OpenUpload}}open{{end}}>
@@ -222,15 +242,15 @@ h1 { font-size:clamp(22px,2vw,28px); font-weight:650; line-height:1.23; letter-s
     </header>
     <section class="directory{{if .Items}} selectable{{end}}" aria-label="{{.Current}}，{{.Count}}">
       {{if .Items}}{{template "batch-tools" .}}{{end}}
-      {{template "columns"}}
+      {{template "columns" (gt (len .Items) 0)}}
       {{if .ParentURL}}<a class="parent-row" href="{{.ParentURL}}" aria-label="返回上一级"><span class="glyph g-back" aria-hidden="true"></span>返回上一级</a>{{end}}
       {{if .Items}}<ul class="entries">
-        {{range .Items}}<li>{{template "pick" .}}<a class="entry" href="{{.URL}}" {{if .Folder}}aria-label="打开文件夹：{{.Name}}"{{else}}aria-label="下载文件：{{.Name}}"{{end}}>
+        {{range .Items}}<li data-name="{{.Name}}" data-type="{{template "type" .}}" data-size="{{if .Folder}}-1{{else}}{{.Bytes}}{{end}}" data-folder="{{if .Folder}}1{{else}}0{{end}}">{{template "pick" .}}<a class="entry" href="{{.URL}}" {{if .Folder}}aria-label="打开文件夹：{{.Name}}"{{else}}aria-label="下载文件：{{.Name}}"{{end}}>
           <span class="identity"><span class="file-type type-{{.Style}}" aria-hidden="true"></span><span><span class="filename">{{.Name}}</span>{{template "mobile-meta" .}}</span></span>
           {{template "cells" .}}
           <span class="action">{{if .Folder}}打开<span class="glyph g-next" aria-hidden="true"></span>{{else}}下载<span class="glyph g-download" aria-hidden="true"></span>{{end}}</span>
         </a></li>{{end}}
-      </ul>{{else}}<p class="empty"><span class="glyph g-empty" aria-hidden="true"></span>这个文件夹是空的</p>{{end}}
+      </ul><p class="empty" id="share-empty-filter" hidden><span class="glyph g-search" aria-hidden="true"></span>没有匹配的文件</p>{{else}}<p class="empty"><span class="glyph g-empty" aria-hidden="true"></span>这个文件夹是空的</p>{{end}}
     </section>
   {{else}}
     {{range .Items}}<section class="file-detail">
@@ -260,11 +280,30 @@ h1 { font-size:clamp(22px,2vw,28px); font-weight:650; line-height:1.23; letter-s
 </html>
 {{define "batch-tools"}}<form id="batch-download" class="batch-tools" method="post" action="{{.Path}}/archive">
   <input type="hidden" name="dir" value="{{.DirectoryID}}">
-  <label class="batch-all" hidden><input type="checkbox" id="select-all">全选</label>
-  <button type="submit" title="将所选项目打包为 ZIP 下载"><span class="glyph g-download" aria-hidden="true"></span><span id="download-label">下载所选</span></button>
+  <div class="table-controls">
+    <div class="search-box">
+      <span class="glyph g-search" aria-hidden="true"></span>
+      <input id="share-search" type="search" placeholder="搜索文件名称…" autocomplete="off" aria-label="按名称搜索文件">
+      <button type="button" id="share-search-clear" class="search-clear" aria-label="清除搜索" hidden><span class="glyph g-close" aria-hidden="true"></span></button>
+    </div>
+    <select id="share-sort-select" class="mobile-sort" aria-label="排序方式">
+      <option value="">默认顺序</option>
+      <option value="name:asc">名称 A→Z</option>
+      <option value="name:desc">名称 Z→A</option>
+      <option value="type:asc">类型 A→Z</option>
+      <option value="type:desc">类型 Z→A</option>
+      <option value="size:desc">大小 大→小</option>
+      <option value="size:asc">大小 小→大</option>
+    </select>
+    <span id="share-filter-count" class="filter-count" aria-live="polite" hidden></span>
+  </div>
+  <div class="batch-actions">
+    <label class="batch-all" hidden><input type="checkbox" id="select-all">全选</label>
+    <button type="submit" title="将所选项目打包为 ZIP 下载"><span class="glyph g-download" aria-hidden="true"></span><span id="download-label">下载所选</span></button>
+  </div>
 </form><script src="/assets/share-select.js" defer></script>{{end}}
 {{define "pick"}}<label class="pick"><input type="checkbox" name="item" form="batch-download" value="{{.SelectID}}" aria-label="选择{{.Name}}"></label>{{end}}
-{{define "columns"}}<div class="columns" aria-hidden="true"><span>名称</span><span>类型</span><span>大小</span></div>{{end}}
+{{define "columns"}}{{if .}}<div class="columns"><button type="button" class="sort-btn" data-sort="name" aria-sort="none"><span>名称</span><span class="sort-indicator" aria-hidden="true">↕</span></button><button type="button" class="sort-btn" data-sort="type" aria-sort="none"><span>类型</span><span class="sort-indicator" aria-hidden="true">↕</span></button><button type="button" class="sort-btn" data-sort="size" aria-sort="none"><span>大小</span><span class="sort-indicator" aria-hidden="true">↕</span></button><span></span></div>{{else}}<div class="columns" aria-hidden="true"><span>名称</span><span>类型</span><span>大小</span><span></span></div>{{end}}{{end}}
 {{define "type"}}{{if .Folder}}文件夹{{else if eq .Kind "TXT"}}文本文档{{else}}{{.Kind}}{{end}}{{end}}
 {{define "mobile-meta"}}<span class="mobile-meta">{{template "type" .}}{{if not .Folder}} · {{.Size}}{{end}}</span>{{end}}
 {{define "cells"}}<span class="kind">{{template "type" .}}</span><span class="size">{{if .Folder}}—{{else}}{{.Size}}{{end}}</span>{{end}}

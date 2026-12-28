@@ -10,9 +10,10 @@ require (
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/vivaui/viva v0.6.8-0.20261122155114-5db1b3c000c9
 	go.etcd.io/bbolt v1.5.0
+	golang.org/x/image v0.49.0
 	golang.org/x/net v0.63.0
-	golang.org/x/sys v0.50.0
-	golang.org/x/text v0.44.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/text v0.45.0
 )
 
 require (

@@ -301,7 +301,10 @@ func (n *Node) sendFileWithLink(convID, path string, shared bool, target string,
 					denied = errors.New("内网通兼容联系人仅支持单聊发送")
 					return nil
 				}
-				if transport == legacyIPMSG && peer.ClientType != domain.ClientFeiQ {
+				if transport == legacyIPMSG && (peer.ClientType != domain.ClientFeiQ || f.MIME == "image/webp") {
+					f.InlineImage = false
+				}
+				if transport == transportNWT && f.MIME == "image/webp" {
 					f.InlineImage = false
 				}
 			}

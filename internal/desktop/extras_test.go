@@ -105,7 +105,7 @@ func TestProfileEditorSavesNicknameAndChosenAvatar(t *testing.T) {
 	}
 	request, ok := harness.driver.LastOpenFilesRequest()
 	if !ok || request.AllowMultiple || request.Title != "选择头像" ||
-		len(request.Filters) == 0 || request.Filters[0].Pattern != "*.png;*.jpg;*.jpeg;*.gif" {
+		len(request.Filters) == 0 || request.Filters[0].Pattern != "*.png;*.jpg;*.jpeg;*.gif;*.webp" {
 		t.Fatalf("profile image picker request = %+v", request)
 	}
 	harness.waitFor(func() bool {

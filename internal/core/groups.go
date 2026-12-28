@@ -842,6 +842,7 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			p.Online = false
 			p.QuoteSupported = false
 			p.FolderSupported = false
+			p.WebPImageSupported = false
 			p.RobotSupported = false
 			p.ReactionSupported = false
 			p.TypingSupported = false

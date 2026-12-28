@@ -177,7 +177,7 @@ func (u *UI) drawStickerPickerContent(c *gfx.Canvas, sendSticker *domain.Sticker
 				ui.Icon(Heart).Size(22, 22).Color(u.palette.secondaryText)
 			})
 			ui.Text(i18n.T("还没有收藏的表情包")).FontSize(textSize(14)).Weight(gfx.WeightMedium)
-			ui.Paragraph(i18n.T("支持批量导入 PNG、JPEG 和 GIF 动图，也可在聊天中右键图片添加到表情包。"), 2).
+			ui.Paragraph(i18n.T("支持批量导入 PNG、JPEG、GIF 动图和 WebP，也可在聊天中右键图片添加到表情包。"), 2).
 				FontSize(textSize(11.5)).Muted().TextCenter().LineHeight(textSize(17))
 		})
 		return
@@ -348,7 +348,7 @@ func (u *UI) chooseStickerImport(canvas *gfx.Canvas) {
 			Title:         i18n.T("批量导入表情包"),
 			AllowMultiple: true,
 			Filters: []app.FileFilter{
-				{Name: i18n.T("图片与 GIF"), Pattern: "*.png;*.jpg;*.jpeg;*.gif"},
+				{Name: i18n.T("图片与 GIF"), Pattern: "*.png;*.jpg;*.jpeg;*.gif;*.webp"},
 				{Name: i18n.T("所有文件"), Pattern: "*.*"},
 			},
 		})

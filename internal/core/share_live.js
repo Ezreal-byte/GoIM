@@ -23,11 +23,13 @@
         if (project.pathname.startsWith('/d/')) location.replace(project.href);
         else location.reload();
       };
-      // Keep pending uploads, download selections and their passwords intact.
+      // Keep pending uploads, active search typing, download selections and their passwords intact.
       const dialog = document.querySelector('#upload-dialog');
+      const search = document.querySelector('#share-search');
       function whenIdle() {
         if (dialog?.open) dialog.addEventListener('close', whenIdle, {once:true});
         else if (dialog?.dataset.uploadActive === 'true') dialog.addEventListener('uploadidle', whenIdle, {once:true});
+        else if (search && document.activeElement === search) search.addEventListener('blur', () => setTimeout(whenIdle, 180), {once:true});
         else if (document.querySelector('.pick input:checked')) document.querySelector('.selectable').addEventListener('change', whenIdle, {once:true});
         else refresh();
       }

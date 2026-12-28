@@ -370,6 +370,7 @@ func (n *Node) signedAnnouncement(s domain.State) []byte {
 	p.RecallSupported = false
 	p.QuoteSupported = false
 	p.FolderSupported = false
+	p.WebPImageSupported = false
 	p.PrintSupported = false
 	p.RelaySupported = false
 	a := announcement{Version: protocolVersion, Peer: p}

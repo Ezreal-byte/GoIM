@@ -146,7 +146,7 @@ func (n *Node) sendPreparedFile(convID string, f domain.File, target string, dra
 				denied = errors.New("内网通兼容联系人仅支持单聊发送")
 				return nil
 			}
-			if transport == legacyIPMSG {
+			if transport == legacyIPMSG || (transport == transportNWT && f.MIME == "image/webp") {
 				f.InlineImage = false
 			}
 		}

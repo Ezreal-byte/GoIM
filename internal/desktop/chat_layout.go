@@ -29,19 +29,21 @@ const (
 )
 
 type chatSurfaceIDs struct {
-	viewerScope                             gfx.ID
-	viewerStage                             gfx.ID
-	videoPlay, videoBack, videoForward      gfx.ID
-	viewerClose                             gfx.ID
-	viewerPrevious                          gfx.ID
-	viewerNext                              gfx.ID
-	viewerFit                               gfx.ID
-	viewerActual                            gfx.ID
-	viewerZoomOut                           gfx.ID
-	viewerZoomIn                            gfx.ID
-	viewerRotate                            gfx.ID
-	viewerPin, viewerFullscreen, viewerSave gfx.ID
-	viewerMenu                              viewerMenuIDs
+	viewerScope                                             gfx.ID
+	viewerStage                                             gfx.ID
+	videoPlay, videoBack, videoForward                      gfx.ID
+	videoProgress, videoMute, videoSpeed, videoSpeedDismiss gfx.ID
+	videoSpeedRates                                         [6]gfx.ID
+	viewerClose                                             gfx.ID
+	viewerPrevious                                          gfx.ID
+	viewerNext                                              gfx.ID
+	viewerFit                                               gfx.ID
+	viewerActual                                            gfx.ID
+	viewerZoomOut                                           gfx.ID
+	viewerZoomIn                                            gfx.ID
+	viewerRotate                                            gfx.ID
+	viewerPin, viewerFullscreen, viewerSave                 gfx.ID
+	viewerMenu                                              viewerMenuIDs
 }
 
 type chatSurface struct {
@@ -73,8 +75,22 @@ func (u *UI) newChatSurface(workspace *ui.Page) *chatSurface {
 		workspace: workspace,
 		sidebar:   ui.SplitterState{Pos: sidebarWidth},
 		ids: chatSurfaceIDs{
-			viewerScope: u.tree.ID(u.ids.dialog, "image-viewer-scope"),
-			videoPlay:   u.tree.ID(u.ids.dialog, "video-play"), videoBack: u.tree.ID(u.ids.dialog, "video-back"), videoForward: u.tree.ID(u.ids.dialog, "video-forward"),
+			viewerScope:       u.tree.ID(u.ids.dialog, "image-viewer-scope"),
+			videoPlay:         u.tree.ID(u.ids.dialog, "video-play"),
+			videoBack:         u.tree.ID(u.ids.dialog, "video-back"),
+			videoForward:      u.tree.ID(u.ids.dialog, "video-forward"),
+			videoProgress:     u.tree.ID(u.ids.dialog, "video-progress"),
+			videoMute:         u.tree.ID(u.ids.dialog, "video-mute"),
+			videoSpeed:        u.tree.ID(u.ids.dialog, "video-speed"),
+			videoSpeedDismiss: u.tree.ID(u.ids.dialog, "video-speed-dismiss"),
+			videoSpeedRates: [6]gfx.ID{
+				u.tree.ID(u.ids.dialog, "video-speed-075"),
+				u.tree.ID(u.ids.dialog, "video-speed-100"),
+				u.tree.ID(u.ids.dialog, "video-speed-125"),
+				u.tree.ID(u.ids.dialog, "video-speed-150"),
+				u.tree.ID(u.ids.dialog, "video-speed-200"),
+				u.tree.ID(u.ids.dialog, "video-speed-300"),
+			},
 			viewerStage:      u.tree.ID(u.ids.dialog, "image-viewer-stage"),
 			viewerClose:      u.tree.ID(u.ids.dialog, "image-viewer-close"),
 			viewerPrevious:   u.tree.ID(u.ids.dialog, "image-viewer-previous"),
