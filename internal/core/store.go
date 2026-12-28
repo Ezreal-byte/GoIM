@@ -57,6 +57,10 @@ type persisted struct {
 	WebAutoUntil            time.Time `json:",omitzero"`
 	BrowserHomeToken        string
 	LockCredential          credential
+	OwnedGroupRobots        map[string][]ownedGroupRobot      `json:",omitempty"`
+	GroupRobotSummaries     map[string]groupRobotDirectory    `json:",omitempty"`
+	GroupRobotRevisions     map[string]uint64                 `json:",omitempty"`
+	RobotIdempotency        map[string][]robotIdempotentEntry `json:",omitempty"`
 }
 
 func openStore(dir string) (*bolt.DB, persisted, error) {
@@ -123,6 +127,18 @@ func openStore(dir string) (*bolt.DB, persisted, error) {
 	}
 	if data.Seen == nil {
 		data.Seen = make(map[string]bool)
+	}
+	if data.OwnedGroupRobots == nil {
+		data.OwnedGroupRobots = make(map[string][]ownedGroupRobot)
+	}
+	if data.GroupRobotSummaries == nil {
+		data.GroupRobotSummaries = make(map[string]groupRobotDirectory)
+	}
+	if data.GroupRobotRevisions == nil {
+		data.GroupRobotRevisions = make(map[string]uint64)
+	}
+	if data.RobotIdempotency == nil {
+		data.RobotIdempotency = make(map[string][]robotIdempotentEntry)
 	}
 	initManualContactGroups(&data)
 	if migrateLegacyShareIndexes(db, &data) {

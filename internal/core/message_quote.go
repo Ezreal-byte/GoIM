@@ -117,6 +117,11 @@ func buildMessageQuote(s *domain.State, conv domain.Conversation, targetID strin
 		SenderName: cleanQuoteText(senderName, maxQuoteNameRunes),
 		Kind:       normalizeQuoteKind(target.Kind),
 	}
+	if target.IsRobot() {
+		q.Kind = "text"
+		q.Text = cleanQuoteText(target.RobotPreview(), maxQuoteTextRunes)
+		return q, nil
+	}
 	switch q.Kind {
 	case "image":
 		f := s.File(target.FileID)

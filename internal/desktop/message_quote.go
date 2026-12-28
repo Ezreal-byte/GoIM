@@ -177,6 +177,9 @@ func (u *UI) quoteMessageSummary(m domain.Message) string {
 	if m.Recalled {
 		return i18n.T("此消息已撤回")
 	}
+	if m.IsRobot() {
+		return compactSingleLine(m.RobotPreview())
+	}
 	switch m.Kind {
 	case "image":
 		f := u.state.File(m.FileID)

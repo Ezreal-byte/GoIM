@@ -124,6 +124,16 @@ func (n *Node) execute(c domain.Command) error {
 		return n.manageGroup(c)
 	case domain.SetGroupNickname:
 		return n.setGroupNickname(c.GroupID, c.Value)
+	case domain.CreateGroupRobot:
+		return n.createGroupRobot(c.GroupID, c.RobotDraft)
+	case domain.UpdateGroupRobot:
+		return n.updateGroupRobot(c.GroupID, c.RobotID, c.RobotDraft)
+	case domain.ResetGroupRobotCredential:
+		return n.resetGroupRobotCredential(c.GroupID, c.RobotID, c.RobotResetToken, c.RobotResetSecret)
+	case domain.DeleteGroupRobot:
+		return n.deleteGroupRobot(c.GroupID, c.RobotID)
+	case domain.SetRobotWebhookPort:
+		return n.setRobotWebhookPort(c.RobotPort)
 	case domain.AcceptTransfer:
 		if strings.HasPrefix(c.TransferID, "ls-") {
 			return n.executeLocalSend(c)

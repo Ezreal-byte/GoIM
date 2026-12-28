@@ -39,6 +39,7 @@ type Options struct {
 	DownloadDir          string
 	PrintBackend         printing.Backend
 	UpdatePublicKey      string
+	RobotListen          string // optional override for tests (e.g. "127.0.0.1:0")
 }
 type Node struct {
 	connectionFeedback       domain.ConnectionFeedback
@@ -163,6 +164,15 @@ type Node struct {
 	updateMirrorPort   uint16
 	peerUpdateMirrors  map[string]domain.PeerUpdateMirror
 
+	robotListenOverride      string
+	robotServerMu            sync.Mutex
+	robotServer              *http.Server
+	robotServerAddr          string
+	robotServerPort          int
+	robotServerUsingOverride bool
+	robotServerErr           string
+	robotSecurity            *robotSecurityState
+
 	subnetScanCancel       context.CancelFunc
 	subnetScanSeq          uint64
 	subnetScanStatus       domain.SubnetScanStatus
@@ -236,9 +246,11 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 		manualDiscovery: make(chan struct{}, 1), discoveryWake: make(chan struct{}, 1), relayRoutes: make(map[string]map[string]bool),
 		printBackend: printBackend, printPollDelay: 900 * time.Millisecond,
 		printPollLimit: 30 * time.Minute, printPolls: make(map[string]bool),
-		printSubmitTokens:  make(chan struct{}, 2),
-		printSubmitCancels: make(map[string]context.CancelFunc),
-		remoteEngine:       remoteEngine,
+		printSubmitTokens:   make(chan struct{}, 2),
+		printSubmitCancels:  make(map[string]context.CancelFunc),
+		remoteEngine:        remoteEngine,
+		robotListenOverride: opts.RobotListen,
+		robotSecurity:       newRobotSecurityState(),
 	}
 	n.hydrateGroupAvatars(&n.data.State)
 	newSettings := n.data.State.Settings.Theme == ""
@@ -287,6 +299,7 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 	n.data.State.Self.QuoteSupported = true
 	n.data.State.Self.FolderSupported = true
 	n.data.State.Self.UpdateMirrorSupported = true
+	n.data.State.Self.RobotSupported = true
 	n.data.State.Self.Signature = n.data.State.Settings.Signature
 	n.data.State.Self.Presence = n.data.State.Settings.Presence
 	n.data.State.Self.Details = n.data.State.Settings.ProfileDetails
@@ -369,6 +382,7 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 			n.report(err)
 		}
 	}
+	n.syncRobotServer()
 	n.initializeCompatibility()
 	if settings.LocalSend.Enabled {
 		_ = n.applyLocalSend(settings.LocalSend)
@@ -466,6 +480,7 @@ func (n *Node) snapshot(urls bool) domain.State {
 		n.attachMemberProjects(&s)
 	}
 	n.attachUpdateMirrors(&s)
+	n.attachGroupRobotsLocked(&s)
 	s.SubnetScanStatus = n.subnetScanStatus
 	if n.voice != nil {
 		s.VoiceCall = n.voice.call
@@ -497,6 +512,7 @@ func cloneSnapshotState(state domain.State) domain.State {
 		Settings:       state.Settings,
 		Error:          state.Error,
 		Notice:         state.Notice,
+		NoticeSeq:      state.NoticeSeq,
 		Locked:         state.Locked,
 		ListenAddress:  state.ListenAddress,
 		Version:        state.Version,
@@ -546,6 +562,9 @@ func cloneSnapshotState(state domain.State) domain.State {
 		if message.Quote != nil {
 			quote := *message.Quote
 			message.Quote = &quote
+		}
+		if message.Robot != nil {
+			message.Robot = message.Robot.Clone()
 		}
 	}
 	if state.Groups != nil {
@@ -725,6 +744,7 @@ func (n *Node) Close() error {
 	if mirrorServer != nil {
 		_ = mirrorServer.Close()
 	}
+	n.stopRobotServer()
 	n.stopLocalSend()
 	n.mu.Lock()
 	um := n.updateMirror

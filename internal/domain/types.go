@@ -15,6 +15,7 @@ type Peer struct {
 	QuoteSupported        bool   `json:"QuoteSupported,omitempty"`
 	FolderSupported       bool   `json:"FolderSupported,omitempty"`
 	UpdateMirrorSupported bool   `json:"UpdateMirrorSupported,omitempty"`
+	RobotSupported        bool   `json:"RobotSupported,omitempty"`
 	PrintCancelSupported  bool   `json:"PrintCancelSupported,omitempty"`
 	PrintSupported        bool   `json:"PrintSupported,omitempty"`
 	VoiceSupported        bool   `json:",omitempty"`
@@ -234,13 +235,14 @@ type Message struct {
 	ID             string
 	ConversationID string
 	SenderID       string
-	Kind           string // text, image, file, print, system
+	Kind           string // text, image, file, print, system, markdown, card, link
 	Text           string
 	FileID         string
 	PrintJobID     string               `json:",omitempty"`
 	Voice          *VoiceRecord         `json:",omitempty"`
 	RemoteDesktop  *RemoteDesktopRecord `json:",omitempty"`
 	Quote          *MessageQuote        `json:",omitempty"`
+	Robot          *RobotMessage        `json:",omitempty"`
 	CreatedAt      time.Time
 	Status         string // pending, sent, delivered, failed
 	Nickname       string
@@ -612,6 +614,7 @@ type Settings struct {
 	DisableAutoUpdateCheck bool
 	UpdateSource           UpdateSourceConfig `json:",omitzero"`
 	UpdateMirror           UpdateMirrorConfig `json:",omitzero"`
+	RobotWebhook           RobotWebhookConfig `json:",omitzero"`
 	DesktopNotifications   bool
 	Sound                  bool
 	// DisableTaskbarFlash preserves the zero value as the desired default:
@@ -841,6 +844,7 @@ type State struct {
 	VoiceCall          VoiceCall `json:"-"`
 	Error              string
 	Notice             string
+	NoticeSeq          uint64 `json:"-"`
 	Locked             bool
 	LockResult         LockResult         `json:"-"`
 	DeviceShare        DeviceShare        `json:"-"`
@@ -861,6 +865,8 @@ type State struct {
 	RemoteDesktop          RemoteDesktopSession `json:"-"`
 	NudgeEvent             NudgeEvent           `json:"-"`
 	UpdateMirror           UpdateMirrorState    `json:"-"`
+	GroupRobots            []GroupRobot         `json:"-"`
+	RobotServer            RobotServerStatus    `json:"-"`
 	Stickers               []Sticker            `json:",omitempty"`
 }
 
@@ -1085,6 +1091,12 @@ const (
 	SetUpdateMirrorLatest     CommandKind = "set_update_mirror_latest"
 	DeleteUpdateMirrorVersion CommandKind = "delete_update_mirror_version"
 	TriggerSubnetScan         CommandKind = "trigger_subnet_scan"
+
+	CreateGroupRobot          CommandKind = "create_group_robot"
+	UpdateGroupRobot          CommandKind = "update_group_robot"
+	ResetGroupRobotCredential CommandKind = "reset_group_robot_credential"
+	DeleteGroupRobot          CommandKind = "delete_group_robot"
+	SetRobotWebhookPort       CommandKind = "set_robot_webhook_port"
 )
 
 // AvatarCrop is an optional normalized [0..1] crop region on an animated GIF avatar.
@@ -1141,6 +1153,12 @@ type Command struct {
 	UpdateSource       UpdateSourceConfig
 	UpdateMirrorConfig UpdateMirrorConfig
 	UpdateMirrorPull   UpdateMirrorPullRequest
+
+	RobotID          string
+	RobotDraft       *GroupRobotDraft
+	RobotResetToken  bool
+	RobotResetSecret bool
+	RobotPort        int
 }
 
 // Backend snapshots are detached copies. Submit queues work, never blocks the UI.

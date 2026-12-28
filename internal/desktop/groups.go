@@ -186,6 +186,23 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 					u.drawGroupInvitations(group, owner)
 				})
 				ui.Divider()
+				if group.Transport == domain.TransportGoIM {
+					robotCount := u.state.RobotCountForGroup(group.ID)
+					robotRow := ui.Row().FillWidth().Height(36).PadSides(0, 10, 0, 10).Radius(radiusControl).
+						Gap(8).Items(ui.Center).
+						Background(u.palette.fileCard).Border(1, u.palette.border).
+						Hover(ui.Look{}.Background(u.palette.hover)).
+						HitWith(u.ids.memberRobots, i18n.T("群机器人"), gfx.HitOptions{Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand}).
+						Children(func() {
+							ui.Icon(robotIconBot).Size(15, 15).Color(u.palette.selectedText)
+							ui.Text(i18n.T("群机器人")).FontSize(textSize(13)).Weight(gfx.WeightMedium).Grow(1)
+							ui.Text(intString(robotCount) + i18n.T(" 个")).FontSize(textSize(11.5)).Muted()
+							ui.Icon(u.iconChevronRight).Size(14, 14).Color(u.palette.secondaryText)
+						})
+					if robotRow.Clicked() {
+						u.openGroupRobotModal(group.ID)
+					}
+				}
 				if !native {
 					u.drawGroupNicknameEditor(group)
 				}
@@ -595,10 +612,14 @@ func (u *UI) requestRemoveMember(group domain.Group, peer domain.Peer) {
 }
 
 func (u *UI) requestTransferOwner(group domain.Group, peer domain.Peer) {
+	body := i18n.T("将群主转让给 ") + u.groupMemberName(group.ID, peer.ID) + i18n.T("，对方确认后生效。")
+	if len(u.state.RobotsForGroup(group.ID)) > 0 {
+		body += i18n.T("转让后当前设备的群机器人 Webhook 接口将失效，需由新群主重新配置。")
+	}
 	u.confirm = confirmation{
 		open:  true,
 		title: i18n.T("转让群主？"),
-		body:  i18n.T("将群主转让给 ") + u.groupMemberName(group.ID, peer.ID) + i18n.T("，对方确认后生效。"),
+		body:  body,
 		action: func() {
 			u.submit(domain.Command{Kind: domain.TransferOwner, GroupID: group.ID, PeerID: peer.ID})
 		},

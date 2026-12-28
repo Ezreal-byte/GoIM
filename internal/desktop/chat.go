@@ -594,6 +594,11 @@ func (u *UI) drawMessage(conversation domain.Conversation, message domain.Messag
 	}
 	bubbleWidth := min(float32(620), max(float32(250), ui.PageBounds().Width*0.64))
 
+	if message.IsRobot() {
+		u.drawRobotMessage(conversation, message, own, bubbleWidth)
+		return
+	}
+
 	switch message.Kind {
 	case "image":
 		u.drawImageMessage(conversation, message, own, bubbleWidth)

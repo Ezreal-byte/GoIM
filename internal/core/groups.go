@@ -147,6 +147,11 @@ func deliveryGroup(p *persisted, delivery pending) string {
 		return e.Target
 	case "group_nickname":
 		return e.Group.ID
+	case "group_robots":
+		if e.GroupRobots != nil {
+			return e.GroupRobots.GroupID
+		}
+		return ""
 	}
 	id, group := strings.CutPrefix(conversation, "group:")
 	if !group {
@@ -396,6 +401,7 @@ func (n *Node) manageGroup(c domain.Command) error {
 			if i := groupIndex(&p.State, g.ID); i >= 0 {
 				p.State.Groups[i].Left = true
 			}
+			cleanupNonOwnedGroupRobotsLocked(p)
 			out := n.cancelInvalidGroup(p, g)
 			return append(out, pending{PeerID: g.OwnerID, Envelope: envelope{Type: "group_leave", Group: domain.Group{ID: g.ID}}})
 		})
@@ -468,11 +474,20 @@ func (n *Node) manageGroup(c domain.Command) error {
 	}
 	g.Epoch++
 	signGroup(&g, n.key)
-	return n.durable(func(p *persisted) []pending {
+	var purgedRobots []string
+	err := n.durable(func(p *persisted) []pending {
 		installGroupState(&p.State, g)
+		purgedRobots = cleanupNonOwnedGroupRobotsLocked(p)
 		out := groupDeliveries(p.State, g, c.PeerID)
 		return append(out, n.cancelInvalidGroup(p, g)...)
 	})
+	if err == nil {
+		n.clearPurgedRobotsSecurity(purgedRobots)
+		if c.Kind == domain.DissolveGroup {
+			n.syncRobotServer()
+		}
+	}
+	return err
 }
 func (n *Node) receiveGroup(peer string, e envelope) error {
 	n.groupMu.Lock()
@@ -562,7 +577,21 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 					p.State.Invitations[i].Status = e.Status
 				}
 			}
-			return groupDeliveries(p.State, g, peer)
+			out := groupDeliveries(p.State, g, peer)
+			if e.Status == "accepted" && (len(p.OwnedGroupRobots[g.ID]) > 0 || p.GroupRobotRevisions[g.ID] > 0) {
+				summaries := make([]domain.GroupRobotSummary, 0, len(p.OwnedGroupRobots[g.ID]))
+				for _, r := range p.OwnedGroupRobots[g.ID] {
+					summaries = append(summaries, r.summary())
+				}
+				dir := groupRobotDirectory{
+					GroupID:  g.ID,
+					OwnerID:  p.State.Self.ID,
+					Revision: p.GroupRobotRevisions[g.ID],
+					Robots:   summaries,
+				}
+				out = append(out, pending{PeerID: peer, Envelope: envelope{Type: "group_robots", GroupRobots: &dir}})
+			}
+			return out
 		}); err != nil {
 			return err
 		}
@@ -606,6 +635,7 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			signGroup(&g, n.key)
 			if err := n.durable(func(p *persisted) []pending {
 				installGroupState(&p.State, g)
+				cleanupNonOwnedGroupRobotsLocked(p)
 				for i := range p.State.Invitations {
 					v := &p.State.Invitations[i]
 					if v.GroupID == g.ID && v.Kind == "ownership" && v.FromID == peer && v.Status == "accepted" {
@@ -627,8 +657,10 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 					return err
 				}
 			}
+			var purgedRobots []string
 			if err := n.durable(func(p *persisted) []pending {
 				installGroupState(&p.State, g)
+				purgedRobots = cleanupNonOwnedGroupRobotsLocked(p)
 				for id, v := range p.OwnerOffers {
 					if v.GroupID == g.ID && g.OwnerID == v.PeerID {
 						delete(p.OwnerOffers, id)
@@ -638,6 +670,8 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			}); err != nil {
 				return err
 			}
+			n.clearPurgedRobotsSecurity(purgedRobots)
+			n.syncRobotServer()
 		}
 	case "group_leave":
 		g = s.Group(g.ID)
@@ -748,6 +782,7 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			p.Online = false
 			p.QuoteSupported = false
 			p.FolderSupported = false
+			p.RobotSupported = false
 			n.change(func(st *domain.State) {
 				if peerIndex(st, p.ID) < 0 {
 					st.Peers = append(st.Peers, p)

@@ -20,7 +20,11 @@ func (n *Node) durable(mutator func(*persisted) []pending) error {
 	}
 	backup, _ := json.Marshal(n.data)
 	previousNetwork := n.data.State.Settings.Network
+	previousNotice := n.data.State.Notice
 	deliveries := mutator(&n.data)
+	if n.data.State.Notice != "" && n.data.State.Notice != previousNotice {
+		n.data.State.NoticeSeq++
+	}
 	n.peerIdx = nil
 	if next := n.data.State.Settings.PendingNetwork; next != "" {
 		active := false
@@ -104,11 +108,15 @@ func (n *Node) durableFromReader(mutator func(*persisted) []pending) error {
 func addMessageState(s *domain.State, m domain.Message) {
 	s.Messages = append(s.Messages, m)
 	if i := convIndex(s, m.ConversationID); i >= 0 {
-		s.Conversations[i].Preview = m.Text
+		preview := m.Text
+		if m.IsRobot() {
+			preview = m.RobotPreview()
+		}
+		s.Conversations[i].Preview = preview
 		s.Conversations[i].Hidden = false
 		s.Conversations[i].UpdatedAt = m.CreatedAt
 		if m.SenderID == s.Self.ID {
-			if len(s.Conversations[i].DraftParts) == 0 {
+			if !m.IsRobot() && len(s.Conversations[i].DraftParts) == 0 {
 				s.Conversations[i].Draft = ""
 			}
 		} else {

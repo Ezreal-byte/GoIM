@@ -48,6 +48,8 @@ func refreshMessagePreview(s *domain.State, conversation string) {
 			c.Preview = recallPreview
 		case m.Kind == "image" || m.Kind == "file":
 			c.Preview = attachmentPreview(s.File(m.FileID))
+		case m.IsRobot():
+			c.Preview = m.RobotPreview()
 		default:
 			c.Preview = m.Text
 		}
@@ -74,7 +76,7 @@ func (n *Node) deleteMessage(conversation, id string) error {
 					s.Conversations[c].Unread--
 				}
 			}
-			m.Deleted, m.Text, m.Quote = true, "", nil
+			m.Deleted, m.Text, m.Quote, m.Robot = true, "", nil, nil
 			refreshMessagePreview(s, conversation)
 		}
 	})
@@ -209,7 +211,7 @@ func applyMessageRecall(p *persisted, m domain.Message) []string {
 	attachment := m.FileID != "" && (m.Kind == "file" || m.Kind == "image" || m.Kind == "print")
 	p.MessageRecalls[messageRecallKey(m.SenderID, m.ConversationID, m.ID)] = true
 	if i := messageIndex(s, m.ConversationID, m.ID); i >= 0 {
-		s.Messages[i].Recalled, s.Messages[i].Text, s.Messages[i].Quote = true, "", nil
+		s.Messages[i].Recalled, s.Messages[i].Text, s.Messages[i].Quote, s.Messages[i].Robot = true, "", nil, nil
 	}
 	for key, work := range p.Outbox {
 		e := work.Envelope

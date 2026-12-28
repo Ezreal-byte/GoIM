@@ -35,6 +35,7 @@ type envelope struct {
 	QuoteSupported               bool         `json:",omitempty"`
 	FolderSupported              bool         `json:",omitempty"`
 	UpdateMirrorSupported        bool         `json:",omitempty"`
+	RobotSupported               bool         `json:",omitempty"`
 	NudgeSupported               bool         `json:",omitempty"`
 	PrintCancelSupported         bool         `json:",omitempty"`
 	PrintSupported               bool         `json:",omitempty"`
@@ -49,6 +50,7 @@ type envelope struct {
 	Files                        []domain.File
 	MemberCatalog                *memberCatalog           `json:",omitempty"`
 	UpdateMirror                 *domain.PeerUpdateMirror `json:",omitempty"`
+	GroupRobots                  *groupRobotDirectory     `json:",omitempty"`
 	CatalogRevision              uint64
 	Printers                     []domain.PrinterShare
 	PrinterRevision              uint64
@@ -154,6 +156,7 @@ func (n *Node) hello() envelope {
 	e.QuoteSupported = true
 	e.FolderSupported = true
 	e.UpdateMirrorSupported = true
+	e.RobotSupported = true
 	e.NudgeSupported = true
 	e.PrintSupported = true
 	e.PrintCancelSupported = true
@@ -274,6 +277,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 	hello.Peer.QuoteSupported = hello.QuoteSupported
 	hello.Peer.FolderSupported = hello.FolderSupported
 	hello.Peer.UpdateMirrorSupported = hello.UpdateMirrorSupported
+	hello.Peer.RobotSupported = hello.RobotSupported
 	hello.Peer.NudgeSupported = hello.NudgeSupported
 	hello.Peer.PrintSupported = hello.PrintSupported
 	hello.Peer.PrintCancelSupported = hello.PrintCancelSupported
@@ -410,6 +414,9 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		if pc.peer.PrintSupported {
 			n.sendPrinterCatalog(pc.peer.ID)
 			n.sendPrintStatuses(pc.peer.ID)
+		}
+		if pc.peer.RobotSupported {
+			n.sendOwnedGroupRobotsToPeer(pc.peer.ID)
 		}
 	})
 	for {
@@ -578,6 +585,29 @@ func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 				if !quoteOK {
 					out.Message.Text = formatQuoteFallbackText(out.Message)
 					out.Message.Quote = nil
+				}
+			}
+			if out.Type == "group_robots" {
+				n.mu.Lock()
+				robotOK := n.data.State.Peer(peer).RobotSupported
+				n.mu.Unlock()
+				if !robotOK {
+					_ = n.durable(func(data *persisted) []pending {
+						delete(data.Outbox, p.Envelope.ID)
+						return nil
+					})
+					*nativeSequence = p.Sequence
+					continue
+				}
+			}
+			if out.Type == "message" && out.Message.Robot != nil {
+				n.mu.Lock()
+				robotOK := n.data.State.Peer(peer).RobotSupported
+				n.mu.Unlock()
+				if !robotOK {
+					out.Message.Text = formatRobotFallbackText(out.Message)
+					out.Message.Kind = "text"
+					out.Message.Robot = nil
 				}
 			}
 			if n.send(peer, out) != nil {
@@ -764,6 +794,8 @@ func (n *Node) receiveFrom(peer string, e envelope, source *peerConn) error {
 		n.receiveUpdateMirror(peer, e.UpdateMirror)
 	case "group_invite", "group_state", "invite_reply", "group_leave", "ownership_offer", "ownership_accept", "ownership_result", "group_nickname":
 		err = n.receiveGroup(peer, e)
+	case "group_robots":
+		err = n.receiveGroupRobots(peer, e)
 	case "file_offer":
 		err = n.receiveOffer(peer, e)
 	case "file_retry":
@@ -863,7 +895,20 @@ func (n *Node) receiveMessage(peer string, e envelope) error {
 	m.Deleted, m.Recalled = false, false
 	// Text envelopes cannot attach authority over file or print records.
 	m.FileID, m.PrintJobID = "", ""
-	if m.ID == "" || m.SenderID != peer || m.Kind != "text" || m.RemoteDesktop != nil || len(m.Text) > 256<<10 {
+	if m.ID == "" || m.SenderID != peer || m.RemoteDesktop != nil || len(m.Text) > 256<<10 {
+		return errors.New("无效聊天消息")
+	}
+	if m.Robot != nil {
+		if !strings.HasPrefix(m.ConversationID, "group:") {
+			return errors.New("无效机器人消息")
+		}
+		kind, cleanRobot, robotErr := sanitizeRobotMessage(m.Kind, m.Robot)
+		if robotErr != nil {
+			return robotErr
+		}
+		m.Kind = kind
+		m.Robot = cleanRobot
+	} else if m.Kind != "text" {
 		return errors.New("无效聊天消息")
 	}
 	m.Status = "delivered"
@@ -874,6 +919,14 @@ func (n *Node) receiveMessage(peer string, e envelope) error {
 		if !conversationAllows(s, m.ConversationID, peer) {
 			denied = errors.New("群成员身份已失效")
 			return nil
+		}
+		if m.Robot != nil {
+			gid := strings.TrimPrefix(m.ConversationID, "group:")
+			g := s.Group(gid)
+			if g.ID == "" || g.Transport != domain.TransportGoIM || g.OwnerID != peer {
+				denied = errors.New("只有群主可以发送群机器人消息")
+				return nil
+			}
 		}
 		direct := !strings.HasPrefix(m.ConversationID, "group:")
 		if direct {

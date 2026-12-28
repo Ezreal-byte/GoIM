@@ -483,6 +483,12 @@ func (r *desktopRuntime) observe() {
 			name = m.Nickname
 		}
 		body := m.Text
+		if m.IsRobot() {
+			body = m.RobotPreview()
+			if m.MentionsPeer(s.Self.ID) {
+				body = i18n.T("[有人@我] ") + body
+			}
+		}
 		if m.Kind == "file" {
 			body = i18n.T("[文件] ") + body
 		}

@@ -378,6 +378,8 @@ type appIDs struct {
 	memberProfileTalk    gfx.ID
 	memberMuteToggle     gfx.ID
 	memberPinToggle      gfx.ID
+	memberRobots         gfx.ID
+	robot                robotModalIDs
 	groupAvatarScope     gfx.ID
 	groupAvatarDismiss   gfx.ID
 	groupAvatarClose     gfx.ID
@@ -456,6 +458,7 @@ type UI struct {
 	toasts                        [3]shellNotice
 	toastSlot                     int
 	noticeRevision                uint64
+	noticeSeq                     uint64
 	shownPrintError               string
 	updater                       *updateController
 	update                        updateView
@@ -571,6 +574,9 @@ type UI struct {
 	chatFind      chatFindState
 
 	compose        composeState
+	robotModal     robotModalState
+	robotMarkdown  markdownCache
+	robotImages    *robotImageCache
 	memberSearch   ui.Field
 	renameOpen     bool
 	renameGroupID  string
@@ -673,6 +679,8 @@ type UI struct {
 	drawMessageText     func(*ui.DrawContext)
 	messageLinks        messageLinks
 	messageAvatarIDs    map[string]gfx.ID
+	robotLinkIDs        map[string]gfx.ID
+	robotCardBtnIDs     map[string][domain.MaxRobotCardButtons]gfx.ID
 
 	imageCache          map[string]gfx.Bitmap
 	gifCache            map[string]animatedBitmap
@@ -823,6 +831,8 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 		messageQuotes:       make(map[string]quotePresentation),
 		replyTargets:        make(map[string]string),
 		messageAvatarIDs:    make(map[string]gfx.ID),
+		robotLinkIDs:        make(map[string]gfx.ID),
+		robotCardBtnIDs:     make(map[string][domain.MaxRobotCardButtons]gfx.ID),
 		imageCache:          make(map[string]gfx.Bitmap),
 		gifCache:            make(map[string]animatedBitmap),
 		gifLastUsed:         make(map[string]uint64),
@@ -906,6 +916,7 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 	u.windowVisible.Store(true)
 	u.palette = paletteFor(u.theme, u.state.Settings.ColorScheme)
 	u.media = newMediaWorker(func() { u.invalidator.Invalidate() })
+	u.robotImages = newRobotImageCache(func() { u.invalidator.Invalidate() })
 	u.voiceAudio = newVoiceAudioRuntime(backend, u.submit, u.invalidator.Invalidate)
 	u.textMenu = localizedTextMenuLabels()
 	u.initSystemUnlock()
@@ -1015,6 +1026,7 @@ func (u *UI) Close() {
 			page.Close()
 		}
 		u.media.close()
+		u.robotImages.Close()
 		u.saveCurrentDraft()
 		close(u.done)
 	})
@@ -1167,7 +1179,17 @@ func (u *UI) presentStateNotice() {
 		return
 	}
 	notice := strings.TrimSpace(u.state.Notice)
-	if notice == "" || u.noticeRevision == u.state.Revision {
+	if notice == "" {
+		return
+	}
+	if u.state.NoticeSeq > 0 {
+		if u.noticeSeq == u.state.NoticeSeq {
+			u.state.Notice = ""
+			return
+		}
+		u.noticeSeq = u.state.NoticeSeq
+	} else if u.noticeRevision == u.state.Revision {
+		u.state.Notice = ""
 		return
 	}
 	u.noticeRevision = u.state.Revision
@@ -1396,7 +1418,7 @@ func (u *UI) markSelectedConversationRead() {
 }
 
 func (u *UI) modalOpen() bool {
-	return u.confirm.open || u.compose.open || u.connectOpen || u.updateOpen ||
+	return u.confirm.open || u.compose.open || u.robotModal.open || u.connectOpen || u.updateOpen ||
 		u.quickSwitch.open || u.profile.open || u.groupAvatar.open || u.memberProfile != "" || u.organize.open ||
 		u.shellMenu.open || u.themePopoverOpen || u.panels.resetDataOpen || u.lockVisible() || u.voiceVisible()
 }
@@ -1617,6 +1639,8 @@ func (u *UI) initIDs() {
 	u.ids.memberAvatar = u.tree.ID(u.ids.dialog, "member-avatar")
 	u.ids.memberSearch = u.tree.ID(u.ids.dialog, "member-search")
 	u.ids.memberInvite = u.tree.ID(u.ids.dialog, "member-invite")
+	u.ids.memberRobots = u.tree.ID(u.ids.dialog, "member-robots")
+	u.initRobotModalIDs()
 	u.ids.memberStartRename = u.tree.ID(u.ids.dialog, "member-start-rename")
 	u.ids.memberRename = u.tree.ID(u.ids.dialog, "member-rename-field")
 	u.ids.memberSaveRename = u.tree.ID(u.ids.dialog, "member-save-rename")
@@ -3037,6 +3061,7 @@ func (u *UI) selectAfterSnapshot(oldSelected string) {
 		}
 		u.resetChatSearch()
 		u.selected = target
+		u.robotImages.ResetEvicted()
 		u.captureUnreadBanner(target)
 		u.loadDraft(target)
 		u.chatScrollToEnd = target != ""
@@ -3062,6 +3087,20 @@ func (u *UI) rebuildSelection() {
 			}
 		}
 		u.ensureID(u.messageAvatarIDs, u.ids.chat, "message-avatar:", m.ID)
+		if m.IsRobot() && !m.Recalled {
+			if m.Kind == domain.MessageKindRobotLink {
+				u.ensureID(u.robotLinkIDs, u.ids.chat, "robot-link:", m.ID)
+			}
+			if m.Kind == domain.MessageKindRobotCard && m.Robot.Card != nil && len(m.Robot.Card.Buttons) > 0 {
+				if _, ok := u.robotCardBtnIDs[m.ID]; !ok {
+					var btnIDs [domain.MaxRobotCardButtons]gfx.ID
+					for bi := range btnIDs {
+						btnIDs[bi] = u.tree.ID(u.ids.chat, "robot-btn:"+m.ID+":"+intString(bi))
+					}
+					u.robotCardBtnIDs[m.ID] = btnIDs
+				}
+			}
+		}
 	}
 	if !keepSelection {
 		u.textSelection.clear()
@@ -3489,6 +3528,9 @@ func (u *UI) drawOverlays(canvas *gfx.Canvas, viewport ui.Rect) {
 	if u.compose.open {
 		u.drawComposeDialog(canvas, viewport)
 	}
+	if u.robotModal.open {
+		u.drawGroupRobotModal(canvas, viewport)
+	}
 	if u.confirm.open {
 		u.drawConfirmation(canvas, viewport)
 	}
@@ -3728,6 +3770,9 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 			return gfx.EventResult{Handled: true, Repaint: true}
 		case u.compose.open:
 			u.requestCloseCompose()
+			return gfx.EventResult{Handled: true, Repaint: true}
+		case u.robotModal.open:
+			u.handleGroupRobotModalEscape()
 			return gfx.EventResult{Handled: true, Repaint: true}
 		case u.connectOpen:
 			// The dialog and the connection selector register their own Escape

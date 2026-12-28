@@ -125,6 +125,9 @@ func (u *UI) messageMatchesChatSearch(message domain.Message, query string) bool
 	if containsFold(message.Text, query) {
 		return true
 	}
+	if message.IsRobot() && containsFold(message.RobotSearchText(), query) {
+		return true
+	}
 	if message.FileID == "" {
 		return false
 	}

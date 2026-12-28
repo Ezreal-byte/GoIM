@@ -195,6 +195,10 @@ func (v *historyWindowView) refresh() {
 			r.meta = fileMeta(file, m)
 			file.Name = r.text
 			r.icon = *fileTypeIcon(file)
+		case m.IsRobot():
+			r.text = m.RobotPreview()
+			r.meta = m.Robot.NoticeBanner()
+			r.icon = robotAvatarIcon(m.Robot.AvatarIcon)
 		}
 		if !m.Recalled && m.Quote != nil {
 			r.quote = v.formatHistoryQuote(conversation, convMsgs, m.Quote)
@@ -266,7 +270,8 @@ func (v *historyWindowView) filter() {
 		if len(v.date) == 10 && m.CreatedAt.Local().Format("2006-01-02") != v.date {
 			continue
 		}
-		if query != "" && !containsFold(r.text, query) && !containsFold(r.meta, query) && !containsFold(r.quote, query) {
+		if query != "" && !containsFold(r.text, query) && !containsFold(r.meta, query) && !containsFold(r.quote, query) &&
+			!(m.IsRobot() && containsFold(m.RobotSearchText(), query)) {
 			continue
 		}
 		match := v.tab == "all"
@@ -277,7 +282,10 @@ func (v *historyWindowView) filter() {
 			case "images":
 				match = m.FileID != "" && fileIsImage(v.state.File(m.FileID))
 			case "links":
-				match = m.Kind == "text" && hasMessageLink(m.Text)
+				match = (m.Kind == "text" && hasMessageLink(m.Text)) ||
+					m.Kind == domain.MessageKindRobotLink ||
+					(m.Kind == domain.MessageKindRobotCard && m.Robot != nil && m.Robot.Card != nil && len(m.Robot.Card.Buttons) > 0) ||
+					(m.Kind == domain.MessageKindRobotMarkdown && m.Robot != nil && m.Robot.Markdown != nil && hasMarkdownSafeLink(m.Robot.Markdown.Text))
 			case "calls":
 				match = isVoiceRecord(m)
 			case "prints":
@@ -427,7 +435,7 @@ func (v *historyWindowView) drawResult(row ui.ListRow) {
 					}
 					ui.Text(r.time).FontSize(textSize(11)).Muted()
 				})
-				if r.message.FileID != "" || r.message.Kind == "print" || isVoiceRecord(r.message) {
+				if r.message.FileID != "" || r.message.Kind == "print" || isVoiceRecord(r.message) || r.message.IsRobot() {
 					ui.Row().FillWidth().Pad(12).Gap(12).Radius(10).Background(v.palette.incoming).Items(ui.Center).Children(func() {
 						ui.Icon(r.icon).Size(28, 28).Color(v.palette.selectedText)
 						ui.Column().Grow(1).MinWidth(0).Gap(5).Children(func() {

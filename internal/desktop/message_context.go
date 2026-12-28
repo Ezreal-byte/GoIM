@@ -62,6 +62,9 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	isAttachment := !m.Recalled && (m.Kind == "file" || m.Kind == "image")
 	copyFile := isAttachment && !u.shellMenu.messageText
 	copyText := m.Text
+	if m.IsRobot() {
+		copyText = m.RobotCopyText()
+	}
 	if u.shellMenu.messageText && u.textSelection.id == u.messageTextIDs[m.ID] {
 		if selection := u.textSelection.selected(); selection != "" {
 			copyText = selection
