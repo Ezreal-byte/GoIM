@@ -372,6 +372,10 @@ func (v themeVariant) apply(t *ui.Theme) {
 }
 
 func (v themeVariant) toPalette() palette {
+	successText, dangerText := ui.RGB(16, 99, 49), ui.RGB(167, 22, 35)
+	if v.dark {
+		successText, dangerText = v.success, v.danger
+	}
 	return palette{
 		rail:           v.rail,
 		railText:       v.railText,
@@ -387,17 +391,18 @@ func (v themeVariant) toPalette() palette {
 		selected:       v.selected,
 		selectedText:   v.selectedText,
 		icon:           v.mutedInk,
-		secondaryText:  v.tertiaryInk,
-		mutedAvatar:    v.surface2,
-		avatarText:     v.ink,
-		incoming:       v.incoming,
-		own:            v.own,
-		bubbleBorder:   v.bubbleBorder,
-		fileCard:       v.fileCard,
-		fileBorder:     v.fileBorder,
-		invite:         v.surface,
-		success:        v.success,
-		danger:         v.danger,
+		secondaryText:  v.mutedInk,
+		successText:    successText, dangerText: dangerText,
+		mutedAvatar:  v.surface2,
+		avatarText:   v.ink,
+		incoming:     v.incoming,
+		own:          v.own,
+		bubbleBorder: v.bubbleBorder,
+		fileCard:     v.fileCard,
+		fileBorder:   v.fileBorder,
+		invite:       v.surface,
+		success:      v.success,
+		danger:       v.danger,
 	}
 }
 

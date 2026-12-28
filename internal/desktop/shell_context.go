@@ -363,7 +363,7 @@ func (u *UI) requestClearConversationHistory(conversation domain.Conversation) {
 	u.confirm = confirmation{
 		open:  true,
 		title: i18n.T("清空聊天记录？"),
-		body:  i18n.T("将清空「") + title + i18n.T("」在本机的所有聊天记录，但保留会话和草稿。此操作不会影响对方设备。"),
+		body:  i18n.T("将清空「") + title + i18n.T("」在本机的所有聊天记录，但保留会话和草稿。待发消息与文件传输将继续，对方的记录不受影响。"),
 		action: func() {
 			u.clearRecalledTextForConversation(conversation.ID)
 			u.clearReplyTarget(conversation.ID)

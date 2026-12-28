@@ -243,6 +243,7 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 		}
 		shell.presentDetached = r.presentDetachedConversation
 		shell.presentHistory = r.requestHistoryWindow
+		shell.locateHistory = r.locateHistoryMessage
 		shell.panels.presentPrint = r.openPrintWindow
 		shell.dismissViewer = r.closeViewer
 		shell.pinViewer = r.pinViewer
@@ -499,45 +500,7 @@ func (r *desktopRuntime) observe() {
 			attentionConversations = make(map[string]bool)
 		}
 		attentionConversations[m.ConversationID] = true
-		peer := s.Peer(m.SenderID)
-		name := peer.DisplayName()
-		if peer.Remark == "" && m.Nickname != "" {
-			name = m.Nickname
-		}
-		body := m.Text
-		if m.IsRobot() {
-			body = m.RobotPreview()
-			if m.MentionsPeer(s.Self.ID) {
-				body = i18n.T("[有人@我] ") + body
-			}
-		} else if messageMentionsMe(s, conv, m) {
-			body = i18n.T("[有人@我] ") + body
-		}
-		if m.Kind == "file" {
-			body = i18n.T("[文件] ") + body
-		}
-		if m.Kind == "print" {
-			body = i18n.T("[打印] ") + body
-		}
-		if m.Kind == "image" {
-			body = i18n.T("[图片]")
-		}
-		if len([]rune(body)) > 100 {
-			body = string([]rune(body)[:100]) + "…"
-		}
-		avatar := peer.Avatar
-		if conv.Kind == "group" {
-			name = conv.Title + " · " + name
-			if g := s.Group(conv.GroupID); g.Avatar != "" {
-				avatar = g.Avatar
-			}
-		}
-		if locked || s.Settings.HideNotificationText {
-			name, body, avatar = "GoIM", i18n.T("收到一条新消息"), ""
-		}
-		if s.Settings.DesktopNotifications {
-			r.sendConversationNotification(app.Notification{Title: name, Body: body}, m.ConversationID, avatar, true)
-		}
+		r.notifyIncomingMessage(s, conv, m, locked)
 	}
 	resumeReminder := attention && unread > 0 && r.trayReminderPaused
 	if resumeReminder {
@@ -843,4 +806,49 @@ func watchReopenRequests(reopen <-chan struct{}, done <-chan struct{}, post func
 			}
 		}
 	}
+}
+
+func (r *desktopRuntime) notifyIncomingMessage(s domain.State, conv domain.Conversation, m domain.Message, locked bool) {
+	if !s.Settings.DesktopNotifications {
+		return
+	}
+	peer := s.Peer(m.SenderID)
+	name := peer.DisplayName()
+	if peer.Remark == "" && m.Nickname != "" {
+		name = m.Nickname
+	}
+	body := m.Text
+	if m.IsRobot() {
+		body = m.RobotPreview()
+		if m.MentionsPeer(s.Self.ID) {
+			body = i18n.T("[有人@我] ") + body
+		}
+	} else if messageMentionsMe(s, conv, m) {
+		body = i18n.T("[有人@我] ") + body
+	}
+	if m.Kind == "file" {
+		body = i18n.T("[文件] ") + body
+	}
+	if m.Kind == "print" {
+		body = i18n.T("[打印] ") + body
+	}
+	if m.Kind == "image" {
+		body = i18n.T("[图片]")
+	}
+	if len([]rune(body)) > 100 {
+		body = string([]rune(body)[:100]) + "…"
+	}
+	avatar := peer.Avatar
+	if conv.Kind == "group" {
+		name = conv.Title + " · " + name
+		if g := s.Group(conv.GroupID); g.Avatar != "" {
+			avatar = g.Avatar
+		}
+	}
+	if locked || s.Settings.HideNotificationText {
+		name, body, avatar = "GoIM", i18n.T("收到一条新消息"), ""
+	}
+
+	r.sendConversationNotification(app.Notification{Title: name, Body: body}, m.ConversationID, avatar, true)
+
 }

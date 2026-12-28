@@ -226,8 +226,9 @@ try {
     Send-Command $taskBob 'expect layout clean'
     Save-Screenshot $taskBob 'image-viewer-window.png'
     Send-Command $taskBob 'window 1'
-    Send-Command $taskBob 'click "切换到暗色外观"'
-    Wait-Control $taskBob '切换到明亮外观'
+    Send-Command $taskBob 'click "切换主题"'
+    Wait-Control $taskBob '深色'
+    Send-Command $taskBob 'click "深色"'
     Send-Command $taskBob ('window '+$taskViewer.Groups[1].Value)
     Send-Command $taskBob 'expect layout clean'
     Save-Screenshot $taskBob 'image-viewer-window-dark.png'

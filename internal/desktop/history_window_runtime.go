@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
 	"goim/internal/domain"
 	"goim/internal/i18n"
@@ -87,7 +88,14 @@ func (u *UI) locateChatMessage(conversationID, messageID string) {
 	if u.lockVisible() {
 		return
 	}
+	if !u.detachedWindow {
+		u.setSection(sectionMessages)
+	}
 	u.selectConversation(conversationID)
+	if _, ok := u.messagePositions[messageID]; !ok || u.selected != conversationID {
+		u.showToast(i18n.T("消息不存在或已撤回"), "", components.ToastWarning)
+		return
+	}
 	u.closeDrawer()
 	u.closeChatSearch()
 	u.chatFind.restorePending = false

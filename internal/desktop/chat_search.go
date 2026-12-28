@@ -60,6 +60,7 @@ func (u *UI) openChatSearch() {
 	u.chatFind.open = true
 	u.chatFind.conversationID = u.selected
 	u.chatFind.query = ""
+	clear(u.chatFind.matches)
 	u.chatFind.matches = u.chatFind.matches[:0]
 	u.chatFind.matchCount = len(u.messages)
 	u.chatFind.savedOffset = u.timeline.offset
@@ -78,6 +79,7 @@ func (u *UI) closeChatSearch() {
 	u.chatFind.open = false
 	u.chatFind.focus = false
 	u.chatFind.query = ""
+	clear(u.chatFind.matches)
 	u.chatFind.matches = u.chatFind.matches[:0]
 	u.chatFind.matchCount = 0
 	if u.chatFind.editor != nil {
@@ -89,6 +91,7 @@ func (u *UI) resetChatSearch() {
 	u.chatFind.open = false
 	u.chatFind.conversationID = ""
 	u.chatFind.query = ""
+	clear(u.chatFind.matches)
 	u.chatFind.matches = u.chatFind.matches[:0]
 	u.chatFind.matchCount = 0
 	u.chatFind.savedOffset = 0
@@ -102,12 +105,14 @@ func (u *UI) resetChatSearch() {
 func (u *UI) rebuildChatSearchMatches() {
 	if u.chatFind.editor == nil || !u.chatFind.open {
 		u.chatFind.query = ""
+		clear(u.chatFind.matches)
 		u.chatFind.matches = u.chatFind.matches[:0]
 		u.chatFind.matchCount = 0
 		return
 	}
 	query := strings.TrimSpace(u.chatFind.editor.String())
 	u.chatFind.query = query
+	clear(u.chatFind.matches)
 	u.chatFind.matches = u.chatFind.matches[:0]
 	if query == "" {
 		u.chatFind.matchCount = len(u.messages)

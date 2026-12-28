@@ -183,12 +183,12 @@ func (u *UI) drawGroupCollabStickyBars(conv domain.Conversation) ui.Box {
 
 	// 1. Group Announcement sticky bar
 	if collab.Announcement != nil && strings.TrimSpace(collab.Announcement.Content) != "" {
-		preview := compactSingleLine(collab.Announcement.Content)
+		preview := u.announcementPreviews[conv.GroupID]
 		actionText := i18n.T("查看详情")
 		if u.canEditGroupAnnouncement(group) {
 			actionText = i18n.T("查看 / 编辑")
 		}
-		amber := ui.RGB(217, 119, 6)
+		amber := ui.RGB(166, 86, 5)
 		if u.isDark() {
 			amber = ui.RGB(251, 191, 36)
 		}
@@ -237,7 +237,7 @@ func (u *UI) drawGroupCollabStickyBars(conv domain.Conversation) ui.Box {
 						SkipFocus: true,
 						Hint:      i18n.T("点击定位到该置顶消息"),
 					}).Children(func() {
-					ui.Icon(Pin).Size(13, 13).Color(u.theme.Primary).Shrink(0)
+					ui.Icon(Pin).Size(13, 13).Color(u.palette.selectedText).Shrink(0)
 					if first.LocalOnly {
 						ui.Row().PadSides(1, 5, 1, 5).Radius(4).Background(u.palette.mutedAvatar).Shrink(0).Children(func() {
 							ui.Text(i18n.T("本机")).FontSize(textSize(10)).Weight(gfx.WeightMedium).Muted()
@@ -297,13 +297,9 @@ func (u *UI) drawGroupCollabStickyBars(conv domain.Conversation) ui.Box {
 
 func (u *UI) jumpToPinnedMessage(convID, messageID string) {
 	u.groupPinList.open = false
-	for _, m := range u.messages {
-		if m.ID == messageID && !m.Deleted {
-			u.locateMessageID = messageID
-			u.highlightMessageID = messageID
-			u.invalidator.Invalidate()
-			return
-		}
+	if _, ok := u.messagePositions[messageID]; ok && convID == u.selected {
+		u.locateChatMessage(convID, messageID)
+		return
 	}
 	u.showToast(i18n.T("该置顶消息不在本机历史记录中"), "", components.ToastWarning)
 }
@@ -352,7 +348,7 @@ func (u *UI) drawGroupPinListPopover(canvas *gfx.Canvas, viewport ui.Rect) {
 		ui.Column().Fill().Radius(radiusCard).Clip().
 			Background(u.palette.fileCard).Border(1, u.palette.border).Shadow(gfx.ShadowLG).Children(func() {
 			ui.Row().FillWidth().Height(headerH).PadSides(0, 12, 0, 14).Items(ui.Center).Gap(6).Children(func() {
-				ui.Icon(Pin).Size(13, 13).Color(u.theme.Primary)
+				ui.Icon(Pin).Size(13, 13).Color(u.palette.selectedText)
 				ui.Text(i18n.T("群置顶消息") + " (" + intString(len(pins)) + ")").FontSize(textSize(12)).Weight(gfx.WeightSemibold).Grow(1)
 			})
 			ui.Row().FillWidth().Height(1).Background(u.palette.border)

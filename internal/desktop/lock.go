@@ -96,6 +96,8 @@ func (u *UI) requestLock() {
 	}
 	u.clearAllRecalledText()
 	u.clearHoverBar()
+	u.hoverBar.targets = nil
+	u.closeQuickSwitch()
 	u.closeChatPickers()
 	u.closeMemberProfile()
 	u.closeGroupRobotModal()

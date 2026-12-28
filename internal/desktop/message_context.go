@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/vivaui/viva/gfx"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,7 +33,8 @@ func (u *UI) rememberRecalledText(conversationID, messageID, body string) {
 		u.recalledOrder = append(u.recalledOrder, messageID)
 		for len(u.recalledOrder) > maxRecalledTextEntries {
 			evict := u.recalledOrder[0]
-			u.recalledOrder = u.recalledOrder[1:]
+			u.recalledOrder = slices.Delete(u.recalledOrder, 0, 1)
+			delete(u.recalledReeditIDs, evict)
 			delete(u.recalledText, evict)
 			delete(u.recalledConv, evict)
 		}
@@ -48,29 +50,28 @@ func (u *UI) forgetRecalledText(messageID string) {
 	}
 	delete(u.recalledText, messageID)
 	delete(u.recalledConv, messageID)
+	delete(u.recalledReeditIDs, messageID)
+	if i := slices.Index(u.recalledOrder, messageID); i >= 0 {
+		u.recalledOrder = slices.Delete(u.recalledOrder, i, i+1)
+	}
 }
 
 func (u *UI) clearRecalledTextForConversation(conversationID string) {
 	if conversationID == "" || len(u.recalledText) == 0 {
 		return
 	}
-	kept := u.recalledOrder[:0]
-	for _, id := range u.recalledOrder {
-		if u.recalledConv[id] == conversationID {
-			delete(u.recalledText, id)
-			delete(u.recalledConv, id)
-			continue
-		}
-		if _, ok := u.recalledText[id]; ok {
-			kept = append(kept, id)
+	for id, conv := range u.recalledConv {
+		if conv == conversationID {
+			u.forgetRecalledText(id)
 		}
 	}
-	u.recalledOrder = kept
 }
 
 func (u *UI) clearAllRecalledText() {
 	clear(u.recalledText)
 	clear(u.recalledConv)
+	clear(u.recalledReeditIDs)
+	clear(u.recalledOrder)
 	u.recalledOrder = u.recalledOrder[:0]
 }
 
@@ -81,7 +82,11 @@ func (u *UI) recallOwnMessage(m domain.Message) {
 	if m.SenderID == u.state.Self.ID && !m.IsRobot() && m.Kind == "text" && strings.TrimSpace(m.Text) != "" {
 		u.rememberRecalledText(m.ConversationID, m.ID, m.Text)
 	}
-	u.submit(domain.Command{Kind: domain.RecallMessage, ConversationID: m.ConversationID, MessageID: m.ID})
+	u.submit(domain.Command{Kind: domain.RecallMessage, ConversationID: m.ConversationID, MessageID: m.ID, OnResult: func(err error) {
+		if err != nil {
+			u.postUI(func() { u.forgetRecalledText(m.ID) })
+		}
+	}})
 }
 
 func (u *UI) requestDeleteMessage(m domain.Message) {

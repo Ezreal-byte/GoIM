@@ -195,24 +195,27 @@ func (u *UI) rebuildUnreadMentions() {
 	} else {
 		clear(u.convHasUnreadMention)
 	}
-	for _, conv := range u.state.Conversations {
-		if conv.Kind != "group" || conv.Unread <= 0 || conv.Hidden {
+	remaining := make(map[string]domain.Conversation)
+	for _, c := range u.state.Conversations {
+		if c.Kind == "group" && c.Unread > 0 && !c.Hidden {
+			remaining[c.ID] = c
+		}
+	}
+	for i := len(u.state.Messages) - 1; i >= 0 && len(remaining) > 0; i-- {
+		m := &u.state.Messages[i]
+		c, ok := remaining[m.ConversationID]
+		if !ok || m.Deleted || m.Kind == "system" || m.SenderID == u.state.Self.ID {
 			continue
 		}
-		remaining := conv.Unread
-		for i := len(u.state.Messages) - 1; i >= 0 && remaining > 0; i-- {
-			m := u.state.Messages[i]
-			if m.ConversationID != conv.ID || m.Deleted || m.Recalled || m.Kind == "system" {
-				continue
-			}
-			if m.SenderID == u.state.Self.ID {
-				continue
-			}
-			remaining--
-			if messageMentionsMe(u.state, conv, m) {
-				u.convHasUnreadMention[conv.ID] = true
-				break
-			}
+		// A recalled item still occupies an unread slot in the timeline.
+		c.Unread--
+		if messageMentionsMe(u.state, c, *m) {
+			u.convHasUnreadMention[c.ID] = true
+			delete(remaining, c.ID)
+		} else if c.Unread == 0 {
+			delete(remaining, c.ID)
+		} else {
+			remaining[c.ID] = c
 		}
 	}
 }

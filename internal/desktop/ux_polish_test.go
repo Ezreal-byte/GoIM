@@ -271,13 +271,16 @@ func TestPhase1UXPolishMentionsAndOwnerAll(t *testing.T) {
 			Kind: "text", Text: "@所有人 紧急通知", CreatedAt: time.Now(),
 		})
 	})
-	// Check notification formatting logic directly via messageMentionsMe.
-	conv := h.ui.state.Conversation("conv-group")
-	lastMsg := h.ui.state.Messages[len(h.ui.state.Messages)-1]
-	if !messageMentionsMe(h.ui.state, conv, lastMsg) {
-		t.Fatal("messageMentionsMe returned false for @所有人 group message")
+	msg := h.ui.state.Messages[len(h.ui.state.Messages)-1]
+	conv := h.ui.state.Conversation(msg.ConversationID)
+	r.notifyIncomingMessage(h.ui.state, conv, msg, false)
+	if gotNote.Body != "[有人@我] "+msg.Text {
+		t.Fatalf("notification = %q", gotNote.Body)
 	}
-	_ = gotNote
+	r.notifyIncomingMessage(h.ui.state, conv, msg, true)
+	if gotNote.Body != "收到一条新消息" {
+		t.Fatalf("locked notification = %q", gotNote.Body)
+	}
 }
 
 func TestPhase1UXPolishGroupMosaicAvatar(t *testing.T) {

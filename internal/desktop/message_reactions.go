@@ -63,9 +63,20 @@ func reactionKey(messageID, emoji string) string {
 	return messageID + "\x00" + emoji
 }
 
+type reactionChip struct {
+	id                       gfx.ID
+	emoji, label, count, tip string
+	mine                     bool
+}
+
 // refreshMessageReactions pre-registers hit IDs and precomputes tooltip strings
 // outside Paint so rendering reaction chips performs zero dynamic tree allocations.
 func (u *UI) refreshMessageReactions() {
+	if u.reactionChips == nil {
+		u.reactionChips = make(map[string][]reactionChip)
+	}
+	clear(u.reactionChips)
+	clear(u.messageReactionIDs)
 	if u.messageReactionIDs == nil {
 		u.messageReactionIDs = make(map[string]gfx.ID)
 	}
@@ -85,7 +96,13 @@ func (u *UI) refreshMessageReactions() {
 			}
 			key := reactionKey(m.ID, rx.Emoji)
 			u.ensureID(u.messageReactionIDs, u.ids.chat, "message-react:", key)
-			u.messageReactionTips[key] = u.formatReactionTooltip(conv, rx.PeerIDs)
+			tip := u.formatReactionTooltip(conv, rx.PeerIDs)
+			if tip == "" {
+				tip = rx.Emoji
+			}
+			u.messageReactionTips[key] = tip
+			count := intString(len(rx.PeerIDs))
+			u.reactionChips[m.ID] = append(u.reactionChips[m.ID], reactionChip{id: u.messageReactionIDs[key], emoji: rx.Emoji, label: rx.Emoji + " " + count, count: count, tip: tip, mine: slices.Contains(rx.PeerIDs, u.state.Self.ID)})
 		}
 	}
 }
@@ -137,30 +154,21 @@ func (u *UI) drawMessageReactions(conv domain.Conversation, m domain.Message, ow
 		justify = ui.End
 	}
 	ui.Flow().MaxWidth(maxWidth).Gap(5).Items(ui.Center).Justify(justify).Children(func() {
-		for _, rx := range m.Reactions {
-			if rx.Emoji == "" || len(rx.PeerIDs) == 0 {
-				continue
-			}
-			key := reactionKey(m.ID, rx.Emoji)
-			id := u.messageReactionIDs[key]
-			mine := slices.Contains(rx.PeerIDs, u.state.Self.ID)
+		for _, rx := range u.reactionChips[m.ID] {
+			id, mine, tip := rx.id, rx.mine, rx.tip
 			bg := u.palette.fileCard
 			border := u.palette.border
 			fg := u.palette.secondaryText
 			if mine {
 				bg = u.theme.Primary.WithAlpha(0.14)
 				border = u.theme.Primary.WithAlpha(0.45)
-				fg = u.theme.Primary
-			}
-			tip := u.messageReactionTips[key]
-			if tip == "" {
-				tip = rx.Emoji
+				fg = u.palette.selectedText
 			}
 			pill := ui.Row().Height(22).PadSides(0, 7, 0, 6).Radius(11).Gap(4).Items(ui.Center).
 				Background(bg).Border(1, border)
 			if canReact && !id.IsZero() {
 				pill = pill.Hover(ui.Look{}.Background(u.palette.hover)).
-					HitWith(id, rx.Emoji+" "+intString(len(rx.PeerIDs)), gfx.HitOptions{
+					HitWith(id, rx.label, gfx.HitOptions{
 						Role:      gfx.RoleButton,
 						Cursor:    gfx.PointerCursorHand,
 						Selected:  mine,
@@ -169,26 +177,26 @@ func (u *UI) drawMessageReactions(conv domain.Conversation, m domain.Message, ow
 					}).
 					Tooltip(tip)
 			} else if !id.IsZero() {
-				pill = pill.HitWith(id, rx.Emoji+" "+intString(len(rx.PeerIDs)), gfx.HitOptions{
+				pill = pill.HitWith(id, rx.label, gfx.HitOptions{
 					Role:      gfx.RoleGroup,
 					SkipFocus: true,
 					Hint:      tip,
 				}).Tooltip(tip)
 			}
 			pill.Children(func() {
-				if bm, ok := reactionEmojiBitmap(rx.Emoji); ok {
+				if bm, ok := reactionEmojiBitmap(rx.emoji); ok {
 					ui.Image(bm).Size(13.5, 13.5)
 				} else {
-					ui.Text(rx.Emoji).FontSize(textSize(12))
+					ui.Text(rx.emoji).FontSize(textSize(12))
 				}
-				ui.Text(intString(len(rx.PeerIDs))).FontSize(textSize(11)).Weight(gfx.WeightSemibold).Color(fg)
+				ui.Text(rx.count).FontSize(textSize(11)).Weight(gfx.WeightSemibold).Color(fg)
 			})
 			if canReact && pill.Clicked() {
 				u.submit(domain.Command{
 					Kind:           domain.ToggleMessageReaction,
 					ConversationID: conv.ID,
 					MessageID:      m.ID,
-					Value:          rx.Emoji,
+					Value:          rx.emoji,
 				})
 			}
 		}

@@ -188,7 +188,7 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 				if group.Transport != domain.TransportIPMSG {
 					annSummary := i18n.T("未设置")
 					if ann := u.state.GroupCollabFor(group.ID).Announcement; ann != nil && strings.TrimSpace(ann.Content) != "" {
-						annSummary = compactSingleLine(ann.Content)
+						annSummary = u.announcementPreviews[group.ID]
 					}
 					annRow := ui.Row().FillWidth().Height(36).PadSides(0, 10, 0, 10).Radius(radiusControl).
 						Gap(8).Items(ui.Center).

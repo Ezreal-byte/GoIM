@@ -18,10 +18,10 @@ const (
 )
 
 type messageHoverTarget struct {
-	msg    domain.Message
-	own    bool
-	box    ui.Box
-	bounds ui.Rect
+	messageID string
+	own       bool
+	box       ui.Box
+	bounds    ui.Rect
 }
 
 type messageHoverBarState struct {
@@ -38,18 +38,25 @@ func (u *UI) recordMessageHoverTarget(msg domain.Message, own bool, box ui.Box) 
 		return
 	}
 	u.hoverBar.targets = append(u.hoverBar.targets, messageHoverTarget{
-		msg: msg, own: own, box: box,
+		messageID: msg.ID, own: own, box: box,
 	})
 }
 
 func (u *UI) resolveHoverBarTargets(timelineRect ui.Rect) {
 	u.hoverBar.timelineRect = timelineRect
-	for i := range u.hoverBar.targets {
-		t := &u.hoverBar.targets[i]
-		if t.box.Valid() {
-			t.bounds = t.box.Rect()
+	visible := u.hoverBar.targets[:0]
+	for _, t := range u.hoverBar.targets {
+		if !t.box.Valid() {
+			continue
+		}
+		t.bounds = t.box.Rect()
+		t.box = ui.Box{}
+		if t.bounds.Width > 0 && t.bounds.Height > 0 && t.bounds.Bottom() >= timelineRect.Y && t.bounds.Y <= timelineRect.Bottom() {
+			visible = append(visible, t)
 		}
 	}
+	clear(u.hoverBar.targets[len(visible):])
+	u.hoverBar.targets = visible
 }
 
 func (u *UI) clearHoverBar() {
@@ -114,7 +121,7 @@ func (u *UI) updateHoverBarPointer(event gfx.PointerEvent) bool {
 	// connecting the hovered bubble and its floating toolbar (above or below).
 	if hb.messageID != "" && hb.barRect.Width > 0 {
 		for _, t := range hb.targets {
-			if t.msg.ID != hb.messageID || t.bounds.Width <= 0 {
+			if t.messageID != hb.messageID || t.bounds.Width <= 0 {
 				continue
 			}
 			top := min(t.bounds.Y, hb.barRect.Y)
@@ -130,7 +137,7 @@ func (u *UI) updateHoverBarPointer(event gfx.PointerEvent) bool {
 				otherBubble := false
 				for i := len(hb.targets) - 1; i >= 0; i-- {
 					o := hb.targets[i]
-					if o.msg.ID != hb.messageID && o.bounds.Width > 0 && o.bounds.Height > 0 && pointInside(event.X, event.Y, o.bounds) {
+					if o.messageID != hb.messageID && o.bounds.Width > 0 && o.bounds.Height > 0 && pointInside(event.X, event.Y, o.bounds) {
 						otherBubble = true
 						break
 					}
@@ -150,7 +157,7 @@ func (u *UI) updateHoverBarPointer(event gfx.PointerEvent) bool {
 			continue
 		}
 		if pointInside(event.X, event.Y, t.bounds) {
-			nextID = t.msg.ID
+			nextID = t.messageID
 			break
 		}
 	}
@@ -172,7 +179,7 @@ func (u *UI) drawMessageHoverBar(canvas *gfx.Canvas, timelineRect ui.Rect, conve
 	}
 	var target *messageHoverTarget
 	for i := range hb.targets {
-		if hb.targets[i].msg.ID == hb.messageID {
+		if hb.targets[i].messageID == hb.messageID {
 			target = &hb.targets[i]
 			break
 		}
@@ -183,7 +190,12 @@ func (u *UI) drawMessageHoverBar(canvas *gfx.Canvas, timelineRect ui.Rect, conve
 		return
 	}
 
-	m := target.msg
+	idx, ok := u.messagePositions[target.messageID]
+	if !ok {
+		u.clearHoverBar()
+		return
+	}
+	m := u.messages[idx]
 	peer := u.state.Peer(conversation.PeerID)
 	isVoice := isVoiceRecord(m)
 	isRD := m.RemoteDesktop != nil

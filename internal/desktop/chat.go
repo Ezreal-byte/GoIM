@@ -119,6 +119,7 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 	}
 	if conversation.ID == "" {
 		u.timeline = chatTimeline{}
+		clear(u.hoverBar.targets)
 		u.hoverBar.targets = u.hoverBar.targets[:0]
 		u.clearHoverBar()
 		u.chatPage.Draw(canvas, bounds, func() {
@@ -140,6 +141,7 @@ func (u *UI) drawChatSurface(canvas *gfx.Canvas, bounds ui.Rect, conversation do
 	u.locateMessageBox = ui.Box{}
 	u.unreadAnchorBox = ui.Box{}
 	u.chatImageBoxes = u.chatImageBoxes[:0]
+	clear(u.hoverBar.targets)
 	u.hoverBar.targets = u.hoverBar.targets[:0]
 	wasScrollingToEnd := u.chatScrollToEnd
 	stickyHeight := u.groupCollabStickyHeight(conversation)
@@ -321,7 +323,7 @@ func (u *UI) drawChatHeader(conversation domain.Conversation) ui.Box {
 					typing := conversation.Kind == "direct" && u.state.IsPeerTyping(conversation.PeerID)
 					if typing {
 						ui.Row().Size(6, 6).Radius(3).Background(u.palette.success)
-						ui.Text(i18n.T("对方正在输入…")).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.success).Ellipsis()
+						ui.Text(i18n.T("对方正在输入…")).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.successText).Ellipsis()
 					} else {
 						if online && conversation.Kind == "direct" {
 							ui.Row().Size(6, 6).Radius(3).Background(u.palette.success)
@@ -1564,6 +1566,7 @@ func (u *UI) sendChatText() {
 		if draft.preedit != nil {
 			return
 		}
+		u.stopTyping(u.selected)
 		u.sendMixedChatDraft(draft)
 		return
 	}
@@ -2107,4 +2110,10 @@ func (u *UI) ensureChatEditor() *text.Editor {
 		u.chatEditor = text.NewEditor("")
 	}
 	return u.chatEditor
+}
+
+func (u *UI) stopTyping(id string) {
+	if id != "" && u.state.Conversation(id).Kind == "direct" && u.backend != nil {
+		u.submit(domain.Command{Kind: domain.ReportTyping, ConversationID: id})
+	}
 }

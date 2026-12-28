@@ -111,6 +111,7 @@ func (u *UI) paintDetached(canvas *gfx.Canvas, size ui.Size) {
 func (u *UI) concealConversation(concealed bool) {
 	u.detachedConcealed = concealed
 	if concealed {
+		u.clearAllRecalledText()
 		u.closeImageViewer()
 		u.closeChatPickers()
 		u.closeShellMenu()
@@ -119,6 +120,8 @@ func (u *UI) concealConversation(concealed bool) {
 		u.groupPinList.open = false
 		u.closeMemberProfile()
 		u.clearHoverBar()
+		u.hoverBar.targets = nil
+		u.closeQuickSwitch()
 		u.closeDrawer()
 		u.moreOpen = false
 		u.confirm = confirmation{}
@@ -344,6 +347,7 @@ func (u *UI) requestDetachedConversation(conversationID string) bool {
 		u.invalidator.Invalidate()
 		return false
 	}
+	u.stopTyping(u.selected)
 	u.selected = ""
 	u.detachedBlank = true
 	u.loadDraft("")
@@ -358,6 +362,7 @@ func (u *UI) showDetachedConversation(conversationID string) {
 		return
 	}
 	u.saveCurrentDraft()
+	u.stopTyping(u.selected)
 	u.selected = ""
 	u.detachedBlank = true
 	u.loadDraft("")

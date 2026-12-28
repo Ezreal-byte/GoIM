@@ -52,31 +52,32 @@ const (
 )
 
 type palette struct {
-	rail           ui.Color
-	railText       ui.Color
-	railTextActive ui.Color
-	railActiveBg   ui.Color
-	railHoverBg    ui.Color
-	chromeBorder   ui.Color
-	sidebar        ui.Color
-	chat           ui.Color
-	header         ui.Color
-	border         ui.Color
-	hover          ui.Color
-	selected       ui.Color
-	selectedText   ui.Color
-	icon           ui.Color
-	secondaryText  ui.Color
-	mutedAvatar    ui.Color
-	avatarText     ui.Color
-	incoming       ui.Color
-	own            ui.Color
-	bubbleBorder   ui.Color
-	fileCard       ui.Color
-	fileBorder     ui.Color
-	invite         ui.Color
-	success        ui.Color
-	danger         ui.Color
+	rail                    ui.Color
+	railText                ui.Color
+	railTextActive          ui.Color
+	railActiveBg            ui.Color
+	railHoverBg             ui.Color
+	chromeBorder            ui.Color
+	sidebar                 ui.Color
+	chat                    ui.Color
+	header                  ui.Color
+	border                  ui.Color
+	hover                   ui.Color
+	selected                ui.Color
+	selectedText            ui.Color
+	icon                    ui.Color
+	secondaryText           ui.Color
+	mutedAvatar             ui.Color
+	avatarText              ui.Color
+	incoming                ui.Color
+	own                     ui.Color
+	bubbleBorder            ui.Color
+	fileCard                ui.Color
+	fileBorder              ui.Color
+	invite                  ui.Color
+	successText, dangerText ui.Color
+	success                 ui.Color
+	danger                  ui.Color
 }
 
 type contactGroupView struct {
@@ -549,6 +550,7 @@ type UI struct {
 	dismissViewer        func()
 	presentDetached      func(string) bool
 	presentHistory       func(string) bool
+	locateHistory        func(string, string)
 	presentMemberChat    func(string)
 	presentArchiveTarget func(string)
 	locateMessageID      string
@@ -698,10 +700,14 @@ type UI struct {
 	messageLinks         messageLinks
 	messageMentions      messageMentions
 	convHasUnreadMention map[string]bool
+	messagePositions     map[string]int
 	recalledText         map[string]string
 	recalledConv         map[string]string
 	recalledOrder        []string
 	recalledReeditIDs    map[string]gfx.ID
+	reactionChips        map[string][]reactionChip
+	mosaics              map[string][]mosaicTile
+	announcementPreviews map[string]string
 	messageReactionIDs   map[string]gfx.ID
 	messageReactionTips  map[string]string
 	messageAvatarIDs     map[string]gfx.ID
@@ -1047,6 +1053,9 @@ func (u *UI) Config() app.Config {
 // intentionally safe to call both directly and from Config.OnClosed.
 func (u *UI) Close() {
 	u.closeOnce.Do(func() {
+		if u.detachedWindow {
+			u.stopTyping(u.selected)
+		}
 		u.lockUI.cancelSystemUnlock()
 		u.panels.closeMemberProject()
 		u.stopViewerVideo()
@@ -1934,7 +1943,7 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	switch {
 	case searchClicked:
 		u.themePopoverOpen = false
-		u.openQuickSwitch()
+		canvas.AfterPaint(u.openQuickSwitch)
 	case connectClicked:
 		u.themePopoverOpen = false
 		u.openConnect()
@@ -2757,13 +2766,13 @@ func (u *UI) conversationCardBody(card conversationCardData, selected bool) {
 		})
 		ui.Row().FillWidth().Items(ui.Center).Gap(5).Children(func() {
 			if card.draft != "" {
-				ui.Text(i18n.T("[草稿]")).FontSize(textSize(11.5)).Weight(gfx.WeightSemibold).Color(u.palette.danger)
+				ui.Text(i18n.T("[草稿]")).FontSize(textSize(11.5)).Weight(gfx.WeightSemibold).Color(u.palette.dangerText)
 				ui.Text(card.draft).FontSize(textSize(11.5)).Muted().Grow(1).Basis(0).Ellipsis()
 			} else if card.typing {
-				ui.Text(i18n.T("对方正在输入…")).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.success).Grow(1).Basis(0).Ellipsis()
+				ui.Text(i18n.T("对方正在输入…")).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.successText).Grow(1).Basis(0).Ellipsis()
 			} else {
 				if card.mentioned {
-					ui.Text(i18n.T("[有人@我]")).FontSize(textSize(11.5)).Weight(gfx.WeightSemibold).Color(u.palette.danger)
+					ui.Text(i18n.T("[有人@我]")).FontSize(textSize(11.5)).Weight(gfx.WeightSemibold).Color(u.palette.dangerText)
 				}
 				ui.Text(card.preview).FontSize(textSize(11.5)).Muted().Grow(1).Basis(0).Ellipsis()
 			}
@@ -2901,6 +2910,22 @@ func (u *UI) conversationCard(conversation domain.Conversation) conversationCard
 
 func (u *UI) rebuildPresentation(oldError string) {
 	u.ensureStateIDs()
+	u.refreshGroupVisuals()
+	if len(u.recalledConv) > 0 {
+		missing := make(map[string]bool, len(u.recalledConv))
+		for id := range u.recalledConv {
+			missing[id] = true
+		}
+		for i := range u.state.Messages {
+			m := &u.state.Messages[i]
+			if !m.Deleted && u.recalledConv[m.ID] == m.ConversationID {
+				delete(missing, m.ID)
+			}
+		}
+		for id := range missing {
+			u.forgetRecalledText(id)
+		}
+	}
 	u.theme = themeForSettings(u.state.Settings)
 	u.palette = paletteFor(u.theme, u.state.Settings.ColorScheme)
 	u.textMenu = localizedTextMenuLabels()
@@ -2955,6 +2980,7 @@ func (u *UI) rebuildPresentation(oldError string) {
 		if u.state.Locked {
 			u.closeQuickSwitch()
 		} else {
+			u.indexQuickSwitchMessages()
 			u.filterQuickSwitch(false)
 		}
 	}
@@ -3098,6 +3124,7 @@ func (u *UI) selectAfterSnapshot(oldSelected string) {
 		target = u.conversations[0].ID
 	}
 	if target != oldSelected {
+		u.stopTyping(oldSelected)
 		if oldSelected != "" && u.chatEditor != nil && !u.state.Conversation(oldSelected).Hidden {
 			u.persistDraft(oldSelected, u.chatEditor.String())
 		}
@@ -3116,6 +3143,8 @@ func (u *UI) selectAfterSnapshot(oldSelected string) {
 }
 
 func (u *UI) rebuildSelection() {
+	clear(u.messages)
+	u.hoverBar.targets = nil
 	u.messages = append(u.messages[:0], u.state.ChatMessages(u.selected)...)
 	for i := range u.messages {
 		u.messages[i].Text = normalizeDisplayLineBreaks(u.messages[i].Text)
@@ -3124,7 +3153,14 @@ func (u *UI) rebuildSelection() {
 		}
 	}
 	keepSelection := false
-	for _, m := range u.messages {
+	if u.messagePositions == nil {
+		u.messagePositions = make(map[string]int)
+	}
+	clear(u.messagePositions)
+	for i, m := range u.messages {
+		if !m.Recalled && !m.Deleted {
+			u.messagePositions[m.ID] = i
+		}
 		u.ensureID(u.messageIDs, u.ids.chat, "message:", m.ID)
 		if m.Recalled && m.SenderID == u.state.Self.ID && u.recalledText[m.ID] != "" {
 			u.ensureID(u.recalledReeditIDs, u.ids.chat, "message-reedit:", m.ID)
@@ -3153,6 +3189,12 @@ func (u *UI) rebuildSelection() {
 				}
 			}
 		}
+	}
+	if _, ok := u.messagePositions[u.locateMessageID]; !ok {
+		u.locateMessageID = ""
+	}
+	if _, ok := u.messagePositions[u.highlightMessageID]; !ok {
+		u.highlightMessageID = ""
 	}
 	if !keepSelection {
 		u.textSelection.clear()

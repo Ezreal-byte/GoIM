@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"hash/fnv"
+	"math"
 
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -33,9 +34,65 @@ func mosaicInitial(name string) string {
 	return "?"
 }
 
-// collectGroupMosaicMembers picks up to 4 deterministic members (owner first,
-// then active members in order) into caller stack storage for zero-alloc Paint.
+type mosaicTile struct {
+	avatar, initial string
+	color           ui.Color
+}
+
+func (u *UI) refreshGroupVisuals() {
+	if u.mosaics == nil {
+		u.mosaics = make(map[string][]mosaicTile)
+	}
+	if u.announcementPreviews == nil {
+		u.announcementPreviews = make(map[string]string)
+	}
+	clear(u.mosaics)
+	clear(u.announcementPreviews)
+	for _, entry := range u.state.GroupCollab {
+		if entry.Announcement != nil {
+			u.announcementPreviews[entry.GroupID] = compactSingleLine(entry.Announcement.Content)
+		}
+	}
+	if len(u.state.Groups) == 0 {
+		return
+	}
+	peers := make(map[string]int, len(u.state.Peers))
+	for i := range u.state.Peers {
+		peers[u.state.Peers[i].ID] = i
+	}
+	for _, g := range u.state.Groups {
+		if g.Avatar != "" {
+			continue
+		}
+		var buf [4]domain.Peer
+		members := u.mosaicMembers(g, &buf, peers)
+		if len(members) < 2 {
+			continue
+		}
+		tiles := make([]mosaicTile, len(members))
+		for i, p := range members {
+			tiles[i] = mosaicTile{avatar: p.Avatar, initial: mosaicInitial(p.DisplayName()), color: mosaicColorForID(p.ID)}
+		}
+		u.mosaics[g.ID] = tiles
+	}
+}
+
+func mosaicTileDiameter(size, gap float32, count int) float32 {
+	usable := size - 3
+	if count == 2 {
+		return max(0, (usable-gap)/2)
+	}
+	// The bottom row of the three-member layout has the same diagonal
+	// displacement as the corners of the four-member grid.
+	return max(0, (usable-math.Sqrt2*gap)/(1+math.Sqrt2))
+}
+
+// collectGroupMosaicMembers returns up to four distinct members, owner first.
 func (u *UI) collectGroupMosaicMembers(group domain.Group, buf *[4]domain.Peer) []domain.Peer {
+	return u.mosaicMembers(group, buf, nil)
+}
+
+func (u *UI) mosaicMembers(group domain.Group, buf *[4]domain.Peer, peers map[string]int) []domain.Peer {
 	n := 0
 	add := func(id string) {
 		if id == "" || n >= len(buf) {
@@ -46,7 +103,12 @@ func (u *UI) collectGroupMosaicMembers(group domain.Group, buf *[4]domain.Peer) 
 				return
 			}
 		}
-		p := u.state.Peer(id)
+		var p domain.Peer
+		if peers == nil {
+			p = u.state.Peer(id)
+		} else if idx, ok := peers[id]; ok {
+			p = u.state.Peers[idx]
+		}
 		if p.ID == "" {
 			p.ID = id
 		}
@@ -76,8 +138,7 @@ func (u *UI) drawGroupAvatar(group domain.Group, size float32, online bool, show
 		u.avatarWithPresence(group.Name, group.Avatar, size, online, showPresence, ring)
 		return
 	}
-	var buf [4]domain.Peer
-	members := u.collectGroupMosaicMembers(group, &buf)
+	members := u.mosaics[group.ID]
 	if len(members) <= 1 {
 		u.avatarWithPresence(group.Name, group.Avatar, size, online, showPresence, ring)
 		return
@@ -87,23 +148,9 @@ func (u *UI) drawGroupAvatar(group domain.Group, size float32, online bool, show
 	if size >= 46 {
 		gap = 2
 	}
-	// Compute inscribed mini-circle diameter so every tile stays strictly inside
-	// the outer circular frame with zero rectangular corner overhang.
-	usable := max(8, size-3)
-	var tile float32
-	switch len(members) {
-	case 2:
-		tile = max(6, (usable-gap)/2)
-	case 3:
-		// 3 circles packed in a circle: d <= usable / (1 + 2/sqrt(3)) ≈ 0.464*usable
-		tile = max(6, usable*0.44-gap*0.4)
-	default:
-		// 4 circles in 2x2 inside a circle: d <= (usable - sqrt(2)*gap) / (1 + sqrt(2))
-		tile = max(6, (usable-1.414*gap)/2.414)
-	}
-
+	tile := mosaicTileDiameter(size, gap, len(members))
 	ui.Stack().Size(size, size).Shrink(0).Children(func() {
-		ui.Stack().Size(size, size).Radius(size/2).
+		ui.Stack().Size(size, size).Radius(size/2).Clip().
 			Background(u.palette.mutedAvatar).Border(1, u.palette.border).
 			Items(ui.Center).Justify(ui.Center).Children(func() {
 			switch len(members) {
@@ -151,18 +198,18 @@ func (u *UI) drawGroupAvatar(group domain.Group, size float32, online bool, show
 	})
 }
 
-func (u *UI) drawMosaicTile(peer domain.Peer, d float32) {
+func (u *UI) drawMosaicTile(peer mosaicTile, d float32) {
 	radius := d / 2
-	ui.Stack().Size(d, d).Radius(radius).Background(mosaicColorForID(peer.ID)).Children(func() {
-		if peer.Avatar != "" {
-			if bm := u.avatarBitmap(peer.Avatar); bitmapReady(bm) {
+	ui.Stack().Size(d, d).Radius(radius).Clip().Background(peer.color).Children(func() {
+		if peer.avatar != "" {
+			if bm := u.avatarBitmap(peer.avatar); bitmapReady(bm) {
 				ui.Image(bm).Fill()
 				return
 			}
 		}
 		fontSize := max(float32(7), d*0.52)
 		ui.Row().Fill().Center().Children(func() {
-			ui.Text(mosaicInitial(peer.DisplayName())).FontSize(fontSize).Weight(gfx.WeightSemibold).Color(ui.RGB(255, 255, 255))
+			ui.Text(peer.initial).FontSize(fontSize).Weight(gfx.WeightSemibold).Color(ui.RGB(255, 255, 255))
 		})
 	})
 }

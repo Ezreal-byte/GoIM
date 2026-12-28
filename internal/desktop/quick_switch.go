@@ -3,6 +3,7 @@ package desktop
 import (
 	"net"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/ui"
@@ -32,14 +33,16 @@ type quickSwitchMessageHit struct {
 // matching chat message. Its results are rebuilt when the query or the backend
 // state changes, never in a paint that has neither.
 type quickSwitchState struct {
-	open     bool
-	query    ui.Field
-	filtered string
-	peers    []domain.Peer
-	details  []string
-	groups   []domain.Conversation
-	messages []quickSwitchMessageHit
-	selected int
+	index         []quickSearchText
+	conversations map[string]domain.Conversation
+	open          bool
+	query         ui.Field
+	filtered      string
+	peers         []domain.Peer
+	details       []string
+	groups        []domain.Conversation
+	messages      []quickSwitchMessageHit
+	selected      int
 	// reveal asks the next paint to scroll the selected row into view after the
 	// keyboard moved it.
 	reveal bool
@@ -70,15 +73,17 @@ func (u *UI) openQuickSwitch() {
 	q := &u.quickSwitch
 	q.open = true
 	q.query.SetText("")
+	u.indexQuickSwitchMessages()
 	u.filterQuickSwitch(true)
 }
 
 func (u *UI) closeQuickSwitch() {
-	u.quickSwitch.open = false
-	u.quickSwitch.peers = u.quickSwitch.peers[:0]
-	u.quickSwitch.details = u.quickSwitch.details[:0]
-	u.quickSwitch.groups = u.quickSwitch.groups[:0]
-	u.quickSwitch.messages = u.quickSwitch.messages[:0]
+	q := &u.quickSwitch
+	q.open = false
+	q.query.SetText("")
+	q.filtered = ""
+	q.index, q.conversations = nil, nil
+	q.peers, q.details, q.groups, q.messages = nil, nil, nil, nil
 }
 
 // peerMatches reports whether query finds peer by nickname, remark, contact
@@ -111,6 +116,10 @@ func (u *UI) filterQuickSwitch(reset bool) {
 	q := &u.quickSwitch
 	query := strings.TrimSpace(q.query.Text())
 	q.filtered = q.query.Text()
+	clear(q.messages)
+	clear(q.peers)
+	clear(q.groups)
+	clear(q.details)
 	q.peers, q.groups, q.messages = q.peers[:0], q.groups[:0], q.messages[:0]
 	if reset {
 		q.selected = 0
@@ -162,21 +171,63 @@ func (u *UI) filterQuickSwitch(reset bool) {
 	}
 }
 
+type quickSearchText struct{ raw, text, folded string }
+
+// Retain normalized text only for the lifetime of the search dialog. Reuse
+// unchanged plain text across updates, including transient typing events.
+func (u *UI) indexQuickSwitchMessages() {
+	q := &u.quickSwitch
+	q.conversations = make(map[string]domain.Conversation, len(u.state.Conversations))
+	for _, c := range u.state.Conversations {
+		if !c.Hidden {
+			q.conversations[c.ID] = c
+		}
+	}
+	names := make(map[string]string, len(u.state.Files))
+	for _, file := range u.state.Files {
+		names[file.ID] = file.Name
+	}
+	n := len(u.state.Messages)
+	if q.index == nil {
+		q.index = make([]quickSearchText, n)
+	}
+	if n < len(q.index) {
+		clear(q.index[n:])
+		q.index = q.index[:n]
+	}
+	for i := range u.state.Messages {
+		m := &u.state.Messages[i]
+		if i == len(q.index) {
+			q.index = append(q.index, quickSearchText{})
+		}
+		e := &q.index[i]
+		if m.Deleted || m.Recalled || (m.Kind == "system" && !isRecordMessage(*m)) || q.conversations[m.ConversationID].ID == "" {
+			*e = quickSearchText{}
+			continue
+		}
+		plain := m.Kind == "text" && !m.IsRobot() && m.FileID == "" && m.RemoteDesktop == nil && !isVoiceRecord(*m)
+		if plain && e.raw != "" && e.raw == m.Text {
+			continue
+		}
+		text := quickSwitchMessageText(*m, names[m.FileID])
+		*e = quickSearchText{text: text, folded: strings.ToLower(text)}
+		if plain {
+			e.raw = m.Text
+		}
+	}
+}
+
 func (u *UI) collectQuickSwitchMessages(query string) {
 	q := &u.quickSwitch
-	for i := len(u.state.Messages) - 1; i >= 0 && len(q.messages) < quickSwitchLimit; i-- {
+	folded := strings.ToLower(query)
+	for i := len(q.index) - 1; i >= 0 && len(q.messages) < quickSwitchLimit; i-- {
+		e := &q.index[i]
+		if e.folded == "" || !strings.Contains(e.folded, folded) {
+			continue
+		}
 		m := u.state.Messages[i]
-		if m.Deleted || m.Recalled || (m.Kind == "system" && !isRecordMessage(m)) {
-			continue
-		}
-		conv := u.state.Conversation(m.ConversationID)
-		if conv.ID == "" || conv.Hidden {
-			continue
-		}
-		haystack := u.quickSwitchMessageText(m)
-		if haystack == "" || !containsFold(haystack, query) {
-			continue
-		}
+		conv := q.conversations[m.ConversationID]
+		haystack := e.text
 		sender := i18n.T("我")
 		if m.SenderID != u.state.Self.ID {
 			sender = u.messageSenderName(conv, m)
@@ -202,7 +253,7 @@ func (u *UI) collectQuickSwitchMessages(query string) {
 	}
 }
 
-func (u *UI) quickSwitchMessageText(m domain.Message) string {
+func quickSwitchMessageText(m domain.Message, name string) string {
 	switch {
 	case m.IsRobot():
 		return compactSingleLine(m.RobotSearchText())
@@ -211,12 +262,11 @@ func (u *UI) quickSwitchMessageText(m domain.Message) string {
 	case m.RemoteDesktop != nil:
 		return remoteDesktopRecordLabel(*m.RemoteDesktop)
 	case m.FileID != "":
-		f := u.state.File(m.FileID)
-		if f.Name != "" && m.Text != "" && m.Text != f.Name {
-			return compactSingleLine(f.Name + " " + m.Text)
+		if name != "" && m.Text != "" && m.Text != name {
+			return compactSingleLine(name + " " + m.Text)
 		}
-		if f.Name != "" {
-			return compactSingleLine(f.Name)
+		if name != "" {
+			return compactSingleLine(name)
 		}
 		return compactSingleLine(m.Text)
 	default:
@@ -225,6 +275,9 @@ func (u *UI) quickSwitchMessageText(m domain.Message) string {
 }
 
 func quickSwitchSnippet(text, query string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
 	runes := []rune(text)
 	if len(runes) <= maxRunes {
 		return text
@@ -235,7 +288,7 @@ func quickSwitchSnippet(text, query string, maxRunes int) string {
 	if idx < 0 {
 		return string(runes[:maxRunes-1]) + "…"
 	}
-	runePos := len([]rune(text[:idx]))
+	runePos := utf8.RuneCountInString(lower[:idx])
 	start := max(0, runePos-maxRunes/3)
 	end := min(len(runes), start+maxRunes)
 	if end-start < maxRunes {
@@ -292,18 +345,20 @@ func (u *UI) chooseQuickSwitch(index int) {
 		u.startChat(peerID)
 		return
 	}
+	if messageID != "" {
+		if u.locateHistory != nil {
+			u.locateHistory(conversationID, messageID)
+		} else {
+			u.locateChatMessage(conversationID, messageID)
+		}
+		return
+	}
 	if u.detached[conversationID] {
 		u.showDetachedConversation(conversationID)
 		return
 	}
 	u.setSection(sectionMessages)
 	u.selectConversation(conversationID)
-	if messageID != "" {
-		u.chatScrollToEnd = false
-		u.locateMessageID = messageID
-		u.highlightMessageID = messageID
-		u.invalidator.Invalidate()
-	}
 }
 
 func (u *UI) moveQuickSwitch(delta int) {
@@ -402,6 +457,7 @@ func (u *UI) drawQuickSwitch(canvas *gfx.Canvas, viewport ui.Rect) {
 			InitialFocusID: q.field,
 		})
 		var chosen = -1
+
 		dialog.Body(func() {
 			field := ui.TextField(&q.query, i18n.T("快速查找"), i18n.T("搜索联系人、群聊、聊天记录或 IP"), ui.WithID(q.field)).
 				Icon(u.iconSearch).FillWidth().Height(40).OnKey(u.quickSwitchKey)
