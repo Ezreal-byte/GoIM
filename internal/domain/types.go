@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"strings"
 	"time"
+
+	"goim/internal/netdiag"
 )
 
 type Peer struct {
@@ -1160,6 +1162,9 @@ type Command struct {
 	RobotResetSecret bool
 	RobotPort        int
 }
+
+// NetworkDiagnosticsBackend optionally supplies local aggregate history on export.
+type NetworkDiagnosticsBackend interface{ NetworkDiagnostics() netdiag.Report }
 
 // Backend snapshots are detached copies. Submit queues work, never blocks the UI.
 type Backend interface {

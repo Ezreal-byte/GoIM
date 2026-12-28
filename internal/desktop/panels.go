@@ -153,20 +153,21 @@ type panelIDs struct {
 	shortcutDialogSave    gfx.Scope
 	shortcutDialogCancel  gfx.Scope
 
-	aboutCopyVersion     gfx.ID
-	aboutLicense         gfx.ID
-	aboutBack            gfx.ID
-	aboutCopyLicense     gfx.ID
-	aboutDiagnostics     gfx.ID
-	aboutCopyDiagnostics gfx.ID
-	aboutResetData       gfx.ID
-	aboutResetConfirm    gfx.ID
-	aboutResetCancel     gfx.ID
-	aboutResetScope      gfx.ID
-	aboutResetClose      gfx.ID
-	aboutResetDismiss    gfx.ID
-	aboutAutoUpdate      gfx.ID
-	aboutCards           gfx.Scope
+	aboutCopyVersion      gfx.ID
+	aboutLicense          gfx.ID
+	aboutBack             gfx.ID
+	aboutCopyLicense      gfx.ID
+	aboutQuickDiagnostics gfx.ID
+	aboutDiagnostics      gfx.ID
+	aboutCopyDiagnostics  gfx.ID
+	aboutResetData        gfx.ID
+	aboutResetConfirm     gfx.ID
+	aboutResetCancel      gfx.ID
+	aboutResetScope       gfx.ID
+	aboutResetClose       gfx.ID
+	aboutResetDismiss     gfx.ID
+	aboutAutoUpdate       gfx.ID
+	aboutCards            gfx.Scope
 
 	transferActions     gfx.Scope
 	transferDirectory   gfx.ID
@@ -387,6 +388,7 @@ type Panels struct {
 	invalidate           func()
 	fontFamilies         func() []string
 	setInterfaceFont     func(string) bool
+	networkDiagnostics   domain.NetworkDiagnosticsBackend
 	diagnosticDataDir    func() string
 	diagnosticPickerOpen bool
 	resetDataOpen        bool
@@ -495,6 +497,7 @@ func (p *Panels) Init(tree *gfx.Tree, wake *app.Invalidator) {
 	p.ids.aboutLicense = tree.ID(settings, "show-license")
 	p.ids.aboutBack = tree.ID(settings, "about-back")
 	p.ids.aboutCopyLicense = tree.ID(settings, "copy-license")
+	p.ids.aboutQuickDiagnostics = tree.ID(settings, "quick-diagnostics")
 	p.ids.aboutDiagnostics = tree.ID(settings, "export-diagnostics")
 	p.ids.aboutCopyDiagnostics = tree.ID(settings, "copy-diagnostics")
 	p.ids.aboutResetData = tree.ID(settings, "reset-data")

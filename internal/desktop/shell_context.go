@@ -294,14 +294,17 @@ func (u *UI) drawSidebarContextMenu(canvas *gfx.Canvas, viewport ui.Rect) {
 	case canvas.Clicked(u.ids.shellMenuExpand):
 		u.closeShellMenu()
 		if u.sidebarFilter == "hidden" {
+			u.contactWindow.valid = false
 			u.hiddenCollapsed = false
 			return
 		}
 		u.groupsCollapsed = false
+		u.contactWindow.valid = false
 		for name := range u.collapsed {
 			delete(u.collapsed, name)
 		}
 	case canvas.Clicked(u.ids.shellMenuCollapse):
+		u.contactWindow.valid = false
 		u.closeShellMenu()
 		if u.sidebarFilter == "hidden" {
 			u.hiddenCollapsed = true

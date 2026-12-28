@@ -504,6 +504,7 @@ type UI struct {
 	contactPeer        string
 	contactDrag        ui.DragState
 	contactListBounds  ui.Rect
+	contactWindow      contactWindow
 	contactScrollTime  time.Duration
 	acceptContactDrop  func(gfx.ID, gfx.ID) bool
 	moveDroppedContact func(gfx.ID, gfx.ID)
@@ -934,6 +935,7 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 	u.voiceFallbackPage = page("incoming-call")
 	u.surface = u.newChatSurface(page("workspace"))
 	u.panels.Init(&u.tree, &u.invalidator)
+	u.panels.networkDiagnostics, _ = backend.(domain.NetworkDiagnosticsBackend)
 	u.panels.post = func(fn func()) { u.postUI(fn) }
 	u.panels.showIncoming = func() { u.setSection(sectionTransfers) }
 	u.panels.settingsExtra.openProfile = u.openProfile
@@ -2135,20 +2137,11 @@ func (u *UI) drawSidebar(canvas *gfx.Canvas, bounds ui.Rect) {
 				ui.Row().Height(4)
 			}
 			ui.Key(u.section)
-			listGap := float32(2)
 			if u.section == sectionContacts {
-				listGap = 4
+				list = u.drawContacts()
+			} else {
+				list = ui.Scroll().Grow(1).Gap(2).HitWith(u.ids.sidebarSurface, i18n.T("侧栏列表"), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).Children(u.drawConversationList)
 			}
-			list = ui.Scroll().Grow(1).Gap(listGap).
-				HitWith(u.ids.sidebarSurface, i18n.T("侧栏列表"),
-					gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
-				Children(func() {
-					if u.section == sectionContacts {
-						u.drawContacts()
-					} else {
-						u.drawConversationList()
-					}
-				})
 			if u.section == sectionContacts {
 				ui.Divider().FillWidth()
 				ui.Row().FillWidth().PadSides(max(8, u.theme.Metrics.ScaledText(8)), 0, 4, 0).Items(ui.Center).Gap(4).Children(func() {
@@ -2242,44 +2235,6 @@ func (u *UI) drawContactFilters() {
 			}
 		}
 	})
-}
-
-func (u *UI) drawContacts() {
-	query := strings.TrimSpace(u.sidebarSearch.Text())
-	if u.sidebarFilter == "hidden" {
-		u.drawHiddenContacts(query)
-		return
-	}
-	u.selfContactRow()
-	u.drawInvitations()
-	u.drawGroupChats()
-	otherPeers := 0
-	visible := 0
-	for _, group := range u.contacts {
-		otherPeers += group.Total
-		peers := u.filteredPeers(group.Peers, query)
-		if len(peers) == 0 && (query != "" || group.Name == "未分组") && !u.contactDrag.Dragging() {
-			continue
-		}
-		visible += len(peers)
-		collapsed := u.collapsed[group.Name] && query == ""
-		u.contactGroupHeader(group, collapsed)
-		if collapsed {
-			continue
-		}
-		for _, peer := range peers {
-			u.contactRow(peer)
-		}
-	}
-	if otherPeers == 0 {
-		ui.Row().Height(8)
-		u.emptyListMessage(i18n.T("还没有其他联系人"), i18n.T("联系人上线后会自动出现，也可手动连接。"))
-		return
-	}
-	if visible == 0 && query != "" && !containsFold(u.selfDisplayName(), query) {
-		u.emptyListMessage(i18n.T("没有匹配的联系人"), i18n.T("换一个昵称、分组名称或 IP 试试。"))
-		return
-	}
 }
 
 func (u *UI) selfContactRow() {
@@ -2469,6 +2424,7 @@ func (u *UI) contactGroupHeader(group contactGroupView, collapsed bool) {
 		u.contactDropTarget(header, id)
 	}
 	if header.Clicked() {
+		u.contactWindow.valid = false
 		if hidden {
 			u.hiddenCollapsed = !collapsed
 		} else {

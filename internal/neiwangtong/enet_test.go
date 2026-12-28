@@ -5,8 +5,11 @@ import (
 	"encoding/binary"
 	"net"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
+
+	"goim/internal/netdiag"
 )
 
 func TestENetPeerCanReconnectOnTheSamePort(t *testing.T) {
@@ -387,6 +390,7 @@ func TestSendHeartbeatDropsSessionOnTimeoutWithoutSequenceGap(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Close()
+	client.diag = new(netdiag.Recorder)
 	go client.readLoop()
 
 	go func() {
@@ -420,6 +424,9 @@ func TestSendHeartbeatDropsSessionOnTimeoutWithoutSequenceGap(t *testing.T) {
 	// channel 0 never continues with a missing sequence number K.
 	if err := client.SendHeartbeat(serverAddr, []byte(`<X_HEARTBEAT docver="1" />`)); err == nil {
 		t.Fatal("expected unacked heartbeat to return timeout error")
+	}
+	if report := client.diag.Report().String(); !strings.Contains(report, "hb_timeout=1") || !strings.Contains(report, "retry=") || strings.Contains(report, "reliable_timeout=") {
+		t.Fatal(report)
 	}
 	if client.connected(serverAddr) {
 		t.Fatal("session stayed connected after reliable heartbeat timed out (would leave sequence gap)")
@@ -483,10 +490,9 @@ func TestRunHeartbeatSweepDoesNotStarveHealthyPeerBehindDeadPeers(t *testing.T) 
 			active:    true,
 			ready:     make(chan struct{}),
 			done:      make(chan struct{}),
-			ackWake:   make(chan struct{}, 1),
 			lastSeen:  time.Now(),
 			mtu:       1400,
-			pending:   make(map[fragmentKey]struct{}),
+			pending:   make(map[fragmentKey]chan struct{}),
 			fragments: make(map[fragmentKey]*enetFragments),
 		}
 		targets = append(targets, dead)

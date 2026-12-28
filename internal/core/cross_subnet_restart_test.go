@@ -87,6 +87,15 @@ func TestCrossSubnetPersistedNeiwangtongPeerReprobedOnRestart(t *testing.T) {
 		t.Fatalf("expected Announce packet, got kind=%d", disc.Kind)
 	}
 
+	// Enabling the other protocol must not repeat the native sweep.
+	if err := n2.setCompatibility(domain.TransportIPMSG, domain.CompatibilityConfig{Enabled: true, Port: freeCompatibilityPort(t)}); err != nil {
+		t.Fatal(err)
+	}
+	_ = spy.SetReadDeadline(time.Now().Add(250 * time.Millisecond))
+	if _, _, err := spy.ReadFromUDPAddrPort(buf[:]); err == nil {
+		t.Fatal("IPMSG duplicated native probe")
+	}
+
 	// Also verify RefreshContacts triggers another immediate unicast probe.
 	n2.Submit(domain.Command{Kind: domain.RefreshContacts})
 	_ = spy.SetReadDeadline(time.Now().Add(3 * time.Second))

@@ -120,6 +120,7 @@ func (n *Node) newNeiwangtong(port int, live *atomic.Bool) (*neiwangtong.Service
 
 	var service *neiwangtong.Service
 	service, err := neiwangtong.Start(neiwangtong.Config{
+		Diagnostics:      n.diag,
 		ID:               nativeIDForGoIM(s.Self.ID),
 		GoIM:             true,
 		Profile:          nativeLocalProfile(s.Self, name, s.Settings),

@@ -18,6 +18,8 @@ import (
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
+
+	"goim/internal/netdiag"
 )
 
 type Peer struct {
@@ -65,6 +67,7 @@ type receiptKey struct {
 }
 
 type Config struct {
+	Diagnostics       *netdiag.Recorder
 	ID                [16]byte
 	Name              string
 	Group             string
@@ -108,6 +111,8 @@ type nativePeer struct {
 }
 
 type Service struct {
+	broadcastMu        sync.Mutex
+	broadcasts         broadcastCache
 	receipts           map[receiptKey]chan struct{} // protected by mu
 	groupFiles         map[groupFileKey]groupFileOffer
 	groupFileReplies   map[receiptKey]chan groupFileResponse
@@ -203,11 +208,7 @@ func Start(cfg Config) (*Service, error) {
 		reverseMediaLocks:  make(map[netip.Addr]*sync.Mutex),
 		broadcast:          !cfg.DisableBroadcast}
 	s.selfDisc = Discovery{Kind: Announce, ID: cfg.ID, Broadcast: netip.AddrFrom4([4]byte{255, 255, 255, 255}), Trailer: uint16(cfg.ControlPort)}
-	interfaceName := ""
-	if cfg.Interface != nil {
-		interfaceName = cfg.Interface()
-	}
-	if targets := broadcastTargets(cfg.BindIP, interfaceName); len(targets) > 0 {
+	if targets := s.broadcastRoutes().targets; len(targets) > 0 {
 		s.selfDisc.Broadcast = targets[0]
 	}
 	_, _ = rand.Read(s.selfDisc.ProfileTag[:])
@@ -235,6 +236,7 @@ func Start(cfg Config) (*Service, error) {
 		s.Close()
 		return nil, fmt.Errorf("内网通 UDP 控制端口: %w", err)
 	}
+	s.enet.diag = cfg.Diagnostics
 	s.enet.allow = s.allows
 	s.enet.onConnected = s.onENetConnected
 	s.enet.trace = cfg.Trace
@@ -338,6 +340,7 @@ func (s *Service) readDiscovery(conn *net.UDPConn) {
 		if !s.allows(remote) {
 			continue
 		}
+		s.cfg.Diagnostics.Count(netdiag.Discovery)
 		d, err := ParseDiscovery(buf[:n])
 		if err != nil || d.ID == s.cfg.ID || d.Kind == ControlProfile {
 			continue
@@ -474,8 +477,7 @@ func (s *Service) broadcastAnnounce() {
 		return
 	}
 	port := uint16(conn.LocalAddr().(*net.UDPAddr).Port)
-	name := s.interfaceName()
-	for _, addr := range broadcastTargets(s.cfg.BindIP, name) {
+	for _, addr := range s.broadcastRoutes().targets {
 		announce.Broadcast = addr
 		if packet, err := announce.MarshalBinary(); err == nil {
 			_, _ = conn.WriteToUDPAddrPort(packet, netip.AddrPortFrom(addr, port))
@@ -490,7 +492,34 @@ func (s *Service) interfaceName() string {
 	return s.cfg.Interface()
 }
 
-func broadcastTargets(bind netip.Addr, name string) []netip.Addr {
+type broadcastRoute struct {
+	subnet netip.Prefix
+	addr   netip.Addr
+}
+type broadcastCache struct {
+	name    string
+	until   time.Time
+	routes  []broadcastRoute
+	targets []netip.Addr
+}
+
+// InvalidateBroadcastRoutes forces a refresh after a system network change.
+func (s *Service) InvalidateBroadcastRoutes() {
+	s.broadcastMu.Lock()
+	s.broadcasts = broadcastCache{}
+	s.broadcastMu.Unlock()
+}
+
+// Immutable slices are safe to share with concurrent probes and handshakes.
+func (s *Service) broadcastRoutes() broadcastCache {
+	name, bind := s.interfaceName(), s.cfg.BindIP
+	s.broadcastMu.Lock()
+	defer s.broadcastMu.Unlock()
+	now := time.Now()
+	if name == s.broadcasts.name && now.Before(s.broadcasts.until) {
+		return s.broadcasts
+	}
+	next := broadcastCache{name: name, until: now.Add(10 * time.Second)}
 	var targets []netip.Addr
 	interfaces, _ := net.Interfaces()
 	for _, iface := range interfaces {
@@ -510,6 +539,7 @@ func broadcastTargets(bind netip.Addr, name string) []netip.Addr {
 				bytes[i/8] |= 1 << uint(7-i%8)
 			}
 			addr := netip.AddrFrom4(bytes)
+			next.routes = append(next.routes, broadcastRoute{prefix, addr})
 			if !slices.Contains(targets, addr) {
 				targets = append(targets, addr)
 			}
@@ -518,32 +548,20 @@ func broadcastTargets(bind netip.Addr, name string) []netip.Addr {
 	if len(targets) == 0 && name == "" && !bind.IsValid() {
 		targets = append(targets, netip.AddrFrom4([4]byte{255, 255, 255, 255}))
 	}
-	return targets
+	next.targets = targets
+	if !s.broadcasts.until.IsZero() && (name != s.broadcasts.name || !slices.Equal(next.routes, s.broadcasts.routes)) {
+		s.cfg.Diagnostics.Count(netdiag.AdapterChanged)
+	}
+	s.cfg.Diagnostics.Peak(netdiag.AdapterMS, time.Since(now).Milliseconds())
+	s.broadcasts = next
+	return next
 }
 
 func (s *Service) broadcastFor(peer netip.Addr) netip.Addr {
 	if peer.Is4() {
-		name := s.interfaceName()
-		interfaces, _ := net.Interfaces()
-		for _, iface := range interfaces {
-			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 ||
-				iface.Flags&net.FlagBroadcast == 0 || name != "" && iface.Name != name {
-				continue
-			}
-			addresses, _ := iface.Addrs()
-			for _, raw := range addresses {
-				prefix, err := netip.ParsePrefix(raw.String())
-				if err != nil || !prefix.Addr().Is4() || prefix.Bits() >= 31 ||
-					s.cfg.BindIP.IsValid() && s.cfg.BindIP != prefix.Addr() {
-					continue
-				}
-				if prefix.Contains(peer) {
-					bytes := prefix.Addr().As4()
-					for i := prefix.Bits(); i < 32; i++ {
-						bytes[i/8] |= 1 << uint(7-i%8)
-					}
-					return netip.AddrFrom4(bytes)
-				}
+		for _, route := range s.broadcastRoutes().routes {
+			if route.subnet.Contains(peer) {
+				return route.addr
 			}
 		}
 	}
@@ -612,10 +630,21 @@ func (s *Service) maintain() {
 // peer's ACK timeout so stalled or offline peers never starve healthy peers
 // later in the list.
 func (s *Service) runHeartbeatSweep(targets []netip.AddrPort) {
+	started := time.Now()
+	// Smooth large sweeps without occupying slots waiting for ACKs. Even a
+	// full 2048-session sweep fits inside the existing twelve-second tick.
+	batch := heartbeatBatchSize
+	if len(targets) >= 256 {
+		batch /= 2
+	}
 	launched := 0
 	for _, target := range targets {
 		if s.ctx.Err() != nil {
 			return
+		}
+		// Incoming activity during pacing already proves liveness.
+		if last, ok := s.enet.sessionLastSeen(target); !ok || last.After(started) {
+			continue
 		}
 		s.mu.Lock()
 		if s.heartbeating == nil {
@@ -634,11 +663,12 @@ func (s *Service) runHeartbeatSweep(targets []netip.AddrPort) {
 				delete(s.heartbeating, dst)
 				s.mu.Unlock()
 			}()
+			s.cfg.Diagnostics.Count(netdiag.Heartbeat)
 			_ = s.enet.SendHeartbeat(dst, []byte(`<X_HEARTBEAT docver="1" />`))
 		}(target)
 
 		launched++
-		if launched%heartbeatBatchSize == 0 {
+		if launched%batch == 0 {
 			timer := time.NewTimer(heartbeatBatchPause)
 			select {
 			case <-s.ctx.Done():
@@ -671,6 +701,7 @@ func (s *Service) kickHandshake(id string, target netip.AddrPort) {
 		return
 	}
 	s.handshakes[target] = true
+	s.cfg.Diagnostics.Count(netdiag.Handshake)
 	temporary := target != p.control && target.Port() != uint16(s.cfg.RemoteControlPort)
 	s.mu.Unlock()
 	go func() {
@@ -1114,6 +1145,9 @@ func (s *Service) receiveProfile(id string, remote netip.AddrPort, info wireProf
 	}
 	revision, avatar, value := p.avatarRevision, p.avatar, p.peer
 	s.mu.Unlock()
+	if first {
+		s.cfg.Diagnostics.Count(netdiag.Online)
+	}
 	if first && s.cfg.Trace != nil {
 		s.cfg.Trace(fmt.Sprintf("peer online id=%s remote=%s version=%s", id, remote, value.Version))
 	}
@@ -1227,6 +1261,7 @@ func (s *Service) lose(remote netip.AddrPort, failover bool) {
 	if failover && s.enet != nil {
 		for other, owner := range s.verified {
 			if owner == id && other.Addr() == remote.Addr() && s.byControl[other] == id && s.enet.connected(other) {
+				s.cfg.Diagnostics.Count(netdiag.Failover)
 				p.control = other
 				p.peer.Address = other.String()
 				s.mu.Unlock()
@@ -1236,6 +1271,10 @@ func (s *Service) lose(remote netip.AddrPort, failover bool) {
 				return
 			}
 		}
+	}
+	s.cfg.Diagnostics.Count(netdiag.Offline)
+	if !failover {
+		s.cfg.Diagnostics.Count(netdiag.Quit)
 	}
 	p.peer.Online = false
 	stopReverseChannels(p)
@@ -1348,7 +1387,9 @@ func (s *Service) ProbeDiscovery(target netip.AddrPort) {
 	if conn == nil {
 		return
 	}
-	_, _ = conn.WriteToUDPAddrPort(packet, target)
+	if _, err := conn.WriteToUDPAddrPort(packet, target); err == nil {
+		s.cfg.Diagnostics.Count(netdiag.Probe)
+	}
 }
 
 func (s *Service) probeUnknownRemote(remote netip.AddrPort) {
@@ -2031,11 +2072,25 @@ func (s *Service) UpdateProfile(p Peer, png []byte) {
 		}
 	}
 	s.mu.Unlock()
-	for _, target := range targets {
-		go func() {
-			_ = s.enet.SendAppCommand(target, CmdChangeInfo, formatProfileChange(info))
-		}()
-	}
+	go func() {
+		payload := formatProfileChange(info)
+		for i, target := range targets {
+			if i > 0 && i%heartbeatBatchSize == 0 {
+				select {
+				case <-s.ctx.Done():
+					return
+				case <-time.After(heartbeatBatchPause):
+				}
+			}
+			s.mu.Lock()
+			current := s.local == info
+			s.mu.Unlock()
+			if !current || s.ctx.Err() != nil {
+				return
+			}
+			go func() { _ = s.enet.SendAppCommand(target, CmdChangeInfo, payload) }()
+		}
+	}()
 	if previous.Status == StatusInvisible && info.Status != StatusInvisible {
 		s.broadcastAnnounce()
 	}

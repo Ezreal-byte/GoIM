@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"goim/internal/domain"
+	"goim/internal/netdiag"
 )
 
 // A saved link from a previous version. We retain confirmed links so already
@@ -169,20 +170,24 @@ func (n *Node) peerIndexLocked(s *domain.State, id string) int {
 	return found
 }
 
+// ContactGroup is local presentation state and may differ from the wire.
+func sameCompatibilityProfile(a, b *domain.Peer) bool {
+	return a.Presence == b.Presence && a.Name == b.Name && a.Address == b.Address && a.ClientType == b.ClientType &&
+		a.Signature == b.Signature && a.Details == b.Details && a.Version == b.Version &&
+		a.NudgeSupported == b.NudgeSupported && a.NativeDirectReceive == b.NativeDirectReceive
+}
+
 func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 	// The adapter tracks liveness on every packet. An unchanged announcement
 	// does not change the contact or require another state update.
-	n.mu.Lock()
+	n.lockObserved()
 	if n.closing {
 		n.mu.Unlock()
 		return
 	}
 	previous, known := n.compatPeers[compatibilityEndpoint{value.Transport, value.ID}]
-	if known && previous.Online == value.Online && previous.Presence == value.Presence &&
-		previous.Name == value.Name && previous.Address == value.Address && previous.ClientType == value.ClientType &&
-		previous.Signature == value.Signature && previous.Details == value.Details && previous.Version == value.Version &&
-		previous.ContactGroup == value.ContactGroup && previous.NudgeSupported == value.NudgeSupported &&
-		previous.NativeDirectReceive == value.NativeDirectReceive {
+	sameProfile := known && previous.ContactGroup == value.ContactGroup && sameCompatibilityProfile(&previous, &value)
+	if sameProfile && previous.Online == value.Online {
 		n.mu.Unlock()
 		return
 	}
@@ -217,6 +222,14 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 		return
 	}
 
+	// Never suppress a profile, grouping, link or deleted-contact change.
+	_, bridged := bridgeFor(&n.data, value.ID)
+	transient := sameProfile && !bridged && i >= 0 && s.Peers[i].Transport == value.Transport &&
+		s.Peers[i].CompatibilityAliasOf == "" && n.data.ContactVisibility[value.ID] == "" && sameCompatibilityProfile(&s.Peers[i], &value)
+	var group string
+	if transient {
+		group = s.Peers[i].ContactGroup
+	}
 	n.rememberCompatibilityRouteLocked(value)
 	if i < 0 {
 		value.ContactGroup = ""
@@ -236,7 +249,13 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 	if value.Transport == transportNWT {
 		n.compatSyncLegacy = true
 	}
-	signalNow, syncLegacyNow := n.scheduleCompatFlushLocked()
+	var signalNow, syncLegacyNow bool
+	if transient && s.Peers[i].ContactGroup == group {
+		n.diag.Count(netdiag.Volatile)
+		signalNow, syncLegacyNow = n.scheduleCompatSignalLocked(time.Now())
+	} else {
+		signalNow, syncLegacyNow = n.scheduleCompatFlushLocked()
+	}
 	n.mu.Unlock()
 
 	if syncLegacyNow {
@@ -296,6 +315,10 @@ func (n *Node) scheduleCompatFlushLocked() (signalNow, syncLegacyNow bool) {
 		n.compatSaveTimer.Reset(min(compatSaveDebounce, remaining))
 	}
 
+	return n.scheduleCompatSignalLocked(now)
+}
+
+func (n *Node) scheduleCompatSignalLocked(now time.Time) (signalNow, syncLegacyNow bool) {
 	if !n.compatSignalScheduled {
 		if now.Sub(n.compatLastSignal) >= compatSignalCoalesce {
 			n.compatLastSignal = now
@@ -338,7 +361,7 @@ func (n *Node) flushCompatSignal() {
 }
 
 func (n *Node) flushCompatSave() {
-	n.mu.Lock()
+	n.lockObserved()
 	if n.closing || !n.compatDirty {
 		n.compatSaveTimer = nil
 		n.compatDirty = false
@@ -346,7 +369,7 @@ func (n *Node) flushCompatSave() {
 		n.mu.Unlock()
 		return
 	}
-	err := saveStore(n.db, &n.data)
+	err := n.saveObservedLocked()
 	n.compatSaveTimer = nil
 	if err == nil {
 		n.compatDirty = false

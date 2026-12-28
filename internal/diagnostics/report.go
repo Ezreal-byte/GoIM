@@ -16,12 +16,14 @@ import (
 
 	"goim/internal/buildinfo"
 	"goim/internal/domain"
+	"goim/internal/netdiag"
 )
 
 // Input is the immutable application snapshot used to build a report. The
 // collector runs after painting, so filesystem and network-interface probes
 // never execute from a Viva paint callback.
 type Input struct {
+	Network                netdiag.Report
 	Now                    time.Time
 	Build                  buildinfo.Info
 	State                  domain.State
@@ -94,10 +96,10 @@ func Build(input Input) string {
 
 	section("Protocol services")
 	fact("listener", listenerSummary(state.ListenAddress))
-	fact("goim peers", strconv.Itoa(len(state.Peers)))
+	fact("all peers", strconv.Itoa(len(state.Peers)))
 	fact("neiwangtong", compatibilitySummary(settings.Neiwangtong, state.NeiwangtongStatus))
 	fact("ipmsg", compatibilitySummary(settings.IPMSG, state.IPMSGStatus))
-	fact("network selection", valueWhen(strings.TrimSpace(settings.Network) != "", "adapter selected", "automatic"))
+	fact("network selection", valueWhen(strings.TrimSpace(settings.Network) != "" && settings.Network != "auto", "adapter selected", "automatic"))
 	fact("pending network change", valueWhen(strings.TrimSpace(settings.PendingNetwork) != "", "pending", "none"))
 
 	section("System adapters")
@@ -187,6 +189,10 @@ func Build(input Input) string {
 		line("summary: %s", safeError(state.Error, state))
 	}
 
+	if history := input.Network.String(); history != "" {
+		section("Network timeline")
+		out.WriteString(history)
+	}
 	section("Privacy")
 	line("Excluded: message text, contact names, account identifiers, IP addresses, URLs,")
 	line("file names, filesystem paths, passwords, tokens and cryptographic material.")

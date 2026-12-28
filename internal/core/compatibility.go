@@ -13,6 +13,7 @@ import (
 	"goim/internal/domain"
 	ipmsgproto "goim/internal/ipmsg"
 	"goim/internal/neiwangtong"
+	"goim/internal/netdiag"
 )
 
 func (n *Node) initializeCompatibility() {
@@ -317,7 +318,7 @@ func (n *Node) applyIPMSG(cfg domain.CompatibilityConfig) error {
 	}
 	n.replayAvailableCompatibility()
 	if service != nil && autoDiscovery {
-		n.probePersistedCompatibility(true)
+		n.probeCompatibilityTransport(true, legacyIPMSG)
 	}
 	return nil
 }
@@ -394,7 +395,7 @@ func (n *Node) applyNeiwangtong(cfg domain.CompatibilityConfig) error {
 	}
 	n.replayAvailableCompatibility()
 	if service != nil && autoDiscovery {
-		n.probePersistedCompatibility(true)
+		n.probeCompatibilityTransport(true, transportNWT)
 	}
 	return nil
 }
@@ -412,15 +413,20 @@ const maxCompatProbesPerTick = 32
 // broadcasts. When force is true (user-initiated refresh), per-peer cooldowns
 // and per-tick caps are bypassed.
 func (n *Node) probePersistedCompatibility(force bool) {
+	n.probeCompatibilityTransport(force, "")
+}
+
+// Starting the second adapter must not start another forced sweep of the first.
+func (n *Node) probeCompatibilityTransport(force bool, only string) {
 	now := time.Now()
-	type legacyTarget struct {
-		addr netip.AddrPort
-		feiq bool
+	type probe struct {
+		id, key, address string
+		addr             netip.AddrPort
+		feiq             bool
 	}
 	var nwt *neiwangtong.Service
 	var legacy *ipmsgproto.Service
-	var nwtTargets []netip.AddrPort
-	var legacyTargets []legacyTarget
+	var nwtTargets, legacyTargets []probe
 
 	n.mu.Lock()
 	if n.closing || n.data.State.Self.Presence == domain.PresenceInvisible {
@@ -480,6 +486,9 @@ func (n *Node) probePersistedCompatibility(force bool) {
 		if n.data.ContactVisibility[peer.ID] != "" {
 			continue
 		}
+		if only != "" && peer.Transport != only {
+			continue
+		}
 		if peer.Transport != transportNWT && peer.Transport != legacyIPMSG {
 			continue
 		}
@@ -513,7 +522,7 @@ func (n *Node) probePersistedCompatibility(force bool) {
 			target := netip.AddrPortFrom(ip, port)
 			if !seenNWT[target] {
 				seenNWT[target] = true
-				nwtTargets = append(nwtTargets, target)
+				nwtTargets = append(nwtTargets, probe{id: peer.ID, key: key, address: peer.Address, addr: target})
 			}
 			n.compatProbeAt[key] = now
 		case legacyIPMSG:
@@ -523,8 +532,7 @@ func (n *Node) probePersistedCompatibility(force bool) {
 			target := netip.AddrPortFrom(ip, endpoint.Port())
 			if !seenLegacy[target] {
 				seenLegacy[target] = true
-				legacyTargets = append(legacyTargets, legacyTarget{
-					addr: target,
+				legacyTargets = append(legacyTargets, probe{id: peer.ID, key: key, address: peer.Address, addr: target,
 					feiq: peer.ClientType == domain.ClientFeiQ,
 				})
 			}
@@ -540,11 +548,37 @@ func (n *Node) probePersistedCompatibility(force bool) {
 		return
 	}
 	n.async(func() {
-		for _, target := range nwtTargets {
-			nwt.ProbeDiscovery(target)
-		}
-		for _, target := range legacyTargets {
-			legacy.ProbeUnicast(target.addr, target.feiq)
+		// Spread a large address book over several batches. A broadcast reply
+		// may already have brought a peer online by the time its turn comes.
+		for i, target := range append(nwtTargets, legacyTargets...) {
+			if i > 0 && i%16 == 0 {
+				select {
+				case <-n.ctx.Done():
+					return
+				case <-time.After(40 * time.Millisecond):
+				}
+			}
+			native := i < len(nwtTargets)
+			n.mu.Lock()
+			stop := n.closing || n.data.State.Self.Presence == domain.PresenceInvisible
+			idx := n.peerIndexLocked(&n.data.State, target.id)
+			// A newer sweep supersedes work still queued for this peer.
+			skip := idx < 0 || n.compatProbeAt[target.key] != now || n.data.State.Peers[idx].Address != target.address ||
+				n.data.State.Peers[idx].Online || n.data.State.Peers[idx].CompatibilityAliasOf != "" || n.data.ContactVisibility[target.id] != "" ||
+				(native && n.neiwangtong != nwt) || (!native && n.legacy != legacy)
+			n.mu.Unlock()
+			if stop {
+				return
+			}
+			if skip {
+				continue
+			}
+			if native {
+				nwt.ProbeDiscovery(target.addr)
+			} else {
+				n.diag.Count(netdiag.LegacyProbe)
+				legacy.ProbeUnicast(target.addr, target.feiq)
+			}
 		}
 	})
 }

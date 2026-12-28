@@ -23,6 +23,7 @@ import (
 	ipmsgproto "goim/internal/ipmsg"
 	"goim/internal/localsend"
 	"goim/internal/neiwangtong"
+	"goim/internal/netdiag"
 	"goim/internal/printing"
 	"goim/internal/remotedesktop"
 	"goim/internal/updatemirror"
@@ -42,6 +43,9 @@ type Options struct {
 	RobotListen          string // optional override for tests (e.g. "127.0.0.1:0")
 }
 type Node struct {
+	diag                     *netdiag.Recorder
+	interfaceCache           interfaceAddresses
+	legacySyncMu             sync.Mutex
 	connectionFeedback       domain.ConnectionFeedback
 	dataResetPending         bool
 	dataLock                 *os.File
@@ -68,6 +72,7 @@ type Node struct {
 	connections              map[string]*peerConn
 	incoming                 map[*tls.Conn]struct{}
 	dialing                  map[string]bool
+	routeGeneration          uint64
 	routeSources             map[string]routeSource // protected by mu
 	commands                 chan domain.Command
 	updates                  chan struct{}
@@ -234,6 +239,7 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 		printBackend = printing.System{}
 	}
 	n := &Node{
+		diag:     &netdiag.Recorder{},
 		dataLock: dataLock,
 		data:     data, db: db, key: key, tls: tlsConfig, dir: opts.DataDir, ctx: ctx, cancel: cancel,
 		listener: listener, connections: make(map[string]*peerConn), dialing: make(map[string]bool),
@@ -418,7 +424,8 @@ func (n *Node) Snapshot() domain.State {
 	return n.snapshot(true)
 }
 func (n *Node) snapshot(urls bool) domain.State {
-	n.mu.Lock()
+	n.diag.Count(netdiag.Snapshots)
+	n.lockObserved()
 	defer n.mu.Unlock()
 	// Snapshots are refreshed at event boundaries, never from the painter.
 	s := cloneSnapshotState(n.data.State)

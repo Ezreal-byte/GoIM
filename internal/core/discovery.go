@@ -70,9 +70,15 @@ func (n *Node) allowedRemote(remote net.Addr) bool {
 // routes to it from one of the interface's addresses, so routed peers reached
 // through the interface's gateway remain reachable.
 func (n *Node) allowedConnection(local, remote net.Addr) bool {
-	iface := n.selectedInterface()
-	if iface == nil {
+	n.lockObserved()
+	name := n.data.State.Settings.Network
+	n.mu.Unlock()
+	if name == "" || name == "auto" {
 		return true
+	}
+	addresses := n.selectedAddresses(name)
+	if len(addresses) == 0 {
+		return false
 	}
 	address, onInterface := remote, local != nil
 	if onInterface {
@@ -83,7 +89,6 @@ func (n *Node) allowedConnection(local, remote net.Addr) bool {
 		return false
 	}
 	ip := net.ParseIP(host)
-	addresses, _ := iface.Addrs()
 	for _, a := range addresses {
 		if network, ok := a.(*net.IPNet); ok && (onInterface && network.IP.Equal(ip) || !onInterface && network.Contains(ip)) {
 			return true
@@ -108,6 +113,7 @@ func (n *Node) routeSource(ip net.IP) net.IP {
 	key := ip.String()
 	now := time.Now()
 	n.mu.Lock()
+	generation := n.routeGeneration
 	cached, ok := n.routeSources[key]
 	n.mu.Unlock()
 	if ok && now.Before(cached.expires) {
@@ -119,7 +125,11 @@ func (n *Node) routeSource(ip net.IP) net.IP {
 		probe.Close()
 	}
 	n.mu.Lock()
-	if n.routeSources == nil || len(n.routeSources) >= 256 {
+	if generation != n.routeGeneration {
+		n.mu.Unlock()
+		return nil
+	}
+	if n.routeSources == nil || len(n.routeSources) >= 2048 {
 		n.routeSources = make(map[string]routeSource)
 	}
 	n.routeSources[key] = routeSource{source: source, expires: now.Add(10 * time.Second)}
@@ -256,6 +266,7 @@ func (n *Node) discoveryLoop() {
 		enabled := n.discovery && !disableAuto && self.Presence != domain.PresenceInvisible
 		network := settingNetwork + "|" + networkFingerprint(n.discoveryInterfaces())
 		if previousNetwork != "" && previousNetwork != network {
+			n.invalidateNetworkCaches()
 			n.refreshNetworkConnections()
 		}
 		previousNetwork = network
@@ -318,6 +329,7 @@ func (n *Node) discoveryLoop() {
 	for {
 		select {
 		case <-ticker.C:
+			n.sampleNetwork()
 			n.expireWebUploads(time.Now())
 			n.scheduleShareCheck()
 			announce(false)
