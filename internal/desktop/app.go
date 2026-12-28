@@ -1862,7 +1862,7 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 
 	// Compute visually centered search box coordinates around bounds.Width/2,
 	// degrading smoothly into the available free span on narrow windows.
-	leftReserve := leading + 240
+	leftReserve := leading + 240*max(float32(1), u.theme.Metrics.ScaledText(14)/14)
 	rightButtons := 6 // connect, create, theme, lock, settings, pin
 	if !u.state.Settings.HideTitleGitHub {
 		rightButtons++
