@@ -1,0 +1,65 @@
+{
+  "version": "0.4.0",
+  "badge": "正式发布",
+  "date_iso": "2026-12-28",
+  "date_display": "2026.12.28",
+  "tagline": "局域网即时通讯与文件传输",
+  "release_url": "https://github.com/Ezreal-byte/GoIM/releases/tag/v0.4.0",
+  "footer_hint": "打开「设置 → 更新与关于」即可检查更新",
+  "primary": {
+    "title_html": "让局域网协作<em>「更顺手」</em>",
+    "columns": [
+      {
+        "from": "日常沟通",
+        "to": "群协作升级",
+        "body_html": "群公告、消息置顶、表情回应与正在输入提示，让讨论更有反馈。"
+      },
+      {
+        "from": "业务通知",
+        "to": "群机器人 Webhook",
+        "body_html": "文本、Markdown、链接与卡片消息，让业务系统直接推送到 GoIM 群聊。"
+      }
+    ],
+    "aside": "建议群成员一同升级至 0.4.0，以使用群主交接后的公告与置顶同步。"
+  },
+  "little": [
+    {
+      "title": "六套主题 · 快捷搜索",
+      "body_html": "按喜好切换配色，Ctrl+K 搜索联系人、群聊与聊天记录，回车定位消息。",
+      "icon_svg": "<svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"11\"/><path d=\"M16 10v6l4 2.5\"/></svg>"
+    },
+    {
+      "title": "从头像开始协作",
+      "body_html": "点击群成员头像，查看资料并发起私聊或远程桌面；联系人详情提供音视频通话入口。",
+      "icon_svg": "<svg viewBox=\"0 0 32 32\"><rect x=\"5\" y=\"7\" width=\"22\" height=\"18\" rx=\"3\"/><path d=\"M11 16h10M17 12l4 4-4 4\"/></svg>"
+    }
+  ],
+  "upgrades": [
+    {
+      "label": "通知与未读",
+      "desc_html": "后台未读提示持续保留，Linux 通知点击唤起对应会话。"
+    },
+    {
+      "label": "大记录搜索",
+      "desc_html": "按需后台索引，避免打开搜索框时同步扫描全部历史。"
+    },
+    {
+      "label": "跨平台桌面",
+      "desc_html": "Windows、macOS、Linux，支持 amd64 与 arm64。"
+    }
+  ],
+  "fixes": [
+    {
+      "label": "群邀请与公告",
+      "desc_html": "拒绝与移出状态不再被旧包恢复，待确认公告正确保留。"
+    },
+    {
+      "label": "历史回应",
+      "desc_html": "离群成员历史回应重启后保留，改善乱序消息处理。"
+    },
+    {
+      "label": "内网通互通",
+      "desc_html": "修复孤立换行、自定义域名和链接拼接问题。"
+    }
+  ]
+}
