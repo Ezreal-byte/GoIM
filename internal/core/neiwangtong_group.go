@@ -30,6 +30,7 @@ type nativeGroupInvite struct {
 const (
 	nativeGroupRosterDelivery      = "native_group_roster"
 	nativeGroupPhotoDelivery       = "native_group_photo"
+	nativeGroupInfoDelivery        = "native_group_info"
 	nativeGroupExitDelivery        = "native_group_exit"
 	nativeGroupDismissDelivery     = "native_group_dismiss"
 	nativeGroupKickDelivery        = "native_group_kick"
@@ -129,8 +130,13 @@ func (n *Node) nativeRosterForDelivery(groupID, recipient string) (neiwangtong.G
 	if room.WireID == "" || group.OwnerID != state.Self.ID || group.Left || group.Dissolved || !contains(group.Members, recipient) {
 		return neiwangtong.GroupRoster{}, errors.New("这个成员已无法收到内网通群名单")
 	}
+	announcement := ""
+	if ann := state.GroupCollabFor(groupID).Announcement; ann != nil {
+		announcement = ann.Content
+	}
 	roster := neiwangtong.GroupRoster{ID: room.WireID, Name: group.Name, OwnerID: room.Owner,
-		InfoVersion: room.InfoVersion, MembersVersion: room.MembersVersion,
+		Announcement: announcement,
+		InfoVersion:  room.InfoVersion, MembersVersion: room.MembersVersion,
 		PhotoMD5: group.AvatarMD5,
 		Members:  make([]neiwangtong.GroupMember, 0, len(group.Members))}
 	for _, id := range group.Members {
@@ -515,8 +521,37 @@ func (n *Node) applyNativeGroupRosterLocked(p *persisted, peerID string, roster 
 	} else {
 		s.Groups[i] = g
 	}
+	applyNativeGroupAnnouncementLocked(s, id, owner.ID, roster.Announcement, roster.InfoVersion)
 	ensureGroup(s, g)
 	return n.cancelInvalidGroup(p, g)
+}
+
+func (n *Node) receiveNeiwangtongGroupInfo(peerID string, info neiwangtong.GroupInviteInfo) {
+	if info.OwnerID != peerID || info.InfoVersion == 0 {
+		return
+	}
+	id := nativeGroupID(info.ID)
+	_ = n.durableFromReader(func(p *persisted) []pending {
+		s := &p.State
+		owner := n.compatibilitySenderLocked(transportNWT, peerID)
+		room, known := p.NativeGroups[id]
+		idx := groupIndex(s, id)
+		if !known || idx < 0 || owner.ID == "" || room.Owner != peerID || s.Groups[idx].Dissolved || s.Groups[idx].Left {
+			return nil
+		}
+		if info.InfoVersion < room.InfoVersion {
+			return nil
+		}
+		room.InfoVersion = info.InfoVersion
+		p.NativeGroups[id] = room
+		if info.Name != "" {
+			s.Groups[idx].Name = info.Name
+		}
+		s.Groups[idx].Epoch = max(room.InfoVersion, room.MembersVersion)
+		applyNativeGroupAnnouncementLocked(s, id, owner.ID, info.Announcement, info.InfoVersion)
+		ensureGroup(s, s.Groups[idx])
+		return nil
+	})
 }
 
 func (n *Node) receiveNeiwangtongGroupQuery(service *neiwangtong.Service, peerID string, kind uint32, wireGroupID string) {
@@ -552,10 +587,15 @@ func (n *Node) receiveNeiwangtongGroupQuery(service *neiwangtong.Service, peerID
 		reply = neiwangtong.GroupQueryReply{Kind: replyKind, Ret: neiwangtong.GroupQueryNotMember, GroupID: wireGroupID}
 		shouldReply = true
 	default:
+		announcement := ""
+		if ann := state.GroupCollabFor(group.ID).Announcement; ann != nil {
+			announcement = ann.Content
+		}
 		info := neiwangtong.GroupInviteInfo{
 			ID:             room.WireID,
 			Name:           group.Name,
 			OwnerID:        room.Owner,
+			Announcement:   announcement,
 			InfoVersion:    room.InfoVersion,
 			MembersVersion: room.MembersVersion,
 			PhotoMD5:       group.AvatarMD5,
@@ -566,6 +606,7 @@ func (n *Node) receiveNeiwangtongGroupQuery(service *neiwangtong.Service, peerID
 				ID:             room.WireID,
 				Name:           group.Name,
 				OwnerID:        room.Owner,
+				Announcement:   announcement,
 				InfoVersion:    room.InfoVersion,
 				MembersVersion: room.MembersVersion,
 				PhotoMD5:       group.AvatarMD5,
@@ -625,6 +666,8 @@ func (n *Node) receiveNeiwangtongGroupQueryReply(peerID string, reply neiwangton
 				p.NativeGroups[id] = room
 				s.Groups[idx].Name = reply.Info.Name
 				s.Groups[idx].Epoch = max(room.InfoVersion, room.MembersVersion)
+				owner := n.compatibilitySenderLocked(transportNWT, peerID)
+				applyNativeGroupAnnouncementLocked(s, id, owner.ID, reply.Info.Announcement, reply.Info.InfoVersion)
 				ensureGroup(s, s.Groups[idx])
 				return nil
 			})

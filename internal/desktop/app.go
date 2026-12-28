@@ -134,6 +134,9 @@ type conversationCardData struct {
 	pinned     bool
 	muted      bool
 	unread     int
+	mentioned  bool
+	typing     bool
+	group      domain.Group
 }
 
 type conversationDragPreview interface {
@@ -225,9 +228,7 @@ type appIDs struct {
 	titleTheme          gfx.ID
 	titleSearch         gfx.ID
 	themePopoverDismiss gfx.ID
-	themeModeLight      gfx.ID
-	themeModeDark       gfx.ID
-	themeTiles          [5]gfx.ID
+	themeTiles          [6]gfx.ID
 	sidebarSearch       gfx.ID
 	sidebarRefresh      gfx.ID
 	convFilterAll       gfx.ID
@@ -264,12 +265,14 @@ type appIDs struct {
 	chatMenuPin                                                                                                                                                      gfx.ID
 	chatMenuMute                                                                                                                                                     gfx.ID
 	chatMenuRead                                                                                                                                                     gfx.ID
+	chatMenuClearHistory                                                                                                                                             gfx.ID
 	chatMenuLeave                                                                                                                                                    gfx.ID
 	chatMenuScope                                                                                                                                                    gfx.ID
 	shellMenuDismiss                                                                                                                                                 gfx.ID
 	shellMenuPin                                                                                                                                                     gfx.ID
 	shellMenuMute                                                                                                                                                    gfx.ID
 	shellMenuRead                                                                                                                                                    gfx.ID
+	shellMenuClearHistory                                                                                                                                            gfx.ID
 	shellMenuDelete                                                                                                                                                  gfx.ID
 	shellMenuTalk                                                                                                                                                    gfx.ID
 	shellMenuOrganize                                                                                                                                                gfx.ID
@@ -309,6 +312,11 @@ type appIDs struct {
 	contactRefreshAvatar gfx.ID
 	contactMemberScope   gfx.Scope
 	chatHeaderAvatar     gfx.ID
+	chatHeaderName       gfx.ID
+	hoverBarQuote        gfx.ID
+	hoverBarCopy         gfx.ID
+	hoverBarRecall       gfx.ID
+	hoverBarDelete       gfx.ID
 	connectCancel        gfx.ID
 	connectSubmit        gfx.ID
 
@@ -381,6 +389,7 @@ type appIDs struct {
 	memberPinToggle      gfx.ID
 	memberRobots         gfx.ID
 	robot                robotModalIDs
+	collab               groupCollabIDs
 	groupAvatarScope     gfx.ID
 	groupAvatarDismiss   gfx.ID
 	groupAvatarClose     gfx.ID
@@ -470,18 +479,20 @@ type UI struct {
 	screenshotActive              func() bool
 	restartArguments              []string
 
-	titlePage   *ui.Page
-	railPage    *ui.Page
-	sidebarPage *ui.Page
-	chatPage    *ui.Page
-	dialogPage  *ui.Page
-	drawerPage  *ui.Page
-	mentionPage *ui.Page
-	emojiPage   *ui.Page
-	previewPage *ui.Page
-	surface     *chatSurface
-	hover       components.HoverTooltip
-	textMenu    gfx.TextMenuLabels
+	titlePage    *ui.Page
+	railPage     *ui.Page
+	sidebarPage  *ui.Page
+	chatPage     *ui.Page
+	dialogPage   *ui.Page
+	drawerPage   *ui.Page
+	mentionPage  *ui.Page
+	emojiPage    *ui.Page
+	previewPage  *ui.Page
+	hoverBarPage *ui.Page
+	hoverBar     messageHoverBarState
+	surface      *chatSurface
+	hover        components.HoverTooltip
+	textMenu     gfx.TextMenuLabels
 
 	ids appIDs
 
@@ -577,6 +588,8 @@ type UI struct {
 
 	compose                   composeState
 	robotModal                robotModalState
+	groupAnnModal             groupAnnouncementModalState
+	groupPinList              groupPinListState
 	robotMarkdown             markdownCache
 	robotImages               *robotImageCache
 	memberSearch              ui.Field
@@ -645,47 +658,55 @@ type UI struct {
 	mediaFiles       map[string]mediaFileRequest
 	mediaFileGen     uint64
 
-	peerRowIDs          map[string]gfx.ID
-	convRowIDs          map[string]gfx.ID
-	groupHeadIDs        map[string]gfx.ID
-	inviteAcceptIDs     map[string]gfx.ID
-	inviteRejectIDs     map[string]gfx.ID
-	fileRowIDs          map[string]gfx.ID
-	fileButtonIDs       map[string]gfx.ID
-	fileAcceptIDs       map[string]gfx.ID
-	fileRejectIDs       map[string]gfx.ID
-	fileCancelIDs       map[string]gfx.ID
-	fileRetryIDs        map[string]gfx.ID
-	fileSaveIDs         map[string]gfx.ID
-	groupSelectIDs      map[string]gfx.ID
-	groupSelectRows     map[string]gfx.ID
-	groupRemoveIDs      map[string]gfx.ID
-	memberMenuIDs       map[string]gfx.ID
-	memberInfoIDs       map[string]gfx.ID
-	contactMemberIDs    map[string]gfx.ID
-	memberMessageIDs    map[string]gfx.ID
-	memberRemoveIDs     map[string]gfx.ID
-	memberTransferIDs   map[string]gfx.ID
-	composeGroupHeadIDs map[string]gfx.ID
-	inviteWithdrawIDs   map[string]gfx.ID
-	inviteReinviteIDs   map[string]gfx.ID
-	mentionCandidateIDs map[string]gfx.ID
-	emojiIDs            map[string]gfx.ID
-	emojiRecentIDs      map[string]gfx.ID
-	recentEmoji         []string
-	emojiPanel          ui.Rect
-	messageIDs          map[string]gfx.ID
-	messageTextIDs      map[string]gfx.ID
-	messageQuoteIDs     map[string]gfx.ID
-	messageQuotes       map[string]quotePresentation
-	composerQuote       composerQuotePresentation
-	replyTargets        map[string]string
-	textSelection       messageTextSelection
-	drawMessageText     func(*ui.DrawContext)
-	messageLinks        messageLinks
-	messageAvatarIDs    map[string]gfx.ID
-	robotLinkIDs        map[string]gfx.ID
-	robotCardBtnIDs     map[string][domain.MaxRobotCardButtons]gfx.ID
+	peerRowIDs           map[string]gfx.ID
+	convRowIDs           map[string]gfx.ID
+	groupHeadIDs         map[string]gfx.ID
+	inviteAcceptIDs      map[string]gfx.ID
+	inviteRejectIDs      map[string]gfx.ID
+	fileRowIDs           map[string]gfx.ID
+	fileButtonIDs        map[string]gfx.ID
+	fileAcceptIDs        map[string]gfx.ID
+	fileRejectIDs        map[string]gfx.ID
+	fileCancelIDs        map[string]gfx.ID
+	fileRetryIDs         map[string]gfx.ID
+	fileSaveIDs          map[string]gfx.ID
+	groupSelectIDs       map[string]gfx.ID
+	groupSelectRows      map[string]gfx.ID
+	groupRemoveIDs       map[string]gfx.ID
+	memberMenuIDs        map[string]gfx.ID
+	memberInfoIDs        map[string]gfx.ID
+	contactMemberIDs     map[string]gfx.ID
+	memberMessageIDs     map[string]gfx.ID
+	memberRemoveIDs      map[string]gfx.ID
+	memberTransferIDs    map[string]gfx.ID
+	composeGroupHeadIDs  map[string]gfx.ID
+	inviteWithdrawIDs    map[string]gfx.ID
+	inviteReinviteIDs    map[string]gfx.ID
+	mentionCandidateIDs  map[string]gfx.ID
+	emojiIDs             map[string]gfx.ID
+	emojiRecentIDs       map[string]gfx.ID
+	recentEmoji          []string
+	emojiPanel           ui.Rect
+	messageIDs           map[string]gfx.ID
+	messageTextIDs       map[string]gfx.ID
+	messageQuoteIDs      map[string]gfx.ID
+	messageQuotes        map[string]quotePresentation
+	composerQuote        composerQuotePresentation
+	replyTargets         map[string]string
+	textSelection        messageTextSelection
+	drawMessageText      func(*ui.DrawContext)
+	messageLinks         messageLinks
+	messageMentions      messageMentions
+	convHasUnreadMention map[string]bool
+	recalledText         map[string]string
+	recalledConv         map[string]string
+	recalledOrder        []string
+	recalledReeditIDs    map[string]gfx.ID
+	messageReactionIDs   map[string]gfx.ID
+	messageReactionTips  map[string]string
+	messageAvatarIDs     map[string]gfx.ID
+	robotLinkIDs         map[string]gfx.ID
+	robotCardBtnIDs      map[string][domain.MaxRobotCardButtons]gfx.ID
 
 	imageCache          map[string]gfx.Bitmap
 	gifCache            map[string]animatedBitmap
@@ -783,73 +804,79 @@ func New(backend domain.Backend) *UI {
 
 func newUIShell(backend domain.Backend, watch bool) *UI {
 	u := &UI{
-		backend:             backend,
-		writeClipboardPNG:   setClipboardPNG,
-		theme:               gfx.LightThemeBlue(),
-		done:                make(chan struct{}),
-		section:             sectionContacts,
-		sidebarFilter:       "all",
-		convFilter:          "all",
-		collapsed:           make(map[string]bool),
-		chatEditor:          text.NewEditor(""),
-		drafts:              make(map[string]string),
-		draftSaved:          make(map[string]string),
-		fileFilter:          "all",
-		directByPeer:        make(map[string]string),
-		groupNicknames:      make(map[string]string),
-		transfersFor:        make(map[string][]domain.Transfer),
-		fileLocalPath:       make(map[string]string),
-		fileAvailable:       make(map[string]bool),
-		mediaFiles:          make(map[string]mediaFileRequest),
-		detached:            make(map[string]bool),
-		peerRowIDs:          make(map[string]gfx.ID),
-		convRowIDs:          make(map[string]gfx.ID),
-		groupHeadIDs:        make(map[string]gfx.ID),
-		inviteAcceptIDs:     make(map[string]gfx.ID),
-		inviteRejectIDs:     make(map[string]gfx.ID),
-		fileRowIDs:          make(map[string]gfx.ID),
-		fileButtonIDs:       make(map[string]gfx.ID),
-		fileAcceptIDs:       make(map[string]gfx.ID),
-		fileRejectIDs:       make(map[string]gfx.ID),
-		fileCancelIDs:       make(map[string]gfx.ID),
-		fileRetryIDs:        make(map[string]gfx.ID),
-		fileSaveIDs:         make(map[string]gfx.ID),
-		groupSelectIDs:      make(map[string]gfx.ID),
-		groupSelectRows:     make(map[string]gfx.ID),
-		groupRemoveIDs:      make(map[string]gfx.ID),
-		memberMenuIDs:       make(map[string]gfx.ID),
-		memberInfoIDs:       make(map[string]gfx.ID),
-		contactMemberIDs:    make(map[string]gfx.ID),
-		memberMessageIDs:    make(map[string]gfx.ID),
-		memberRemoveIDs:     make(map[string]gfx.ID),
-		memberTransferIDs:   make(map[string]gfx.ID),
-		composeGroupHeadIDs: make(map[string]gfx.ID),
-		inviteWithdrawIDs:   make(map[string]gfx.ID),
-		inviteReinviteIDs:   make(map[string]gfx.ID),
-		mentionCandidateIDs: make(map[string]gfx.ID),
-		emojiIDs:            make(map[string]gfx.ID),
-		emojiRecentIDs:      make(map[string]gfx.ID),
-		stickerTileIDs:      make(map[string]gfx.ID),
-		messageIDs:          make(map[string]gfx.ID),
-		messageTextIDs:      make(map[string]gfx.ID),
-		messageQuoteIDs:     make(map[string]gfx.ID),
-		messageQuotes:       make(map[string]quotePresentation),
-		replyTargets:        make(map[string]string),
-		messageAvatarIDs:    make(map[string]gfx.ID),
-		robotLinkIDs:        make(map[string]gfx.ID),
-		robotCardBtnIDs:     make(map[string][domain.MaxRobotCardButtons]gfx.ID),
-		imageCache:          make(map[string]gfx.Bitmap),
-		gifCache:            make(map[string]animatedBitmap),
-		gifLastUsed:         make(map[string]uint64),
-		gifEvicted:          make(map[string]bool),
-		imageFailed:         make(map[string]imageStamp),
-		stickerDesiredPaths: make(map[string]bool),
-		avatarCache:         make(map[string]gfx.Bitmap),
-		imageStamps:         make(map[string]imageStamp),
-		avatarImagePaths:    make(map[string]bool),
-		mediaImageQueued:    make(map[string]uint64),
-		mediaDesiredImages:  make(map[string]bool),
-		mediaPendingBitmaps: make(map[string]gfx.Bitmap),
+		backend:              backend,
+		writeClipboardPNG:    setClipboardPNG,
+		theme:                gfx.LightThemeBlue(),
+		done:                 make(chan struct{}),
+		section:              sectionContacts,
+		sidebarFilter:        "all",
+		convFilter:           "all",
+		collapsed:            make(map[string]bool),
+		chatEditor:           text.NewEditor(""),
+		drafts:               make(map[string]string),
+		draftSaved:           make(map[string]string),
+		fileFilter:           "all",
+		directByPeer:         make(map[string]string),
+		groupNicknames:       make(map[string]string),
+		transfersFor:         make(map[string][]domain.Transfer),
+		fileLocalPath:        make(map[string]string),
+		fileAvailable:        make(map[string]bool),
+		mediaFiles:           make(map[string]mediaFileRequest),
+		detached:             make(map[string]bool),
+		peerRowIDs:           make(map[string]gfx.ID),
+		convRowIDs:           make(map[string]gfx.ID),
+		groupHeadIDs:         make(map[string]gfx.ID),
+		inviteAcceptIDs:      make(map[string]gfx.ID),
+		inviteRejectIDs:      make(map[string]gfx.ID),
+		fileRowIDs:           make(map[string]gfx.ID),
+		fileButtonIDs:        make(map[string]gfx.ID),
+		fileAcceptIDs:        make(map[string]gfx.ID),
+		fileRejectIDs:        make(map[string]gfx.ID),
+		fileCancelIDs:        make(map[string]gfx.ID),
+		fileRetryIDs:         make(map[string]gfx.ID),
+		fileSaveIDs:          make(map[string]gfx.ID),
+		groupSelectIDs:       make(map[string]gfx.ID),
+		groupSelectRows:      make(map[string]gfx.ID),
+		groupRemoveIDs:       make(map[string]gfx.ID),
+		memberMenuIDs:        make(map[string]gfx.ID),
+		memberInfoIDs:        make(map[string]gfx.ID),
+		contactMemberIDs:     make(map[string]gfx.ID),
+		memberMessageIDs:     make(map[string]gfx.ID),
+		memberRemoveIDs:      make(map[string]gfx.ID),
+		memberTransferIDs:    make(map[string]gfx.ID),
+		composeGroupHeadIDs:  make(map[string]gfx.ID),
+		inviteWithdrawIDs:    make(map[string]gfx.ID),
+		inviteReinviteIDs:    make(map[string]gfx.ID),
+		mentionCandidateIDs:  make(map[string]gfx.ID),
+		emojiIDs:             make(map[string]gfx.ID),
+		emojiRecentIDs:       make(map[string]gfx.ID),
+		stickerTileIDs:       make(map[string]gfx.ID),
+		messageIDs:           make(map[string]gfx.ID),
+		messageTextIDs:       make(map[string]gfx.ID),
+		messageQuoteIDs:      make(map[string]gfx.ID),
+		messageQuotes:        make(map[string]quotePresentation),
+		replyTargets:         make(map[string]string),
+		convHasUnreadMention: make(map[string]bool),
+		recalledText:         make(map[string]string),
+		recalledConv:         make(map[string]string),
+		recalledReeditIDs:    make(map[string]gfx.ID),
+		messageReactionIDs:   make(map[string]gfx.ID),
+		messageReactionTips:  make(map[string]string),
+		messageAvatarIDs:     make(map[string]gfx.ID),
+		robotLinkIDs:         make(map[string]gfx.ID),
+		robotCardBtnIDs:      make(map[string][domain.MaxRobotCardButtons]gfx.ID),
+		imageCache:           make(map[string]gfx.Bitmap),
+		gifCache:             make(map[string]animatedBitmap),
+		gifLastUsed:          make(map[string]uint64),
+		gifEvicted:           make(map[string]bool),
+		imageFailed:          make(map[string]imageStamp),
+		stickerDesiredPaths:  make(map[string]bool),
+		avatarCache:          make(map[string]gfx.Bitmap),
+		imageStamps:          make(map[string]imageStamp),
+		avatarImagePaths:     make(map[string]bool),
+		mediaImageQueued:     make(map[string]uint64),
+		mediaDesiredImages:   make(map[string]bool),
+		mediaPendingBitmaps:  make(map[string]gfx.Bitmap),
 		compose: composeState{
 			selected:    make(map[string]bool),
 			knownGroups: make(map[string]bool),
@@ -936,6 +963,7 @@ func newUIShell(backend domain.Backend, watch bool) *UI {
 	u.viewerVideoPage.SetInvalidator(&u.invalidator)
 	u.dialogPage, u.mentionPage, u.emojiPage = page("dialog"), page("mention"), page("emoji")
 	u.previewPage = page("conversation-preview")
+	u.hoverBarPage = page("hover-bar")
 	u.voiceFallbackPage = page("incoming-call")
 	u.surface = u.newChatSurface(page("workspace"))
 	u.panels.Init(&u.tree, &u.invalidator)
@@ -1027,7 +1055,7 @@ func (u *UI) Close() {
 		u.videoMedia.close()
 		for _, page := range []*ui.Page{
 			u.titlePage, u.railPage, u.sidebarPage, u.chatPage, u.drawerPage, u.viewerVideoPage,
-			u.dialogPage, u.mentionPage, u.emojiPage, u.surface.workspace, u.panels.page, u.voiceFallbackPage, u.lockUI.page,
+			u.dialogPage, u.mentionPage, u.emojiPage, u.previewPage, u.hoverBarPage, u.surface.workspace, u.panels.page, u.voiceFallbackPage, u.lockUI.page,
 		} {
 			page.Close()
 		}
@@ -1424,7 +1452,7 @@ func (u *UI) markSelectedConversationRead() {
 }
 
 func (u *UI) modalOpen() bool {
-	return u.confirm.open || u.compose.open || u.robotModal.open || u.connectOpen || u.updateOpen ||
+	return u.confirm.open || u.compose.open || u.robotModal.open || u.groupAnnModal.open || u.groupPinList.open || u.connectOpen || u.updateOpen ||
 		u.quickSwitch.open || u.profile.open || u.groupAvatar.open || u.memberProfile != "" || u.organize.open ||
 		u.shellMenu.open || u.themePopoverOpen || u.panels.resetDataOpen || u.lockVisible() || u.voiceVisible()
 }
@@ -1470,8 +1498,6 @@ func (u *UI) initIDs() {
 	u.ids.titleTheme = u.tree.ID(u.ids.page, "title-theme")
 	u.ids.titleSearch = u.tree.ID(u.ids.page, "title-search")
 	u.ids.themePopoverDismiss = u.tree.ID(u.ids.dialog, "theme-popover-dismiss")
-	u.ids.themeModeLight = u.tree.ID(u.ids.dialog, "theme-mode-light")
-	u.ids.themeModeDark = u.tree.ID(u.ids.dialog, "theme-mode-dark")
 	for i, preset := range themePresets {
 		u.ids.themeTiles[i] = u.tree.ID(u.ids.dialog, "theme-tile-"+preset.id)
 	}
@@ -1558,12 +1584,14 @@ func (u *UI) initIDs() {
 	u.ids.chatMenuPin = u.tree.ID(u.ids.menu, "chat-pin")
 	u.ids.chatMenuMute = u.tree.ID(u.ids.menu, "chat-mute")
 	u.ids.chatMenuRead = u.tree.ID(u.ids.menu, "chat-read")
+	u.ids.chatMenuClearHistory = u.tree.ID(u.ids.menu, "chat-clear-history")
 	u.ids.chatMenuLeave = u.tree.ID(u.ids.menu, "chat-leave")
 	u.ids.chatMenuScope = u.tree.ID(u.ids.menu, "chat-menu-scope")
 	u.ids.shellMenuDismiss = u.tree.ID(u.ids.menu, "shell-dismiss")
 	u.ids.shellMenuPin = u.tree.ID(u.ids.menu, "shell-pin")
 	u.ids.shellMenuMute = u.tree.ID(u.ids.menu, "shell-mute")
 	u.ids.shellMenuRead = u.tree.ID(u.ids.menu, "shell-read")
+	u.ids.shellMenuClearHistory = u.tree.ID(u.ids.menu, "shell-clear-history")
 	u.ids.shellMenuDelete = u.tree.ID(u.ids.menu, "shell-delete")
 	u.ids.shellMenuTalk = u.tree.ID(u.ids.menu, "shell-talk")
 	u.ids.shellMenuOrganize = u.tree.ID(u.ids.menu, "shell-organize")
@@ -1591,6 +1619,12 @@ func (u *UI) initIDs() {
 	u.ids.contactRefreshAvatar = u.tree.ID(contacts, "refresh-avatar")
 	u.ids.contactMemberScope = u.tree.Sub(contacts, u.tree.Name("members"))
 	u.ids.chatHeaderAvatar = u.tree.ID(u.ids.chat, "peer-avatar")
+	u.ids.chatHeaderName = u.tree.ID(u.ids.chat, "peer-name")
+	u.ids.hoverBarQuote = u.tree.ID(u.ids.chat, "hover-bar-quote")
+	u.ids.hoverBarCopy = u.tree.ID(u.ids.chat, "hover-bar-copy")
+	u.ids.hoverBarRecall = u.tree.ID(u.ids.chat, "hover-bar-recall")
+	u.ids.hoverBarDelete = u.tree.ID(u.ids.chat, "hover-bar-delete")
+	u.ensureID(u.mentionCandidateIDs, u.ids.chat, "mention:", mentionAllPeerID)
 	u.ids.connectCancel = u.tree.ID(u.ids.dialog, "connect-cancel")
 	u.ids.connectSubmit = u.tree.ID(u.ids.dialog, "connect-submit")
 
@@ -1648,6 +1682,7 @@ func (u *UI) initIDs() {
 	u.ids.memberInvite = u.tree.ID(u.ids.dialog, "member-invite")
 	u.ids.memberRobots = u.tree.ID(u.ids.dialog, "member-robots")
 	u.initRobotModalIDs()
+	u.initGroupCollabIDs()
 	u.ids.memberStartRename = u.tree.ID(u.ids.dialog, "member-start-rename")
 	u.ids.memberRename = u.tree.ID(u.ids.dialog, "member-rename-field")
 	u.ids.memberSaveRename = u.tree.ID(u.ids.dialog, "member-save-rename")
@@ -1809,39 +1844,69 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	canvas.Fill(bounds, u.palette.rail)
 	locked := u.lockConcealsShell()
 	var status, themeBtn, pin ui.Box
-	var githubClicked, searchClicked, connectClicked, createClicked bool
-	searchWidth := min(380, max(0, bounds.Width-760))
+	var githubClicked, searchClicked, connectClicked, createClicked, lockClicked, settingsClicked bool
+
+	// Compute visually centered search box coordinates around bounds.Width/2,
+	// degrading smoothly into the available free span on narrow windows.
+	leftReserve := leading + 240
+	rightButtons := 6 // connect, create, theme, lock, settings, pin
+	if !u.state.Settings.HideTitleGitHub {
+		rightButtons++
+	}
+	rightReserve := trailing + 12 + float32(rightButtons)*34 + 16
+	if u.update.offer.Version != "" {
+		rightReserve += 34
+	}
+	center := bounds.Width / 2
+	halfClear := min(center-leftReserve, (bounds.Width-rightReserve)-center)
+	searchWidth := min(float32(380), halfClear*2)
+	searchX := center - searchWidth/2
+	if searchWidth < 160 {
+		gapW := bounds.Width - leftReserve - rightReserve
+		if gapW >= 160 {
+			searchWidth = min(float32(380), gapW)
+			searchX = leftReserve + (gapW-searchWidth)/2
+		} else {
+			searchWidth = 0
+		}
+	}
+
 	u.titlePage.Draw(canvas, bounds, func() {
-		ui.Row().Fill().MovesWindow().
-			PadSides(0, trailing+12, 0, leading+20).
-			Items(ui.Center).Gap(4).Children(func() {
-			ui.Slot().Size(24, 24).Draw(func(d *ui.DrawContext) {
-				paintGoIMMark(d.Canvas, d.Rect, titleMark)
-			})
-			if !locked {
-				ui.Row().Width(5).Height(1)
-				ui.Text("GoIM").FontSize(textSize(16)).Weight(gfx.WeightSemibold).Color(u.palette.railTextActive)
-			}
-			ui.Row().Width(10).Height(1)
-			status = u.drawLANStatus(bounds.Width >= 480)
-			ui.Spacer()
-			if !locked && searchWidth >= 160 {
-				searchClicked = u.drawTitleSearch(searchWidth)
+		ui.Stack().Fill().Children(func() {
+			ui.Row().Fill().MovesWindow().
+				PadSides(0, trailing+12, 0, leading+20).
+				Items(ui.Center).Gap(4).Children(func() {
+				ui.Slot().Size(24, 24).Draw(func(d *ui.DrawContext) {
+					paintGoIMMark(d.Canvas, d.Rect, titleMark)
+				})
+				if !locked {
+					ui.Row().Width(5).Height(1)
+					ui.Text("GoIM").FontSize(textSize(16)).Weight(gfx.WeightSemibold).Color(u.palette.railTextActive)
+				}
+				ui.Row().Width(10).Height(1)
+				status = u.drawLANStatus(bounds.Width >= 480)
 				ui.Spacer()
-			}
-			if !locked {
-				u.drawUpdateTitlebar(bounds.Width >= 650)
-				connectClicked = u.titleIconButton(u.ids.titleConnect, u.iconUserPlus, i18n.T("手动连接"), false).Clicked()
-				createClicked = u.titleIconButton(u.ids.titleCreate, u.iconPlus, i18n.T("创建群聊"), false).Clicked()
-				themeBtn = u.titleIconButton(u.ids.titleTheme, paletteIcon, i18n.T("切换主题"), u.themePopoverOpen)
-			}
-			pinLabel := i18n.T("窗口置顶")
-			if u.mainPinned {
-				pinLabel = i18n.T("取消窗口置顶")
-			}
-			pin = u.titleIconButton(u.ids.mainPin, u.iconPin, pinLabel, u.mainPinned)
-			if !u.state.Settings.HideTitleGitHub {
-				githubClicked = u.titleIconButton(u.ids.titleGitHub, AboutGithub, i18n.T("GoIM 项目主页"), false).Clicked()
+				if !locked {
+					u.drawUpdateTitlebar(bounds.Width >= 650)
+					connectClicked = u.titleIconButton(u.ids.titleConnect, u.iconUserPlus, i18n.T("手动连接"), false).Clicked()
+					createClicked = u.titleIconButton(u.ids.titleCreate, u.iconPlus, i18n.T("创建群聊"), false).Clicked()
+					themeBtn = u.titleIconButton(u.ids.titleTheme, paletteIcon, i18n.T("切换主题"), u.themePopoverOpen)
+					lockClicked = u.titleIconButton(u.ids.navLock, u.iconLock, i18n.T("锁定应用"), false).Clicked()
+					settingsClicked = u.titleIconButton(u.ids.navSettings, u.iconSettings, i18n.T("设置"), u.section == sectionSettings).Clicked()
+				}
+				pinLabel := i18n.T("窗口置顶")
+				if u.mainPinned {
+					pinLabel = i18n.T("取消窗口置顶")
+				}
+				pin = u.titleIconButton(u.ids.mainPin, u.iconPin, pinLabel, u.mainPinned)
+				if !u.state.Settings.HideTitleGitHub {
+					githubClicked = u.titleIconButton(u.ids.titleGitHub, AboutGithub, i18n.T("GoIM 项目主页"), false).Clicked()
+				}
+			})
+			if !locked && searchWidth >= 160 {
+				ui.Row().Absolute().Left(searchX).Top(max(0, (bounds.Height-30)/2)).Width(searchWidth).Height(30).Children(func() {
+					searchClicked = u.drawTitleSearch(searchWidth)
+				})
 			}
 		})
 	})
@@ -1876,6 +1941,12 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	case createClicked:
 		u.themePopoverOpen = false
 		u.openCompose("create", "")
+	case lockClicked:
+		u.themePopoverOpen = false
+		u.requestLock()
+	case settingsClicked:
+		u.themePopoverOpen = false
+		u.setSection(sectionSettings)
 	}
 }
 
@@ -1961,7 +2032,7 @@ func (u *UI) toggleMainPinned() {
 func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 	canvas.Fill(bounds, u.palette.rail)
 	var avatarSlot ui.Box
-	var messages, contacts, transfers, shares, printShare, localSend, updateMirror, lock, themeToggle, settings ui.Box
+	var messages, contacts, transfers, shares, printShare, localSend, updateMirror ui.Box
 	itemHeight, itemGap, railPadding, avatarSize, avatarGap := float32(58), float32(5), float32(14), float32(42), float32(10)
 	if bounds.Height < 660 {
 		itemHeight, itemGap, railPadding, avatarSize, avatarGap = 48, 2, 8, 36, 4
@@ -2015,16 +2086,6 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 					u.section == sectionUpdateMirror, activeBadge, activeHint, itemHeight)
 			}
 			ui.Spacer()
-			ui.Row().Height(8).Items(ui.Center).Children(func() {
-				ui.Row().Width(u.railExtent() - 24).Height(1).Background(u.palette.chromeBorder)
-			})
-			lock = u.railItem(u.ids.navLock, u.iconLock, i18n.T("锁定应用"), false, itemHeight)
-			themeIcon, themeLabel := u.iconMoon, "切换到暗色外观"
-			if u.isDark() {
-				themeIcon, themeLabel = u.iconSun, "切换到明亮外观"
-			}
-			themeToggle = u.railItem(u.ids.navTheme, themeIcon, themeLabel, false, itemHeight)
-			settings = u.railItem(u.ids.navSettings, u.iconSettings, i18n.T("设置"), u.section == sectionSettings, itemHeight)
 		})
 	})
 	if messages.Clicked() {
@@ -2047,15 +2108,6 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 	}
 	if u.state.Settings.UpdateMirror.Enabled && updateMirror.Clicked() {
 		u.setSection(sectionUpdateMirror)
-	}
-	if lock.Clicked() {
-		u.requestLock()
-	}
-	if themeToggle.Clicked() {
-		u.toggleTheme()
-	}
-	if settings.Clicked() {
-		u.setSection(sectionSettings)
 	}
 	if avatarSlot.Clicked() {
 		u.openProfile()
@@ -2685,7 +2737,11 @@ func (u *UI) conversationCardBody(card conversationCardData, selected bool) {
 	if selected {
 		ringColor = u.palette.selected
 	}
-	u.avatarPresence(card.avatarName, card.avatarPath, 38, card.presence, card.personal, ringColor)
+	if card.personal {
+		u.avatarPresence(card.avatarName, card.avatarPath, 38, card.presence, true, ringColor)
+	} else {
+		u.drawGroupAvatar(card.group, 38, card.online, false, ringColor)
+	}
 	ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(4).Justify(ui.Center).Children(func() {
 		ui.Row().FillWidth().Items(ui.Center).Gap(6).Children(func() {
 			ui.Column().Grow(1).Basis(0).MinWidth(0).Children(func() {
@@ -2703,7 +2759,12 @@ func (u *UI) conversationCardBody(card conversationCardData, selected bool) {
 			if card.draft != "" {
 				ui.Text(i18n.T("[草稿]")).FontSize(textSize(11.5)).Weight(gfx.WeightSemibold).Color(u.palette.danger)
 				ui.Text(card.draft).FontSize(textSize(11.5)).Muted().Grow(1).Basis(0).Ellipsis()
+			} else if card.typing {
+				ui.Text(i18n.T("对方正在输入…")).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.success).Grow(1).Basis(0).Ellipsis()
 			} else {
+				if card.mentioned {
+					ui.Text(i18n.T("[有人@我]")).FontSize(textSize(11.5)).Weight(gfx.WeightSemibold).Color(u.palette.danger)
+				}
 				ui.Text(card.preview).FontSize(textSize(11.5)).Muted().Grow(1).Basis(0).Ellipsis()
 			}
 			if card.muted {
@@ -2810,12 +2871,15 @@ func (u *UI) conversationCard(conversation domain.Conversation) conversationCard
 		_, onlineCount := u.groupCounts(group)
 		card.online = onlineCount > 0
 		card.avatarPath = group.Avatar
+		card.group = group
+		card.mentioned = u.convHasUnreadMention[conversation.ID]
 	} else {
 		peer := u.state.Peer(conversation.PeerID)
 		card.online = peer.ID != "" && peer.VisibleOnline()
 		card.presence, card.personal = visiblePeerPresence(peer), true
 		card.avatarPath = peer.Avatar
 		card.username = remarkUsername(peer)
+		card.typing = u.state.IsPeerTyping(conversation.PeerID)
 		if peer.Name != "" {
 			card.avatarName = peer.Name
 		}
@@ -2871,9 +2935,14 @@ func (u *UI) rebuildPresentation(oldError string) {
 	}
 
 	u.rebuildContactGroups()
+	u.rebuildUnreadMentions()
 	if u.state.Locked {
 		u.closeMemberProfile()
 		u.closeGroupRobotModal()
+		u.closeGroupAnnouncementModal()
+		u.groupPinList.open = false
+		u.clearAllRecalledText()
+		u.clearHoverBar()
 	}
 	if u.quickSwitch.open {
 		if u.state.Locked {
@@ -3026,6 +3095,7 @@ func (u *UI) selectAfterSnapshot(oldSelected string) {
 			u.persistDraft(oldSelected, u.chatEditor.String())
 		}
 		u.resetChatSearch()
+		u.clearHoverBar()
 		u.selected = target
 		u.robotImages.ResetEvicted()
 		u.captureUnreadBanner(target)
@@ -3043,6 +3113,9 @@ func (u *UI) rebuildSelection() {
 	keepSelection := false
 	for _, m := range u.messages {
 		u.ensureID(u.messageIDs, u.ids.chat, "message:", m.ID)
+		if m.Recalled && m.SenderID == u.state.Self.ID && u.recalledText[m.ID] != "" {
+			u.ensureID(u.recalledReeditIDs, u.ids.chat, "message-reedit:", m.ID)
+		}
 		if m.Quote != nil && !m.Recalled {
 			u.ensureID(u.messageQuoteIDs, u.ids.chat, "message-quote:", m.ID)
 		}
@@ -3072,6 +3145,8 @@ func (u *UI) rebuildSelection() {
 		u.textSelection.clear()
 	}
 	u.refreshMessageLinks()
+	u.refreshMessageMentions()
+	u.refreshMessageReactions()
 	u.refreshMessageQuotes()
 	// Keep ChatMessages in local send/receive append order so skewed clocks never scramble bubbles.
 	u.files = u.files[:0]
@@ -3219,8 +3294,13 @@ func (u *UI) selectConversation(id string) {
 		u.submit(domain.Command{Kind: domain.StartChat, ConversationID: id})
 		return
 	}
+	if u.selected != "" && u.state.Conversation(u.selected).Kind == "direct" {
+		u.submit(domain.Command{Kind: domain.ReportTyping, ConversationID: u.selected, Bool: false})
+	}
 	u.saveCurrentDraft()
 	u.closeChatPickers()
+	u.clearHoverBar()
+	u.groupPinList.open = false
 	u.resetChatSearch()
 	u.selected = id
 	u.captureUnreadBanner(id)
@@ -3291,6 +3371,7 @@ func (u *UI) setSection(section string) {
 	}
 	u.refreshSectionCatalog(section)
 	u.closeChatPickers()
+	u.clearHoverBar()
 	u.closeShellMenu()
 	u.closeOrganize()
 	u.resetChatSearch()
@@ -3306,11 +3387,11 @@ func (u *UI) setSection(section string) {
 }
 
 func (u *UI) toggleTheme() {
-	next := "dark"
 	if u.isDark() {
-		next = "light"
+		u.applyThemeScheme("light")
+	} else {
+		u.applyThemeScheme("dark")
 	}
-	u.applyThemeMode(next)
 }
 
 func (u *UI) openConnect() {
@@ -3459,6 +3540,9 @@ func (u *UI) drawOverlays(canvas *gfx.Canvas, viewport ui.Rect) {
 	if u.moreOpen && !u.isPanelSection() {
 		u.drawChatMenu(canvas)
 	}
+	if u.groupPinList.open && !u.isPanelSection() {
+		u.drawGroupPinListPopover(canvas, viewport)
+	}
 	if !u.isPanelSection() {
 		u.drawMentionPicker(canvas, viewport)
 		u.drawEmojiPicker(canvas, viewport)
@@ -3500,6 +3584,9 @@ func (u *UI) drawOverlays(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 	if u.robotModal.open {
 		u.drawGroupRobotModal(canvas, viewport)
+	}
+	if u.groupAnnModal.open {
+		u.drawGroupAnnouncementModal(canvas, viewport)
 	}
 	if u.confirm.open {
 		u.drawConfirmation(canvas, viewport)
@@ -3657,6 +3744,9 @@ func (u *UI) onPointer(event gfx.PointerEvent) gfx.EventResult {
 	if u.emojiOpen {
 		return u.emojiPage.Pointer(event)
 	}
+	if u.updateHoverBarPointer(event) {
+		return gfx.EventResult{Repaint: true}
+	}
 	return gfx.EventResult{}
 }
 
@@ -3743,6 +3833,12 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 			return gfx.EventResult{Handled: true, Repaint: true}
 		case u.robotModal.open:
 			u.handleGroupRobotModalEscape()
+			return gfx.EventResult{Handled: true, Repaint: true}
+		case u.groupAnnModal.open:
+			u.closeGroupAnnouncementModal()
+			return gfx.EventResult{Handled: true, Repaint: true}
+		case u.groupPinList.open:
+			u.groupPinList.open = false
 			return gfx.EventResult{Handled: true, Repaint: true}
 		case u.connectOpen:
 			// The dialog and the connection selector register their own Escape
@@ -4541,9 +4637,13 @@ func (u *UI) isDark() bool { return u.theme.Background.Red < 0.5 }
 
 func themeForName(name string) ui.Theme {
 	dark := isDarkThemeSetting(name)
-	variant := variantFor("classic", dark)
-	theme := gfx.LightThemeBlue()
+	scheme := "light"
 	if dark {
+		scheme = "dark"
+	}
+	variant := variantFor(scheme, dark)
+	theme := gfx.LightThemeBlue()
+	if variant.dark {
 		theme = gfx.DarkThemeBlue()
 	}
 	variant.apply(&theme)
@@ -4551,10 +4651,10 @@ func themeForName(name string) ui.Theme {
 }
 
 func themeForSettings(settings domain.Settings) ui.Theme {
-	dark := isDarkThemeSetting(settings.Theme)
-	variant := variantFor(effectiveThemeScheme(settings), dark)
+	scheme := effectiveThemeScheme(settings)
+	variant := variantFor(scheme, scheme == "dark")
 	theme := gfx.LightThemeBlue()
-	if dark {
+	if variant.dark {
 		theme = gfx.DarkThemeBlue()
 	}
 	variant.apply(&theme)
@@ -4565,10 +4665,7 @@ func themeForSettings(settings domain.Settings) ui.Theme {
 
 func paletteFor(theme ui.Theme, scheme string) palette {
 	dark := theme.Background.Red < 0.5
-	if domain.ValidColorScheme(scheme) {
-		return variantFor(scheme, dark).toPalette()
-	}
-	return variantFor("classic", dark).toPalette()
+	return variantFor(scheme, dark).toPalette()
 }
 
 func (u *UI) windowControls() app.WindowControlsStyle {

@@ -121,19 +121,21 @@ type panelIDs struct {
 	settingsFeature    gfx.Scope
 	settingsCategories gfx.Scope
 
-	settingsNotification  gfx.ID
-	settingsSound         gfx.ID
-	settingsAutoAccept    gfx.ID
-	settingsCloseToTray   gfx.ID
-	settingsScreenshot    gfx.ID
-	settingsShowGitHub    gfx.ID
-	settingsThemeTiles    [5]gfx.ID
-	settingsSearch        gfx.ID
-	settingsLaunchAtLogin gfx.ID
-	settingsChooseDir     gfx.ID
-	settingsOpenDir       gfx.ID
-	settingsRefreshNet    gfx.ID
-	settingsRefreshVoice  gfx.ID
+	settingsNotification    gfx.ID
+	settingsSound           gfx.ID
+	settingsAutoAccept      gfx.ID
+	settingsCloseToTray     gfx.ID
+	settingsScreenshot      gfx.ID
+	settingsShowGitHub      gfx.ID
+	settingsThemeTiles      [6]gfx.ID
+	settingsChatLayoutLeft  gfx.ID
+	settingsChatLayoutSplit gfx.ID
+	settingsSearch          gfx.ID
+	settingsLaunchAtLogin   gfx.ID
+	settingsChooseDir       gfx.ID
+	settingsOpenDir         gfx.ID
+	settingsRefreshNet      gfx.ID
+	settingsRefreshVoice    gfx.ID
 
 	networkDefer  gfx.ID
 	networkCancel gfx.ID
@@ -464,6 +466,8 @@ func (p *Panels) Init(tree *gfx.Tree, wake *app.Invalidator) {
 	for i, preset := range themePresets {
 		p.ids.settingsThemeTiles[i] = tree.ID(settings, "theme-tile-"+preset.id)
 	}
+	p.ids.settingsChatLayoutLeft = tree.ID(settings, "chat-layout-left")
+	p.ids.settingsChatLayoutSplit = tree.ID(settings, "chat-layout-split")
 	p.ids.settingsSearch = tree.ID(settings, "search")
 	p.ids.settingsCloseToTray = tree.ID(settings, "close-to-tray")
 	p.ids.settingsScreenshot = tree.ID(settings, "keep-window-on-screenshot")

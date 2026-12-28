@@ -19,14 +19,19 @@ func (u *UI) drawVideoMessage(conversation domain.Conversation, message domain.M
 		}
 	}
 	width, height := chatImageThumbnail(gfx.Bitmap{Width: w, Height: h}, maxWidth)
+	right := u.messageOnRight(own)
 	justify, align := ui.Start, ui.Start
-	if own {
+	if right {
 		justify, align = ui.End, ui.End
 	}
 	ui.Row().FillWidth().Justify(justify).Items(ui.Start).Gap(10).Children(func() {
-		if !own {
-			peer := u.state.Peer(message.SenderID)
-			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 32)
+		if !right {
+			if own {
+				u.ownMessageAvatar()
+			} else {
+				peer := u.state.Peer(message.SenderID)
+				u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, u.messageSenderName(conversation, message), peer.Avatar, 32)
+			}
 		}
 		ui.Column().MaxWidth(maxWidth).Gap(4).Items(align).Children(func() {
 			u.drawMessageHeader(conversation, message, own, maxWidth)
@@ -34,6 +39,7 @@ func (u *UI) drawVideoMessage(conversation domain.Conversation, message domain.M
 				HitWith(u.fileButtonIDs[file.ID], i18n.T("播放视频")+" · "+displayFileName(file, message), gfx.HitOptions{Role: gfx.RoleButton}).Tooltip(file.Name).
 				Children(func() { u.drawVideoPreview(u.fileButtonIDs[file.ID], key, path, width, height) })
 			u.messageContextPointer(ui.Canvas(), u.fileButtonIDs[file.ID], message)
+			u.recordMessageHoverTarget(message, own, preview)
 			if preview.Clicked() {
 				if path != "" {
 					u.openImageViewer(file.ID)
@@ -67,8 +73,9 @@ func (u *UI) drawVideoMessage(conversation domain.Conversation, message domain.M
 					})
 				}
 			}
+			u.drawMessageReactions(conversation, message, own, maxWidth)
 		})
-		if own {
+		if right {
 			u.ownMessageAvatar()
 		}
 	})

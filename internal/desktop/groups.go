@@ -68,7 +68,7 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 							})
 					}
 					avatar.Children(func() {
-						u.avatarStatus(group.Name, group.Avatar, 46, true)
+						u.drawGroupAvatar(group, 46, true, true, u.palette.sidebar)
 					})
 					if owner && avatar.Clicked() {
 						avatarClicked = true
@@ -185,6 +185,30 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 					u.drawGroupInvitations(group, owner)
 				})
 				ui.Divider()
+				if group.Transport != domain.TransportIPMSG {
+					annSummary := i18n.T("未设置")
+					if ann := u.state.GroupCollabFor(group.ID).Announcement; ann != nil && strings.TrimSpace(ann.Content) != "" {
+						annSummary = compactSingleLine(ann.Content)
+					}
+					annRow := ui.Row().FillWidth().Height(36).PadSides(0, 10, 0, 10).Radius(radiusControl).
+						Gap(8).Items(ui.Center).
+						Background(u.palette.fileCard).Border(1, u.palette.border).
+						Hover(ui.Look{}.Background(u.palette.hover)).
+						HitWith(u.ids.collab.annDrawerEntry, i18n.T("群公告"), gfx.HitOptions{Role: gfx.RoleButton, Cursor: gfx.PointerCursorHand}).
+						Children(func() {
+							amber := ui.RGB(217, 119, 6)
+							if u.isDark() {
+								amber = ui.RGB(251, 191, 36)
+							}
+							ui.Icon(collabIconMegaphone).Size(15, 15).Color(amber).Shrink(0)
+							ui.Text(i18n.T("群公告")).FontSize(textSize(13)).Weight(gfx.WeightMedium).Shrink(0)
+							ui.Text(annSummary).FontSize(textSize(11.5)).Muted().Grow(1).Basis(0).Ellipsis()
+							ui.Icon(u.iconChevronRight).Size(14, 14).Color(u.palette.secondaryText).Shrink(0)
+						})
+					if annRow.Clicked() {
+						u.openGroupAnnouncementModal(group.ID)
+					}
+				}
 				if group.Transport == domain.TransportGoIM {
 					robotCount := u.state.RobotCountForGroup(group.ID)
 					robotRow := ui.Row().FillWidth().Height(36).PadSides(0, 10, 0, 10).Radius(radiusControl).
@@ -1265,13 +1289,14 @@ func (u *UI) drawChatMenu(canvas *gfx.Canvas) {
 		return
 	}
 	group := u.state.Group(conversation.GroupID)
-	items := 3
-	if conversation.Kind == "group" && group.ID != "" && !group.Left && !group.Dissolved {
-		items = 4
+	hasLeave := conversation.Kind == "group" && group.ID != "" && !group.Left && !group.Dissolved
+	items := 4
+	if hasLeave {
+		items = 5
 	}
 	height := float32(12 + items*32 + 9)
-	width := float32(210)
 	viewport := ui.Rect{Width: u.lastBody.Width, Height: u.lastBody.Y + u.lastBody.Height}
+	width := min(viewport.Width, 220*max(1, u.theme.Metrics.ScaledText(1)))
 	x := min(u.lastChat.X+u.lastChat.Width-width-24, viewport.Width-width-12)
 	y := u.lastChat.Y + 78
 	if u.chatMoreBounds.Width > 0 && u.chatMoreBounds.Height > 0 {
@@ -1296,8 +1321,12 @@ func (u *UI) drawChatMenu(canvas *gfx.Canvas) {
 		ID: u.ids.chatMenuRead, Label: i18n.T("标为已读"), Icon: u.iconCheckCheck,
 		Disabled: conversation.Unread == 0,
 	})
-	if items == 4 {
-		menu.AddSeparator()
+	menu.AddSeparator()
+	menu.AddItem(components.ContextMenuItem{
+		ID: u.ids.chatMenuClearHistory, Label: i18n.T("清空聊天记录"),
+		Variant: components.ContextMenuItemDestructive, Icon: u.iconTrash,
+	})
+	if hasLeave {
 		leaveLabel := i18n.T("退出群聊")
 		if group.OwnerID == u.state.Self.ID {
 			leaveLabel = i18n.T("解散群聊")
@@ -1319,6 +1348,9 @@ func (u *UI) drawChatMenu(canvas *gfx.Canvas) {
 	case canvas.Clicked(u.ids.chatMenuRead):
 		u.moreOpen = false
 		u.submit(domain.Command{Kind: domain.MarkRead, ConversationID: conversation.ID})
+	case canvas.Clicked(u.ids.chatMenuClearHistory):
+		u.moreOpen = false
+		u.requestClearConversationHistory(conversation)
 	case canvas.Clicked(u.ids.chatMenuLeave):
 		u.moreOpen = false
 		if group.OwnerID == u.state.Self.ID {

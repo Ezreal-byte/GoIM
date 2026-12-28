@@ -143,7 +143,7 @@ func deliveryGroup(p *persisted, delivery pending) string {
 		if index := transferIndex(&p.State, e.TransferID); index >= 0 {
 			conversation = p.State.Transfers[index].ConversationID
 		}
-	case nativeGroupRosterDelivery, nativeGroupPhotoDelivery:
+	case nativeGroupRosterDelivery, nativeGroupPhotoDelivery, nativeGroupInfoDelivery:
 		return e.Target
 	case "group_nickname":
 		return e.Group.ID
@@ -152,6 +152,15 @@ func deliveryGroup(p *persisted, delivery pending) string {
 			return e.GroupRobots.GroupID
 		}
 		return ""
+	case "group_collab":
+		if e.GroupCollab != nil {
+			return e.GroupCollab.GroupID
+		}
+		return ""
+	case "message_reaction":
+		if e.Reaction != nil {
+			conversation = e.Reaction.ConversationID
+		}
 	}
 	id, group := strings.CutPrefix(conversation, "group:")
 	if !group {
@@ -591,6 +600,14 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 				}
 				out = append(out, pending{PeerID: peer, Envelope: envelope{Type: "group_robots", GroupRobots: &dir}})
 			}
+			if e.Status == "accepted" {
+				if collab := p.State.GroupCollabFor(g.ID); collab.Revision > 0 || collab.Announcement != nil || len(collab.Pins) > 0 {
+					out = append(out, pending{PeerID: peer, Envelope: envelope{
+						Type:        "group_collab",
+						GroupCollab: n.buildSignedGroupCollab(g, collab),
+					}})
+				}
+			}
 			return out
 		}); err != nil {
 			return err
@@ -783,6 +800,9 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			p.QuoteSupported = false
 			p.FolderSupported = false
 			p.RobotSupported = false
+			p.ReactionSupported = false
+			p.TypingSupported = false
+			p.GroupCollabSupported = false
 			n.change(func(st *domain.State) {
 				if peerIndex(st, p.ID) < 0 {
 					st.Peers = append(st.Peers, p)

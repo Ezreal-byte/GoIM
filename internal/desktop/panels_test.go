@@ -430,13 +430,13 @@ func TestPanelSettingsSubmitsSettingCommands(t *testing.T) {
 	})
 
 	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsAppearance)))
-	h.clickLabelRole("暗黑", gfx.RoleRadio)
+	h.click(h.panels.ids.settingsThemeTiles[1])
 	command := h.requireLastCommand()
-	if command.Kind != domain.SetSetting || command.Setting != "theme" || command.Value != "dark" {
-		t.Fatalf("theme command = %+v", command)
+	if command.Kind != domain.SetSetting || command.Setting != "color_scheme" || command.Value != "dark" {
+		t.Fatalf("dark scheme command = %+v", command)
 	}
 	h.clearCommands()
-	h.click(h.panels.ids.settingsThemeTiles[1])
+	h.click(h.panels.ids.settingsThemeTiles[2])
 	command = h.requireLastCommand()
 	if command.Kind != domain.SetSetting || command.Setting != "color_scheme" || command.Value != "cobalt" {
 		t.Fatalf("color_scheme command = %+v", command)

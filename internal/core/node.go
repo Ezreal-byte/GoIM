@@ -60,6 +60,10 @@ type Node struct {
 	nudgeRecvAt              map[string]time.Time
 	nudgeEventSeq            uint64
 	nudgeEvent               domain.NudgeEvent
+	typingIncoming           map[string]time.Time
+	typingExpiryTimer        *time.Timer
+	typingSentAt             map[string]time.Time
+	typingSentActive         map[string]bool
 	data                     persisted
 	db                       *bolt.DB
 	key                      ed25519.PrivateKey
@@ -449,6 +453,7 @@ func (n *Node) snapshot(urls bool) domain.State {
 	s.LockResult = n.lockResult
 	s.ConnectionFeedback = n.connectionFeedback
 	s.NudgeEvent = n.nudgeEvent
+	s.TypingPeers = n.activeTypingPeersLocked(time.Now())
 	if n.dnsActiveLocked() {
 		s.DNSDiscoveryStatus = n.dnsDirectory.status
 	}
@@ -537,7 +542,16 @@ func cloneSnapshotState(state domain.State) domain.State {
 	snapshot.Settings.Shortcuts = slices.Clone(state.Settings.Shortcuts)
 	snapshot.Settings.SubnetScan.Ranges = slices.Clone(state.Settings.SubnetScan.Ranges)
 	if !domain.ValidColorScheme(snapshot.Settings.ColorScheme) {
-		snapshot.Settings.ColorScheme = "classic"
+		if snapshot.Settings.Theme == "dark" {
+			snapshot.Settings.ColorScheme = "dark"
+		} else {
+			snapshot.Settings.ColorScheme = "light"
+		}
+	}
+	if snapshot.Settings.ColorScheme == "dark" {
+		snapshot.Settings.Theme = "dark"
+	} else {
+		snapshot.Settings.Theme = "light"
 	}
 
 	if state.Peers != nil {
@@ -572,6 +586,15 @@ func cloneSnapshotState(state domain.State) domain.State {
 		}
 		if message.Robot != nil {
 			message.Robot = message.Robot.Clone()
+		}
+		if len(message.Reactions) > 0 {
+			message.Reactions = domain.CloneMessageReactions(message.Reactions)
+		}
+	}
+	if len(state.GroupCollab) > 0 {
+		snapshot.GroupCollab = make([]domain.GroupCollab, len(state.GroupCollab))
+		for i, c := range state.GroupCollab {
+			snapshot.GroupCollab[i] = c.Clone()
 		}
 	}
 	if state.Groups != nil {
@@ -708,6 +731,7 @@ func (n *Node) Close() error {
 		n.compatSaveTimer.Stop()
 		n.compatSaveTimer = nil
 	}
+	n.clearAllTypingLocked()
 	n.cancel()
 	n.listener.Close()
 	web := n.webServer

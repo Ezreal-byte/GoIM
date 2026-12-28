@@ -9,11 +9,111 @@ import (
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/components"
+	"github.com/vivaui/viva/text"
 	"github.com/vivaui/viva/ui"
 
 	"goim/internal/domain"
 	"goim/internal/i18n"
 )
+
+const maxRecalledTextEntries = 64
+
+func (u *UI) rememberRecalledText(conversationID, messageID, body string) {
+	if messageID == "" || strings.TrimSpace(body) == "" {
+		return
+	}
+	if u.recalledText == nil {
+		u.recalledText = make(map[string]string)
+	}
+	if u.recalledConv == nil {
+		u.recalledConv = make(map[string]string)
+	}
+	if _, exists := u.recalledText[messageID]; !exists {
+		u.recalledOrder = append(u.recalledOrder, messageID)
+		for len(u.recalledOrder) > maxRecalledTextEntries {
+			evict := u.recalledOrder[0]
+			u.recalledOrder = u.recalledOrder[1:]
+			delete(u.recalledText, evict)
+			delete(u.recalledConv, evict)
+		}
+	}
+	u.recalledText[messageID] = body
+	u.recalledConv[messageID] = conversationID
+	u.ensureID(u.recalledReeditIDs, u.ids.chat, "message-reedit:", messageID)
+}
+
+func (u *UI) forgetRecalledText(messageID string) {
+	if messageID == "" || len(u.recalledText) == 0 {
+		return
+	}
+	delete(u.recalledText, messageID)
+	delete(u.recalledConv, messageID)
+}
+
+func (u *UI) clearRecalledTextForConversation(conversationID string) {
+	if conversationID == "" || len(u.recalledText) == 0 {
+		return
+	}
+	kept := u.recalledOrder[:0]
+	for _, id := range u.recalledOrder {
+		if u.recalledConv[id] == conversationID {
+			delete(u.recalledText, id)
+			delete(u.recalledConv, id)
+			continue
+		}
+		if _, ok := u.recalledText[id]; ok {
+			kept = append(kept, id)
+		}
+	}
+	u.recalledOrder = kept
+}
+
+func (u *UI) clearAllRecalledText() {
+	clear(u.recalledText)
+	clear(u.recalledConv)
+	u.recalledOrder = u.recalledOrder[:0]
+}
+
+func (u *UI) recallOwnMessage(m domain.Message) {
+	if m.ID == "" || m.Recalled {
+		return
+	}
+	if m.SenderID == u.state.Self.ID && !m.IsRobot() && m.Kind == "text" && strings.TrimSpace(m.Text) != "" {
+		u.rememberRecalledText(m.ConversationID, m.ID, m.Text)
+	}
+	u.submit(domain.Command{Kind: domain.RecallMessage, ConversationID: m.ConversationID, MessageID: m.ID})
+}
+
+func (u *UI) requestDeleteMessage(m domain.Message) {
+	if m.ID == "" {
+		return
+	}
+	u.confirm = confirmation{open: true, title: i18n.T("删除这条消息？"), body: i18n.T("只会从本机的聊天记录删除。"), action: func() {
+		u.forgetRecalledText(m.ID)
+		u.submit(domain.Command{Kind: domain.DeleteMessage, ConversationID: m.ConversationID, MessageID: m.ID})
+	}}
+}
+
+func (u *UI) reeditRecalledMessage(body string) {
+	if u.chatEditor == nil || u.selected == "" || body == "" {
+		return
+	}
+	if u.chatReadOnlyReason(u.state.Conversation(u.selected)) != "" {
+		return
+	}
+	existing := u.chatEditor.String()
+	if strings.TrimSpace(existing) == "" {
+		u.setChatEditorText(body)
+		u.drafts[u.selected] = u.chatEditor.String()
+	} else {
+		n := u.chatEditor.RuneCount()
+		u.chatEditor.SetSelection(text.Range{Start: n, End: n})
+		u.insertChatText("\n" + body)
+	}
+	u.syncMention()
+	u.focusChat = true
+	u.invalidator.Invalidate()
+}
 
 func (u *UI) messageContextPointer(c *gfx.Canvas, id gfx.ID, m domain.Message) {
 	if id.IsZero() || m.ID == "" || (m.Kind == "system" && !isRecordMessage(m)) {
@@ -33,10 +133,30 @@ func (u *UI) drawRecalledMessage(c domain.Conversation, m domain.Message) {
 	if m.SenderID != u.state.Self.ID {
 		label = u.messageSenderName(c, m) + i18n.T(" 撤回了一条消息")
 	}
-	ui.Row().FillWidth().Justify(ui.Center).Children(func() {
-		ui.Row().PadSides(4, 12, 4, 12).Radius(99).Background(u.palette.mutedAvatar).
+	orig := ""
+	if m.SenderID == u.state.Self.ID && u.chatReadOnlyReason(c) == "" {
+		orig = u.recalledText[m.ID]
+	}
+	ui.Row().FillWidth().Justify(ui.Center).Items(ui.Center).Children(func() {
+		ui.Row().PadSides(4, 12, 4, 12).Radius(99).Background(u.palette.mutedAvatar).Items(ui.Center).Gap(6).
 			HitWith(id, label, gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).Children(func() {
 			ui.Text(label).FontSize(textSize(11)).Muted()
+			if orig != "" {
+				reeditID := u.recalledReeditIDs[m.ID]
+				btn := ui.Row().PadSides(1, 6, 1, 6).Radius(6).Items(ui.Center).
+					Hover(ui.Look{}.Background(u.palette.selected)).
+					HitWith(reeditID, i18n.T("重新编辑"), gfx.HitOptions{
+						Role:      gfx.RoleButton,
+						Cursor:    gfx.PointerCursorHand,
+						SkipFocus: true,
+						Hint:      i18n.T("将已撤回的消息填回输入框"),
+					}).Children(func() {
+					ui.Text(i18n.T("重新编辑")).FontSize(textSize(11)).Weight(gfx.WeightMedium).Color(u.theme.Primary)
+				})
+				if btn.Clicked() {
+					u.reeditRecalledMessage(orig)
+				}
+			}
 		})
 	})
 	u.messageContextPointer(ui.Canvas(), id, m)
@@ -60,6 +180,9 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	isRD := !m.Recalled && m.RemoteDesktop != nil
 	canRecall := !m.Recalled && m.Kind != "system" && m.SenderID == u.state.Self.ID && u.canRecallMessage(conv, peer, m)
 	canQuote := !m.Recalled && m.Kind != "system" && u.chatReadOnlyReason(conv) == ""
+	canPin, pinLocalOnly := u.canPinInGroup(conv)
+	canPin = canPin && !m.Recalled && m.Kind != "system"
+	isPinned := canPin && u.isMessagePinnedInGroup(conv.GroupID, m.ID)
 	f := u.state.File(m.FileID)
 	isAttachment := !m.Recalled && (m.Kind == "file" || m.Kind == "image")
 	copyFile := isAttachment && !u.shellMenu.messageText
@@ -95,6 +218,9 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	if canQuote {
 		rows++
 	}
+	if canPin {
+		rows++
+	}
 	var link string
 	if !m.Recalled {
 		link = u.shellMenu.link
@@ -124,6 +250,21 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	}
 	if canQuote {
 		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuQuote, Label: i18n.T("引用"), Icon: Reply})
+	}
+	if canPin {
+		pinLabel := i18n.T("置顶消息")
+		pinIcon := Pin
+		if pinLocalOnly {
+			pinLabel = i18n.T("本机置顶")
+		}
+		if isPinned {
+			pinLabel = i18n.T("取消置顶")
+			pinIcon = collabIconPinOff
+			if pinLocalOnly {
+				pinLabel = i18n.T("取消本机置顶")
+			}
+		}
+		menu.AddItem(components.ContextMenuItem{ID: u.ids.collab.messageMenuPin, Label: pinLabel, Icon: pinIcon})
 	}
 	if link != "" {
 		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuCopyLink, Label: i18n.T("复制链接"), Icon: Link})
@@ -157,6 +298,15 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 			u.setReplyTarget(m.ConversationID, m.ID)
 			u.focusChat = true
 		}
+	case c.Clicked(u.ids.collab.messageMenuPin):
+		u.closeShellMenu()
+		if canPin {
+			if isPinned {
+				u.submit(domain.Command{Kind: domain.UnpinGroupMessage, ConversationID: m.ConversationID, MessageID: m.ID})
+			} else {
+				u.submit(domain.Command{Kind: domain.PinGroupMessage, ConversationID: m.ConversationID, MessageID: m.ID})
+			}
+		}
 	case c.Clicked(u.ids.messageMenuCopyLink):
 		u.closeShellMenu()
 		if err := app.SetClipboardText(link); err != nil {
@@ -184,13 +334,11 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	case c.Clicked(u.ids.messageMenuRecall):
 		u.closeShellMenu()
 		if canRecall {
-			u.submit(domain.Command{Kind: domain.RecallMessage, ConversationID: m.ConversationID, MessageID: m.ID})
+			u.recallOwnMessage(m)
 		}
 	case c.Clicked(u.ids.messageMenuDelete):
 		u.closeShellMenu()
-		u.confirm = confirmation{open: true, title: i18n.T("删除这条消息？"), body: i18n.T("只会从本机的聊天记录删除。"), action: func() {
-			u.submit(domain.Command{Kind: domain.DeleteMessage, ConversationID: m.ConversationID, MessageID: m.ID})
-		}}
+		u.requestDeleteMessage(m)
 	case c.Clicked(u.ids.shellMenuDismiss):
 		u.closeShellMenu()
 	}

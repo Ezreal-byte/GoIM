@@ -15,31 +15,33 @@ import (
 )
 
 type memberProfilePopoverIDs struct {
-	voice        gfx.ID
-	video        gfx.ID
-	remote       gfx.ID
-	revealMobile gfx.ID
-	copyCompany  gfx.ID
-	copyDept     gfx.ID
-	copyEmail    gfx.ID
-	copyMobile   gfx.ID
-	copyPhone    gfx.ID
-	copyAddress  gfx.ID
+	avatarPreview gfx.ID
+	voice         gfx.ID
+	video         gfx.ID
+	remote        gfx.ID
+	revealMobile  gfx.ID
+	copyCompany   gfx.ID
+	copyDept      gfx.ID
+	copyEmail     gfx.ID
+	copyMobile    gfx.ID
+	copyPhone     gfx.ID
+	copyAddress   gfx.ID
 }
 
 func (u *UI) initMemberProfilePopoverIDs() {
 	sub := u.tree.Sub(u.ids.dialog, u.tree.Name("member-profile-card"))
 	u.ids.memberProfileCard = memberProfilePopoverIDs{
-		voice:        u.tree.ID(sub, "voice"),
-		video:        u.tree.ID(sub, "video"),
-		remote:       u.tree.ID(sub, "remote-desktop"),
-		revealMobile: u.tree.ID(sub, "reveal-mobile"),
-		copyCompany:  u.tree.ID(sub, "copy-company"),
-		copyDept:     u.tree.ID(sub, "copy-dept"),
-		copyEmail:    u.tree.ID(sub, "copy-email"),
-		copyMobile:   u.tree.ID(sub, "copy-mobile"),
-		copyPhone:    u.tree.ID(sub, "copy-phone"),
-		copyAddress:  u.tree.ID(sub, "copy-address"),
+		avatarPreview: u.tree.ID(sub, "avatar-preview"),
+		voice:         u.tree.ID(sub, "voice"),
+		video:         u.tree.ID(sub, "video"),
+		remote:        u.tree.ID(sub, "remote-desktop"),
+		revealMobile:  u.tree.ID(sub, "reveal-mobile"),
+		copyCompany:   u.tree.ID(sub, "copy-company"),
+		copyDept:      u.tree.ID(sub, "copy-dept"),
+		copyEmail:     u.tree.ID(sub, "copy-email"),
+		copyMobile:    u.tree.ID(sub, "copy-mobile"),
+		copyPhone:     u.tree.ID(sub, "copy-phone"),
+		copyAddress:   u.tree.ID(sub, "copy-address"),
 	}
 }
 
@@ -347,9 +349,10 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 	})
 	canvas.Block(cardRect)
 
-	var startChat, editProfile, startVoice, startVideo, startRemote bool
+	var startChat, editProfile, startVoice, startVideo, startRemote, previewAvatar bool
 	var copyLabel, copyVal, copyToastVal string
 	var toggleMobile bool
+	canPreviewAvatar := strings.TrimSpace(peer.Avatar) != "" && !strings.HasPrefix(strings.TrimSpace(peer.Avatar), "builtin:")
 
 	u.dialogPage.Draw(canvas, cardRect, func() {
 		ui.Part("member-profile-popover")
@@ -367,7 +370,18 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 				// Top Identity Header (circular avatar consistent with GoIM avatar cache + status badge)
 				ui.Column().FillWidth().PadSides(4, 16, 12, 16).Gap(8).Children(func() {
 					ui.Row().FillWidth().Items(ui.Start).Gap(13).Children(func() {
-						ui.Stack().Size(54, 54).Shrink(0).Children(func() {
+						avatarFrame := ui.Stack().Size(54, 54).Shrink(0)
+						if canPreviewAvatar {
+							avatarFrame = avatarFrame.Radius(27).
+								Hover(ui.Look{}.Ring(2, u.theme.Primary.WithAlpha(0.45))).
+								HitWith(u.ids.memberProfileCard.avatarPreview, i18n.T("点击查看大图"), gfx.HitOptions{
+									Role:   gfx.RoleButton,
+									Cursor: gfx.PointerCursorHand,
+									Hint:   i18n.T("点击查看大图"),
+								}).
+								Tooltip(i18n.T("点击查看大图"))
+						}
+						avatarFrame.Children(func() {
 							ui.Stack().Size(54, 54).Radius(27).Clip().Background(u.palette.mutedAvatar).Children(func() {
 								u.withAnimatedAvatar(func() {
 									bm := u.liveAvatarBitmap(ui.Canvas(), peer.Avatar)
@@ -385,6 +399,9 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 								ui.Row().Size(9, 9).Radius(4.5).Background(dotColor)
 							})
 						})
+						if canPreviewAvatar && avatarFrame.Clicked() {
+							previewAvatar = true
+						}
 
 						ui.Column().Grow(1).MinWidth(0).Gap(4).Children(func() {
 							ui.Row().FillWidth().MinWidth(0).Items(ui.Center).Gap(6).Children(func() {
@@ -490,6 +507,9 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 	switch {
 	case canvas.Clicked(u.ids.memberProfileDismiss):
 		u.closeMemberProfile()
+	case previewAvatar:
+		u.closeMemberProfile()
+		u.openAvatarImageViewer(displayName, peer.Avatar)
 	case toggleMobile:
 		u.memberProfileRevealMobile = !u.memberProfileRevealMobile
 		canvas.RequestFrame()

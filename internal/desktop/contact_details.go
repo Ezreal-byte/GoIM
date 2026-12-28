@@ -40,7 +40,7 @@ func (u *UI) contactGroupRow(c domain.Conversation) {
 	row := u.sidebarRow(selected).Height(u.textExtent(sidebarGroupHeight, 30)).PadX(8).Items(ui.Center).
 		HitWith(u.convRowIDs[c.ID], group.Name, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
 		Children(func() {
-			u.avatarWithPresence(group.Name, group.Avatar, 34, false, false, ui.Color{})
+			u.drawGroupAvatar(group, 34, false, false, ui.Color{})
 			ui.Column().Grow(1).Gap(2).Children(func() {
 				ui.Text(group.Name).FontSize(textSize(14)).Weight(gfx.WeightMedium).Ellipsis()
 				ui.Text(intString(len(group.Members)) + " " + i18n.T("位成员")).FontSize(textSize(11)).Muted()
@@ -313,7 +313,7 @@ func displayPeerAddress(state domain.State, peer domain.Peer) string {
 
 func (u *UI) drawContactGroupProfile(group domain.Group, compact bool) {
 	ui.Row().FillWidth().Items(ui.Center).Gap(13).Children(func() {
-		u.avatarWithPresence(group.Name, group.Avatar, 62, false, false, ui.Color{})
+		u.drawGroupAvatar(group, 62, false, false, ui.Color{})
 		ui.Column().Grow(1).Gap(5).Children(func() {
 			ui.Text(group.Name).FontSize(textSize(22)).Weight(gfx.WeightSemibold).Ellipsis()
 			ui.Text(intString(len(group.Members)) + " " + i18n.T("位成员")).FontSize(textSize(12)).Muted()

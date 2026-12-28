@@ -3,6 +3,7 @@ package desktop
 import (
 	"github.com/vivaui/viva/gfx"
 	"math"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -20,6 +21,7 @@ type imageViewerState struct {
 	conversationID string
 	fromTransfer   bool
 	fromDraft      bool // images holds the selected draft's local file
+	standalone     bool // images holds a standalone local image (e.g. avatar preview)
 
 	pinned        bool
 	menuOpen      bool
@@ -60,6 +62,9 @@ func (u *UI) imageViewerOpen() bool {
 	if u.presentViewer != nil || !v.open || u.lockVisible() {
 		return false
 	}
+	if v.standalone {
+		return true
+	}
 	if v.fromTransfer {
 		return u.section == sectionTransfers
 	}
@@ -84,18 +89,62 @@ func (u *UI) openTransferMedia(file domain.File) {
 	u.openMediaViewer(imageViewerState{fileID: file.ID, fromTransfer: true, images: []domain.File{file}})
 }
 
+func (u *UI) openAvatarImageViewer(name, path string) {
+	path = strings.TrimSpace(path)
+	if path == "" || strings.HasPrefix(path, "builtin:") {
+		return
+	}
+	ext := strings.ToLower(filepath.Ext(path))
+	mime := "image/png"
+	switch ext {
+	case ".jpg", ".jpeg":
+		mime = "image/jpeg"
+	case ".gif":
+		mime = "image/gif"
+	case ".webp":
+		mime = "image/webp"
+	}
+	if ext == "" {
+		ext = ".png"
+	}
+	displayName := strings.TrimSpace(name)
+	if displayName == "" {
+		displayName = filepath.Base(path)
+	} else if filepath.Ext(displayName) == "" {
+		displayName += ext
+	}
+	file := domain.File{
+		ID:          "avatar:" + path,
+		Name:        displayName,
+		SourcePath:  path,
+		InlineImage: true,
+		MIME:        mime,
+	}
+	u.openMediaViewer(imageViewerState{
+		fileID:     file.ID,
+		standalone: true,
+		images:     []domain.File{file},
+	})
+}
+
 func (u *UI) viewerFile() domain.File {
 	v := &u.surface.viewer
-	if v.fromTransfer || v.fromDraft {
-		return v.images[0]
+	if v.fromTransfer || v.fromDraft || v.standalone {
+		if len(v.images) > 0 {
+			return v.images[0]
+		}
+		return domain.File{}
 	}
 	return u.state.File(v.fileID)
 }
 
 func (u *UI) viewerPath() string {
 	v := &u.surface.viewer
-	if v.fromTransfer || v.fromDraft {
-		return v.images[0].SourcePath
+	if v.fromTransfer || v.fromDraft || v.standalone {
+		if len(v.images) > 0 {
+			return v.images[0].SourcePath
+		}
+		return ""
 	}
 	return u.fileLocalPath[v.fileID]
 }
@@ -138,6 +187,7 @@ func (u *UI) closeImageViewer() {
 	surface.viewer.conversationID = ""
 	surface.viewer.fromTransfer = false
 	surface.viewer.fromDraft = false
+	surface.viewer.standalone = false
 	surface.viewer.images = surface.viewer.images[:0]
 	surface.viewer.imagesConversation = ""
 	if u.dismissViewer != nil {
@@ -146,7 +196,7 @@ func (u *UI) closeImageViewer() {
 }
 
 func (u *UI) viewerImageFiles(state *imageViewerState) []domain.File {
-	if state.fromTransfer || state.fromDraft {
+	if state.fromTransfer || state.fromDraft || state.standalone {
 		return state.images
 	}
 	if state.imagesConversation == state.conversationID && state.imagesRevision == u.state.Revision {

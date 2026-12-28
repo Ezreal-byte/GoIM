@@ -416,30 +416,24 @@ func (p *Panels) drawSettingsGeneral(theme ui.Theme, state domain.State, submit 
 
 func (p *Panels) drawSettingsAppearance(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	settings := state.Settings
-	dark := isDarkThemeSetting(settings.Theme)
-	colors := paletteFor(theme, settings.ColorScheme)
 	activeScheme := effectiveThemeScheme(settings)
-	p.settingsCard(theme, i18n.T("主题与配色"), "", func() {
-		p.settingsRow(theme, i18n.T("主题"), i18n.T("切换明暗时保留当前配色"), func() {
-			p.settingsControl(260, func() {
-				themeMode := settings.Theme
-				ui.Part("theme")
-				if ui.Choice(&themeMode, panelThemes[:], panelThemeLabel).FillWidth().Changed() {
-					p.submitString(submit, state, "theme", themeMode)
-				}
-			})
-		})
-		ui.Divider().FillWidth()
+	colors := paletteFor(theme, activeScheme)
+	p.settingsCard(theme, i18n.T("主题风格"), "", func() {
 		schemeSection := ui.Column().FillWidth().PadSides(12, 0, 14, 0).Gap(8).Children(func() {
 			ui.Column().FillWidth().Gap(2).Children(func() {
-				ui.Text(i18n.T("主题配色")).FontSize(textSize(13.5)).Weight(gfx.WeightMedium)
-				ui.Paragraph(i18n.T("选择界面配色方案，支持从顶栏右上角快速切换"), 2).FontSize(textSize(12)).Muted()
+				ui.Text(i18n.T("主题风格")).FontSize(textSize(13.5)).Weight(gfx.WeightMedium)
+				ui.Paragraph(i18n.T("一键切换界面主题，也可从顶栏右上角快速切换"), 2).FontSize(textSize(12)).Muted()
 			})
-			drawThemePresetGrid(activeScheme, dark, colors, theme, p.ids.settingsThemeTiles[:], func(scheme string) {
+			cols := len(themePresets)
+			if p.settingsNarrow {
+				cols = 3
+			}
+			drawThemePresetGrid(activeScheme, cols, colors, theme, p.ids.settingsThemeTiles[:], func(scheme string) {
 				p.submitString(submit, state, "color_scheme", scheme)
 			})
 		})
-		p.settingAnchor(i18n.T("主题配色"), schemeSection)
+		p.settingAnchor(i18n.T("主题风格"), schemeSection)
+		ui.Divider().FillWidth()
 		p.settingsRow(theme, i18n.T("显示 GitHub 图标"), i18n.T("在主窗口顶栏显示 GoIM 项目主页入口"), func() {
 			p.settingsControl(84, func() {
 				visible := ui.State[bool]("show-title-github")
@@ -480,8 +474,105 @@ func (p *Panels) drawSettingsAppearance(theme ui.Theme, state domain.State, subm
 	})
 }
 
+func (p *Panels) drawChatLayoutOptionCard(theme ui.Theme, colors palette, id gfx.ID, label string, leftAligned, active bool, onSelect func()) {
+	borderColor := colors.border
+	borderWidth := float32(1)
+	if active {
+		borderColor = theme.Primary
+		borderWidth = 2
+	}
+	avatarDot := colors.border
+	ownFill := colors.own
+	ownBorder := theme.Primary.WithAlpha(0.24)
+	inFill := colors.incoming
+	chromeFill := colors.sidebar
+
+	card := ui.Column().Width(156).Items(ui.Center).Gap(6).Radius(10).Pad(3).
+		Hover(ui.Look{}.Background(theme.Hover)).
+		HitWith(id, label, gfx.HitOptions{
+			Role:     gfx.RoleRadio,
+			Selected: active,
+			Cursor:   gfx.PointerCursorHand,
+			Hint:     label,
+		}).Children(func() {
+		// Compact miniature chat window wireframe mockup
+		ui.Column().Width(148).Height(114).Radius(9).Pad(2).
+			Background(colors.chat).Border(borderWidth, borderColor).Children(func() {
+			// Miniature top header bar
+			ui.Row().FillWidth().Height(10).Radius(5).Background(chromeFill)
+			ui.Row().FillWidth().Height(1).Background(colors.border)
+			// Miniature chat message rows (4 compact rows)
+			ui.Column().FillWidth().Grow(1).PadSides(6, 9, 5, 9).Gap(5.5).Justify(ui.Center).Children(func() {
+				// Row 1: incoming short bubble (always left)
+				ui.Row().FillWidth().Items(ui.Start).Gap(5).Children(func() {
+					ui.Row().Size(9, 9).Radius(4.5).Background(avatarDot).Shrink(0)
+					ui.Row().Width(38).Height(11).Radius(4).Background(inFill)
+				})
+				// Row 2: own tall colored bubble (left in Feishu mode, right in split mode)
+				if leftAligned {
+					ui.Row().FillWidth().Items(ui.Start).Gap(5).Children(func() {
+						ui.Row().Size(9, 9).Radius(4.5).Background(avatarDot).Shrink(0)
+						ui.Row().Width(84).Height(18).Radius(4.5).Background(ownFill).Border(1, ownBorder)
+					})
+				} else {
+					ui.Row().FillWidth().Justify(ui.End).Items(ui.Start).Gap(5).Children(func() {
+						ui.Row().Width(84).Height(18).Radius(4.5).Background(ownFill).Border(1, ownBorder)
+						ui.Row().Size(9, 9).Radius(4.5).Background(avatarDot).Shrink(0)
+					})
+				}
+				// Row 3: incoming medium bubble (always left)
+				ui.Row().FillWidth().Items(ui.Start).Gap(5).Children(func() {
+					ui.Row().Size(9, 9).Radius(4.5).Background(avatarDot).Shrink(0)
+					ui.Row().Width(74).Height(14).Radius(4).Background(inFill)
+				})
+				// Row 4: own short colored bubble
+				if leftAligned {
+					ui.Row().FillWidth().Items(ui.Start).Gap(5).Children(func() {
+						ui.Row().Size(9, 9).Radius(4.5).Background(avatarDot).Shrink(0)
+						ui.Row().Width(58).Height(11).Radius(4).Background(ownFill).Border(1, ownBorder)
+					})
+				} else {
+					ui.Row().FillWidth().Justify(ui.End).Items(ui.Start).Gap(5).Children(func() {
+						ui.Row().Width(58).Height(11).Radius(4).Background(ownFill).Border(1, ownBorder)
+						ui.Row().Size(9, 9).Radius(4.5).Background(avatarDot).Shrink(0)
+					})
+				}
+			})
+			// Miniature bottom composer bar
+			ui.Row().FillWidth().Height(1).Background(colors.border)
+			ui.Row().FillWidth().Height(11).Radius(5).Background(chromeFill)
+		})
+		// Caption & radio dot
+		ui.Text(label).FontSize(textSize(12)).Weight(gfx.WeightMedium).TextCenter()
+		if active {
+			ui.Row().Size(14, 14).Radius(7).Background(theme.Primary).Center().Children(func() {
+				ui.Row().Size(5, 5).Radius(2.5).Background(theme.PrimaryForeground)
+			})
+		} else {
+			ui.Row().Size(14, 14).Radius(7).Background(colors.chat).Border(1.5, colors.border)
+		}
+	})
+	if card.Clicked() && !active && onSelect != nil {
+		onSelect()
+	}
+}
+
 func (p *Panels) drawSettingsChat(theme ui.Theme, state domain.State, submit func(domain.Command)) {
 	settings := state.Settings
+	colors := paletteFor(theme, settings.ColorScheme)
+	p.settingsCard(theme, i18n.T("会话显示模式"), i18n.T("选择聊天气泡的排布方式，切换后立即生效"), func() {
+		layoutSection := ui.Row().FillWidth().PadSides(10, 0, 10, 0).Gap(18).Items(ui.Start).Children(func() {
+			currentLayout := domain.NormalizeChatLayout(settings.ChatLayout)
+			p.drawChatLayoutOptionCard(theme, colors, p.ids.settingsChatLayoutLeft, i18n.T("消息气泡左对齐"), true, currentLayout == domain.ChatLayoutLeft, func() {
+				p.submitString(submit, state, "chat_layout", domain.ChatLayoutLeft)
+			})
+			p.drawChatLayoutOptionCard(theme, colors, p.ids.settingsChatLayoutSplit, i18n.T("消息气泡左右分布"), false, currentLayout == domain.ChatLayoutSplit, func() {
+				p.submitString(submit, state, "chat_layout", domain.ChatLayoutSplit)
+			})
+		})
+		p.settingAnchor(i18n.T("会话显示模式"), layoutSection)
+	})
+	panelSectionGap()
 	p.settingsCard(theme, i18n.T("消息与截图"), "", func() {
 		p.settingsRow(theme, i18n.T("发送消息"), i18n.T("Shift+Enter 始终换行"), func() {
 			p.settingsControl(250, func() {

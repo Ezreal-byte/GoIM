@@ -12,30 +12,36 @@ import (
 )
 
 func (u *UI) drawRobotMessage(conversation domain.Conversation, message domain.Message, own bool, maxWidth float32) {
+	right := u.messageOnRight(own)
 	justify, align := ui.Start, ui.Start
-	if own {
+	if right {
 		justify, align = ui.End, ui.End
 	}
 	ui.Row().FillWidth().Justify(justify).Items(ui.Start).Gap(10).Children(func() {
-		if !own {
-			peer := u.state.Peer(message.SenderID)
-			name := u.messageSenderName(conversation, message)
-			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, name, peer.Avatar, 32)
+		if !right {
+			if own {
+				u.ownMessageAvatar()
+			} else {
+				peer := u.state.Peer(message.SenderID)
+				name := u.messageSenderName(conversation, message)
+				u.chatPeerAvatar(u.messageAvatarIDs[message.ID], peer.ID, name, peer.Avatar, 32)
+			}
 		}
 		ui.Column().MaxWidth(maxWidth).Gap(4).Items(align).Children(func() {
 			u.drawMessageHeader(conversation, message, own, maxWidth)
 			switch message.Kind {
 			case domain.MessageKindRobotMarkdown:
-				u.drawRobotMarkdownCard(message, maxWidth)
+				u.drawRobotMarkdownCard(message, own, maxWidth)
 			case domain.MessageKindRobotCard:
-				u.drawRobotActionCard(message, maxWidth)
+				u.drawRobotActionCard(message, own, maxWidth)
 			case domain.MessageKindRobotLink:
-				u.drawRobotLinkCard(message, maxWidth)
+				u.drawRobotLinkCard(message, own, maxWidth)
 			default:
 				u.drawRobotTextBubble(conversation, message, own, maxWidth)
 			}
+			u.drawMessageReactions(conversation, message, own, maxWidth)
 		})
-		if own {
+		if right {
 			u.ownMessageAvatar()
 		}
 	})
@@ -96,7 +102,7 @@ func (u *UI) drawRobotTextBubble(conversation domain.Conversation, message domai
 	if own {
 		background = u.palette.own
 	}
-	ui.Column().MaxWidth(maxWidth).PadSides(8, 12, 9, 12).Radius(radiusBubble).
+	bubble := ui.Column().MaxWidth(maxWidth).PadSides(8, 12, 9, 12).Radius(radiusBubble).
 		HitWith(u.messageIDs[message.ID], i18n.T("聊天消息"), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 		Background(background).Border(1, u.palette.bubbleBorder).Gap(6).Children(func() {
 		u.drawRobotSourceBanner(message.Robot, false)
@@ -111,16 +117,17 @@ func (u *UI) drawRobotTextBubble(conversation domain.Conversation, message domai
 		}
 	})
 	u.messageContextPointer(ui.Canvas(), u.messageIDs[message.ID], message)
+	u.recordMessageHoverTarget(message, own, bubble)
 }
 
-func (u *UI) drawRobotMarkdownCard(message domain.Message, maxWidth float32) {
+func (u *UI) drawRobotMarkdownCard(message domain.Message, own bool, maxWidth float32) {
 	r := message.Robot
 	if r == nil || r.Markdown == nil {
-		u.drawRobotTextBubble(u.state.Conversation(message.ConversationID), message, message.SenderID == u.state.Self.ID, maxWidth)
+		u.drawRobotTextBubble(u.state.Conversation(message.ConversationID), message, own, maxWidth)
 		return
 	}
 	cardWidth := min(float32(420), maxWidth)
-	ui.Column().Width(cardWidth).Radius(radiusBubble).Clip().
+	card := ui.Column().Width(cardWidth).Radius(radiusBubble).Clip().
 		HitWith(u.messageIDs[message.ID], i18n.T("机器人 Markdown 消息"), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 		Background(u.palette.fileCard).Border(1, u.palette.fileBorder).Children(func() {
 		u.drawRobotSourceBanner(r, true)
@@ -146,19 +153,20 @@ func (u *UI) drawRobotMarkdownCard(message domain.Message, maxWidth float32) {
 		})
 	})
 	u.messageContextPointer(ui.Canvas(), u.messageIDs[message.ID], message)
+	u.recordMessageHoverTarget(message, own, card)
 }
 
-func (u *UI) drawRobotActionCard(message domain.Message, maxWidth float32) {
+func (u *UI) drawRobotActionCard(message domain.Message, own bool, maxWidth float32) {
 	r := message.Robot
 	if r == nil || r.Card == nil {
-		u.drawRobotTextBubble(u.state.Conversation(message.ConversationID), message, message.SenderID == u.state.Self.ID, maxWidth)
+		u.drawRobotTextBubble(u.state.Conversation(message.ConversationID), message, own, maxWidth)
 		return
 	}
 	card := r.Card
 	cardWidth := min(float32(400), maxWidth)
 	themeColor := robotCardThemeColor(card.HeaderTheme, u.theme.Primary)
 
-	ui.Column().Width(cardWidth).Radius(radiusBubble).Clip().
+	cardBox := ui.Column().Width(cardWidth).Radius(radiusBubble).Clip().
 		HitWith(u.messageIDs[message.ID], i18n.T("机器人通知卡片"), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 		Background(u.palette.fileCard).Border(1, u.palette.fileBorder).Children(func() {
 		// Top status theme stripe
@@ -224,6 +232,7 @@ func (u *UI) drawRobotActionCard(message domain.Message, maxWidth float32) {
 		}
 	})
 	u.messageContextPointer(ui.Canvas(), u.messageIDs[message.ID], message)
+	u.recordMessageHoverTarget(message, own, cardBox)
 }
 
 func (u *UI) drawRobotCardActionButton(message domain.Message, idx int, btn domain.RobotCardButton, fullWidth bool) {
@@ -276,17 +285,17 @@ func (u *UI) drawRobotCardActionButton(message domain.Message, idx int, btn doma
 	}
 }
 
-func (u *UI) drawRobotLinkCard(message domain.Message, maxWidth float32) {
+func (u *UI) drawRobotLinkCard(message domain.Message, own bool, maxWidth float32) {
 	r := message.Robot
 	if r == nil || r.Link == nil {
-		u.drawRobotTextBubble(u.state.Conversation(message.ConversationID), message, message.SenderID == u.state.Self.ID, maxWidth)
+		u.drawRobotTextBubble(u.state.Conversation(message.ConversationID), message, own, maxWidth)
 		return
 	}
 	link := r.Link
 	cardWidth := min(float32(348), maxWidth)
 	openID := u.robotLinkIDs[message.ID]
 
-	ui.Column().Width(cardWidth).Radius(radiusBubble).Clip().
+	cardBox := ui.Column().Width(cardWidth).Radius(radiusBubble).Clip().
 		HitWith(u.messageIDs[message.ID], i18n.T("机器人链接卡片"), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 		Background(u.palette.fileCard).Border(1, u.palette.fileBorder).Children(func() {
 		u.drawRobotSourceBanner(r, true)
@@ -320,6 +329,7 @@ func (u *UI) drawRobotLinkCard(message domain.Message, maxWidth float32) {
 		}
 	})
 	u.messageContextPointer(ui.Canvas(), u.messageIDs[message.ID], message)
+	u.recordMessageHoverTarget(message, own, cardBox)
 }
 
 func (u *UI) drawRobotLinkThumb(picURL string) {

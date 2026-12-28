@@ -5,8 +5,8 @@ import (
 	"slices"
 )
 
-func ColorSchemes() [5]string {
-	return [5]string{"classic", "cobalt", "pine", "crimson", "warm"}
+func ColorSchemes() [6]string {
+	return [6]string{"light", "dark", "cobalt", "pine", "crimson", "warm"}
 }
 
 func ValidColorScheme(value string) bool {
@@ -15,7 +15,8 @@ func ValidColorScheme(value string) bool {
 }
 
 // UnmarshalJSON carries the old wallpaper overlay strength forward as a
-// transparency percentage. An explicitly saved 0 means a fully visible image.
+// transparency percentage, and migrates legacy classic+theme pairs into the
+// flat 6-theme scheme list.
 func (s *Settings) UnmarshalJSON(data []byte) error {
 	type settingsValue Settings
 	var wire struct {
@@ -33,8 +34,17 @@ func (s *Settings) UnmarshalJSON(data []byte) error {
 			wire.BackgroundTransparency = 63 + (32*shade+50)/100
 		}
 	}
-	if !ValidColorScheme(wire.ColorScheme) {
-		wire.ColorScheme = "classic"
+	if wire.ColorScheme == "" || wire.ColorScheme == "classic" || !ValidColorScheme(wire.ColorScheme) {
+		if wire.Theme == "dark" {
+			wire.ColorScheme = "dark"
+		} else {
+			wire.ColorScheme = "light"
+		}
+	}
+	if wire.ColorScheme == "dark" {
+		wire.Theme = "dark"
+	} else {
+		wire.Theme = "light"
 	}
 	*s = Settings(wire.settingsValue)
 	return nil

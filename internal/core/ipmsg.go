@@ -107,6 +107,11 @@ func (n *Node) newIPMSG(port int, live *atomic.Bool) (*ipmsgproto.Service, error
 					n.receiveLegacyNudge(id)
 				}
 			},
+			Typing: func(id string, active bool) {
+				if live.Load() {
+					n.receiveLegacyTyping(id, active)
+				}
+			},
 			FileReleased: func(id string, packet uint64) {
 				if live.Load() {
 					n.receiveLegacyFileReleased(id, packet)
@@ -171,12 +176,33 @@ func (n *Node) receiveLegacyPeer(peer ipmsgproto.Peer) {
 	if !utf8.ValidString(sig) || len(sig) > 512 {
 		sig = ""
 	}
+	if !peer.Online {
+		n.receiveLegacyTyping(peer.ID, false)
+	}
 	n.observeCompatibilityPeer(domain.Peer{
 		ID: peer.ID, Name: name, Address: peer.Address, Online: peer.Online,
 		Presence: presence, Transport: legacyIPMSG, ClientType: client,
 		Details: details, Signature: sig,
-		Version: peer.ClientVersion, NudgeSupported: peer.FeiQ,
+		Version: peer.ClientVersion, NudgeSupported: peer.FeiQ, TypingSupported: peer.FeiQ,
 	})
+}
+
+func (n *Node) receiveLegacyTyping(wirePeerID string, active bool) {
+	n.mu.Lock()
+	peer := n.compatibilitySenderLocked(legacyIPMSG, wirePeerID)
+	canonical := peer.ID
+	if canonical == "" && !active {
+		if bridge, ok := bridgeFor(&n.data, wirePeerID); ok {
+			canonical = bridge.CanonicalID
+		} else {
+			canonical = wirePeerID
+		}
+	}
+	n.mu.Unlock()
+	if canonical == "" {
+		return
+	}
+	n.receiveTyping(canonical, active)
 }
 
 var errUnboundIPMSGPeer = errors.New("旧飞鸽／飞秋会话的登录身份未确认，请选择当前联系人重新发送")
@@ -233,6 +259,7 @@ func (n *Node) receiveLegacyMessage(peerID string, packetNumber uint64, message 
 		}
 	}
 	var downloads []string
+	var senderID string
 	admitted := false
 	err := n.durableFromReader(func(p *persisted) []pending {
 		s := &p.State
@@ -241,6 +268,7 @@ func (n *Node) receiveLegacyMessage(peerID string, packetNumber uint64, message 
 			return nil
 		}
 		admitted = true
+		senderID = peer.ID
 		conversationID := ensureDirect(s, peer)
 		packetHex := fmt.Sprintf("%x", packetNumber)
 		receivedAt := time.Now()
@@ -305,6 +333,9 @@ func (n *Node) receiveLegacyMessage(peerID string, packetNumber uint64, message 
 		return errors.New("飞鸽／飞秋联系人尚未登记")
 	}
 	if err == nil {
+		if senderID != "" {
+			n.clearTypingPeer(senderID)
+		}
 		for _, id := range downloads {
 			n.startReceive(id, "")
 		}

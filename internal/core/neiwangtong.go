@@ -159,6 +159,11 @@ func (n *Node) newNeiwangtong(port int, live *atomic.Bool) (*neiwangtong.Service
 					n.receiveNativeGroupPhoto(peer, room, digest, version)
 				}
 			},
+			GroupInfo: func(peerID string, info neiwangtong.GroupInviteInfo) {
+				if live.Load() {
+					n.receiveNeiwangtongGroupInfo(peerID, info)
+				}
+			},
 			Peer: func(p neiwangtong.Peer) {
 				if live.Load() {
 					n.receiveNeiwangtongPeer(p)
@@ -683,13 +688,13 @@ func (n *Node) neiwangtongPending(peer string, value pending) error {
 			return service.SendGroupTextRecall(peer, room, nativeMessagePacket(value), e.ID, e.Message.ID)
 		}
 		return service.SendTextRecall(n.ctx, peer, nativeMessagePacket(value), e.ID, e.Message.ID)
-	case nativeGroupRosterDelivery, nativeGroupPhotoDelivery:
+	case nativeGroupRosterDelivery, nativeGroupPhotoDelivery, nativeGroupInfoDelivery:
 		roster, err := n.nativeRosterForDelivery(e.Target, value.PeerID)
 		if err != nil {
 			return err
 		}
-		if e.Type == nativeGroupPhotoDelivery {
-			return service.SendGroupPhoto(peer, roster)
+		if e.Type == nativeGroupPhotoDelivery || e.Type == nativeGroupInfoDelivery {
+			return service.SendGroupInfo(peer, roster)
 		}
 		return service.SendGroupRoster(peer, roster)
 	case "message":

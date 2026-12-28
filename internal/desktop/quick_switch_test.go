@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"math"
 	"testing"
 
 	"github.com/vivaui/viva/gfx"
@@ -64,12 +65,19 @@ func TestTitlebarHoldsStatusSearchAndShellActions(t *testing.T) {
 	if search.X < lan.Right()+24 || connect.X < search.Right()+24 {
 		t.Fatalf("search %v is not set apart between status %v and actions %v", search, lan, connect)
 	}
-	if middle := search.X + search.Width/2; middle < 1440/2-120 || middle > 1440/2+120 {
-		t.Fatalf("search %v is not near the middle of the titlebar", search)
+	if middle := search.X + search.Width/2; math.Abs(float64(middle-1440/2)) > 2 {
+		t.Fatalf("search %v (center=%.1f) is not visually centered in 1440px titlebar", search, middle)
 	}
 	themeBtn := bounds(ids.titleTheme)
-	if create.X < connect.Right() || themeBtn.X < create.Right() || pin.X < themeBtn.Right() || pin.X-themeBtn.Right() > 8 {
-		t.Fatalf("connect %v, create %v and theme %v must sit just left of the pin %v", connect, create, themeBtn, pin)
+	lockBtn := bounds(ids.navLock)
+	settingsBtn := bounds(ids.navSettings)
+	if create.X < connect.Right() || themeBtn.X < create.Right() || lockBtn.X < themeBtn.Right() ||
+		settingsBtn.X < lockBtn.Right() || pin.X < settingsBtn.Right() || pin.X-settingsBtn.Right() > 8 {
+		t.Fatalf("connect %v, create %v, theme %v, lock %v, settings %v must sit just left of pin %v",
+			connect, create, themeBtn, lockBtn, settingsBtn, pin)
+	}
+	if h.hasHit(ids.navTheme) {
+		t.Fatal("left rail should no longer expose duplicate appearance button")
 	}
 	if h.hasHit(ids.sidebarRefresh) {
 		t.Fatal("the messages sidebar kept a footer action")
@@ -200,7 +208,7 @@ func TestQuickSwitchFindsContactsAndGroups(t *testing.T) {
 
 	h.clickID(h.ui.ids.titleSearch)
 	h.typeInto(q.field, "没有这个人")
-	if !h.hasText("无匹配联系人或群聊") {
+	if !h.hasText("无匹配结果") {
 		t.Fatal("an unmatched query did not show the empty state")
 	}
 }

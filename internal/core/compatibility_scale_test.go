@@ -171,8 +171,8 @@ func TestCloneSnapshotStateDeepClonesAndClearsTransientFields(t *testing.T) {
 	}
 
 	cloned := cloneSnapshotState(orig)
-	if cloned.Settings.ColorScheme != "classic" {
-		t.Fatalf("ColorScheme = %q, want classic", cloned.Settings.ColorScheme)
+	if cloned.Settings.ColorScheme != "light" {
+		t.Fatalf("ColorScheme = %q, want light", cloned.Settings.ColorScheme)
 	}
 	if cloned.Settings.LocalSend.PIN != "" || cloned.LocalIP != "" || cloned.DNSDiscoveryStatus != "" {
 		t.Fatalf("transient state fields were not cleared: pin=%q ip=%q dns=%q",

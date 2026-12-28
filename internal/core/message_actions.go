@@ -76,7 +76,27 @@ func (n *Node) deleteMessage(conversation, id string) error {
 					s.Conversations[c].Unread--
 				}
 			}
-			m.Deleted, m.Text, m.Quote, m.Robot = true, "", nil, nil
+			m.Deleted, m.Text, m.Quote, m.Robot, m.Reactions = true, "", nil, nil, nil
+			// Remove any local-only pin for this deleted message.
+			if gid, ok := strings.CutPrefix(conversation, "group:"); ok && gid != "" {
+				entry := s.GroupCollabFor(gid).Clone()
+				if len(entry.Pins) > 0 {
+					kept := entry.Pins[:0]
+					changed := false
+					for _, pin := range entry.Pins {
+						if pin.LocalOnly && pin.MessageID == id {
+							changed = true
+							continue
+						}
+						kept = append(kept, pin)
+					}
+					if changed {
+						entry.GroupID = gid
+						entry.Pins = kept
+						upsertGroupCollabLocked(s, entry)
+					}
+				}
+			}
 			refreshMessagePreview(s, conversation)
 		}
 	})
@@ -154,6 +174,7 @@ func (n *Node) recallMessage(conversation, id string) error {
 		}
 		cancelIDs = applyMessageRecall(p, m)
 		var deliveries []pending
+		deliveries = append(deliveries, n.autoUnpinMessageLocked(p, m.ConversationID, m.ID, true)...)
 		for _, peer := range targets {
 			delivery := pending{PeerID: peer, Envelope: envelope{Type: "message_recall", Message: domain.Message{
 				ID: id, SenderID: m.SenderID, ConversationID: conversation,
@@ -186,6 +207,7 @@ func (n *Node) receiveMessageRecall(peer string, e envelope) error {
 			stored := s.Messages[i]
 			if stored.SenderID == peer && stored.Kind != "system" && !stored.Recalled {
 				cancelIDs = applyMessageRecall(p, stored)
+				return n.autoUnpinMessageLocked(p, stored.ConversationID, stored.ID, true)
 			}
 			return nil
 		}
@@ -211,7 +233,7 @@ func applyMessageRecall(p *persisted, m domain.Message) []string {
 	attachment := m.FileID != "" && (m.Kind == "file" || m.Kind == "image" || m.Kind == "print")
 	p.MessageRecalls[messageRecallKey(m.SenderID, m.ConversationID, m.ID)] = true
 	if i := messageIndex(s, m.ConversationID, m.ID); i >= 0 {
-		s.Messages[i].Recalled, s.Messages[i].Text, s.Messages[i].Quote, s.Messages[i].Robot = true, "", nil, nil
+		s.Messages[i].Recalled, s.Messages[i].Text, s.Messages[i].Quote, s.Messages[i].Robot, s.Messages[i].Reactions = true, "", nil, nil, nil
 	}
 	for key, work := range p.Outbox {
 		e := work.Envelope

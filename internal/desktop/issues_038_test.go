@@ -132,10 +132,12 @@ func TestMentionDisplaysRemarkButInsertsPublicName(t *testing.T) {
 	h := newShellTestHarnessAtSize(t, state, 1100, 760)
 	h.ui.chatEditor.Insert("@")
 	h.ui.syncMention()
-	if !h.ui.mention.open || len(h.ui.mention.candidates) == 0 {
-		t.Fatal("mention picker did not open")
+	if !h.ui.mention.open || len(h.ui.mention.candidates) < 2 {
+		t.Fatal("mention picker did not open with owner @all + peer candidate")
 	}
-	first := h.ui.mention.candidates[0]
+	// Group owner gets @所有人 at index 0, followed by peer-a at index 1.
+	h.ui.mention.selected = 1
+	first := h.ui.mention.candidates[1]
 	if first.name != "私密备注老板" {
 		t.Fatalf("mention display name = %q, want 私密备注老板", first.name)
 	}

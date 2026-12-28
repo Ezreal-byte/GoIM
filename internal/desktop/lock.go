@@ -91,9 +91,16 @@ func (u *UI) requestLock() {
 		u.refreshSystemUnlockMethod()
 	}
 	u.saveCurrentDraft()
+	if u.selected != "" && u.state.Conversation(u.selected).Kind == "direct" {
+		u.submit(domain.Command{Kind: domain.ReportTyping, ConversationID: u.selected, Bool: false})
+	}
+	u.clearAllRecalledText()
+	u.clearHoverBar()
 	u.closeChatPickers()
 	u.closeMemberProfile()
 	u.closeGroupRobotModal()
+	u.closeGroupAnnouncementModal()
+	u.groupPinList.open = false
 	u.panels.settingsExtra.resetSecrets()
 	u.panels.closeShareInteractions()
 	s := &u.lockUI

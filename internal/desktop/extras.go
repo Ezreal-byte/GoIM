@@ -575,6 +575,16 @@ func (u *UI) syncMention() {
 	}
 	group := u.state.Group(conversation.GroupID)
 	candidates := u.mention.candidates[:0]
+	if group.OwnerID != "" && group.OwnerID == u.state.Self.ID {
+		if query == "" || containsFold("所有人", query) || strings.EqualFold(query, "all") {
+			candidates = append(candidates, mentionCandidate{
+				peerID:     mentionAllPeerID,
+				name:       i18n.T("所有人"),
+				insertName: "所有人",
+				online:     true,
+			})
+		}
+	}
 	for _, peer := range orderedMembers(u, group) {
 		if peer.ID == "" || peer.ID == u.state.Self.ID {
 			continue
@@ -718,9 +728,18 @@ func (u *UI) drawMentionPicker(canvas *gfx.Canvas, viewport ui.Rect) {
 					HitWith(u.mentionCandidateIDs[candidate.peerID], i18n.T("提及 ")+candidate.name,
 						gfx.HitOptions{Role: gfx.RoleButton, Selected: index == u.mention.selected}).
 					Children(func() {
-						u.avatarStatus(candidate.name, candidate.avatar, 26, candidate.online)
-						ui.Text(candidate.name).FontSize(textSize(12.5)).Weight(gfx.WeightMedium).Grow(1).Ellipsis()
-						ui.Text("@" + candidate.name).FontSize(textSize(10.5)).Muted().Ellipsis()
+						if candidate.peerID == mentionAllPeerID {
+							ui.Row().Size(26, 26).Radius(13).Background(u.theme.Primary.WithAlpha(0.14)).
+								Center().Shrink(0).Children(func() {
+								ui.Icon(u.iconAt).Size(13.5, 13.5).Color(u.theme.Primary)
+							})
+							ui.Text(candidate.name).FontSize(textSize(12.5)).Weight(gfx.WeightSemibold).Color(u.theme.Primary).Grow(1).Ellipsis()
+							ui.Text(i18n.T("提醒群内所有成员")).FontSize(textSize(10.5)).Muted().Ellipsis()
+						} else {
+							u.avatarStatus(candidate.name, candidate.avatar, 26, candidate.online)
+							ui.Text(candidate.name).FontSize(textSize(12.5)).Weight(gfx.WeightMedium).Grow(1).Ellipsis()
+							ui.Text("@" + candidate.name).FontSize(textSize(10.5)).Muted().Ellipsis()
+						}
 					})
 				if row.Clicked() {
 					u.mention.selected = index

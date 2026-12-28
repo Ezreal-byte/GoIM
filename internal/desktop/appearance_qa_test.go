@@ -35,32 +35,25 @@ func TestTitlebarThemePopoverSwitchesModesAndSchemes(t *testing.T) {
 	h.clickID(h.ui.ids.navMessages)
 	h.settle()
 
-	for _, mode := range []string{"light", "dark"} {
-		for i, scheme := range domain.ColorSchemes() {
-			h.clickID(h.ui.ids.titleTheme)
-			h.settle()
-			if !h.ui.themePopoverOpen {
-				t.Fatalf("theme popover did not open for %s/%s", mode, scheme)
-			}
-			if mode == "dark" {
-				h.clickID(h.ui.ids.themeModeDark)
-			} else {
-				h.clickID(h.ui.ids.themeModeLight)
-			}
-			h.settle()
-			if !h.ui.themePopoverOpen {
-				t.Fatalf("theme popover closed unexpectedly when toggling mode %q", mode)
-			}
-			h.clickID(h.ui.ids.themeTiles[i])
-			h.settle()
-			if h.ui.themePopoverOpen {
-				t.Fatalf("theme popover did not close after picking %s/%s", mode, scheme)
-			}
-			if h.ui.state.Settings.Theme != mode || h.ui.state.Settings.ColorScheme != scheme {
-				t.Fatalf("got %s/%s, want %s/%s", h.ui.state.Settings.Theme, h.ui.state.Settings.ColorScheme, mode, scheme)
-			}
-			requireShellLayout(t, h.snapshot())
+	for i, scheme := range domain.ColorSchemes() {
+		h.clickID(h.ui.ids.titleTheme)
+		h.settle()
+		if !h.ui.themePopoverOpen {
+			t.Fatalf("theme popover did not open for %s", scheme)
 		}
+		h.clickID(h.ui.ids.themeTiles[i])
+		h.settle()
+		if h.ui.themePopoverOpen {
+			t.Fatalf("theme popover did not close after picking %s", scheme)
+		}
+		wantMode := "light"
+		if scheme == "dark" {
+			wantMode = "dark"
+		}
+		if h.ui.state.Settings.Theme != wantMode || h.ui.state.Settings.ColorScheme != scheme {
+			t.Fatalf("got %s/%s, want %s/%s", h.ui.state.Settings.Theme, h.ui.state.Settings.ColorScheme, wantMode, scheme)
+		}
+		requireShellLayout(t, h.snapshot())
 	}
 
 	// Escape must dismiss the theme popover before touching an underlying drawer.
@@ -130,26 +123,29 @@ func TestAppearanceScreenshotQA(t *testing.T) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []string{"light", "dark"} {
-		for _, scheme := range domain.ColorSchemes() {
-			t.Run(scheme+"-"+mode, func(t *testing.T) {
-				state := shellTestState(t)
-				state.Settings.ColorScheme, state.Settings.Theme = scheme, mode
-				shell, session := openShellQA(t, state, 1200, 780)
-				shellQAClick(t, session, shell.convRowIDs["conv-group"])
+	for _, scheme := range domain.ColorSchemes() {
+		t.Run(scheme, func(t *testing.T) {
+			state := shellTestState(t)
+			state.Settings.ColorScheme = scheme
+			if scheme == "dark" {
+				state.Settings.Theme = "dark"
+			} else {
+				state.Settings.Theme = "light"
+			}
+			shell, session := openShellQA(t, state, 1200, 780)
+			shellQAClick(t, session, shell.convRowIDs["conv-group"])
+			if err := session.Expect("layout", "clean"); err != nil {
+				t.Fatal(err)
+			}
+			shellQAShot(t, session, dir, scheme+".png")
+			if scheme == "cobalt" || scheme == "dark" {
+				shellQAClick(t, session, shell.ids.titleTheme)
 				if err := session.Expect("layout", "clean"); err != nil {
 					t.Fatal(err)
 				}
-				shellQAShot(t, session, dir, scheme+"-"+mode+".png")
-				if (scheme == "cobalt" && mode == "light") || (scheme == "crimson" && mode == "dark") {
-					shellQAClick(t, session, shell.ids.titleTheme)
-					if err := session.Expect("layout", "clean"); err != nil {
-						t.Fatal(err)
-					}
-					shellQAShot(t, session, dir, "popover-"+scheme+"-"+mode+".png")
-				}
-			})
-		}
+				shellQAShot(t, session, dir, "popover-"+scheme+".png")
+			}
+		})
 	}
 	const wallpaper = "wallpaper.png"
 	src := image.NewRGBA(image.Rect(0, 0, 16, 16))

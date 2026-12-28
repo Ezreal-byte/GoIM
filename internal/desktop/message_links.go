@@ -258,6 +258,7 @@ func (l *messageLines) next() bool {
 func (l *messageLines) label() *gfx.Text { return &l.labels[l.index] }
 
 func (u *UI) paintMessageText(d *ui.DrawContext) {
+	u.paintMessageMentions(d)
 	u.paintMessageLinks(d)
 	u.paintMessageSelection(d)
 }

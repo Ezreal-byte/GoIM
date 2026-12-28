@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -170,6 +171,52 @@ func (n *Node) deleteConversation(id string) error {
 		clear(s.Messages[len(messages):])
 		s.Messages = messages
 		s.Notice = "会话记录已删除"
+		return nil
+	})
+}
+
+func (n *Node) clearConversationHistory(id string) error {
+	return n.durable(func(p *persisted) []pending {
+		s := &p.State
+		i := convIndex(s, id)
+		if i < 0 {
+			return nil
+		}
+		c := &s.Conversations[i]
+		c.Unread = 0
+		c.Preview = ""
+		messages := s.Messages[:0]
+		for _, m := range s.Messages {
+			if m.ConversationID != id {
+				messages = append(messages, m)
+			} else {
+				delete(p.MessageTargets, m.ID)
+			}
+		}
+		clear(s.Messages[len(messages):])
+		s.Messages = messages
+		// Clear local-only pinned messages for this group when local history is wiped.
+		if gid, ok := strings.CutPrefix(id, "group:"); ok && gid != "" {
+			entry := s.GroupCollabFor(gid).Clone()
+			if len(entry.Pins) > 0 {
+				kept := entry.Pins[:0]
+				changed := false
+				for _, pin := range entry.Pins {
+					if pin.LocalOnly {
+						changed = true
+						continue
+					}
+					kept = append(kept, pin)
+				}
+				if changed {
+					entry.GroupID = gid
+					entry.Pins = kept
+					upsertGroupCollabLocked(s, entry)
+				}
+			}
+		}
+		s.Notice = "聊天记录已清空"
+		s.NoticeSeq++
 		return nil
 	})
 }

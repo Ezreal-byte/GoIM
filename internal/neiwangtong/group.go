@@ -43,6 +43,7 @@ type GroupMember struct {
 
 type GroupRoster struct {
 	ID, Name, OwnerID           string
+	Announcement                string
 	InfoVersion, MembersVersion uint64
 	PhotoMD5                    string
 	Members                     []GroupMember
@@ -259,6 +260,7 @@ func FormatGroupQueryReply(reply GroupQueryReply) ([]byte, error) {
 		ID:             strings.ToLower(reply.Roster.ID),
 		Name:           reply.Roster.Name,
 		OwnerID:        strings.ToLower(reply.Roster.OwnerID),
+		Announcement:   reply.Roster.Announcement,
 		InfoVersion:    reply.Roster.InfoVersion,
 		MembersVersion: reply.Roster.MembersVersion,
 		PhotoMD5:       strings.ToLower(reply.Roster.PhotoMD5),
@@ -320,6 +322,7 @@ func ParseGroupQueryReply(kind uint32, data []byte) (GroupQueryReply, error) {
 			ID:             info.ID,
 			Name:           info.Name,
 			OwnerID:        info.OwnerID,
+			Announcement:   info.Announcement,
 			InfoVersion:    info.InfoVersion,
 			MembersVersion: info.MembersVersion,
 			PhotoMD5:       info.PhotoMD5,
@@ -462,6 +465,24 @@ func (s *Service) SendGroupPhoto(peerID string, roster GroupRoster) error {
 	return s.sendGroupInfo(peerID, roster, CmdGroupInfo)
 }
 
+// SendGroupInfo pushes group metadata (name, announcement, photo MD5, info version)
+// via X_QGROUP_PUSH_INFO (3002) to a member of a native group owned by this node.
+func (s *Service) SendGroupInfo(peerID string, roster GroupRoster) error {
+	return s.sendGroupInfo(peerID, roster, CmdGroupInfo)
+}
+
+// ParseGroupInfo decodes an incoming X_QGROUP_PUSH_INFO (3002) packet carrying
+// group name, announcement (<QGROUP_ANN>), photo MD5, and info version.
+func ParseGroupInfo(data []byte) (GroupInviteInfo, error) {
+	var wire struct {
+		Info groupInfoWire `xml:"INFO"`
+	}
+	if err := decodeNativeXML(normalizeGroupXML(data), "X_QGROUP_PUSH_INFO", &wire); err != nil {
+		return GroupInviteInfo{}, err
+	}
+	return wire.Info.toInviteInfo()
+}
+
 func (s *Service) sendGroupInfo(peerID string, roster GroupRoster, kind uint32) error {
 	if roster.OwnerID != s.selfID {
 		return errors.New("cannot announce another device's native group")
@@ -478,6 +499,7 @@ func (s *Service) sendGroupInfo(peerID string, roster GroupRoster, kind uint32) 
 	}
 	wire := groupRosterWire{DocVer: "1", Members: roster.Members}
 	wire.Info.ID, wire.Info.Name, wire.Info.OwnerID = roster.ID, roster.Name, roster.OwnerID
+	wire.Info.Announcement = roster.Announcement
 	wire.Info.InfoVersion, wire.Info.MembersVersion = roster.InfoVersion, roster.MembersVersion
 	wire.Info.PhotoMD5 = roster.PhotoMD5
 	var payload any = wire
@@ -599,7 +621,8 @@ func ParseGroupRoster(data []byte) (GroupRoster, error) {
 	}
 	info := wire.Info
 	roster := GroupRoster{ID: strings.ToLower(info.ID), Name: strings.TrimSpace(info.Name),
-		OwnerID: strings.ToLower(info.OwnerID), InfoVersion: info.InfoVersion,
+		OwnerID: strings.ToLower(info.OwnerID), Announcement: strings.TrimSpace(info.Announcement),
+		InfoVersion:    info.InfoVersion,
 		MembersVersion: info.MembersVersion, PhotoMD5: strings.ToLower(strings.TrimSpace(info.PhotoMD5)),
 		Members: wire.Members}
 	if err := roster.validate(); err != nil {

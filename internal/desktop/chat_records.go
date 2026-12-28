@@ -126,8 +126,13 @@ func (u *UI) recordIncomingPeer(conversation domain.Conversation, message domain
 func (u *UI) drawRecordHeader(conversation domain.Conversation, message domain.Message, own bool, incomingPeer domain.Peer, maxWidth float32) {
 	ui.Row().MaxWidth(maxWidth).Items(ui.Center).Gap(6).Children(func() {
 		if own {
-			u.messageTime(message, true)
-			ui.Text(i18n.T("我")).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.secondaryText)
+			if u.messageOnRight(true) {
+				u.messageTime(message, true)
+				ui.Text(i18n.T("我")).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.secondaryText)
+			} else {
+				ui.Text(i18n.T("我")).FontSize(textSize(11.5)).Weight(gfx.WeightMedium).Color(u.palette.selectedText)
+				u.messageTime(message, true)
+			}
 			return
 		}
 		name := incomingPeer.DisplayName()
@@ -141,7 +146,7 @@ func (u *UI) drawRecordHeader(conversation domain.Conversation, message domain.M
 }
 
 func (u *UI) drawRecordBubbleRow(conversation domain.Conversation, message domain.Message, own bool, incomingPeer domain.Peer, maxWidth float32, body func()) {
-	if own {
+	if u.messageOnRight(own) {
 		ui.Row().FillWidth().Justify(ui.End).Items(ui.Start).Gap(10).Children(func() {
 			ui.Column().MaxWidth(maxWidth).Gap(4).Items(ui.End).Children(func() {
 				u.drawRecordHeader(conversation, message, true, domain.Peer{}, maxWidth)
@@ -152,9 +157,13 @@ func (u *UI) drawRecordBubbleRow(conversation domain.Conversation, message domai
 		return
 	}
 	ui.Row().FillWidth().Justify(ui.Start).Items(ui.Start).Gap(10).Children(func() {
-		u.chatPeerAvatar(u.messageAvatarIDs[message.ID], incomingPeer.ID, incomingPeer.DisplayName(), incomingPeer.Avatar, 32)
+		if own {
+			u.ownMessageAvatar()
+		} else {
+			u.chatPeerAvatar(u.messageAvatarIDs[message.ID], incomingPeer.ID, incomingPeer.DisplayName(), incomingPeer.Avatar, 32)
+		}
 		ui.Column().MaxWidth(maxWidth).Gap(4).Items(ui.Start).Children(func() {
-			u.drawRecordHeader(conversation, message, false, incomingPeer, maxWidth)
+			u.drawRecordHeader(conversation, message, own, incomingPeer, maxWidth)
 			body()
 		})
 	})
@@ -199,6 +208,7 @@ func (u *UI) drawVoiceRecord(conversation domain.Conversation, message domain.Me
 				ui.Text(shortTime(message.CreatedAt)).FontSize(textSize(11)).Muted().Shrink(0)
 			})
 			u.messageContextPointer(ui.Canvas(), u.messageIDs[message.ID], message)
+			u.recordMessageHoverTarget(message, false, card)
 			if card.Clicked() {
 				u.closeDrawer()
 				u.activeVoiceRecord = message
@@ -242,7 +252,7 @@ func (u *UI) drawVoiceRecord(conversation domain.Conversation, message domain.Me
 			}).
 			Tooltip(hint).
 			Children(func() {
-				if own {
+				if u.messageOnRight(own) {
 					ui.Wrap(voiceOutcomeText(message)).MaxWidth(textMaxW).FontSize(textSize(u.chatText(13.5))).Color(u.theme.Foreground)
 					ui.Icon(icon).Size(16, 16).Color(iconColor).Shrink(0)
 				} else {
@@ -251,6 +261,7 @@ func (u *UI) drawVoiceRecord(conversation domain.Conversation, message domain.Me
 				}
 			})
 		u.messageContextPointer(ui.Canvas(), u.messageIDs[message.ID], message)
+		u.recordMessageHoverTarget(message, own, bubble)
 		if bubble.Clicked() {
 			if canRedial {
 				if isVideo {
@@ -358,7 +369,7 @@ func (u *UI) drawRemoteDesktopRecord(conversation domain.Conversation, message d
 
 	if !directional {
 		ui.Row().FillWidth().Justify(ui.Center).Children(func() {
-			ui.Row().MaxWidthPercent(90).PadSides(8, 13, 8, 13).Radius(radiusBubble).Gap(8).Items(ui.Center).
+			card := ui.Row().MaxWidthPercent(90).PadSides(8, 13, 8, 13).Radius(radiusBubble).Gap(8).Items(ui.Center).
 				HitWith(u.messageIDs[message.ID], remoteDesktopRecordLabel(record), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).
 				Background(u.palette.incoming).Border(1, u.palette.bubbleBorder).Children(func() {
 				ui.Icon(remoteDesktopIcon).Size(15, 15).Color(iconColor).Shrink(0)
@@ -366,6 +377,7 @@ func (u *UI) drawRemoteDesktopRecord(conversation domain.Conversation, message d
 				ui.Text(shortTime(message.CreatedAt)).FontSize(textSize(11)).Muted().Shrink(0)
 			})
 			u.messageContextPointer(ui.Canvas(), u.messageIDs[message.ID], message)
+			u.recordMessageHoverTarget(message, false, card)
 		})
 		return
 	}
@@ -412,7 +424,7 @@ func (u *UI) drawRemoteDesktopRecord(conversation domain.Conversation, message d
 			})
 		}
 		bubble.Children(func() {
-			if own {
+			if u.messageOnRight(own) {
 				ui.Wrap(remoteDesktopBubbleText(record)).MaxWidth(textMaxW).FontSize(textSize(u.chatText(13.5))).Color(u.theme.Foreground)
 				ui.Icon(remoteDesktopIcon).Size(16, 16).Color(iconColor).Shrink(0)
 			} else {
@@ -421,6 +433,7 @@ func (u *UI) drawRemoteDesktopRecord(conversation domain.Conversation, message d
 			}
 		})
 		u.messageContextPointer(ui.Canvas(), u.messageIDs[message.ID], message)
+		u.recordMessageHoverTarget(message, own, bubble)
 		if canStart && bubble.Clicked() {
 			if record.RequestedHelp {
 				u.submit(domain.Command{Kind: domain.RequestRemoteAssistance, PeerID: peer.ID})

@@ -16,9 +16,21 @@ import (
 // one screen tall on a LAN with hundreds of peers.
 const quickSwitchLimit = 8
 
-// quickSwitchState is the Ctrl+K dialog that jumps to a contact or a group chat.
-// Its results are rebuilt when the query or the backend state changes, never in
-// a paint that has neither.
+type quickSwitchMessageHit struct {
+	conversationID string
+	messageID      string
+	title          string
+	sender         string
+	snippet        string
+	when           string
+	isGroup        bool
+	group          domain.Group
+	peer           domain.Peer
+}
+
+// quickSwitchState is the Ctrl+K dialog that jumps to a contact, group chat, or
+// matching chat message. Its results are rebuilt when the query or the backend
+// state changes, never in a paint that has neither.
 type quickSwitchState struct {
 	open     bool
 	query    ui.Field
@@ -26,6 +38,7 @@ type quickSwitchState struct {
 	peers    []domain.Peer
 	details  []string
 	groups   []domain.Conversation
+	messages []quickSwitchMessageHit
 	selected int
 	// reveal asks the next paint to scroll the selected row into view after the
 	// keyboard moved it.
@@ -34,8 +47,8 @@ type quickSwitchState struct {
 	keys    string
 	keycaps []string
 
-	scope, dismiss, close, field gfx.ID
-	peerRows, groupRows          gfx.Scope
+	scope, dismiss, close, field     gfx.ID
+	peerRows, groupRows, messageRows gfx.Scope
 }
 
 func (q *quickSwitchState) init(tree *gfx.Tree, dialogs gfx.Scope) {
@@ -45,9 +58,10 @@ func (q *quickSwitchState) init(tree *gfx.Tree, dialogs gfx.Scope) {
 	q.field = tree.ID(dialogs, "quick-switch-query")
 	q.peerRows = tree.Sub(dialogs, tree.Name("quick-switch-peer"))
 	q.groupRows = tree.Sub(dialogs, tree.Name("quick-switch-group"))
+	q.messageRows = tree.Sub(dialogs, tree.Name("quick-switch-message"))
 }
 
-func (q *quickSwitchState) count() int { return len(q.peers) + len(q.groups) }
+func (q *quickSwitchState) count() int { return len(q.peers) + len(q.groups) + len(q.messages) }
 
 func (u *UI) openQuickSwitch() {
 	u.closeShellMenu()
@@ -64,6 +78,7 @@ func (u *UI) closeQuickSwitch() {
 	u.quickSwitch.peers = u.quickSwitch.peers[:0]
 	u.quickSwitch.details = u.quickSwitch.details[:0]
 	u.quickSwitch.groups = u.quickSwitch.groups[:0]
+	u.quickSwitch.messages = u.quickSwitch.messages[:0]
 }
 
 // peerMatches reports whether query finds peer by nickname, remark, contact
@@ -96,7 +111,7 @@ func (u *UI) filterQuickSwitch(reset bool) {
 	q := &u.quickSwitch
 	query := strings.TrimSpace(q.query.Text())
 	q.filtered = q.query.Text()
-	q.peers, q.groups = q.peers[:0], q.groups[:0]
+	q.peers, q.groups, q.messages = q.peers[:0], q.groups[:0], q.messages[:0]
 	if reset {
 		q.selected = 0
 	}
@@ -137,11 +152,104 @@ func (u *UI) filterQuickSwitch(reset bool) {
 			q.groups = append(q.groups, conversation)
 		}
 	}
+	if query != "" {
+		u.collectQuickSwitchMessages(query)
+	}
 	q.selected = min(q.selected, max(q.count()-1, 0))
 	q.details = q.details[:0]
 	for _, peer := range q.peers {
 		q.details = append(q.details, quickSwitchPeerDetail(peer))
 	}
+}
+
+func (u *UI) collectQuickSwitchMessages(query string) {
+	q := &u.quickSwitch
+	for i := len(u.state.Messages) - 1; i >= 0 && len(q.messages) < quickSwitchLimit; i-- {
+		m := u.state.Messages[i]
+		if m.Deleted || m.Recalled || (m.Kind == "system" && !isRecordMessage(m)) {
+			continue
+		}
+		conv := u.state.Conversation(m.ConversationID)
+		if conv.ID == "" || conv.Hidden {
+			continue
+		}
+		haystack := u.quickSwitchMessageText(m)
+		if haystack == "" || !containsFold(haystack, query) {
+			continue
+		}
+		sender := i18n.T("我")
+		if m.SenderID != u.state.Self.ID {
+			sender = u.messageSenderName(conv, m)
+			if sender == "" {
+				sender = u.state.Peer(m.SenderID).DisplayName()
+			}
+		}
+		hit := quickSwitchMessageHit{
+			conversationID: conv.ID,
+			messageID:      m.ID,
+			title:          u.conversationTitle(conv),
+			sender:         sender,
+			snippet:        quickSwitchSnippet(haystack, query, 48),
+			when:           shortFileDate(m.CreatedAt),
+			isGroup:        conv.Kind == "group",
+		}
+		if hit.isGroup {
+			hit.group = u.state.Group(conv.GroupID)
+		} else {
+			hit.peer = u.state.Peer(conv.PeerID)
+		}
+		q.messages = append(q.messages, hit)
+	}
+}
+
+func (u *UI) quickSwitchMessageText(m domain.Message) string {
+	switch {
+	case m.IsRobot():
+		return compactSingleLine(m.RobotSearchText())
+	case isVoiceRecord(m):
+		return voiceRecordLabel(m)
+	case m.RemoteDesktop != nil:
+		return remoteDesktopRecordLabel(*m.RemoteDesktop)
+	case m.FileID != "":
+		f := u.state.File(m.FileID)
+		if f.Name != "" && m.Text != "" && m.Text != f.Name {
+			return compactSingleLine(f.Name + " " + m.Text)
+		}
+		if f.Name != "" {
+			return compactSingleLine(f.Name)
+		}
+		return compactSingleLine(m.Text)
+	default:
+		return compactSingleLine(m.Text)
+	}
+}
+
+func quickSwitchSnippet(text, query string, maxRunes int) string {
+	runes := []rune(text)
+	if len(runes) <= maxRunes {
+		return text
+	}
+	lower := strings.ToLower(text)
+	qLower := strings.ToLower(query)
+	idx := strings.Index(lower, qLower)
+	if idx < 0 {
+		return string(runes[:maxRunes-1]) + "…"
+	}
+	runePos := len([]rune(text[:idx]))
+	start := max(0, runePos-maxRunes/3)
+	end := min(len(runes), start+maxRunes)
+	if end-start < maxRunes {
+		start = max(0, end-maxRunes)
+	}
+	var out strings.Builder
+	if start > 0 {
+		out.WriteString("…")
+	}
+	out.WriteString(string(runes[start:end]))
+	if end < len(runes) {
+		out.WriteString("…")
+	}
+	return out.String()
 }
 
 // quickSwitchPeerDetail is the line under a contact's name: presence, IP and
@@ -157,18 +265,22 @@ func quickSwitchPeerDetail(peer domain.Peer) string {
 	return detail
 }
 
-// chooseQuickSwitch opens the result at index: a contact's direct chat, which
-// starts one when there is none yet, or a group chat.
+// chooseQuickSwitch opens the result at index: a contact's direct chat, a group
+// chat, or jumps directly to a matched chat message.
 func (u *UI) chooseQuickSwitch(index int) {
 	q := &u.quickSwitch
 	if index < 0 || index >= q.count() {
 		return
 	}
-	var peerID, conversationID string
-	if index < len(q.peers) {
+	var peerID, conversationID, messageID string
+	switch {
+	case index < len(q.peers):
 		peerID = q.peers[index].ID
-	} else {
+	case index < len(q.peers)+len(q.groups):
 		conversationID = q.groups[index-len(q.peers)].ID
+	default:
+		hit := q.messages[index-len(q.peers)-len(q.groups)]
+		conversationID, messageID = hit.conversationID, hit.messageID
 	}
 	u.closeQuickSwitch()
 	if peerID != "" {
@@ -186,6 +298,12 @@ func (u *UI) chooseQuickSwitch(index int) {
 	}
 	u.setSection(sectionMessages)
 	u.selectConversation(conversationID)
+	if messageID != "" {
+		u.chatScrollToEnd = false
+		u.locateMessageID = messageID
+		u.highlightMessageID = messageID
+		u.invalidator.Invalidate()
+	}
 }
 
 func (u *UI) moveQuickSwitch(delta int) {
@@ -210,12 +328,20 @@ const (
 func (q *quickSwitchState) rowTop(index int) float32 {
 	step := quickSwitchRowHeight + quickSwitchGap
 	top := quickSwitchHeading + quickSwitchGap
-	if index >= len(q.peers) {
-		if len(q.peers) > 0 {
-			top += float32(len(q.peers))*step + quickSwitchHeading + quickSwitchGap
-		}
-		index -= len(q.peers)
+	if index < len(q.peers) {
+		return top + float32(index)*step
 	}
+	if len(q.peers) > 0 {
+		top += float32(len(q.peers))*step + quickSwitchHeading + quickSwitchGap
+	}
+	index -= len(q.peers)
+	if index < len(q.groups) {
+		return top + float32(index)*step
+	}
+	if len(q.groups) > 0 {
+		top += float32(len(q.groups))*step + quickSwitchHeading + quickSwitchGap
+	}
+	index -= len(q.groups)
 	return top + float32(index)*step
 }
 
@@ -247,7 +373,7 @@ func (u *UI) drawTitleSearch(width float32) bool {
 		q.keys = keys
 		q.keycaps = strings.Split(keys, "+")
 	}
-	label := i18n.T("搜索联系人、群聊或 IP")
+	label := i18n.T("搜索联系人、群聊或聊天记录")
 	button := ui.Row().Width(width).Height(30).PadSides(0, 6, 0, 10).Radius(radiusControl).
 		Items(ui.Center).Gap(8).Border(1, u.palette.chromeBorder).Background(u.palette.railActiveBg).
 		Hover(ui.Look{}.Background(u.palette.railHoverBg)).
@@ -271,20 +397,20 @@ func (u *UI) drawQuickSwitch(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 	u.dialogPage.Draw(canvas, viewport, func() {
 		dialog := ui.Dialog(ui.DialogSpec{
-			Title: i18n.T("快速查找"), Description: i18n.T("输入昵称、备注、分组或 IP，回车直达会话。"),
+			Title: i18n.T("快速查找"), Description: i18n.T("输入昵称、备注、分组、IP 或聊天记录关键词，回车直达。"),
 			Width: 560, Layer: 70, Scope: q.scope, DismissID: q.dismiss, CloseID: q.close,
 			InitialFocusID: q.field,
 		})
 		var chosen = -1
 		dialog.Body(func() {
-			field := ui.TextField(&q.query, i18n.T("快速查找"), i18n.T("搜索联系人、群聊或 IP"), ui.WithID(q.field)).
+			field := ui.TextField(&q.query, i18n.T("快速查找"), i18n.T("搜索联系人、群聊、聊天记录或 IP"), ui.WithID(q.field)).
 				Icon(u.iconSearch).FillWidth().Height(40).OnKey(u.quickSwitchKey)
 			if field.Submitted() {
 				chosen = q.selected
 			}
 			ui.Row().Height(8)
 			if q.count() == 0 {
-				u.emptyListMessage(i18n.T("无匹配联系人或群聊"), i18n.T("换一个昵称、分组名称或 IP 试试。"))
+				u.emptyListMessage(i18n.T("无匹配结果"), i18n.T("换一个昵称、分组、IP 或聊天记录关键词试试。"))
 				return
 			}
 			list := ui.Scroll().FillWidth().MaxHeight(quickSwitchListHeight).Gap(quickSwitchGap)
@@ -292,7 +418,7 @@ func (u *UI) drawQuickSwitch(canvas *gfx.Canvas, viewport ui.Rect) {
 				q.reveal = false
 				scroll := list.ScrollState()
 				top := q.rowTop(q.selected)
-				if q.selected == 0 || q.selected == len(q.peers) {
+				if q.selected == 0 || q.selected == len(q.peers) || q.selected == len(q.peers)+len(q.groups) {
 					top -= quickSwitchHeading + quickSwitchGap
 				}
 				switch bottom := q.rowTop(q.selected) + quickSwitchRowHeight; {
@@ -317,6 +443,15 @@ func (u *UI) drawQuickSwitch(canvas *gfx.Canvas, viewport ui.Rect) {
 					u.quickSwitchHeading(i18n.T("群聊"))
 					for i := range q.groups {
 						if u.quickSwitchGroupRow(i, q.groups[i], index == q.selected) {
+							chosen = index
+						}
+						index++
+					}
+				}
+				if len(q.messages) > 0 {
+					u.quickSwitchHeading(i18n.T("聊天记录"))
+					for i := range q.messages {
+						if u.quickSwitchMessageRow(i, &q.messages[i], index == q.selected) {
 							chosen = index
 						}
 						index++
@@ -374,12 +509,37 @@ func (u *UI) quickSwitchGroupRow(index int, conversation domain.Conversation, se
 	group := u.state.Group(conversation.GroupID)
 	title := u.conversationTitle(conversation)
 	row := u.quickSwitchRow(u.quickSwitch.groupRows.At(index), title, selected).Children(func() {
-		u.avatarWithPresence(title, group.Avatar, 28, false, false, ui.Color{})
+		u.drawGroupAvatar(group, 28, false, false, ui.Color{})
 		ui.Row().Grow(1).Basis(0).MinWidth(0).Items(ui.Center).Gap(6).Children(func() {
 			ui.Text(title).FontSize(textSize(13)).Weight(gfx.WeightSemibold).Ellipsis()
 			ui.Text(intString(len(group.Members)) + " " + i18n.T("位成员")).FontSize(textSize(11)).Muted().Shrink(0)
 		})
 		ui.Text(i18n.T("进入群聊")).FontSize(textSize(11)).Muted().Shrink(0)
+	})
+	return row.Clicked()
+}
+
+func (u *UI) quickSwitchMessageRow(index int, hit *quickSwitchMessageHit, selected bool) bool {
+	row := u.quickSwitchRow(u.quickSwitch.messageRows.At(index), hit.title+" "+hit.snippet, selected).Children(func() {
+		if hit.isGroup {
+			u.drawGroupAvatar(hit.group, 28, false, false, ui.Color{})
+		} else {
+			u.peerAvatarStatus(hit.peer.Name, hit.peer.Avatar, 28, hit.peer, u.theme.Popover)
+		}
+		ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(1).Children(func() {
+			ui.Row().FillWidth().Items(ui.Center).Gap(6).Children(func() {
+				ui.Text(hit.title).FontSize(textSize(12.5)).Weight(gfx.WeightSemibold).Ellipsis().Grow(1).Basis(0)
+				if hit.when != "" {
+					ui.Text(hit.when).FontSize(textSize(10.5)).Muted().Shrink(0)
+				}
+			})
+			detail := hit.snippet
+			if hit.sender != "" {
+				detail = hit.sender + ": " + hit.snippet
+			}
+			ui.Text(detail).FontSize(textSize(11)).Muted().Ellipsis()
+		})
+		ui.Text(i18n.T("定位消息")).FontSize(textSize(11)).Color(u.palette.selectedText).Shrink(0)
 	})
 	return row.Clicked()
 }

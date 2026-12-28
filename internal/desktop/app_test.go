@@ -527,14 +527,15 @@ func TestSettingsRoundTripPreservesSelectedConversationAndDraft(t *testing.T) {
 		t.Fatal("settings content did not replace contacts and chat")
 	}
 
-	harness.clickID(harness.ui.ids.navTheme)
+	harness.clickID(harness.ui.ids.titleTheme)
+	harness.clickID(harness.ui.ids.themeTiles[1]) // dark
 	if !harness.ui.isDark() {
 		t.Fatal("appearance toggle did not apply while settings was open")
 	}
 	if harness.ui.selected != "conv-group" || harness.ui.chatEditor.String() != "保留的草稿" {
 		t.Fatal("appearance toggle cleared conversation state")
 	}
-	if command := harness.lastCommand(); command.Kind != domain.SetSetting || command.Setting != "theme" || command.Value != "dark" {
+	if command := harness.lastCommand(); command.Kind != domain.SetSetting || command.Setting != "color_scheme" || command.Value != "dark" {
 		t.Fatalf("theme command = %+v", command)
 	}
 

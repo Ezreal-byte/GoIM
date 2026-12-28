@@ -416,14 +416,18 @@ func TestMentionAutocompleteSupportsTypingKeyboardSelectionAndEscape(t *testing.
 	if err := harness.driver.Type("@"); err != nil {
 		t.Fatal(err)
 	}
-	if !harness.ui.mention.open || len(harness.ui.mention.candidates) < 2 {
+	if !harness.ui.mention.open || len(harness.ui.mention.candidates) < 3 ||
+		harness.ui.mention.candidates[0].peerID != mentionAllPeerID {
 		t.Fatalf("mention candidates = %+v", harness.ui.mention.candidates)
 	}
 	if err := harness.driver.Key(gfx.KeyDown, 0); err != nil {
 		t.Fatal(err)
 	}
-	if harness.ui.mention.selected != 1 {
-		t.Fatalf("selected mention = %d, want 1", harness.ui.mention.selected)
+	if err := harness.driver.Key(gfx.KeyDown, 0); err != nil {
+		t.Fatal(err)
+	}
+	if harness.ui.mention.selected != 2 {
+		t.Fatalf("selected mention = %d, want 2", harness.ui.mention.selected)
 	}
 	if err := harness.driver.Key(gfx.KeyEnter, 0); err != nil {
 		t.Fatal(err)

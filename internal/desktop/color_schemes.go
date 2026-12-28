@@ -74,17 +74,18 @@ type themeVariant struct {
 }
 
 type themePreset struct {
-	id    string
-	label string
-	light themeVariant
-	dark  themeVariant
+	id      string
+	label   string
+	variant themeVariant
 }
 
-var themePresets = [5]themePreset{
+// Six standalone enterprise themes aligned with Synergy IM's flat theme palette:
+// 浅色 (light), 深色 (dark), 企业蓝 (cobalt), 青松绿 (pine), 中国红 (crimson), 暖玉纸 (warm).
+var themePresets = [6]themePreset{
 	{
-		id:    "classic",
-		label: "经典",
-		light: themeVariant{
+		id:    "light",
+		label: "浅色",
+		variant: themeVariant{
 			dark:           false,
 			swatchLeft:     ui.RGB(255, 255, 255),
 			swatchRight:    ui.RGB(228, 228, 231),
@@ -110,14 +111,18 @@ var themePresets = [5]themePreset{
 			primary:        gfx.LightThemeBlue().Primary,
 			primaryFg:      gfx.LightThemeBlue().PrimaryForeground,
 			incoming:       ui.RGB(244, 244, 245),
-			own:            ui.RGB(239, 246, 255),
+			own:            ui.RGB(214, 233, 255),
 			bubbleBorder:   ui.RGBA(9, 9, 11, 0.06),
 			fileCard:       ui.RGB(255, 255, 255),
 			fileBorder:     ui.RGB(228, 228, 231),
 			success:        ui.RGB(22, 163, 74),
 			danger:         ui.RGB(220, 38, 38),
 		},
-		dark: themeVariant{
+	},
+	{
+		id:    "dark",
+		label: "深色",
+		variant: themeVariant{
 			dark:           true,
 			swatchLeft:     ui.RGB(9, 9, 11),
 			swatchRight:    ui.RGB(63, 63, 70),
@@ -143,7 +148,7 @@ var themePresets = [5]themePreset{
 			primary:        gfx.DarkThemeBlue().Primary,
 			primaryFg:      gfx.DarkThemeBlue().PrimaryForeground,
 			incoming:       ui.RGB(28, 28, 33),
-			own:            ui.RGB(29, 53, 87),
+			own:            ui.RGB(30, 64, 114),
 			bubbleBorder:   ui.RGBA(255, 255, 255, 0.07),
 			fileCard:       ui.RGB(24, 24, 27),
 			fileBorder:     ui.RGB(45, 45, 52),
@@ -154,7 +159,7 @@ var themePresets = [5]themePreset{
 	{
 		id:    "cobalt",
 		label: "企业蓝",
-		light: themeVariant{
+		variant: themeVariant{
 			dark:           false,
 			swatchLeft:     ui.RGB(15, 23, 42),
 			swatchRight:    ui.RGB(37, 99, 235),
@@ -180,51 +185,18 @@ var themePresets = [5]themePreset{
 			primary:        ui.RGB(37, 99, 235),
 			primaryFg:      ui.RGB(255, 255, 255),
 			incoming:       ui.RGB(241, 245, 249),
-			own:            ui.RGB(219, 234, 254),
+			own:            ui.RGB(209, 229, 255),
 			bubbleBorder:   ui.RGBA(15, 23, 42, 0.06),
 			fileCard:       ui.RGB(255, 255, 255),
 			fileBorder:     ui.RGB(226, 232, 240),
 			success:        ui.RGB(22, 163, 74),
 			danger:         ui.RGB(220, 38, 38),
 		},
-		dark: themeVariant{
-			dark:           true,
-			swatchLeft:     ui.RGB(6, 13, 27),
-			swatchRight:    ui.RGB(59, 130, 246),
-			checkColor:     ui.RGB(255, 255, 255),
-			rail:           ui.RGB(6, 13, 27),
-			railText:       ui.RGB(148, 163, 184),
-			railTextActive: ui.RGB(248, 250, 252),
-			railActiveBg:   ui.RGB(23, 37, 64),
-			railHoverBg:    ui.RGB(18, 30, 52),
-			chromeBorder:   ui.RGB(30, 46, 74),
-			sidebar:        ui.RGB(11, 19, 36),
-			chat:           ui.RGB(15, 23, 42),
-			surface:        ui.RGB(20, 31, 54),
-			surface2:       ui.RGB(28, 42, 70),
-			border:         ui.RGB(34, 51, 84),
-			borderStrong:   ui.RGB(51, 74, 117),
-			hover:          ui.RGB(24, 38, 66),
-			selected:       ui.RGB(30, 48, 82),
-			selectedText:   ui.RGB(96, 165, 250),
-			ink:            ui.RGB(241, 245, 249),
-			mutedInk:       ui.RGB(148, 163, 184),
-			tertiaryInk:    ui.RGB(116, 134, 158),
-			primary:        ui.RGB(59, 130, 246),
-			primaryFg:      ui.RGB(255, 255, 255),
-			incoming:       ui.RGB(24, 37, 62),
-			own:            ui.RGB(29, 58, 110),
-			bubbleBorder:   ui.RGBA(148, 163, 184, 0.14),
-			fileCard:       ui.RGB(21, 33, 56),
-			fileBorder:     ui.RGB(38, 57, 92),
-			success:        ui.RGB(34, 197, 94),
-			danger:         ui.RGB(248, 113, 113),
-		},
 	},
 	{
 		id:    "pine",
 		label: "青松绿",
-		light: themeVariant{
+		variant: themeVariant{
 			dark:           false,
 			swatchLeft:     ui.RGB(236, 242, 238),
 			swatchRight:    ui.RGB(15, 118, 110),
@@ -250,51 +222,18 @@ var themePresets = [5]themePreset{
 			primary:        ui.RGB(15, 92, 70),
 			primaryFg:      ui.RGB(255, 255, 255),
 			incoming:       ui.RGB(241, 247, 243),
-			own:            ui.RGB(220, 242, 231),
+			own:            ui.RGB(204, 238, 222),
 			bubbleBorder:   ui.RGBA(16, 36, 29, 0.06),
 			fileCard:       ui.RGB(255, 255, 255),
 			fileBorder:     ui.RGB(217, 230, 222),
 			success:        ui.RGB(21, 128, 61),
 			danger:         ui.RGB(220, 38, 38),
 		},
-		dark: themeVariant{
-			dark:           true,
-			swatchLeft:     ui.RGB(8, 20, 16),
-			swatchRight:    ui.RGB(16, 185, 129),
-			checkColor:     ui.RGB(255, 255, 255),
-			rail:           ui.RGB(8, 20, 16),
-			railText:       ui.RGB(142, 179, 164),
-			railTextActive: ui.RGB(232, 248, 240),
-			railActiveBg:   ui.RGB(22, 48, 39),
-			railHoverBg:    ui.RGB(17, 38, 31),
-			chromeBorder:   ui.RGB(28, 56, 46),
-			sidebar:        ui.RGB(13, 28, 22),
-			chat:           ui.RGB(16, 34, 27),
-			surface:        ui.RGB(21, 43, 35),
-			surface2:       ui.RGB(28, 55, 45),
-			border:         ui.RGB(32, 62, 51),
-			borderStrong:   ui.RGB(48, 86, 72),
-			hover:          ui.RGB(24, 50, 41),
-			selected:       ui.RGB(29, 61, 49),
-			selectedText:   ui.RGB(52, 211, 153),
-			ink:            ui.RGB(232, 245, 239),
-			mutedInk:       ui.RGB(152, 184, 171),
-			tertiaryInk:    ui.RGB(115, 148, 134),
-			primary:        ui.RGB(16, 185, 129),
-			primaryFg:      ui.RGB(6, 28, 21),
-			incoming:       ui.RGB(24, 48, 39),
-			own:            ui.RGB(22, 70, 55),
-			bubbleBorder:   ui.RGBA(167, 243, 208, 0.12),
-			fileCard:       ui.RGB(21, 43, 35),
-			fileBorder:     ui.RGB(36, 70, 58),
-			success:        ui.RGB(52, 211, 153),
-			danger:         ui.RGB(248, 113, 113),
-		},
 	},
 	{
 		id:    "crimson",
 		label: "中国红",
-		light: themeVariant{
+		variant: themeVariant{
 			dark:           false,
 			swatchLeft:     ui.RGB(249, 236, 236),
 			swatchRight:    ui.RGB(197, 48, 56),
@@ -320,51 +259,18 @@ var themePresets = [5]themePreset{
 			primary:        ui.RGB(197, 48, 56),
 			primaryFg:      ui.RGB(255, 255, 255),
 			incoming:       ui.RGB(247, 239, 239),
-			own:            ui.RGB(252, 232, 233),
+			own:            ui.RGB(252, 218, 220),
 			bubbleBorder:   ui.RGBA(159, 29, 38, 0.07),
 			fileCard:       ui.RGB(255, 255, 255),
 			fileBorder:     ui.RGB(239, 223, 223),
 			success:        ui.RGB(22, 163, 74),
 			danger:         ui.RGB(197, 48, 56),
 		},
-		dark: themeVariant{
-			dark:           true,
-			swatchLeft:     ui.RGB(136, 19, 29),
-			swatchRight:    ui.RGB(220, 38, 38),
-			checkColor:     ui.RGB(255, 255, 255),
-			rail:           ui.RGB(136, 19, 29),
-			railText:       ui.RGB(254, 205, 211),
-			railTextActive: ui.RGB(255, 255, 255),
-			railActiveBg:   ui.RGB(166, 28, 40),
-			railHoverBg:    ui.RGB(153, 25, 36),
-			chromeBorder:   ui.RGBA(254, 205, 211, 0.28),
-			sidebar:        ui.RGB(20, 13, 15),
-			chat:           ui.RGB(18, 14, 16),
-			surface:        ui.RGB(28, 20, 23),
-			surface2:       ui.RGB(38, 27, 31),
-			border:         ui.RGB(54, 34, 39),
-			borderStrong:   ui.RGB(79, 48, 56),
-			hover:          ui.RGB(38, 26, 30),
-			selected:       ui.RGB(56, 26, 33),
-			selectedText:   ui.RGB(251, 113, 133),
-			ink:            ui.RGB(250, 250, 250),
-			mutedInk:       ui.RGB(184, 163, 167),
-			tertiaryInk:    ui.RGB(140, 118, 122),
-			primary:        ui.RGB(220, 38, 38),
-			primaryFg:      ui.RGB(255, 255, 255),
-			incoming:       ui.RGB(34, 25, 28),
-			own:            ui.RGB(82, 26, 35),
-			bubbleBorder:   ui.RGBA(253, 164, 175, 0.14),
-			fileCard:       ui.RGB(28, 20, 23),
-			fileBorder:     ui.RGB(59, 37, 43),
-			success:        ui.RGB(52, 211, 153),
-			danger:         ui.RGB(251, 113, 133),
-		},
 	},
 	{
 		id:    "warm",
 		label: "暖玉纸",
-		light: themeVariant{
+		variant: themeVariant{
 			dark:           false,
 			swatchLeft:     ui.RGB(248, 246, 241),
 			swatchRight:    ui.RGB(180, 83, 9),
@@ -390,45 +296,12 @@ var themePresets = [5]themePreset{
 			primary:        ui.RGB(180, 83, 9),
 			primaryFg:      ui.RGB(255, 255, 255),
 			incoming:       ui.RGB(245, 241, 234),
-			own:            ui.RGB(245, 230, 211),
+			own:            ui.RGB(246, 222, 192),
 			bubbleBorder:   ui.RGBA(28, 25, 23, 0.06),
 			fileCard:       ui.RGB(255, 254, 251),
 			fileBorder:     ui.RGB(231, 226, 217),
 			success:        ui.RGB(21, 128, 61),
 			danger:         ui.RGB(220, 38, 38),
-		},
-		dark: themeVariant{
-			dark:           true,
-			swatchLeft:     ui.RGB(20, 17, 14),
-			swatchRight:    ui.RGB(217, 119, 6),
-			checkColor:     ui.RGB(255, 255, 255),
-			rail:           ui.RGB(20, 17, 14),
-			railText:       ui.RGB(178, 168, 156),
-			railTextActive: ui.RGB(250, 246, 240),
-			railActiveBg:   ui.RGB(48, 41, 34),
-			railHoverBg:    ui.RGB(38, 33, 27),
-			chromeBorder:   ui.RGB(56, 48, 40),
-			sidebar:        ui.RGB(28, 24, 20),
-			chat:           ui.RGB(33, 28, 23),
-			surface:        ui.RGB(42, 36, 30),
-			surface2:       ui.RGB(54, 46, 38),
-			border:         ui.RGB(62, 53, 44),
-			borderStrong:   ui.RGB(87, 75, 62),
-			hover:          ui.RGB(48, 41, 34),
-			selected:       ui.RGB(60, 49, 38),
-			selectedText:   ui.RGB(251, 191, 36),
-			ink:            ui.RGB(247, 242, 235),
-			mutedInk:       ui.RGB(184, 173, 160),
-			tertiaryInk:    ui.RGB(145, 134, 122),
-			primary:        ui.RGB(217, 119, 6),
-			primaryFg:      ui.RGB(255, 255, 255),
-			incoming:       ui.RGB(46, 40, 33),
-			own:            ui.RGB(74, 52, 28),
-			bubbleBorder:   ui.RGBA(253, 230, 138, 0.12),
-			fileCard:       ui.RGB(42, 36, 30),
-			fileBorder:     ui.RGB(68, 58, 48),
-			success:        ui.RGB(52, 211, 153),
-			danger:         ui.RGB(248, 113, 113),
 		},
 	},
 }
@@ -443,18 +316,29 @@ func presetForID(id string) themePreset {
 }
 
 func variantFor(scheme string, dark bool) themeVariant {
-	preset := presetForID(scheme)
-	if dark {
-		return preset.dark
+	if domain.ValidColorScheme(scheme) {
+		if scheme == "light" && dark {
+			return presetForID("dark").variant
+		}
+		return presetForID(scheme).variant
 	}
-	return preset.light
+	if dark {
+		return presetForID("dark").variant
+	}
+	return presetForID("light").variant
 }
 
 func effectiveThemeScheme(settings domain.Settings) string {
 	if domain.ValidColorScheme(settings.ColorScheme) {
+		if settings.ColorScheme == "light" && isDarkThemeSetting(settings.Theme) {
+			return "dark"
+		}
 		return settings.ColorScheme
 	}
-	return "classic"
+	if isDarkThemeSetting(settings.Theme) {
+		return "dark"
+	}
+	return "light"
 }
 
 func schemeLabel(scheme string) string {
@@ -531,50 +415,49 @@ func drawThemeSwatch(v themeVariant, active bool, size float32) {
 		})
 }
 
-func drawThemePresetGrid(activeScheme string, dark bool, colors palette, theme ui.Theme, tileIDs []gfx.ID, onPick func(string)) {
-	ui.Row().FillWidth().Gap(6).Children(func() {
-		for idx, preset := range themePresets {
-			variant := preset.light
-			if dark {
-				variant = preset.dark
-			}
-			active := activeScheme == preset.id
-			bg := colors.fileCard
-			border := colors.border
-			if active {
-				bg = colors.mutedAvatar
-				border = theme.Primary
-			}
-			var id gfx.ID
-			if idx < len(tileIDs) {
-				id = tileIDs[idx]
-			}
-			label := i18n.T(preset.label)
-			tile := ui.Column().Grow(1).Basis(0).PadSides(9, 4, 8, 4).Radius(8).
-				Items(ui.Center).Justify(ui.Center).Gap(6).
-				Background(bg).Border(1, border).
-				Hover(ui.Look{}.Background(colors.hover)).
-				HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active}).
-				Children(func() {
-					drawThemeSwatch(variant, active, 28)
-					ui.Text(label).FontSize(textSize(11)).Weight(gfx.WeightMedium).Color(theme.Foreground).Ellipsis()
-				})
-			if tile.Clicked() {
-				onPick(preset.id)
-			}
-		}
-	})
+func drawThemePresetTile(preset themePreset, active bool, colors palette, theme ui.Theme, id gfx.ID, onPick func(string)) {
+	bg := colors.fileCard
+	border := colors.border
+	if active {
+		bg = colors.mutedAvatar
+		border = theme.Primary
+	}
+	label := i18n.T(preset.label)
+	tile := ui.Column().Grow(1).Basis(0).PadSides(9, 4, 8, 4).Radius(8).
+		Items(ui.Center).Justify(ui.Center).Gap(6).
+		Background(bg).Border(1, border).
+		Hover(ui.Look{}.Background(colors.hover)).
+		HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active, Cursor: gfx.PointerCursorHand}).
+		Children(func() {
+			drawThemeSwatch(preset.variant, active, 28)
+			ui.Text(label).FontSize(textSize(11)).Weight(gfx.WeightMedium).Color(theme.Foreground).Ellipsis()
+		})
+	if tile.Clicked() {
+		onPick(preset.id)
+	}
 }
 
-func (u *UI) applyThemeMode(mode string) {
-	if mode != "light" && mode != "dark" {
-		return
+// drawThemePresetGrid renders the 6 standalone themes in a single 6-column row
+// for wide settings pages, or a 3x2 grid when columns == 3 (e.g. titlebar popover).
+func drawThemePresetGrid(activeScheme string, columns int, colors palette, theme ui.Theme, tileIDs []gfx.ID, onPick func(string)) {
+	if columns <= 0 {
+		columns = len(themePresets)
 	}
-	u.state.Settings.Theme = mode
-	u.theme = themeForSettings(u.state.Settings)
-	u.palette = paletteFor(u.theme, u.state.Settings.ColorScheme)
-	u.textMenu = localizedTextMenuLabels()
-	u.submit(domain.Command{Kind: domain.SetSetting, Setting: "theme", Value: mode})
+	ui.Column().FillWidth().Gap(6).Children(func() {
+		for start := 0; start < len(themePresets); start += columns {
+			end := min(start+columns, len(themePresets))
+			ui.Row().FillWidth().Gap(6).Children(func() {
+				for idx := start; idx < end; idx++ {
+					preset := themePresets[idx]
+					var id gfx.ID
+					if idx < len(tileIDs) {
+						id = tileIDs[idx]
+					}
+					drawThemePresetTile(preset, activeScheme == preset.id, colors, theme, id, onPick)
+				}
+			})
+		}
+	})
 }
 
 func (u *UI) applyThemeScheme(scheme string) {
@@ -582,8 +465,13 @@ func (u *UI) applyThemeScheme(scheme string) {
 		return
 	}
 	u.state.Settings.ColorScheme = scheme
+	if scheme == "dark" {
+		u.state.Settings.Theme = "dark"
+	} else {
+		u.state.Settings.Theme = "light"
+	}
 	u.theme = themeForSettings(u.state.Settings)
-	u.palette = paletteFor(u.theme, u.state.Settings.ColorScheme)
+	u.palette = paletteFor(u.theme, effectiveThemeScheme(u.state.Settings))
 	u.textMenu = localizedTextMenuLabels()
 	u.submit(domain.Command{Kind: domain.SetSetting, Setting: "color_scheme", Value: scheme})
 }
@@ -592,10 +480,11 @@ func (u *UI) drawThemePopover(canvas *gfx.Canvas, viewport ui.Rect) {
 	if !u.themePopoverOpen || u.lockConcealsShell() {
 		return
 	}
-	width := min(viewport.Width-20, max(float32(332), u.theme.Metrics.ScaledText(332)))
-	modeHeight := max(float32(30), u.theme.Metrics.ScaledText(16)+14)
-	tileHeight := max(float32(72), 48+u.theme.Metrics.ScaledText(16))
-	height := max(float32(142), 24+modeHeight+10+tileHeight)
+	// Synergy IM style: compact 3x2 standalone theme grid, one-click switch, no separate light/dark toggle.
+	width := min(viewport.Width-20, max(float32(276), u.theme.Metrics.ScaledText(276)))
+	titleHeight := max(float32(18), u.theme.Metrics.ScaledText(12)+6)
+	tileHeight := max(float32(66), 44+u.theme.Metrics.ScaledText(15))
+	height := 22 + titleHeight + 8 + tileHeight*2 + 6
 	x := u.themeAnchor.Right() - width
 	if u.themeAnchor.Width <= 0 {
 		x = viewport.Right() - width - 16
@@ -606,7 +495,7 @@ func (u *UI) drawThemePopover(canvas *gfx.Canvas, viewport ui.Rect) {
 		y = u.themeAnchor.Bottom() + 6
 	}
 	if y+height > viewport.Bottom()-10 {
-		height = max(124, viewport.Bottom()-10-y)
+		height = max(140, viewport.Bottom()-10-y)
 	}
 	rect := ui.Rect{X: x, Y: y, Width: width, Height: height}
 	canvas.PushLayer(70)
@@ -616,57 +505,18 @@ func (u *UI) drawThemePopover(canvas *gfx.Canvas, viewport ui.Rect) {
 	canvas.Rounded(rect, 10, u.theme.Popover)
 	canvas.RoundedOutline(rect, 10, 1, u.palette.border)
 
-	dark := u.isDark()
 	activeScheme := effectiveThemeScheme(u.state.Settings)
-	var pickedMode, pickedScheme string
+	var pickedScheme string
 	u.dialogPage.Draw(canvas, rect, func() {
-		ui.Column().Fill().Pad(12).Gap(10).Children(func() {
-			ui.Row().FillWidth().Height(modeHeight).Items(ui.Center).Gap(8).Children(func() {
-				ui.Text(i18n.T("外观主题")).FontSize(textSize(12)).Weight(gfx.WeightSemibold).Muted().Grow(1)
-				ui.Row().Height(modeHeight).Pad(3).Radius(8).Background(u.palette.mutedAvatar).Gap(3).Children(func() {
-					modes := [2]struct {
-						id    gfx.ID
-						value string
-						label string
-						icon  gfx.Icon
-					}{
-						{u.ids.themeModeLight, "light", i18n.T("明亮"), u.iconSun},
-						{u.ids.themeModeDark, "dark", i18n.T("暗黑"), u.iconMoon},
-					}
-					for _, item := range modes {
-						active := (item.value == "dark") == dark
-						bg := ui.Color{}
-						border := ui.Color{}
-						fg := u.palette.secondaryText
-						weight := gfx.WeightMedium
-						if active {
-							bg = u.palette.chat
-							border = u.palette.border
-							fg = u.theme.Foreground
-							weight = gfx.WeightSemibold
-						}
-						btn := ui.Row().Height(modeHeight-6).PadX(10).Radius(6).Items(ui.Center).Gap(5).
-							Background(bg).Border(1, border).Hover(ui.Look{}.Background(u.palette.hover)).
-							HitWith(item.id, item.label, gfx.HitOptions{Role: gfx.RoleButton, Selected: active}).
-							Children(func() {
-								ui.Icon(item.icon).Size(13, 13).Color(fg)
-								ui.Text(item.label).FontSize(textSize(11.5)).Weight(weight).Color(fg)
-							})
-						if btn.Clicked() {
-							pickedMode = item.value
-						}
-					}
-				})
+		ui.Column().Fill().Pad(11).Gap(8).Children(func() {
+			ui.Row().FillWidth().Height(titleHeight).PadX(2).Items(ui.Center).Children(func() {
+				ui.Text(i18n.T("主题风格")).FontSize(textSize(11.5)).Weight(gfx.WeightSemibold).Muted()
 			})
-			drawThemePresetGrid(activeScheme, dark, u.palette, u.theme, u.ids.themeTiles[:], func(id string) {
+			drawThemePresetGrid(activeScheme, 3, u.palette, u.theme, u.ids.themeTiles[:], func(id string) {
 				pickedScheme = id
 			})
 		})
 	})
-	if pickedMode != "" {
-		u.applyThemeMode(pickedMode)
-		return
-	}
 	if pickedScheme != "" {
 		u.themePopoverOpen = false
 		u.applyThemeScheme(pickedScheme)

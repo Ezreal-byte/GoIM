@@ -42,6 +42,7 @@ type Callbacks struct {
 	Message       func(peerID string, packetNumber uint64, text string, files []Attachment) error
 	InlineImage   func(InlineImage)
 	Nudge         func(peerID string)
+	Typing        func(peerID string, active bool)
 	FileReleased  func(peerID string, packetNumber uint64)
 	QunMessage    func(QunMessage)
 	FileRequested func(transferID string)
@@ -462,6 +463,20 @@ func (s *Service) SendNudge(peerID string) error {
 	return s.sendToLogin(state, s.buildPacket(state, s.nextPacket(), commandFeiQKnock, ""))
 }
 
+// SendTyping sends FeiQ typing state (0x79 start / 0x7a stop) to an online FeiQ
+// peer. Non-FeiQ classic IPMSG peers and offline peers are silently skipped.
+func (s *Service) SendTyping(peerID string, active bool) error {
+	state := s.peer(peerID)
+	if state == nil || !state.feiq {
+		return nil
+	}
+	cmd := uint32(commandFeiQTypingStop)
+	if active {
+		cmd = commandFeiQTypingStart
+	}
+	return s.sendToLogin(state, s.buildPacket(state, s.nextPacket(), cmd, ""))
+}
+
 // ReleaseFiles notifies the sender that an offered file or folder was rejected/cancelled.
 func (s *Service) ReleaseFiles(peerID string, packetNumber uint64) error {
 	state := s.peer(peerID)
@@ -616,8 +631,21 @@ func (s *Service) handleDatagram(data []byte, from *net.UDPAddr) {
 		s.handleFeiQImage(message, data, from)
 		return
 	}
+	if base == commandFeiQTypingStart || base == commandFeiQTypingStop {
+		id := peerID(message.Host, message.Sender)
+		s.mu.Lock()
+		state := s.peers[id]
+		ok := state != nil && state.peer.Online && state.feiq && state.addr != nil && state.addr.IP.Equal(from.IP)
+		if ok {
+			state.seen = time.Now()
+		}
+		s.mu.Unlock()
+		if ok && s.cfg.Callbacks.Typing != nil {
+			s.cfg.Callbacks.Typing(id, base == commandFeiQTypingStart)
+		}
+		return
+	}
 	if base == commandFeiQImageAck || base == commandFeiQAnsKnock ||
-		base == commandFeiQTypingStart || base == commandFeiQTypingStop ||
 		base == commandNoop || message.Command == commandFeiQUserInfo {
 		s.touchPeer(peerID(message.Host, message.Sender), from)
 		return

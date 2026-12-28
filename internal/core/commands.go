@@ -88,6 +88,16 @@ func (n *Node) execute(c domain.Command) error {
 		})
 	case domain.RecallMessage:
 		return n.recallMessage(c.ConversationID, c.MessageID)
+	case domain.ToggleMessageReaction:
+		return n.toggleMessageReaction(c.ConversationID, c.MessageID, c.Value)
+	case domain.SetGroupAnnouncement:
+		return n.setGroupAnnouncement(c.GroupID, c.Text, c.Bool)
+	case domain.PinGroupMessage:
+		return n.pinGroupMessage(c.ConversationID, c.MessageID)
+	case domain.UnpinGroupMessage:
+		return n.unpinGroupMessage(c.ConversationID, c.MessageID)
+	case domain.ReportTyping:
+		return n.reportTyping(c.ConversationID, c.Bool)
 	case domain.SendNudge:
 		return n.sendNudge(c.ConversationID, c.PeerID)
 	case domain.DeleteMessage:
@@ -269,6 +279,9 @@ func (n *Node) execute(c domain.Command) error {
 		err := n.updateLock(c)
 		if err == nil && c.Kind == domain.LockApp {
 			n.lockLocalSend()
+			n.mu.Lock()
+			n.clearAllTypingLocked()
+			n.mu.Unlock()
 		}
 		if c.Request == 0 {
 			return err
@@ -291,6 +304,8 @@ func (n *Node) execute(c domain.Command) error {
 		n.finishShareCommand("分享设置已更新", n.updateSharePassword(c.FileID, c.Text))
 	case domain.DeleteConversation:
 		return n.deleteConversation(c.ConversationID)
+	case domain.ClearConversationHistory:
+		return n.clearConversationHistory(c.ConversationID)
 	case domain.SetContactGroup, domain.CreateContactGroup, domain.RenameContactGroup, domain.DeleteContactGroup:
 		return n.updateContactGroups(c)
 	case domain.SetContactRemark:
@@ -705,11 +720,26 @@ func (n *Node) setting(c domain.Command) error {
 			return errors.New("无效的主题配色")
 		}
 		settings.ColorScheme = c.Value
+		if c.Value == "dark" {
+			settings.Theme = "dark"
+		} else {
+			settings.Theme = "light"
+		}
+	case "chat_layout":
+		if c.Value != domain.ChatLayoutSplit && c.Value != domain.ChatLayoutLeft {
+			return errors.New("无效的会话显示模式")
+		}
+		settings.ChatLayout = c.Value
 	case "theme":
 		if c.Value != "light" && c.Value != "dark" {
 			return errors.New("仅支持明亮和暗黑主题")
 		}
 		settings.Theme = c.Value
+		if c.Value == "dark" {
+			settings.ColorScheme = "dark"
+		} else if settings.ColorScheme == "dark" || !domain.ValidColorScheme(settings.ColorScheme) {
+			settings.ColorScheme = "light"
+		}
 	case "last_section":
 		switch c.Value {
 		case "messages", "contacts", "transfers", "shares", "print", "localsend", "update_mirror", "settings":

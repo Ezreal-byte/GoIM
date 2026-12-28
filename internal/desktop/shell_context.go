@@ -125,7 +125,7 @@ func (u *UI) drawConversationContextMenu(canvas *gfx.Canvas, viewport ui.Rect) {
 		return
 	}
 	canRemark := conversation.Kind == "direct" && conversation.PeerID != u.state.Self.ID && u.state.Peer(conversation.PeerID).ID != ""
-	count := 4
+	count := 5
 	if canRemark {
 		count++
 	}
@@ -147,6 +147,10 @@ func (u *UI) drawConversationContextMenu(canvas *gfx.Canvas, viewport ui.Rect) {
 	})
 	menu.AddSeparator()
 	menu.AddItem(components.ContextMenuItem{
+		ID: u.ids.shellMenuClearHistory, Label: i18n.T("清空聊天记录"), Variant: components.ContextMenuItemDestructive,
+		Icon: u.iconTrash,
+	})
+	menu.AddItem(components.ContextMenuItem{
 		ID: u.ids.shellMenuDelete, Label: i18n.T("删除会话"), Variant: components.ContextMenuItemDestructive,
 		Icon: u.iconTrash,
 	})
@@ -164,6 +168,9 @@ func (u *UI) drawConversationContextMenu(canvas *gfx.Canvas, viewport ui.Rect) {
 	case canvas.Clicked(u.ids.shellMenuRead):
 		u.closeShellMenu()
 		u.submit(domain.Command{Kind: domain.MarkRead, ConversationID: conversation.ID})
+	case canvas.Clicked(u.ids.shellMenuClearHistory):
+		u.closeShellMenu()
+		u.requestClearConversationHistory(conversation)
 	case canvas.Clicked(u.ids.shellMenuDelete):
 		u.closeShellMenu()
 		u.requestDeleteConversation(conversation)
@@ -345,6 +352,31 @@ func (u *UI) openContactGroupEditor(mode domain.CommandKind, group string) {
 	u.organize.field.SetText(group)
 }
 
+func (u *UI) requestClearConversationHistory(conversation domain.Conversation) {
+	if conversation.ID == "" {
+		return
+	}
+	title := u.conversationTitle(conversation)
+	if strings.TrimSpace(title) == "" {
+		title = i18n.T("该会话")
+	}
+	u.confirm = confirmation{
+		open:  true,
+		title: i18n.T("清空聊天记录？"),
+		body:  i18n.T("将清空「") + title + i18n.T("」在本机的所有聊天记录，但保留会话和草稿。此操作不会影响对方设备。"),
+		action: func() {
+			u.clearRecalledTextForConversation(conversation.ID)
+			u.clearReplyTarget(conversation.ID)
+			u.clearHoverBar()
+			if u.selected == conversation.ID {
+				u.resetChatSearch()
+				u.textSelection.clear()
+			}
+			u.submit(domain.Command{Kind: domain.ClearConversationHistory, ConversationID: conversation.ID})
+		},
+	}
+}
+
 func (u *UI) requestDeleteConversation(conversation domain.Conversation) {
 	title := u.conversationTitle(conversation)
 	if strings.TrimSpace(title) == "" {
@@ -355,6 +387,8 @@ func (u *UI) requestDeleteConversation(conversation domain.Conversation) {
 		title: i18n.T("删除会话？"),
 		body:  i18n.T("将删除“") + title + i18n.T("”在本机的聊天记录。收到新消息后，会话会重新出现。"),
 		action: func() {
+			u.clearRecalledTextForConversation(conversation.ID)
+			u.clearHoverBar()
 			u.submit(domain.Command{Kind: domain.DeleteConversation, ConversationID: conversation.ID})
 			delete(u.drafts, conversation.ID)
 			delete(u.draftSaved, conversation.ID)

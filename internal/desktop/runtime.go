@@ -510,6 +510,8 @@ func (r *desktopRuntime) observe() {
 			if m.MentionsPeer(s.Self.ID) {
 				body = i18n.T("[有人@我] ") + body
 			}
+		} else if messageMentionsMe(s, conv, m) {
+			body = i18n.T("[有人@我] ") + body
 		}
 		if m.Kind == "file" {
 			body = i18n.T("[文件] ") + body

@@ -130,7 +130,12 @@ func TestInitialAvatarFallbackUsesLastTwoUnicodeCharacters(t *testing.T) {
 }
 
 func TestGroupHeaderAvatarUsesTheGroupNameNotTheMemberCount(t *testing.T) {
-	harness := newShellTestHarness(t, shellTestState(t))
+	// Groups with 2+ members render a 2x2 member mosaic; a 1-member group
+	// falls back to the group's initials and must use group.Name rather than
+	// the formatted header title with member count "(1)".
+	state := shellTestState(t)
+	state.Groups[0].Members = []string{state.Self.ID}
+	harness := newShellTestHarness(t, state)
 	threshold := float32(railWidth + sidebarWidth)
 	for _, text := range harness.snapshot().Texts {
 		if text.Value == "论组" && text.Bounds.X > threshold {

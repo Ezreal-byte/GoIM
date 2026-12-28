@@ -18,6 +18,9 @@ type Peer struct {
 	FolderSupported       bool   `json:"FolderSupported,omitempty"`
 	UpdateMirrorSupported bool   `json:"UpdateMirrorSupported,omitempty"`
 	RobotSupported        bool   `json:"RobotSupported,omitempty"`
+	ReactionSupported     bool   `json:"ReactionSupported,omitempty"`
+	TypingSupported       bool   `json:"TypingSupported,omitempty"`
+	GroupCollabSupported  bool   `json:"GroupCollabSupported,omitempty"`
 	PrintCancelSupported  bool   `json:"PrintCancelSupported,omitempty"`
 	PrintSupported        bool   `json:"PrintSupported,omitempty"`
 	VoiceSupported        bool   `json:",omitempty"`
@@ -245,6 +248,7 @@ type Message struct {
 	RemoteDesktop  *RemoteDesktopRecord `json:",omitempty"`
 	Quote          *MessageQuote        `json:",omitempty"`
 	Robot          *RobotMessage        `json:",omitempty"`
+	Reactions      []MessageReaction    `json:",omitempty"`
 	CreatedAt      time.Time
 	Status         string // pending, sent, delivered, failed
 	Nickname       string
@@ -586,6 +590,7 @@ type Settings struct {
 	Language                     string
 	Theme                        string
 	ColorScheme                  string
+	ChatLayout                   string `json:",omitempty"` // "split" (default) or "left" (Feishu-style left-aligned)
 	InterfaceFont                string
 	InterfaceFontSize            int
 	// ChatFontSize is the size of message text and the composer, before the
@@ -786,12 +791,24 @@ type VoiceSignal struct {
 	SpeakerMuted bool
 }
 
+const (
+	ChatLayoutSplit = "split"
+	ChatLayoutLeft  = "left"
+)
+
+func NormalizeChatLayout(mode string) string {
+	if mode == ChatLayoutLeft {
+		return ChatLayoutLeft
+	}
+	return ChatLayoutSplit
+}
+
 func DefaultSettings(downloadDir string) Settings {
 	return Settings{CompatibilityConfigured: true, CompatibilityDefaultsVersion: 1,
 		IPMSG:       CompatibilityConfig{Enabled: true, Port: IPMSGPort},
 		Neiwangtong: CompatibilityConfig{Enabled: true, Port: NeiwangtongDiscoveryPort},
 		LastSection: "contacts",
-		Language:    "zh-CN", Theme: "light", ColorScheme: "classic", Nickname: "我", DesktopNotifications: true, DownloadDir: downloadDir,
+		Language:    "zh-CN", Theme: "light", ColorScheme: "light", Nickname: "我", DesktopNotifications: true, DownloadDir: downloadDir,
 		BackgroundTransparency: 60,
 		InterfaceFontSize:      InterfaceFontSizeDefault,
 		VoiceMicrophoneVolume:  VoiceVolumeDefault, VoiceSpeakerVolume: VoiceVolumeDefault,
@@ -869,6 +886,8 @@ type State struct {
 	UpdateMirror           UpdateMirrorState    `json:"-"`
 	GroupRobots            []GroupRobot         `json:"-"`
 	RobotServer            RobotServerStatus    `json:"-"`
+	GroupCollab            []GroupCollab        `json:",omitempty"`
+	TypingPeers            []string             `json:"-"`
 	Stickers               []Sticker            `json:",omitempty"`
 }
 
@@ -997,77 +1016,78 @@ func (s State) ChatMessages(id string) []Message {
 type CommandKind string
 
 const (
-	Connect              CommandKind = "connect"
-	SetCompatibility     CommandKind = "set_compatibility"
-	RefreshPeerAvatar    CommandKind = "refresh_peer_avatar"
-	RefreshContacts      CommandKind = "refresh_contacts"
-	StartChat            CommandKind = "start_chat"
-	SendText             CommandKind = "send_text"
-	SendFiles            CommandKind = "send_files"
-	AcceptTransfer       CommandKind = "accept_transfer"
-	RejectTransfer       CommandKind = "reject_transfer"
-	CancelPrintJob       CommandKind = "cancel_print_job"
-	CancelTransfer       CommandKind = "cancel_transfer"
-	RequestDirectSend    CommandKind = "request_direct_send"
-	RetryTransfer        CommandKind = "retry_transfer"
-	StopFileDownload     CommandKind = "stop_file_download"
-	CreateGroup          CommandKind = "create_group"
-	InviteMembers        CommandKind = "invite_members"
-	AcceptInvite         CommandKind = "accept_invite"
-	RejectInvite         CommandKind = "reject_invite"
-	RenameGroup          CommandKind = "rename_group"
-	SetGroupAvatar       CommandKind = "set_group_avatar"
-	RemoveMember         CommandKind = "remove_member"
-	LeaveGroup           CommandKind = "leave_group"
-	TransferOwner        CommandKind = "transfer_owner"
-	DissolveGroup        CommandKind = "dissolve_group"
-	SetSetting           CommandKind = "set_setting"
-	SetProfile           CommandKind = "set_profile"
-	SetContactGroup      CommandKind = "set_contact_group"
-	SetContactRemark     CommandKind = "set_contact_remark"
-	SetContactHidden     CommandKind = "set_contact_hidden"
-	DeleteContact        CommandKind = "delete_contact"
-	CreateContactGroup   CommandKind = "create_contact_group"
-	RenameContactGroup   CommandKind = "rename_contact_group"
-	DeleteContactGroup   CommandKind = "delete_contact_group"
-	SetGroupNickname     CommandKind = "set_group_nickname"
-	WithdrawInvite       CommandKind = "withdraw_invite"
-	TogglePin            CommandKind = "toggle_pin"
-	ToggleMute           CommandKind = "toggle_mute"
-	DeleteConversation   CommandKind = "delete_conversation"
-	ReplaceShareSource   CommandKind = "replace_share_source"
-	SetSharePassword     CommandKind = "set_share_password"
-	SetLockPassword      CommandKind = "set_lock_password"
-	SetSystemUnlock      CommandKind = "set_system_unlock"
-	LockApp              CommandKind = "lock_app"
-	UnlockApp            CommandKind = "unlock_app"
-	UnlockAppSystem      CommandKind = "unlock_app_system"
-	MarkRead             CommandKind = "mark_read"
-	SaveDraft            CommandKind = "save_draft"
-	SendChatDraft        CommandKind = "send_chat_draft"
-	ShareFiles           CommandKind = "share_files"
-	SetWebUploadApproval CommandKind = "set_web_upload_approval"
-	SetDeviceShare       CommandKind = "set_device_share"
-	RemoveShare          CommandKind = "remove_share"
-	RefreshShares        CommandKind = "refresh_shares"
-	GetShared            CommandKind = "get_shared"
-	RefreshPrinters      CommandKind = "refresh_printers"
-	SharePrinter         CommandKind = "share_printer"
-	UnsharePrinter       CommandKind = "unshare_printer"
-	AuthenticatePrinter  CommandKind = "authenticate_printer"
-	SetPrinterPinned     CommandKind = "set_printer_pinned"
-	PrintFile            CommandKind = "print_file"
-	ClearError           CommandKind = "clear_error"
-	ResetUserData        CommandKind = "reset_user_data"
-	StartVoiceCall       CommandKind = "start_voice_call"
-	StartVideoCall       CommandKind = "start_video_call"
-	AcceptVoiceCall      CommandKind = "accept_voice_call"
-	RejectVoiceCall      CommandKind = "reject_voice_call"
-	EndVoiceCall         CommandKind = "end_voice_call"
-	SetVoiceMuted        CommandKind = "set_voice_muted"
-	SetVoiceSpeakerMuted CommandKind = "set_voice_speaker_muted"
-	SetVideoCameraOff    CommandKind = "set_video_camera_off"
-	SetCallCamera        CommandKind = "set_call_camera"
+	Connect                  CommandKind = "connect"
+	SetCompatibility         CommandKind = "set_compatibility"
+	RefreshPeerAvatar        CommandKind = "refresh_peer_avatar"
+	RefreshContacts          CommandKind = "refresh_contacts"
+	StartChat                CommandKind = "start_chat"
+	SendText                 CommandKind = "send_text"
+	SendFiles                CommandKind = "send_files"
+	AcceptTransfer           CommandKind = "accept_transfer"
+	RejectTransfer           CommandKind = "reject_transfer"
+	CancelPrintJob           CommandKind = "cancel_print_job"
+	CancelTransfer           CommandKind = "cancel_transfer"
+	RequestDirectSend        CommandKind = "request_direct_send"
+	RetryTransfer            CommandKind = "retry_transfer"
+	StopFileDownload         CommandKind = "stop_file_download"
+	CreateGroup              CommandKind = "create_group"
+	InviteMembers            CommandKind = "invite_members"
+	AcceptInvite             CommandKind = "accept_invite"
+	RejectInvite             CommandKind = "reject_invite"
+	RenameGroup              CommandKind = "rename_group"
+	SetGroupAvatar           CommandKind = "set_group_avatar"
+	RemoveMember             CommandKind = "remove_member"
+	LeaveGroup               CommandKind = "leave_group"
+	TransferOwner            CommandKind = "transfer_owner"
+	DissolveGroup            CommandKind = "dissolve_group"
+	SetSetting               CommandKind = "set_setting"
+	SetProfile               CommandKind = "set_profile"
+	SetContactGroup          CommandKind = "set_contact_group"
+	SetContactRemark         CommandKind = "set_contact_remark"
+	SetContactHidden         CommandKind = "set_contact_hidden"
+	DeleteContact            CommandKind = "delete_contact"
+	CreateContactGroup       CommandKind = "create_contact_group"
+	RenameContactGroup       CommandKind = "rename_contact_group"
+	DeleteContactGroup       CommandKind = "delete_contact_group"
+	SetGroupNickname         CommandKind = "set_group_nickname"
+	WithdrawInvite           CommandKind = "withdraw_invite"
+	TogglePin                CommandKind = "toggle_pin"
+	ToggleMute               CommandKind = "toggle_mute"
+	DeleteConversation       CommandKind = "delete_conversation"
+	ClearConversationHistory CommandKind = "clear_conversation_history"
+	ReplaceShareSource       CommandKind = "replace_share_source"
+	SetSharePassword         CommandKind = "set_share_password"
+	SetLockPassword          CommandKind = "set_lock_password"
+	SetSystemUnlock          CommandKind = "set_system_unlock"
+	LockApp                  CommandKind = "lock_app"
+	UnlockApp                CommandKind = "unlock_app"
+	UnlockAppSystem          CommandKind = "unlock_app_system"
+	MarkRead                 CommandKind = "mark_read"
+	SaveDraft                CommandKind = "save_draft"
+	SendChatDraft            CommandKind = "send_chat_draft"
+	ShareFiles               CommandKind = "share_files"
+	SetWebUploadApproval     CommandKind = "set_web_upload_approval"
+	SetDeviceShare           CommandKind = "set_device_share"
+	RemoveShare              CommandKind = "remove_share"
+	RefreshShares            CommandKind = "refresh_shares"
+	GetShared                CommandKind = "get_shared"
+	RefreshPrinters          CommandKind = "refresh_printers"
+	SharePrinter             CommandKind = "share_printer"
+	UnsharePrinter           CommandKind = "unshare_printer"
+	AuthenticatePrinter      CommandKind = "authenticate_printer"
+	SetPrinterPinned         CommandKind = "set_printer_pinned"
+	PrintFile                CommandKind = "print_file"
+	ClearError               CommandKind = "clear_error"
+	ResetUserData            CommandKind = "reset_user_data"
+	StartVoiceCall           CommandKind = "start_voice_call"
+	StartVideoCall           CommandKind = "start_video_call"
+	AcceptVoiceCall          CommandKind = "accept_voice_call"
+	RejectVoiceCall          CommandKind = "reject_voice_call"
+	EndVoiceCall             CommandKind = "end_voice_call"
+	SetVoiceMuted            CommandKind = "set_voice_muted"
+	SetVoiceSpeakerMuted     CommandKind = "set_voice_speaker_muted"
+	SetVideoCameraOff        CommandKind = "set_video_camera_off"
+	SetCallCamera            CommandKind = "set_call_camera"
 
 	SetCallMicrophone       CommandKind = "set_call_microphone"
 	SetCallSpeaker          CommandKind = "set_call_speaker"
@@ -1099,6 +1119,12 @@ const (
 	ResetGroupRobotCredential CommandKind = "reset_group_robot_credential"
 	DeleteGroupRobot          CommandKind = "delete_group_robot"
 	SetRobotWebhookPort       CommandKind = "set_robot_webhook_port"
+
+	ToggleMessageReaction CommandKind = "toggle_message_reaction"
+	SetGroupAnnouncement  CommandKind = "set_group_announcement"
+	PinGroupMessage       CommandKind = "pin_group_message"
+	UnpinGroupMessage     CommandKind = "unpin_group_message"
+	ReportTyping          CommandKind = "report_typing"
 )
 
 // AvatarCrop is an optional normalized [0..1] crop region on an animated GIF avatar.

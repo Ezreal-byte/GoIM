@@ -36,6 +36,9 @@ type envelope struct {
 	FolderSupported              bool         `json:",omitempty"`
 	UpdateMirrorSupported        bool         `json:",omitempty"`
 	RobotSupported               bool         `json:",omitempty"`
+	ReactionSupported            bool         `json:",omitempty"`
+	TypingSupported              bool         `json:",omitempty"`
+	GroupCollabSupported         bool         `json:",omitempty"`
 	NudgeSupported               bool         `json:",omitempty"`
 	PrintCancelSupported         bool         `json:",omitempty"`
 	PrintSupported               bool         `json:",omitempty"`
@@ -51,6 +54,8 @@ type envelope struct {
 	MemberCatalog                *memberCatalog           `json:",omitempty"`
 	UpdateMirror                 *domain.PeerUpdateMirror `json:",omitempty"`
 	GroupRobots                  *groupRobotDirectory     `json:",omitempty"`
+	Reaction                     *wireMessageReaction     `json:",omitempty"`
+	GroupCollab                  *wireGroupCollab         `json:",omitempty"`
 	CatalogRevision              uint64
 	Printers                     []domain.PrinterShare
 	PrinterRevision              uint64
@@ -157,6 +162,9 @@ func (n *Node) hello() envelope {
 	e.FolderSupported = true
 	e.UpdateMirrorSupported = true
 	e.RobotSupported = true
+	e.ReactionSupported = true
+	e.TypingSupported = true
+	e.GroupCollabSupported = true
 	e.NudgeSupported = true
 	e.PrintSupported = true
 	e.PrintCancelSupported = true
@@ -278,6 +286,9 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 	hello.Peer.FolderSupported = hello.FolderSupported
 	hello.Peer.UpdateMirrorSupported = hello.UpdateMirrorSupported
 	hello.Peer.RobotSupported = hello.RobotSupported
+	hello.Peer.ReactionSupported = hello.ReactionSupported
+	hello.Peer.TypingSupported = hello.TypingSupported
+	hello.Peer.GroupCollabSupported = hello.GroupCollabSupported
 	hello.Peer.NudgeSupported = hello.NudgeSupported
 	hello.Peer.PrintSupported = hello.PrintSupported
 	hello.Peer.PrintCancelSupported = hello.PrintCancelSupported
@@ -391,6 +402,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 				}
 			})
 			n.voicePeerDisconnected(pc.peer.ID)
+			n.clearTypingPeer(pc.peer.ID)
 		}
 	}()
 	if err != nil {
@@ -417,6 +429,9 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		}
 		if pc.peer.RobotSupported {
 			n.sendOwnedGroupRobotsToPeer(pc.peer.ID)
+		}
+		if pc.peer.GroupCollabSupported {
+			n.sendOwnedGroupCollabToPeer(pc.peer.ID)
 		}
 	})
 	for {
@@ -600,6 +615,32 @@ func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 					continue
 				}
 			}
+			if out.Type == "message_reaction" {
+				n.mu.Lock()
+				reactionOK := n.data.State.Peer(peer).ReactionSupported
+				n.mu.Unlock()
+				if !reactionOK {
+					_ = n.durable(func(data *persisted) []pending {
+						delete(data.Outbox, p.Envelope.ID)
+						return nil
+					})
+					*nativeSequence = p.Sequence
+					continue
+				}
+			}
+			if out.Type == "group_collab" {
+				n.mu.Lock()
+				collabOK := n.data.State.Peer(peer).GroupCollabSupported
+				n.mu.Unlock()
+				if !collabOK {
+					_ = n.durable(func(data *persisted) []pending {
+						delete(data.Outbox, p.Envelope.ID)
+						return nil
+					})
+					*nativeSequence = p.Sequence
+					continue
+				}
+			}
 			if out.Type == "message" && out.Message.Robot != nil {
 				n.mu.Lock()
 				robotOK := n.data.State.Peer(peer).RobotSupported
@@ -694,6 +735,7 @@ func (n *Node) pendingRouteLocked(p pending) (transport, wireID string, online b
 			transport = transportNWT
 		}
 		if p.Envelope.Type == nativeGroupRosterDelivery || p.Envelope.Type == nativeGroupPhotoDelivery ||
+			p.Envelope.Type == nativeGroupInfoDelivery ||
 			p.Envelope.Type == nativeGroupInviteReplyDelivery || p.Envelope.Type == nativeGroupQueryUserDelivery {
 			transport = transportNWT
 		}
@@ -751,6 +793,10 @@ func (n *Node) receiveFrom(peer string, e envelope, source *peerConn) error {
 	if e.Type == "pong" {
 		return nil
 	}
+	if e.Type == "typing" {
+		n.receiveTyping(peer, e.Status == "start")
+		return nil
+	}
 	if e.Type == "ack" {
 		return n.durable(func(data *persisted) []pending {
 			p, ok := data.Outbox[e.ID]
@@ -786,6 +832,8 @@ func (n *Node) receiveFrom(peer string, e envelope, source *peerConn) error {
 		err = n.receiveMessage(peer, e)
 	case "message_recall":
 		err = n.receiveMessageRecall(peer, e)
+	case "message_reaction":
+		err = n.receiveMessageReaction(peer, e)
 	case "nudge":
 		err = n.receiveGoIMNudge(peer)
 	case "profile":
@@ -796,6 +844,8 @@ func (n *Node) receiveFrom(peer string, e envelope, source *peerConn) error {
 		err = n.receiveGroup(peer, e)
 	case "group_robots":
 		err = n.receiveGroupRobots(peer, e)
+	case "group_collab":
+		err = n.receiveGroupCollab(peer, e)
 	case "file_offer":
 		err = n.receiveOffer(peer, e)
 	case "file_retry":
@@ -948,6 +998,9 @@ func (n *Node) receiveMessage(peer string, e envelope) error {
 		addMessageState(s, m)
 		return nil
 	})
+	if err == nil && denied == nil && !strings.HasPrefix(m.ConversationID, "group:") {
+		n.clearTypingPeer(peer)
+	}
 	return errors.Join(err, denied)
 }
 
