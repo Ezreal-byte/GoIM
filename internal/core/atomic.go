@@ -13,7 +13,7 @@ import (
 // writes happen only after the transaction succeeds, so recovery always has an
 // outbox for every operation already shown to the user.
 func (n *Node) durable(mutator func(*persisted) []pending) error {
-	n.mu.Lock()
+	n.lockObserved()
 	if n.closing {
 		n.mu.Unlock()
 		return context.Canceled
@@ -52,7 +52,7 @@ func (n *Node) durable(mutator func(*persisted) []pending) error {
 	}
 	n.data.State.Revision++
 	network := n.data.State.Settings.Network
-	err := saveStore(n.db, &n.data)
+	err := n.saveObservedLocked()
 	if err == nil {
 		n.compatDirty = false
 		n.compatDirtySince = time.Time{}

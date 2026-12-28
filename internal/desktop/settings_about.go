@@ -156,6 +156,10 @@ func (p *Panels) drawResetDataDialog(state domain.State, submit func(domain.Comm
 }
 
 func (p *Panels) exportDiagnostics(canvas *gfx.Canvas, state domain.State) {
+	p.saveDiagnostics(canvas, state, false)
+}
+
+func (p *Panels) saveDiagnostics(canvas *gfx.Canvas, state domain.State, quick bool) {
 	if p.diagnosticPickerOpen {
 		return
 	}
@@ -164,16 +168,20 @@ func (p *Panels) exportDiagnostics(canvas *gfx.Canvas, state domain.State) {
 		defer func() { p.diagnosticPickerOpen = false; p.invalidateDiagnostics() }()
 		now := time.Now()
 		name := "goim-diagnostics-" + now.In(aboutTZ).Format("20060102-1504")
-		path, err := app.SaveFile(app.SaveFileOptions{
-			Title:            i18n.T("导出脱敏诊断报告"),
-			SuggestedName:    name + ".txt",
-			DefaultExtension: "txt",
-			Filters:          []app.FileFilter{{Name: i18n.T("文本文件"), Pattern: "*.txt"}},
-		})
+		var path string
+		var err error
+		if !quick {
+			path, err = app.SaveFile(app.SaveFileOptions{
+				Title:            i18n.T("导出脱敏诊断报告"),
+				SuggestedName:    name + ".txt",
+				DefaultExtension: "txt",
+				Filters:          []app.FileFilter{{Name: i18n.T("文本文件"), Pattern: "*.txt"}},
+			})
+		}
 		if errors.Is(err, app.ErrCanceled) || errors.Is(err, app.ErrNoDriverResponse) {
 			return
 		}
-		fallback := errors.Is(err, app.ErrUnsupported)
+		fallback := quick || errors.Is(err, app.ErrUnsupported)
 		if err != nil && !fallback {
 			p.showError(i18n.T("无法创建诊断报告"), filePickerProblem(err))
 			p.invalidateDiagnostics()
@@ -198,7 +206,9 @@ func (p *Panels) exportDiagnostics(canvas *gfx.Canvas, state domain.State) {
 		}
 		if p.toast != nil {
 			detail := i18n.T("可发送给开发者协助排查问题。")
-			if fallback {
+			if quick {
+				detail = i18n.T("报告已保存到：") + path
+			} else if fallback {
 				detail = i18n.T("系统选择器不可用，报告已自动保存到：") + path
 			}
 			p.toast(i18n.T("诊断报告已保存"), detail, components.ToastSuccess)
@@ -213,11 +223,15 @@ func (p *Panels) diagnosticReport(state domain.State, now time.Time) string {
 	if p.diagnosticDataDir != nil {
 		dataDir = p.diagnosticDataDir()
 	}
-	return diagnostics.Build(diagnostics.Input{
+	input := diagnostics.Input{
 		Now: now, Build: diagnosticsBuildInfo(p.build), State: state,
 		Autostart: p.autostartDiagnosticState(), InterfaceFontSupported: p.settingsExtra.interfaceFont.supported,
 		DataDir: dataDir,
-	})
+	}
+	if p.networkDiagnostics != nil {
+		input.Network = p.networkDiagnostics.NetworkDiagnostics()
+	}
+	return diagnostics.Build(input)
 }
 
 func (p *Panels) copyDiagnostics(canvas *gfx.Canvas, state domain.State) {

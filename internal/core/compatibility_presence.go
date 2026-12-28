@@ -5,9 +5,12 @@ import "net/netip"
 // Called after native liveness or adapter changes. Keep the update ordered
 // with the route snapshot; the legacy setter never calls back into Node.
 func (n *Node) syncLegacyNativePeers() {
+	n.legacySyncMu.Lock()
+	defer n.legacySyncMu.Unlock()
 	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.legacy == nil {
+	legacy := n.legacy
+	if legacy == nil {
+		n.mu.Unlock()
 		return
 	}
 	var addresses []netip.Addr
@@ -21,5 +24,6 @@ func (n *Node) syncLegacyNativePeers() {
 			}
 		}
 	}
-	n.legacy.SetNativePeers(addresses)
+	n.mu.Unlock()
+	legacy.SetNativePeers(addresses)
 }

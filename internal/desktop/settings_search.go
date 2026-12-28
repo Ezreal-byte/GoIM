@@ -69,7 +69,7 @@ var searchableSettings = []settingSearchItem{
 	{panelSettingsSecurity, "启动时锁定", "启动保护 lock"},
 	{panelSettingsSecurity, "使用系统验证解锁", "指纹 Windows Hello Touch ID biometrics"},
 	{panelSettingsSecurity, "锁定密码", "修改密码 password"},
-	{panelSettingsSecurity, "诊断与反馈", "日志 导出报告 diagnostics logs"},
+	{panelSettingsSecurity, "诊断与反馈", "日志 导出报告 一键保存 CPU 在线人数 diagnostics logs"},
 	{panelSettingsSecurity, "清除所有用户数据", "清除数据 清空 重置 reset data"},
 	{panelSettingsShortcuts, "恢复默认", "快捷键 重置 reset shortcuts"},
 	{panelSettingsAbout, "开源许可", "license"},

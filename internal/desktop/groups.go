@@ -1644,6 +1644,7 @@ func (u *UI) drawComposeCandidates(create bool, group domain.Group) {
 				ui.Text(intString(len(peers))).FontSize(textSize(10.5)).Muted()
 			})
 		if header.Clicked() {
+			u.contactWindow.valid = false
 			u.collapsed[contactGroup.Name] = !collapsed
 		}
 		if collapsed {

@@ -3,6 +3,7 @@ package desktop
 import (
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"goim/internal/buildinfo"
 	"goim/internal/domain"
 	"goim/internal/i18n"
+	"goim/internal/netdiag"
 )
 
 func aboutTestBuildInfo() panelBuildInfo {
@@ -224,6 +226,40 @@ func TestAboutCardsAdaptAndKeepLightDarkLanguages(t *testing.T) {
 			}
 			h.requireLayout()
 		})
+	}
+}
+
+type testNetworkDiagnostics struct{ recorder netdiag.Recorder }
+
+func (d *testNetworkDiagnostics) NetworkDiagnostics() netdiag.Report { return d.recorder.Report() }
+
+func TestQuickSaveNetworkDiagnostics(t *testing.T) {
+	state := panelTestDefaultState(t)
+	state.Settings.Network = "auto"
+	state.Settings.DownloadDir = t.TempDir()
+	h := aboutTestOpen(t, state, ui.LightTheme(), i18n.Chinese, ui.Rect{X: 68, Width: 1372, Height: 1800})
+	h.click(h.panels.ids.settingsCategories.At(int(panelSettingsSecurity)))
+	d := new(testNetworkDiagnostics)
+	d.recorder.Count(netdiag.HeartbeatTimeout)
+	h.panels.networkDiagnostics = d
+	h.click(h.panels.ids.aboutQuickDiagnostics)
+	if err := h.driver.Pump(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := h.driver.LastSaveFileRequest(); ok {
+		t.Fatal("quick save opened a picker")
+	}
+	paths, err := filepath.Glob(filepath.Join(state.Settings.DownloadDir, "goim-diagnostics-*.txt"))
+	if err != nil || len(paths) != 1 {
+		t.Fatalf("%d reports, %v", len(paths), err)
+	}
+	data, err := os.ReadFile(paths[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "hb_timeout=1") || !strings.Contains(text, "network selection: automatic") || strings.Contains(text, state.Settings.DownloadDir) {
+		t.Fatal("invalid network report")
 	}
 }
 

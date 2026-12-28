@@ -11,6 +11,8 @@ import (
 	"net/netip"
 	"sync"
 	"time"
+
+	"goim/internal/netdiag"
 )
 
 // ENet 1.x command sizes and sequencing follow the upstream protocol. This
@@ -111,13 +113,13 @@ type enetSession struct {
 	sendMu    sync.Mutex
 	seq       uint16
 	ctrlSeq   uint16
-	ackWake   chan struct{}
-	pending   map[fragmentKey]struct{}
+	pending   map[fragmentKey]chan struct{}
 	receive   [2]reliableChannel
 	fragments map[fragmentKey]*enetFragments
 }
 
 type ENetTransport struct {
+	diag        *netdiag.Recorder
 	conn        *net.UDPConn
 	localAddr   *net.UDPAddr
 	mu          sync.Mutex
@@ -181,8 +183,8 @@ func (t *ENetTransport) session(remote netip.AddrPort, create bool) *enetSession
 		t.nextSlot = (t.nextSlot + 1) % enetNoPeer
 		s = &enetSession{
 			target: remote, localSlot: t.nextSlot, mtu: 1400, ctrlSeq: 1,
-			ready: make(chan struct{}), done: make(chan struct{}), ackWake: make(chan struct{}, 1),
-			lastSeen: time.Now(), pending: make(map[fragmentKey]struct{}),
+			ready: make(chan struct{}), done: make(chan struct{}),
+			lastSeen: time.Now(), pending: make(map[fragmentKey]chan struct{}),
 			fragments: make(map[fragmentKey]*enetFragments),
 		}
 		t.sessions[remote] = s
@@ -190,27 +192,45 @@ func (t *ENetTransport) session(remote netip.AddrPort, create bool) *enetSession
 	return s
 }
 
-func (t *ENetTransport) drop(s *enetSession) {
+// Check expiry and final ACK under the same lock as closing.
+func (t *ENetTransport) drop(s *enetSession, reason netdiag.Metric, deadline time.Time, pending []fragmentKey) (acked bool) {
 	t.mu.Lock()
 	if t.sessions[s.target] != s {
 		t.mu.Unlock()
 		return
 	}
-	delete(t.sessions, s.target)
 	s.mu.Lock()
+	if !deadline.IsZero() && !s.lastSeen.Before(deadline) {
+		s.mu.Unlock()
+		t.mu.Unlock()
+		return false
+	}
+	if pending != nil && s.completeLocked(pending) {
+		s.mu.Unlock()
+		t.mu.Unlock()
+		return true
+	}
+	delete(t.sessions, s.target)
 	wasActive := s.active
 	s.active, s.closed = false, true
 	close(s.done)
 	s.mu.Unlock()
 	t.mu.Unlock()
+	if reason == netdiag.Expired && !wasActive {
+		reason = netdiag.HandshakeExpired
+	}
+	if reason != netdiag.Released {
+		t.diag.Count(reason)
+	}
 	if wasActive && t.onLost != nil {
 		t.onLost(s.target)
 	}
+	return false
 }
 
 func (t *ENetTransport) dropTarget(target netip.AddrPort) {
 	if s := t.session(target, false); s != nil {
-		t.drop(s)
+		t.drop(s, netdiag.Released, time.Time{}, nil)
 	}
 }
 
@@ -235,20 +255,53 @@ func (t *ENetTransport) expire(now time.Time) {
 		}
 		s.mu.Unlock()
 		if stale {
-			t.drop(s)
+			t.drop(s, netdiag.Expired, now.Add(-timeout), nil)
 		}
 	}
 }
 
+// Pure data-channel ACKs can clear pending sends during slow callbacks.
+// Keep handshakes, disconnects, mixed packets and data in a single bounded
+// FIFO, applying backpressure instead of discarding application frames.
 func (t *ENetTransport) readLoop() {
+	type datagram struct {
+		remote netip.AddrPort
+		packet []byte
+		at     time.Time
+	}
+	queue := make(chan datagram, 512)
+	defer close(queue)
+	go func() {
+		for d := range queue {
+			select {
+			case <-t.stopped:
+				return
+			default:
+			}
+			t.diag.Peak(netdiag.QueueMS, time.Since(d.at).Milliseconds())
+			t.handlePacket(d.remote, d.packet)
+		}
+	}()
 	var buf [4096]byte
 	for {
 		n, remote, err := t.conn.ReadFromUDPAddrPort(buf[:])
 		if err != nil {
 			return
 		}
-		if n >= 2 {
+		if n < 2 {
+			continue
+		}
+		t.diag.Count(netdiag.Received)
+		if n == 10 && buf[0]&0xc0 == 0 && buf[2] == enetAck && buf[3] < 2 {
+			t.diag.Count(netdiag.FastACK)
 			t.handlePacket(remote, buf[:n])
+			continue
+		}
+		select {
+		case queue <- datagram{remote, bytes.Clone(buf[:n]), time.Now()}:
+			t.diag.Peak(netdiag.QueueDepth, int64(len(queue)))
+		case <-t.stopped:
+			return
 		}
 	}
 }
@@ -332,10 +385,10 @@ func (t *ENetTransport) handlePacket(remote netip.AddrPort, packet []byte) {
 			switch kind {
 			case enetAck:
 				key := fragmentKey{channel, binary.BigEndian.Uint16(c[4:])}
-				if _, ok := s.pending[key]; ok {
+				if wake, ok := s.pending[key]; ok {
 					delete(s.pending, key)
 					select {
-					case s.ackWake <- struct{}{}:
+					case wake <- struct{}{}:
 					default:
 					}
 				}
@@ -371,12 +424,14 @@ func (t *ENetTransport) handlePacket(remote netip.AddrPort, packet []byte) {
 			}
 		}
 		if lost {
-			t.drop(s)
+			t.drop(s, netdiag.RemoteDisconnect, time.Time{}, nil)
 			return
 		}
 	}
 	for _, payload := range payloads {
+		started := time.Now()
 		t.dispatchAppData(remote, payload)
+		t.diag.Peak(netdiag.CallbackMS, time.Since(started).Milliseconds())
 	}
 }
 
@@ -697,7 +752,7 @@ func (t *ENetTransport) sendAppCommand(target netip.AddrPort, kind uint32, paylo
 		return errors.New("内网通消息超出大小限制")
 	}
 	if kind == uint32(ControlProfile) {
-		err := t.sendReliable(target, payload, false, retries)
+		err := t.sendReliable(target, payload, false, kind, retries)
 		if t.trace != nil {
 			t.trace(fmt.Sprintf("ENet send %s event %d (%d bytes): %v", target, kind, len(payload), err))
 		}
@@ -711,7 +766,7 @@ func (t *ENetTransport) sendAppCommand(target netip.AddrPort, kind uint32, paylo
 	binary.BigEndian.PutUint32(frame, uint32(len(frame)))
 	binary.BigEndian.PutUint32(frame[4:], kind)
 	copy(frame[8:], cipher)
-	err = t.sendReliable(target, frame, false, retries)
+	err = t.sendReliable(target, frame, false, kind, retries)
 	if t.trace != nil {
 		t.trace(fmt.Sprintf("ENet send %s event %d (%d bytes): %v", target, kind, len(frame), err))
 	}
@@ -719,10 +774,19 @@ func (t *ENetTransport) sendAppCommand(target netip.AddrPort, kind uint32, paylo
 }
 
 func (t *ENetTransport) Ping(target netip.AddrPort) error {
-	return t.sendReliable(target, nil, true, enetReliableRetries)
+	return t.sendReliable(target, nil, true, 0, enetReliableRetries)
 }
 
-func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping bool, retries []time.Duration) error {
+func (s *enetSession) completeLocked(keys []fragmentKey) bool {
+	for _, key := range keys {
+		if _, waiting := s.pending[key]; waiting {
+			return false
+		}
+	}
+	return true
+}
+
+func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping bool, kind uint32, retries []time.Duration) error {
 	s := t.session(target, false)
 	if s == nil {
 		return ErrNotConnected
@@ -749,6 +813,9 @@ func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping b
 		}
 		s.seq += uint16(count)
 	}
+	// Each in-flight frame wakes its own waiter. Concurrent sends on the
+	// same session must not consume one another's ACK notifications.
+	wake := make(chan struct{}, 1)
 	packets := make([][]byte, 0, count)
 	for index := range count {
 		seq := start + uint16(index)
@@ -777,7 +844,7 @@ func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping b
 		}
 		packet[5] = channel
 		binary.BigEndian.PutUint16(packet[6:], seq)
-		s.pending[fragmentKey{channel, seq}] = struct{}{}
+		s.pending[fragmentKey{channel, seq}] = wake
 		packets = append(packets, packet)
 	}
 	s.mu.Unlock()
@@ -795,7 +862,15 @@ func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping b
 	}()
 
 	sent := false
-	for _, pause := range retries {
+	started := time.Now()
+	confirmed := func() {
+		elapsed := time.Since(started)
+		t.diag.Peak(netdiag.AckMS, elapsed.Milliseconds())
+		if elapsed >= 250*time.Millisecond {
+			t.diag.Count(netdiag.AckSlow)
+		}
+	}
+	for attempt, pause := range retries {
 		for i, packet := range packets {
 			s.mu.Lock()
 			_, waiting := s.pending[keys[i]]
@@ -819,25 +894,24 @@ func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping b
 				return err
 			}
 			sent = true
+			t.diag.Count(netdiag.Sent)
+			if attempt > 0 {
+				t.diag.Count(netdiag.Retry)
+			}
 		}
 		timer := time.NewTimer(pause)
 	wait:
 		for {
 			s.mu.Lock()
-			finished := true
-			for _, key := range keys {
-				if _, waiting := s.pending[key]; waiting {
-					finished = false
-					break
-				}
-			}
+			finished := s.completeLocked(keys)
 			s.mu.Unlock()
 			if finished {
 				timer.Stop()
+				confirmed()
 				return nil
 			}
 			select {
-			case <-s.ackWake:
+			case <-wake:
 			case <-timer.C:
 				break wait
 			case <-t.stopped:
@@ -855,7 +929,14 @@ func (t *ENetTransport) sendReliable(target netip.AddrPort, frame []byte, ping b
 			}
 		}
 	}
-	t.drop(s)
+	reason := netdiag.ReliableTimeout
+	if kind == CmdHeartbeat {
+		reason = netdiag.HeartbeatTimeout
+	}
+	if t.drop(s, reason, time.Time{}, keys) {
+		confirmed()
+		return nil
+	}
 	if sent {
 		return ErrDeliveryUncertain
 	}

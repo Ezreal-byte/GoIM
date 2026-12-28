@@ -13,12 +13,19 @@ import (
 )
 
 func (u *UI) rebuildContactGroups() {
-	groups := map[string][]domain.Peer{"未分组": nil}
+	u.contactWindow.valid = false
+	// Reuse the large peer slices. Sort references, not entire profiles.
+	previous := make(map[string][]domain.Peer, len(u.contacts))
+	for _, g := range u.contacts {
+		previous[g.Name] = g.Peers
+	}
+	groups := map[string][]*domain.Peer{"未分组": nil}
 	for _, name := range u.state.ContactGroups {
 		groups[name] = nil
 	}
-	hidden := u.hiddenContacts.Peers[:0]
-	for _, peer := range u.state.Peers {
+	var hidden []*domain.Peer
+	for i := range u.state.Peers {
+		peer := &u.state.Peers[i]
 		if peer.ID == u.state.Self.ID || !peer.ListedContact() {
 			continue
 		}
@@ -47,9 +54,9 @@ func (u *UI) rebuildContactGroups() {
 	})
 	u.contacts = u.contacts[:0]
 	for _, name := range names {
-		u.contacts = append(u.contacts, makeContactGroup(name, groups[name]))
+		u.contacts = append(u.contacts, makeContactGroup(name, groups[name], previous[name]))
 	}
-	u.hiddenContacts = makeContactGroup("隐藏的联系人", hidden)
+	u.hiddenContacts = makeContactGroup("隐藏的联系人", hidden, u.hiddenContacts.Peers)
 	if u.hiddenContacts.Total == 0 {
 		u.hiddenCollapsed = false
 		if u.sidebarFilter == "hidden" {
@@ -59,15 +66,22 @@ func (u *UI) rebuildContactGroups() {
 	u.reconcileContactSelection()
 }
 
-func makeContactGroup(name string, peers []domain.Peer) contactGroupView {
+func makeContactGroup(name string, peers []*domain.Peer, storage []domain.Peer) contactGroupView {
 	sort.SliceStable(peers, func(i, j int) bool {
 		if peers[i].VisibleOnline() != peers[j].VisibleOnline() {
 			return peers[i].VisibleOnline()
 		}
 		return peers[i].Name < peers[j].Name
 	})
-	group := contactGroupView{Name: name, Peers: peers, Total: len(peers)}
-	for _, peer := range peers {
+	if len(storage) > len(peers) {
+		clear(storage[len(peers):])
+	}
+	if cap(storage) < len(peers) {
+		storage = make([]domain.Peer, len(peers))
+	}
+	group := contactGroupView{Name: name, Peers: storage[:len(peers)], Total: len(peers)}
+	for i, peer := range peers {
+		group.Peers[i] = *peer
 		if peer.VisibleOnline() {
 			group.Online++
 		}
@@ -190,17 +204,88 @@ func (u *UI) reconcileContactSelection() {
 	}
 }
 
-func (u *UI) drawHiddenContacts(query string) {
-	collapsed := u.hiddenCollapsed && query == ""
-	u.contactGroupHeader(u.hiddenContacts, collapsed)
-	if collapsed {
-		return
+type contactWindow struct {
+	list            ui.ListState
+	rows            []contactItem
+	query, filter   string
+	valid, dragging bool
+	empty           bool
+}
+
+type contactItem struct {
+	group     *contactGroupView
+	peer      *domain.Peer
+	collapsed bool
+}
+
+// Group headers and peers have different heights. Viva measures only the
+// visible rows. Keep the variable-height self/invitation/chat block together.
+func (u *UI) drawContacts() ui.Box {
+	w := &u.contactWindow
+	query := strings.TrimSpace(u.sidebarSearch.Text())
+	if !w.valid || w.query != query || w.filter != u.sidebarFilter || w.dragging != u.contactDrag.Dragging() {
+		u.indexContacts(query)
 	}
-	peers := u.filteredPeers(u.hiddenContacts.Peers, query)
-	for _, peer := range peers {
-		u.contactRow(peer)
+	return u.sidebarPage.ListArea(&w.list, len(w.rows), false, func(i int, box ui.Box) {
+		item := w.rows[i]
+		box.FillWidth().Gap(4).PadSides(0, 0, 4, 0).Children(func() {
+			switch {
+			case item.peer != nil:
+				u.contactRow(*item.peer)
+			case item.group != nil:
+				u.contactGroupHeader(*item.group, item.collapsed)
+			case i == 0:
+				u.selfContactRow()
+				u.drawInvitations()
+				u.drawGroupChats()
+			case w.empty:
+				ui.Row().Height(8)
+				u.emptyListMessage(i18n.T("还没有其他联系人"), i18n.T("联系人上线后会自动出现，也可手动连接。"))
+			default:
+				u.emptyListMessage(i18n.T("没有匹配的联系人"), i18n.T("换一个昵称、分组名称或 IP 试试。"))
+			}
+		})
+	}).Grow(1).HitWith(u.ids.sidebarSurface, i18n.T("侧栏列表"), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true})
+}
+
+func (u *UI) indexContacts(query string) {
+	w := &u.contactWindow
+	clear(w.rows)
+	w.rows = w.rows[:0]
+	w.query, w.filter, w.dragging, w.valid = query, u.sidebarFilter, u.contactDrag.Dragging(), true
+	hidden := w.filter == "hidden"
+	total, visible := 0, 0
+	add := func(group *contactGroupView, collapsed bool) {
+		total += group.Total
+		header := len(w.rows)
+		w.rows = append(w.rows, contactItem{group: group, collapsed: collapsed})
+		matched := 0
+		for i := range group.Peers {
+			p := &group.Peers[i]
+			if w.filter == "online" && !p.VisibleOnline() || query != "" && !peerMatches(*p, query) {
+				continue
+			}
+			matched++
+			if !collapsed {
+				w.rows = append(w.rows, contactItem{peer: p})
+			}
+		}
+		if !hidden && matched == 0 && (query != "" || group.Name == "未分组") && !w.dragging {
+			w.rows = w.rows[:header]
+		}
+		visible += matched
 	}
-	if len(peers) == 0 && query != "" {
-		u.emptyListMessage(i18n.T("没有匹配的联系人"), i18n.T("换一个昵称、分组名称或 IP 试试。"))
+	if hidden {
+		add(&u.hiddenContacts, u.hiddenCollapsed && query == "")
+	} else {
+		w.rows = append(w.rows, contactItem{})
+		for i := range u.contacts {
+			g := &u.contacts[i]
+			add(g, u.collapsed[g.Name] && query == "")
+		}
+	}
+	w.empty = !hidden && total == 0
+	if w.empty || visible == 0 && query != "" && (hidden || !containsFold(u.selfDisplayName(), query)) {
+		w.rows = append(w.rows, contactItem{})
 	}
 }

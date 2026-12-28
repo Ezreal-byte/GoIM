@@ -407,9 +407,12 @@ func (p *Panels) drawSettingsSecurity(theme ui.Theme, state domain.State, submit
 	panelSectionGap()
 	p.settingsCard(theme, i18n.T("诊断与反馈"), "", func() {
 		p.settingsRow(theme, i18n.T("诊断与反馈"),
-			i18n.T("遇到问题时导出脱敏报告，仅保留版本、协议状态、适配器和数据计数，不含聊天内容、联系人、完整地址、文件路径或凭据。"),
+			i18n.T("报告含最近 10 分钟的在线人数、网络事件和 CPU 统计。仅在本机生成，不含聊天内容、联系人姓名、IP 地址、路径或凭据。一键保存到接收目录。"),
 			func() {
 				ui.Column().Shrink(0).Gap(6).Items(ui.End).Children(func() {
+					if namedButton(p.ids.aboutQuickDiagnostics, i18n.T("一键保存诊断报告")).Small().Clicked() {
+						p.saveDiagnostics(ui.Canvas(), state, true)
+					}
 					if namedButton(p.ids.aboutDiagnostics, i18n.T("导出脱敏报告")).Small().Outline().Clicked() {
 						p.exportDiagnostics(ui.Canvas(), state)
 					}
