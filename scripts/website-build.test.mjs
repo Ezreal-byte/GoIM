@@ -20,12 +20,14 @@ const EXPECTED_PAGES = [
   "docs/networking/index.html",
   "docs/updates/index.html",
   "docs/security/index.html",
+  "docs/robots/index.html",
   "docs/building/index.html",
   "en/docs/index.html",
   "en/docs/install/index.html",
   "en/docs/networking/index.html",
   "en/docs/updates/index.html",
   "en/docs/security/index.html",
+  "en/docs/robots/index.html",
   "en/docs/building/index.html",
   "changelog/index.html",
   "en/changelog/index.html",
@@ -47,7 +49,7 @@ function mockRelease(version = "0.9.9") {
   };
 }
 
-test("website-build generates all 20 bilingual in-site pages with relative in-site navigation", async () => {
+test("website-build generates all 22 bilingual in-site pages with relative in-site navigation", async () => {
   const dir = await mkdtemp(join(tmpdir(), "goim-website-build-"));
   try {
     await cp(new URL("website/", REPO_ROOT), join(dir, "website"), { recursive: true });
@@ -88,6 +90,19 @@ test("website-build generates all 20 bilingual in-site pages with relative in-si
     const dlZh = await readFile(join(dir, "website/download/index.html"), "utf8");
     assert.match(dlZh, /GoIM_0\.9\.9_windows_amd64-Setup\.exe/);
     assert.match(dlZh, /href="\.\.\/changelog\/"/);
+
+    const robotsZh = await readFile(join(dir, "website/docs/robots/index.html"), "utf8");
+    assert.match(robotsZh, /\/api\/v1\/robot\/send/);
+    assert.match(robotsZh, /47843/);
+    assert.match(robotsZh, /HMAC-SHA256/);
+    assert.match(robotsZh, /actionCard/);
+    assert.match(robotsZh, /X-GoIM-Body-SHA256/);
+    assert.match(robotsZh, /\.\.\/\.\.\/assets\/screenshots\/robot-modal\.png/);
+
+    const robotsEn = await readFile(join(dir, "website/en/docs/robots/index.html"), "utf8");
+    assert.match(robotsEn, /\/api\/v1\/robot\/send/);
+    assert.match(robotsEn, /Group Robot Webhook API/);
+    assert.match(robotsEn, /\.\.\/\.\.\/\.\.\/assets\/screenshots\/robot-cards\.png/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>群机器人 Webhook 接口 · GoIM 文档</title>
+  <meta name="description" content="通过群主 GoIM 客户端本地 HTTP Webhook 开放接口向原生群聊推送监控告警、CI/CD 构建与运维卡片通知。">
+  <meta name="theme-color" content="#1a1a1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="群机器人 Webhook 接口 · GoIM 文档">
+  <meta property="og:description" content="通过群主 GoIM 客户端本地 HTTP Webhook 开放接口向原生群聊推送监控告警、CI/CD 构建与运维卡片通知。">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.4.0">
+  <meta property="og:url" content="https://ytltt.cn/goim/docs/robots/">
+  <link rel="canonical" href="https://ytltt.cn/goim/docs/robots/">
+  <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/robots/">
+  <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/docs/robots/">
+  <link rel="icon" href="../../assets/goim.png">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="../../style.css?v=7">
+  <script defer src="../../site.js?v=7"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header>
+    <div class="nav-inner">
+      <a class="brand" href="../../" aria-label="GoIM 首页"><img src="../../assets/goim.png" width="26" height="26" alt="">GoIM</a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="../../docs/" aria-current="page">文档</a>
+        <a href="../../download/">下载</a>
+        <a href="../../changelog/">更新日志</a>
+        <a href="../../compatibility/">兼容性</a>
+      </nav>
+      <div class="tools">
+        <button class="search-open js-only" type="button" aria-label="搜索网站"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"></use></svg><span>搜索</span><kbd>Ctrl K</kbd></button>
+        <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#moon"></use></svg></button>
+        <details class="language"><summary aria-label="选择语言"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#languages"></use></svg></summary>
+          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../../docs/robots/" aria-current="page">简体中文</a><a hreflang="en" lang="en" href="../../en/docs/robots/">English</a></div>
+        </details>
+        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub 仓库"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#github"></use></svg></a>
+        <details class="mobile-menu"><summary aria-label="菜单"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#chevron-down"></use></svg></summary>
+          <nav class="popover">
+            <a href="../../docs/" aria-current="page">文档</a>
+            <a href="../../download/">下载</a>
+            <a href="../../changelog/">更新日志</a>
+            <a href="../../compatibility/">兼容性</a>
+            <a href="../../en/docs/robots/" lang="en">English</a>
+            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
+            <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#moon"></use></svg></button>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="page-wide">
+      <div class="docs-shell">
+        <aside class="docs-sidebar" aria-label="文档导航"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../../docs/">快速开始与核心功能</a></li><li><a href="../../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../../docs/security/">隐私安全与应用锁</a></li><li><a href="../../docs/robots/" aria-current="page">群机器人 Webhook 接口</a></li><li><a href="../../docs/building/">从源码构建与开源许可</a></li></ul></div></aside>
+        <article class="docs-article">
+          <details class="docs-mobile-nav">
+            <summary><span>文档目录</span><span>▾</span></summary>
+            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../../docs/">快速开始与核心功能</a></li><li><a href="../../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../../docs/security/">隐私安全与应用锁</a></li><li><a href="../../docs/robots/" aria-current="page">群机器人 Webhook 接口</a></li><li><a href="../../docs/building/">从源码构建与开源许可</a></li></ul></div></div>
+          </details>
+          <p class="docs-kicker">安全与开发</p>
+          <h1>群机器人 Webhook 接口</h1>
+          <p class="docs-lead">通过群主 GoIM 客户端本地 HTTP Webhook 开放接口向原生群聊推送监控告警、CI/CD 构建与运维卡片通知。</p>
+          <div class="prose">
+        <h2 id="overview">原理与能力配额</h2>
+        <p>与依赖中心服务器的传统 IM 不同，GoIM 保持无中心化设计：<strong>群主</strong>在任意 GoIM 原生群聊中添加「群机器人」后，GoIM 会在群主客户端本地按需启动轻量 HTTP Webhook 服务（默认端口 <code>47843</code>，可在管理弹窗中修改）。企业内网监控（Prometheus / Alertmanager / Zabbix）、CI/CD（Jenkins / GitLab / GitHub Actions）与各类脚本无需登录态，直接向群主局域网地址发起 HTTP <code>POST</code> 请求即可实时推送富文本与卡片消息。</p>
+        <div class="callout"><p><strong>客户端托管说明：</strong>机器人消息以群主身份经 P2P mTLS 加密分发至群成员，并在消息顶部醒目标注<code>此消息由机器人「名称」发出</code>。外部系统推送时需保证群主 GoIM 客户端在线；离线群成员会在重新上线后通过持久化发件箱自动补收；暂未升级的旧版 GoIM 客户端会自动收到可读的纯文本降级消息。</p></div>
+
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>能力项</th><th>规格说明</th></tr></thead>
+          <tbody>
+            <tr><th>适用群聊</th><td>仅支持 <strong>GoIM 原生群聊</strong>（由群主创建与管理；普通成员可在群资料抽屉只读查看机器人列表，不会同步调用 ID 或加签密钥）。</td></tr>
+            <tr><th>单群机器人上限</th><td>每个群最多 <strong>20</strong> 个机器人。</td></tr>
+            <tr><th>频率限制</th><td>单机器人默认 <strong>20 条 / 分钟</strong>（可在 <code>1 ~ 120</code> 间调整）；鉴权前按来源 IP 上限 <strong>240 次 / 分钟</strong>，超限返回 <code>42901</code>。</td></tr>
+            <tr><th>请求体上限</th><td>单次 HTTP 请求体最大 <strong>256 KiB</strong>，<code>Content-Type</code> 须为 <code>application/json</code>。</td></tr>
+            <tr><th>支持消息类型</th><td><code>text</code>（纯文本）、<code>markdown</code>（富文本）、<code>actionCard</code>（交互卡片，兼容 <code>card</code>）、<code>link</code>（图文外链），均支持统一 <code>at</code> 提及。</td></tr>
+            <tr><th>幂等去重</th><td>支持顶层传入 <code>clientMsgId</code>（别名 <code>msgKey</code>，最长 64 字符），单机器人持久化保留最近 <strong>256</strong> 条去重记录，网络重试不重复刷屏。</td></tr>
+            <tr><th>本地监听策略</th><td>仅当群主至少启用 1 个群机器人时才监听 <code>0.0.0.0:47843</code>（可修改端口），全部停用或删除后自动关闭监听。</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="quick-start">5 分钟快速接入</h2>
+        <ol>
+          <li>以<strong>群主</strong>身份打开目标 GoIM 群聊，展开右侧「群聊信息」抽屉，点击 <strong>群机器人 → 添加机器人</strong>。</li>
+          <li>填写机器人名称、用途说明、图标与配色、每分钟限流阈值，并配置安全策略（<strong>强烈建议开启「加签 (HMAC-SHA256)」</strong>）。</li>
+          <li>创建完成后，在机器人卡片中一键复制 <strong>调用 ID（<code>goimbot_...</code>）</strong>、<strong>局域网地址 / 本机地址</strong> 以及 <strong>加签密钥（<code>SEC...</code>）</strong>。</li>
+          <li>可先用 <code>GET /api/v1/robot/health</code> 探测端口连通性，随后发送首条消息：</li>
+        </ol>
+
+        <figure class="doc-figure">
+          <div class="doc-figure-bar">
+            <span>客户端群设置 · 群机器人管理与凭证弹窗</span>
+            <span class="doc-figure-meta">本地端口 47843 · 局域网/本机 Webhook · 一键复制与重置密钥</span>
+          </div>
+          <img src="../../assets/screenshots/robot-modal.png?v=0.4.0" alt="GoIM 群机器人管理弹窗，展示端口 47843、调用 ID、局域网与本机 Webhook 地址及安全策略" loading="lazy">
+          <figcaption>群主可在群设置中管理最多 20 个机器人，随时修改本地监听端口、启停单个机器人、调整限流阈值或重置调用 ID 与加签密钥。</figcaption>
+        </figure>
+
+        <div class="code-block"><div class="code-head"><span>快速测试（cURL · 未开启加签模式）</span><button class="code-copy" type="button">复制</button></div><pre><code>curl -X POST &quot;http://192.168.1.20:47843/api/v1/robot/send?access_token=goimbot_替换为你的调用ID&quot; \
+  -H &quot;Content-Type: application/json; charset=utf-8&quot; \
+  -d '{
+    &quot;msgtype&quot;: &quot;text&quot;,
+    &quot;text&quot;: {
+      &quot;content&quot;: &quot;Hello GoIM！这是一条来自局域网群机器人的测试通知。&quot;
+    }
+  }'</code></pre></div>
+
+        <h2 id="protocol">接口地址与响应封包</h2>
+        <p>支持 <strong>Query 参数（推荐）</strong> 与 <strong>Path 路径</strong> 两种等价调用方式，并提供无鉴权健康检查接口；发送接口的 <code>Content-Type</code> 必须以 <code>application/json</code> 开头。</p>
+        <div class="code-block"><div class="code-head"><span>HTTP Endpoint</span><button class="code-copy" type="button">复制</button></div><pre><code># 健康检查（支持 GET / HEAD）
+GET  http://&lt;群主局域网IP&gt;:47843/api/v1/robot/health
+
+# 1. Query 形式（推荐，开启加签时追加 timestamp 与 sign）
+POST http://&lt;群主局域网IP&gt;:47843/api/v1/robot/send?access_token={access_token}&amp;timestamp={timestamp}&amp;sign={urlEncodedSign}
+
+# 2. Path 形式（等价）
+POST http://&lt;群主局域网IP&gt;:47843/api/v1/robot/send/{access_token}?timestamp={timestamp}&amp;sign={urlEncodedSign}</code></pre></div>
+
+        <h3>通用请求顶层字段</h3>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><th><code>msgtype</code></th><td><code>string</code></td><td>是</td><td>消息类型（大小写不敏感，兼容 <code>msgType</code>）：<code>text</code> / <code>markdown</code> / <code>actionCard</code>（或 <code>card</code>）/ <code>link</code>。</td></tr>
+            <tr><th><code>clientMsgId</code></th><td><code>string</code></td><td>否</td><td>幂等键（别名 <code>msgKey</code>，最长 64 字符），用于避免网络重试导致群内重复推送。</td></tr>
+            <tr><th><code>at</code></th><td><code>object</code></td><td>否</td><td>统一 <code>@</code> 提及配置，适用于全部 4 种消息类型。</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>统一 JSON 响应示例</h3>
+        <div class="code-block"><div class="code-head"><span>JSON Response (HTTP 200)</span><button class="code-copy" type="button">复制</button></div><pre><code>{
+  &quot;code&quot;: 0,
+  &quot;message&quot;: &quot;ok&quot;,
+  &quot;data&quot;: {
+    &quot;msgId&quot;: &quot;7f3a9c1b2e4d...&quot;,
+    &quot;convId&quot;: &quot;group:9a18e4f0...&quot;,
+    &quot;msgType&quot;: &quot;MARKDOWN&quot;,
+    &quot;robotId&quot;: &quot;rob_2bac7b98...&quot;,
+    &quot;robotName&quot;: &quot;发布通知助手&quot;,
+    &quot;createdAt&quot;: &quot;2026-12-28T16:45:12.345123+08:00&quot;
+  },
+  &quot;requestId&quot;: &quot;req_8c1a2e4f9b01&quot;,
+  &quot;timestamp&quot;: &quot;1798447512345&quot;
+}</code></pre></div>
+        <p>若命中同机器人已入库的幂等键 <code>clientMsgId</code>，接口直接返回首次发送的 <code>msgId</code> 并附带 <code>"idempotent": true</code>，不会重复广播。</p>
+
+        <h2 id="security">安全机制与加签示例</h2>
+        <h3>内置局域网边界防护</h3>
+        <ul>
+          <li><strong>仅允许本机与局域网来源</strong>：仅接受回环、私网（RFC 1918 / ULA）、链路本地或宿主网卡所在子网的来源 IP，拒绝公网访问（返回 <code>403 / 40301</code>）。</li>
+          <li><strong>防浏览器 CSRF 与 DNS 重绑定</strong>：任何携带非空 <code>Origin</code> 请求头的请求、或 <code>Host</code> 头非 <code>localhost:&lt;port&gt;</code> / 本机及私网 IP:<code>&lt;port&gt;</code> 的请求均会被直接拒绝（<code>403 / 40301</code>）。请从服务端、CI/CD 或命令行脚本调用，不要直接从网页浏览器 <code>fetch</code> 调用。</li>
+        </ul>
+
+        <h3>可自由组合的三重安全策略</h3>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>安全策略</th><th>校验规则</th><th>适用场景</th></tr></thead>
+          <tbody>
+            <tr><th><strong>加签（HMAC-SHA256）</strong></th><td>校验 13 位毫秒 <code>timestamp</code>（误差 <strong>&plusmn;5 分钟</strong>）与 <code>sign</code>，支持可选 v2 防重放与请求体摘要绑定。</td><td><strong>强烈推荐</strong>，适合自研服务、CI/CD 与监控告警脚本。</td></tr>
+            <tr><th><strong>自定义关键词</strong></th><td>最多 <strong>10</strong> 个关键词（单个最长 32 字符），标题、正文、卡片字段或按钮中至少命中 1 个才允许发送。</td><td>适合仅支持填写静态 URL、无法编写加签代码的第三方系统。</td></tr>
+            <tr><th><strong>IP / CIDR 白名单</strong></th><td>最多 <strong>20</strong> 条规则，支持单个 IPv4 / IPv6 与 CIDR 网段（如 <code>192.168.1.0/24</code>、<code>10.0.2.15</code>）。</td><td>适合固定内网监控机、跳板机或构建服务器。</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>HMAC-SHA256 加签算法（v1 与 v2）</h3>
+        <ol>
+          <li><strong>v1 标准模式（兼容 Synergy IM / 钉钉风格）</strong>：取当前 13 位毫秒时间戳 <code>timestamp</code>，拼接 <code>stringToSign = timestamp + "\n" + secret</code>，用 <code>secret</code> 计算 <code>HMAC-SHA256</code> 后先做标准 Base64 编码，再做 UTF-8 URL 编码作为查询参数 <code>sign</code>。</li>
+          <li><strong>v2 增强模式（防重放 + 请求体完整性校验）</strong>：传入唯一随机串 <code>nonce</code>（8~128 字符，支持 <code>X-GoIM-Nonce</code> / <code>X-Synergy-Nonce</code> 请求头或 <code>nonce</code> 查询参数，6 分钟内单次有效），并可选传入 <code>X-GoIM-Body-SHA256</code>（或 <code>X-Synergy-Body-SHA256</code>，原始请求体的小写十六进制 SHA-256）；待签名串为 <code>timestamp + "\n" + nonce + "\n" + lower(bodySha256Hex) + "\n" + secret</code>。当携带 <code>Body-SHA256</code> 请求头时强制按 v2 校验。</li>
+        </ol>
+
+        <details class="doc-details" open>
+          <summary>Node.js (18+) · 加签发送 Markdown 通知</summary>
+          <div class="code-block"><div class="code-head"><span>Node.js (ESM)</span><button class="code-copy" type="button">复制</button></div><pre><code>import crypto from 'node:crypto';
+
+const BASE_URL = 'http://192.168.1.20:47843';
+const ACCESS_TOKEN = 'goimbot_替换为你的调用ID';
+const SECRET = 'SEC替换为你的加签密钥';
+
+const timestamp = Date.now().toString();
+const sign = crypto
+  .createHmac('sha256', SECRET)
+  .update(`${timestamp}\n${SECRET}`, 'utf8')
+  .digest('base64');
+
+const qs = new URLSearchParams({ access_token: ACCESS_TOKEN, timestamp, sign });
+const res = await fetch(`${BASE_URL}/api/v1/robot/send?${qs}`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  body: JSON.stringify({
+    msgtype: 'markdown',
+    clientMsgId: `deploy-${timestamp}`,
+    markdown: {
+      title: '生产环境 CPU 告警汇总',
+      text: '### 生产告警详情\n&gt; 告警级别：**P1 严重**\n- 服务：`goim-gateway`\n- 指标：CPU 持续 5 分钟 **93.4%**\n- 处理人：请核查，[打开监控面板](https://grafana.internal/d/prod)'
+    },
+    at: { isAtAll: false, atUsernames: ['林晓'] }
+  })
+});
+console.log(await res.json());</code></pre></div>
+        </details>
+
+        <details class="doc-details">
+          <summary>Python 3 · 零依赖加签发送告警</summary>
+          <div class="code-block"><div class="code-head"><span>Python 3</span><button class="code-copy" type="button">复制</button></div><pre><code>import base64, hashlib, hmac, json, time, urllib.parse, urllib.request
+
+BASE_URL = &quot;http://192.168.1.20:47843&quot;
+ACCESS_TOKEN = &quot;goimbot_替换为你的调用ID&quot;
+SECRET = &quot;SEC替换为你的加签密钥&quot;
+
+ts = str(int(time.time() * 1000))
+digest = hmac.new(SECRET.encode(&quot;utf-8&quot;), f&quot;{ts}\n{SECRET}&quot;.encode(&quot;utf-8&quot;), hashlib.sha256).digest()
+sign = urllib.parse.quote_plus(base64.b64encode(digest))
+
+url = f&quot;{BASE_URL}/api/v1/robot/send?access_token={ACCESS_TOKEN}&amp;timestamp={ts}&amp;sign={sign}&quot;
+payload = {
+    &quot;msgtype&quot;: &quot;text&quot;,
+    &quot;text&quot;: {&quot;content&quot;: &quot;【告警】支付网关连接池使用率达到 92%，请值班同学尽快排查！&quot;},
+    &quot;at&quot;: {&quot;isAtAll&quot;: True},
+}
+req = urllib.request.Request(
+    url,
+    data=json.dumps(payload, ensure_ascii=False).encode(&quot;utf-8&quot;),
+    headers={&quot;Content-Type&quot;: &quot;application/json; charset=utf-8&quot;},
+)
+with urllib.request.urlopen(req, timeout=10) as resp:
+    print(resp.read().decode(&quot;utf-8&quot;))</code></pre></div>
+        </details>
+
+        <details class="doc-details">
+          <summary>Go · v2 防重放 + Body-SHA256 严格加签示例</summary>
+          <div class="code-block"><div class="code-head"><span>Go</span><button class="code-copy" type="button">复制</button></div><pre><code>package main
+
+import (
+	&quot;bytes&quot;
+	&quot;crypto/hmac&quot;
+	&quot;crypto/rand&quot;
+	&quot;crypto/sha256&quot;
+	&quot;encoding/base64&quot;
+	&quot;encoding/hex&quot;
+	&quot;fmt&quot;
+	&quot;io&quot;
+	&quot;net/http&quot;
+	&quot;net/url&quot;
+	&quot;time&quot;
+)
+
+func main() {
+	baseURL := &quot;http://192.168.1.20:47843&quot;
+	token := &quot;goimbot_替换为你的调用ID&quot;
+	secret := &quot;SEC替换为你的加签密钥&quot;
+	body := []byte(`{&quot;msgtype&quot;:&quot;text&quot;,&quot;text&quot;:{&quot;content&quot;:&quot;【监控】局域网核心节点健康检查全部通过&quot;}}`)
+
+	ts := fmt.Sprintf(&quot;%d&quot;, time.Now().UnixMilli())
+	var nb [8]byte
+	_, _ = rand.Read(nb[:])
+	nonce := hex.EncodeToString(nb[:])
+	sum := sha256.Sum256(body)
+	bodySHA := hex.EncodeToString(sum[:])
+
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(ts + &quot;\n&quot; + nonce + &quot;\n&quot; + bodySHA + &quot;\n&quot; + secret))
+	sign := url.QueryEscape(base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+
+	endpoint := fmt.Sprintf(&quot;%s/api/v1/robot/send?access_token=%s&amp;timestamp=%s&amp;sign=%s&quot;, baseURL, token, ts, sign)
+	req, _ := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
+	req.Header.Set(&quot;Content-Type&quot;, &quot;application/json; charset=utf-8&quot;)
+	req.Header.Set(&quot;X-GoIM-Nonce&quot;, nonce)
+	req.Header.Set(&quot;X-GoIM-Body-SHA256&quot;, bodySHA)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	fmt.Println(resp.StatusCode, string(out))
+}</code></pre></div>
+        </details>
+
+        <details class="doc-details">
+          <summary>PowerShell · Windows 原生加签推送</summary>
+          <div class="code-block"><div class="code-head"><span>PowerShell</span><button class="code-copy" type="button">复制</button></div><pre><code>$BaseUrl = &quot;http://127.0.0.1:47843&quot;
+$Token   = &quot;goimbot_替换为你的调用ID&quot;
+$Secret  = &quot;SEC替换为你的加签密钥&quot;
+$Ts      = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds().ToString()
+
+$Hmac = New-Object System.Security.Cryptography.HMACSHA256
+$Hmac.Key = [Text.Encoding]::UTF8.GetBytes($Secret)
+$SignRaw  = [Convert]::ToBase64String($Hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes(&quot;$Ts`n$Secret&quot;)))
+$Sign     = [Uri]::EscapeDataString($SignRaw)
+
+$Body = @{
+  msgtype = &quot;text&quot;
+  text    = @{ content = &quot;【运维】夜间数据库例行备份已完成。&quot; }
+} | ConvertTo-Json -Depth 4 -Compress
+
+Invoke-RestMethod -Method Post `
+  -Uri &quot;$BaseUrl/api/v1/robot/send?access_token=$Token&amp;timestamp=$Ts&amp;sign=$Sign&quot; `
+  -ContentType &quot;application/json; charset=utf-8&quot; `
+  -Body ([Text.Encoding]::UTF8.GetBytes($Body))</code></pre></div>
+        </details>
+
+        <details class="doc-details">
+          <summary>Shell / Bash（openssl + curl）</summary>
+          <div class="code-block"><div class="code-head"><span>Bash</span><button class="code-copy" type="button">复制</button></div><pre><code>BASE_URL=&quot;http://192.168.1.20:47843&quot;
+TOKEN=&quot;goimbot_替换为你的调用ID&quot;
+SECRET=&quot;SEC替换为你的加签密钥&quot;
+TS=$(($(date +%s%N)/1000000))
+
+SIGN=$(printf &quot;%s\n%s&quot; &quot;$TS&quot; &quot;$SECRET&quot; \
+  | openssl dgst -sha256 -hmac &quot;$SECRET&quot; -binary \
+  | openssl base64 -A \
+  | jq -sRr @uri)
+
+curl -X POST &quot;${BASE_URL}/api/v1/robot/send?access_token=${TOKEN}&amp;timestamp=${TS}&amp;sign=${SIGN}&quot; \
+  -H &quot;Content-Type: application/json; charset=utf-8&quot; \
+  -d '{&quot;msgtype&quot;:&quot;text&quot;,&quot;text&quot;:{&quot;content&quot;:&quot;【告警】测试加签通知&quot;}}'</code></pre></div>
+        </details>
+
+        <h2 id="messages">4 种消息格式与 @ 提及</h2>
+        <p>GoIM 客户端原生渲染 4 种机器人消息形态，顶部均展示统一机器人来源横幅，并支持结构化 <code>@</code> 提及标签与强提醒。</p>
+
+        <figure class="doc-figure">
+          <div class="doc-figure-bar">
+            <span>GoIM 群机器人卡片 · 桌面客户端实际渲染效果</span>
+            <span class="doc-figure-meta">actionCard（状态色条 · 双列 KV 字段 · 动作按钮）与 link 图文外链卡片</span>
+          </div>
+          <img src="../../assets/screenshots/robot-cards.png?v=0.4.0" alt="GoIM 群机器人 actionCard 通知卡片与 link 图文链接卡片在深色主题下的渲染效果" loading="lazy">
+          <figcaption>上方为 <code>actionCard</code> 发布通知卡片（含绿色状态色条、双列属性字段与主/危险按钮）；下方为 <code>link</code> 图文外链播报卡片与 <code>@所有人</code> 标签。</figcaption>
+        </figure>
+
+        <h3>1. 纯文本消息（<code>text</code>）</h3>
+        <p>使用 <code>text.content</code>（亦兼容顶层简写 <code>content</code>），支持 <code>\n</code> 换行，最长 4000 字符。</p>
+        <div class="code-block"><div class="code-head"><span>text 请求示例</span><button class="code-copy" type="button">复制</button></div><pre><code>{
+  &quot;msgtype&quot;: &quot;text&quot;,
+  &quot;clientMsgId&quot;: &quot;alert-20261228-001&quot;,
+  &quot;text&quot;: {
+    &quot;content&quot;: &quot;【告警】支付网关连接池使用率达到 92%，请值班同学尽快排查数据库连接状态。&quot;
+  },
+  &quot;at&quot;: {
+    &quot;isAtAll&quot;: false,
+    &quot;atUsernames&quot;: [&quot;林晓&quot;]
+  }
+}</code></pre></div>
+
+        <h3>2. Markdown 富文本消息（<code>markdown</code>）</h3>
+        <p>必填 <code>markdown.title</code>（最长 128 字符，用作卡片标题与会话预览）和 <code>markdown.text</code>（最长 8000 字符）。支持安全 Markdown 子集：<code>#</code>–<code>######</code> 标题、<code>**加粗**</code>、<code>*斜体*</code>、<code>~~删除线~~</code>、<code>&gt;</code> 引用、无序/有序列表、行内代码与围栏代码块、<code>---</code> 分割线，以及仅允许 <code>http://</code> 与 <code>https://</code> 协议的链接和图片。</p>
+        <div class="code-block"><div class="code-head"><span>markdown 请求示例</span><button class="code-copy" type="button">复制</button></div><pre><code>{
+  &quot;msgtype&quot;: &quot;markdown&quot;,
+  &quot;markdown&quot;: {
+    &quot;title&quot;: &quot;生产环境 CPU 告警汇总&quot;,
+    &quot;text&quot;: &quot;### 生产告警详情\n&gt; 告警级别：**P1 严重** · 触发集群 `prod-cn-east`\n\n- 服务：`goim-gateway`\n- 指标：CPU 持续 5 分钟 **93.4%** ~~原阈值 80%~~\n- 处理人：请核查，[打开监控面板](https://grafana.internal/d/prod)&quot;
+  },
+  &quot;at&quot;: { &quot;isAtAll&quot;: true }
+}</code></pre></div>
+
+        <h3>3. 交互式通知卡片（<code>actionCard</code> / <code>card</code>）</h3>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><th><code>title</code></th><td><code>string</code></td><td>是</td><td>卡片标题与会话预览，最长 128 字符。</td></tr>
+            <tr><th><code>text</code></th><td><code>string</code></td><td>是</td><td>卡片正文，支持 Markdown 语法，最长 8000 字符。</td></tr>
+            <tr><th><code>headerTheme</code></th><td><code>string</code></td><td>否</td><td>顶部状态色条：<code>default</code> / <code>info</code>（蓝）/ <code>success</code>（绿）/ <code>warning</code>（琥珀）/ <code>danger</code>（红）。</td></tr>
+            <tr><th><code>fields</code></th><td><code>array</code></td><td>否</td><td>双列 KV 属性网格，最多 12 项，每项 <code>{"label": "字段名", "value": "字段值"}</code>（最长 40 / 120 字符）。</td></tr>
+            <tr><th><code>singleTitle</code> / <code>singleURL</code></th><td><code>string</code></td><td>否</td><td>单按钮标题与链接（须同时填写，优先级高于 <code>btns</code>）。</td></tr>
+            <tr><th><code>btns</code></th><td><code>array</code></td><td>否</td><td>多按钮数组，最多 6 项：<code>{"title", "actionURL", "style"}</code>；<code>style</code> 可选 <code>default</code> / <code>primary</code> / <code>danger</code>，链接仅限 <code>http/https</code>。</td></tr>
+            <tr><th><code>btnOrientation</code></th><td><code>string</code></td><td>否</td><td>按钮排列方向：<code>"1"</code> 横排（默认）、<code>"0"</code> 竖排。</td></tr>
+          </tbody>
+        </table></div>
+        <div class="code-block"><div class="code-head"><span>actionCard 请求示例</span><button class="code-copy" type="button">复制</button></div><pre><code>{
+  &quot;msgtype&quot;: &quot;actionCard&quot;,
+  &quot;actionCard&quot;: {
+    &quot;title&quot;: &quot;版本 v0.4.0 生产发布完成&quot;,
+    &quot;text&quot;: &quot;自动化冒烟测试全部通过，核心接口 P99 耗时 **21ms**。&quot;,
+    &quot;headerTheme&quot;: &quot;success&quot;,
+    &quot;btnOrientation&quot;: &quot;1&quot;,
+    &quot;fields&quot;: [
+      { &quot;label&quot;: &quot;发布环境&quot;, &quot;value&quot;: &quot;生产集群 (cn-east)&quot; },
+      { &quot;label&quot;: &quot;触发人&quot;, &quot;value&quot;: &quot;陈默 (chen.mo)&quot; },
+      { &quot;label&quot;: &quot;代码分支&quot;, &quot;value&quot;: &quot;main @ 9f2a1c0&quot; },
+      { &quot;label&quot;: &quot;总耗时&quot;, &quot;value&quot;: &quot;38 秒&quot; }
+    ],
+    &quot;btns&quot;: [
+      { &quot;title&quot;: &quot;查看构建日志&quot;, &quot;actionURL&quot;: &quot;https://ci.internal/pipelines/1024&quot;, &quot;style&quot;: &quot;primary&quot; },
+      { &quot;title&quot;: &quot;一键回滚&quot;, &quot;actionURL&quot;: &quot;https://ci.internal/rollback/1024&quot;, &quot;style&quot;: &quot;danger&quot; }
+    ]
+  },
+  &quot;at&quot;: { &quot;atUsernames&quot;: [&quot;林晓&quot;] }
+}</code></pre></div>
+
+        <h3>4. 图文链接卡片（<code>link</code>）</h3>
+        <p>必填 <code>link.title</code>（最长 128 字符）、<code>link.text</code>（最长 1000 字符）与 <code>link.messageUrl</code>（<code>http://</code> 或 <code>https://</code>），可选 <code>link.picUrl</code> 在右侧渲染缩略图。</p>
+        <div class="code-block"><div class="code-head"><span>link 请求示例</span><button class="code-copy" type="button">复制</button></div><pre><code>{
+  &quot;msgtype&quot;: &quot;link&quot;,
+  &quot;link&quot;: {
+    &quot;title&quot;: &quot;2026 Q4 系统容量压测报告&quot;,
+    &quot;text&quot;: &quot;点击查看局域网多节点群聊吞吐与文件直传压测完整指标与优化建议。&quot;,
+    &quot;messageUrl&quot;: &quot;https://docs.internal/reports/q4-capacity&quot;,
+    &quot;picUrl&quot;: &quot;https://docs.internal/assets/report-thumb.png&quot;
+  },
+  &quot;at&quot;: { &quot;isAtAll&quot;: true }
+}</code></pre></div>
+
+        <h3>5. 通用 <code>at</code> 提及参数</h3>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>字段</th><th>类型</th><th>匹配规则</th></tr></thead>
+          <tbody>
+            <tr><th><code>isAtAll</code></th><td><code>boolean</code></td><td>是否 <code>@所有人</code>（默认 <code>false</code>），为 <code>true</code> 时显示 <code>@所有人</code> 标签并触发群提醒。</td></tr>
+            <tr><th><code>atUserIds</code> / <code>atPeerIds</code></th><td><code>string[]</code></td><td>按群成员的 GoIM Peer ID 精确匹配。</td></tr>
+            <tr><th><code>atUsernames</code> / <code>atNames</code></th><td><code>string[]</code></td><td>按成员昵称或本群昵称匹配（不区分大小写）。</td></tr>
+            <tr><th><code>atMobiles</code></th><td><code>string[]</code></td><td>按成员个人资料中的手机号或座机号匹配。</td></tr>
+          </tbody>
+        </table></div>
+        <p>客户端会自动忽略非当前群成员的标识，避免产生无效提醒。</p>
+
+        <h2 id="errors">错误码与常见问题</h2>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>业务码 <code>code</code></th><th>HTTP 状态</th><th>含义与排查建议</th></tr></thead>
+          <tbody>
+            <tr><th><code>0</code></th><td><code>200</code></td><td>发送成功（命中幂等去重时附带 <code>data.idempotent = true</code>）。</td></tr>
+            <tr><th><code>40001</code></th><td><code>200</code> / <code>405</code></td><td>参数非法或缺失（如 JSON 语法错误、缺少/不支持的 <code>msgtype</code>、请求方法错误、未传 <code>application/json</code>、请求体超 256 KiB、字段超长、非 <code>http/https</code> 链接、时间戳或 Nonce 格式非法）。</td></tr>
+            <tr><th><code>40100</code></th><td><code>401</code></td><td>加签校验失败（缺少 <code>timestamp</code>/<code>sign</code>、时间差超过 &plusmn;5 分钟、HMAC 不匹配、<code>Body-SHA256</code> 不匹配或 Nonce 重复使用）。</td></tr>
+            <tr><th><code>40301</code></th><td><code>403</code></td><td>拒绝调用（非局域网来源 IP、携带浏览器 <code>Origin</code> 头、非法 <code>Host</code> 头、机器人已停用、群已解散或当前设备非群主、未命中关键词、来源 IP 不在白名单）。</td></tr>
+            <tr><th><code>40401</code></th><td><code>404</code></td><td>接口路径不存在或 <code>access_token</code> 无效。</td></tr>
+            <tr><th><code>42901</code></th><td><code>429</code></td><td>触发频率限制（超出单机器人 <code>1~120 条/分钟</code>、来源 IP 预鉴权 <code>240 次/分钟</code> 或防重放缓存上限）。</td></tr>
+            <tr><th><code>50000</code></th><td><code>500</code></td><td>群主客户端本地持久化或分发异常，请结合 <code>requestId</code> 检查客户端日志。</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>常见问题（FAQ）</h3>
+        <ul>
+          <li><strong>Q1：为什么浏览器里直接 <code>fetch</code> 调用返回 403？</strong> 为防止网页跨站请求伪造（CSRF）攻击本机 Webhook 端口，GoIM 会主动拒绝携带 <code>Origin</code> 请求头的请求。请通过服务端代码、CI/CD 任务、<code>curl</code>、Python、Go、Node.js 或 PowerShell 发起调用。</li>
+          <li><strong>Q2：群主或群成员离线时会怎样？</strong> Webhook 服务运行在群主电脑上，因此推送时需保证群主 GoIM 在线（长期生产告警建议部署在常开机的运维/管理机上）。离线群成员的消息会自动进入群主发件箱，成员重连后立即补投。</li>
+          <li><strong>Q3：为什么提示「签名校验失败」？</strong> 请依次检查：① 待签名串中间是否为单个换行符 <code>\n</code>；② Base64 结果是否进行了 URL 编码（<code>+</code>、<code>/</code>、<code>=</code>）；③ 调用机与群主客户端时钟差是否在 &plusmn;5 分钟内；④ 若传入了 <code>X-GoIM-Body-SHA256</code>，必须使用 v2 待签名格式。</li>
+          <li><strong>Q4：重置调用 ID 或加签密钥会影响历史消息吗？</strong> 不会。已发送消息保留了机器人名称与图标快照，重置仅吊销旧凭证并立即启用新凭证。</li>
+          <li><strong>Q5：如何防止业务重试导致重复刷屏？</strong> 在顶层传入业务唯一幂等键 <code>clientMsgId</code>（或 <code>msgKey</code>），同一机器人重复提交将直接返回原 <code>msgId</code> 且不重复入群。</li>
+        </ul>
+        </div>
+          <nav class="docs-pager" aria-label="上下篇">
+    <a href="../../docs/security/"><small>上一篇</small><strong>← 隐私安全与应用锁</strong></a>
+    <a class="next" href="../../docs/building/"><small>下一篇</small><strong>从源码构建与开源许可 →</strong></a>
+  </nav>
+        </article>
+        <aside class="docs-toc" aria-label="本页目录">
+          <div class="docs-toc-title">本页目录</div>
+          <nav class="docs-toc-list"><a href="#overview" class="is-active">原理与能力配额</a><a href="#quick-start">5 分钟快速接入</a><a href="#protocol">接口地址与响应封包</a><a href="#security">安全机制与加签示例</a><a href="#messages">4 种消息格式与 @ 提及</a><a href="#errors">错误码与常见问题</a></nav>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="narrow"><div><span>GoIM · Windows、macOS 与 Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache 许可证 2.0</a></div></footer>
+  <dialog id="search-dialog" aria-label="搜索网站">
+    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"></use></svg><input type="search" aria-label="搜索网站" placeholder="搜索网站" autocomplete="off"><button type="button" aria-label="关闭搜索"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#x"></use></svg></button></div>
+    <ul class="results">
+      <li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="../../download/">下载 GoIM</a></li>
+      <li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="../../docs/">文档 · 快速开始与核心功能</a></li>
+      <li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="../../docs/install/">文档 · 安装与系统运行条件</a></li>
+      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 47843 9011 2425 53317"><a href="../../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
+      <li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="../../docs/updates/">文档 · 在线更新与局域网更新源</a></li>
+      <li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="../../docs/security/">文档 · 隐私安全与应用锁</a></li>
+      <li data-keywords="群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等"><a href="../../docs/robots/">文档 · 群机器人 Webhook 接口</a></li>
+      <li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="../../docs/building/">文档 · 从源码构建与开源许可</a></li>
+      <li data-keywords="更新日志 版本历史 发布说明 0.3.6 0.3.5"><a href="../../changelog/">更新日志 · 全部稳定版本</a></li>
+      <li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="../../compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li>
+    </ul>
+    <p class="empty" role="status" hidden>没有找到结果。可试试「麒麟」「内网通」「端口」或「下载」。</p>
+  </dialog>
+</body>
+</html>

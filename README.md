@@ -5,6 +5,7 @@
   <p><strong>局域网里的即时通讯与文件共享</strong></p>
   <p>
     <a href="https://ytltt.cn/goim/">官网</a> ·
+    <a href="https://ytltt.cn/goim/docs/robots/">群机器人 API</a> ·
     <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">下载</a> ·
     <a href="#快速开始">快速开始</a> ·
     <a href="#防火墙放行端口清单">放行端口</a> ·
@@ -19,7 +20,7 @@
     <a href="https://atomgit.com/Ezreal-byte/GoIM" target="_blank" rel="noopener noreferrer"><img src="https://atomgit.com/Ezreal-byte/GoIM/star/new_badge.svg" alt="AtomGit G-Star" width="250" height="54" /></a>
   </p>
   <a href="website/assets/screenshots/chat-dark.png">
-    <img src="website/assets/screenshots/chat-dark.png" alt="暗色外观下的 GoIM 群聊、图片消息、引用回复与聊天文件" width="100%" />
+    <img src="website/assets/screenshots/chat-dark.png" alt="暗色外观下的 GoIM 群聊、群公告与置顶消息、表情回应、@ 提醒、引用回复与聊天文件" width="100%" />
   </a>
 </div>
 
@@ -43,8 +44,12 @@ GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的原生桌面即�
     <td width="50%"><a href="website/assets/screenshots/update-mirror.png"><img src="website/assets/screenshots/update-mirror.png" alt="局域网内网更新源管理控制台，展示版本缓存、平台安装包与内网分发统计" /></a><strong>局域网内网更新源</strong></td>
   </tr>
   <tr>
-    <td width="50%"><a href="website/assets/screenshots/chat-light.png"><img src="website/assets/screenshots/chat-light.png" alt="浅色外观下的群聊、引用回复和聊天文件" /></a><strong>浅色外观</strong></td>
-    <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="暗色外观下的联系人分组与在线状态" /></a><strong>暗色联系人</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/robot-cards.png"><img src="website/assets/screenshots/robot-cards.png" alt="群机器人 Webhook 推送的 Markdown、交互通知卡片与图文链接卡片" /></a><strong>群机器人与通知卡片</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/robot-modal.png"><img src="website/assets/screenshots/robot-modal.png" alt="群主客户端本地群机器人管理弹窗、端口 47843、调用 ID 与 HMAC 加签配置" /></a><strong>群机器人管理与安全配置</strong></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="website/assets/screenshots/chat-light.png"><img src="website/assets/screenshots/chat-light.png" alt="浅色外观与飞书风全左侧消息布局下的群聊、表情回应、引用回复和聊天文件" /></a><strong>浅色外观与左对齐聊天模式</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="暗色外观下的联系人分组、2×2 宫格群头像与企业资料" /></a><strong>暗色联系人与资料</strong></td>
   </tr>
 </table>
 
@@ -52,10 +57,10 @@ GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的原生桌面即�
 
 | 聊天与协作 | 传输、共享与运维 |
 | --- | --- |
-| 单聊、群聊、引用回复、邀请（支持配置自动同意入群）与成员管理 | 附件支持确认接收、另存、取消、重试与断点续传，聊天视频内置原生播放 |
-| 文字、表情、聊天图片与文件，图片支持独立窗口缩放、旋转和保存 | GoIM 节点间全程 mTLS 加密，并校验文件 SHA-256 |
-| 本地记录、全文搜索、未读统计、会话置顶、离线补发与消息撤回 | 文件和文件夹可生成局域网链接与二维码，支持独立访问密码与浏览器上传 |
-| 联系人分组、按部门自动分组、可折叠群聊、多配色明暗主题与中英界面 | 跨网段 IP 扫描 / DNS-SD 发现、打印共享、LocalSend 互传与局域网内网更新源 |
+| 单聊、群聊、引用回复、群公告、消息置顶、表情回应、`[有人@我]` 提醒与正在输入提示 | 附件支持确认接收、另存、取消、重试与断点续传，聊天视频内置原生播放 |
+| 文字、表情、图片与文件、2×2 宫格群头像，支持撤回重新编辑与左右／全左侧布局 | GoIM 节点间全程 mTLS 加密，并校验文件 SHA-256；支持群主客户端 Webhook 机器人（[接口文档](https://ytltt.cn/goim/docs/robots/)） |
+| 本地记录、居中 `Ctrl+K` 全局检索（含聊天记录）、未读统计、会话置顶与离线补发 | 文件和文件夹可生成局域网链接与二维码，支持独立访问密码与浏览器上传 |
+| 联系人分组、按部门自动分组、6 套独立主题风格、头像资料浮层与中英界面 | 跨网段 IP 扫描 / DNS-SD 发现、打印共享、LocalSend 互传与局域网内网更新源 |
 
 单聊支持双向语音通话，包括来电接听、挂断、麦克风静音、扬声器开关、回声消除与智能降噪；可在「设置 → 音视频通话」选择默认麦克风与扬声器并调节音量。
 
@@ -128,6 +133,7 @@ entry.office.example.       60 IN A   10.10.1.20
 | --- | --- | --- | --- | --- | --- |
 | **GoIM 主通信** | `47842` | TCP | 入站 / 出站 | 默认启用 | mTLS 加密通道，承载聊天、文件、群聊、语音通话、远程桌面、打印共享与更新源广播（可通过 `--listen` 修改） |
 | **GoIM 自动发现** | `47841` | UDP | 入站 / 出站 | 默认启用 | 同网段 IPv4 组播发现（`239.192.77.77:47841`）及跨网段 IP 单播扫描发现 |
+| **群机器人 Webhook** | `47843`（可修改） | TCP | 入站 | 按需启动 | 运行在群主客户端的局域网 HTTP Webhook 服务，仅在至少启用 1 个群机器人时监听（[接口文档](https://ytltt.cn/goim/docs/robots/)） |
 | **Web 文件分享 / 局域网更新源** | 随机高端口（可固定） | TCP | 入站 | 按需启动 | 局域网浏览器文件共享与内网更新源 `/u/` HTTP 分发；管理员可在更新源「服务设置」中为更新源指定固定端口（如 `18080`）以便跨网段放行 |
 | **跨网段 DNS-SD 发现** | `53`（可自定义） | UDP / TCP | 出站 | 默认关闭 | 仅在配置了内网 DNS 跨网段发现时访问所填 DNS 服务器 |
 | **内网通互通** | `9011`（可配置） | UDP | 入站 / 出站 | 默认启用 | 内网通广播发现与跨网段单播探测 |

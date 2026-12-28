@@ -1,21 +1,23 @@
 package desktop
 
 import (
-	"github.com/vivaui/viva/gfx"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
-	"math"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
 	vivaheadless "github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
 )
 
-// This is the group's fictional design attachment. Viva renders the artwork
-// and then renders it again as an ordinary image in the actual chat.
+// writePromoPoster renders a crisp corporate Q4 release & LAN throughput summary
+// slide via Viva (for the inline chat attachment) and a clean geometric group
+// emblem for the ops robot group.
 func writePromoPoster(t *testing.T, path, avatarPath string) {
 	t.Helper()
 	const width, height = 720, 384
@@ -23,48 +25,82 @@ func writePromoPoster(t *testing.T, path, avatarPath string) {
 		Width: width, Height: height, WindowMode: app.WindowFrameless,
 		Paint: func(c *gfx.Canvas, size ui.Size) {
 			canvas := ui.Rect{Width: size.Width, Height: size.Height}
-			c.FillGradient(canvas, 0, 180, []gfx.GradientStop{
-				gfx.Stop(0, ui.RGB(39, 44, 66)), gfx.Stop(0.34, ui.RGB(116, 82, 109)),
-				gfx.Stop(0.69, ui.RGB(232, 144, 108)), gfx.Stop(1, ui.RGB(249, 195, 135)),
+			// Deep executive slate-navy backdrop.
+			c.FillGradient(canvas, 0, 135, []gfx.GradientStop{
+				gfx.Stop(0, ui.RGB(15, 23, 42)),
+				gfx.Stop(0.55, ui.RGB(20, 33, 56)),
+				gfx.Stop(1, ui.RGB(17, 24, 39)),
 			})
-			c.Rounded(ui.Rect{X: 493, Y: 59, Width: 114, Height: 114}, 57, ui.RGB(255, 220, 158))
-			for _, star := range []ui.Point{{X: 366, Y: 68}, {X: 422, Y: 44}, {X: 457, Y: 93}, {X: 636, Y: 86}, {X: 663, Y: 61}, {X: 675, Y: 108}} {
-				c.Rounded(ui.Rect{X: star.X, Y: star.Y, Width: 2, Height: 2}, 1, ui.RGBA(255, 231, 201, .8))
+			// Subtle blueprint grid lines.
+			gridLine := ui.RGBA(148, 163, 184, 0.08)
+			for x := float32(48); x < width; x += 48 {
+				c.Fill(ui.Rect{X: x, Y: 0, Width: 1, Height: height}, gridLine)
 			}
-			fill := func(ink ui.Color, xy ...float32) {
-				commands := make([]gfx.PathCommand, 0, len(xy)/2+1)
-				commands = append(commands, gfx.MoveTo(xy[0], xy[1]))
-				for i := 2; i < len(xy); i += 2 {
-					commands = append(commands, gfx.LineTo(xy[i], xy[i+1]))
+			for y := float32(48); y < height; y += 48 {
+				c.Fill(ui.Rect{X: 0, Y: y, Width: width, Height: 1}, gridLine)
+			}
+			// Top accent bar.
+			c.FillGradient(ui.Rect{X: 0, Y: 0, Width: width, Height: 4}, 0, 90, []gfx.GradientStop{
+				gfx.Stop(0, ui.RGB(59, 130, 246)),
+				gfx.Stop(0.55, ui.RGB(16, 185, 129)),
+				gfx.Stop(1, ui.RGB(56, 189, 248)),
+			})
+
+			// Top-left header pill & executive title.
+			c.RoundedBorder(ui.Rect{X: 40, Y: 34, Width: 204, Height: 26}, 13, 1, ui.RGBA(96, 165, 250, 0.35), ui.RGBA(59, 130, 246, 0.18))
+			c.Label("GOIM ENTERPRISE  ·  2026 Q4", ui.Rect{X: 52, Y: 39, Width: 184, Height: 16},
+				gfx.TextStyle{Size: 11.5, Weight: gfx.WeightSemibold, Color: ui.RGB(147, 197, 253)})
+
+			c.Label("核心平台发布总览", ui.Rect{X: 40, Y: 74, Width: 380, Height: 48},
+				gfx.TextStyle{Size: 34, Weight: gfx.WeightBold, Color: ui.RGB(248, 250, 252)})
+			c.Label("局域网直连架构 · 跨网段互通 · 群机器人自动化通知", ui.Rect{X: 40, Y: 130, Width: 420, Height: 24},
+				gfx.TextStyle{Size: 14.5, Color: ui.RGB(148, 163, 184)})
+
+			// Top-right mini throughput bar chart panel.
+			chartBox := ui.Rect{X: 468, Y: 34, Width: 212, Height: 122}
+			c.RoundedBorder(chartBox, 12, 1, ui.RGBA(148, 163, 184, 0.22), ui.RGBA(30, 41, 59, 0.78))
+			c.Label("内网峰值吞吐趋势", ui.Rect{X: 484, Y: 46, Width: 150, Height: 18},
+				gfx.TextStyle{Size: 12, Weight: gfx.WeightMedium, Color: ui.RGB(203, 213, 225)})
+			c.Rounded(ui.Rect{X: 622, Y: 46, Width: 44, Height: 18}, 9, ui.RGBA(16, 185, 129, 0.18))
+			c.Label("+18%", ui.Rect{X: 628, Y: 48, Width: 34, Height: 14},
+				gfx.TextStyle{Size: 10.5, Weight: gfx.WeightSemibold, Color: ui.RGB(52, 211, 153)})
+
+			bars := []float32{32, 44, 38, 52, 60, 72}
+			for i, bh := range bars {
+				bx := float32(486 + i*30)
+				by := float32(142) - bh
+				col := ui.RGBA(96, 165, 250, 0.45)
+				if i == len(bars)-1 {
+					col = ui.RGB(52, 211, 153)
+				} else if i == len(bars)-2 {
+					col = ui.RGB(59, 130, 246)
 				}
-				commands = append(commands, gfx.ClosePath())
-				c.DrawPath(gfx.NewPath(width, height, commands...), canvas, gfx.PathStyle{Fill: ink})
+				c.Rounded(ui.Rect{X: bx, Y: by, Width: 18, Height: bh}, 4, col)
 			}
-			fill(ui.RGB(140, 103, 121), 0, 259, 67, 224, 133, 235, 220, 197, 266, 212, 315, 186, 357, 209, 398, 177, 432, 207, 465, 185, 500, 198, 545, 160, 574, 173, 630, 150, 675, 183, 720, 166, 720, 315, 0, 315)
-			fill(ui.RGB(77, 73, 94), 0, 284, 65, 258, 118, 264, 197, 226, 248, 257, 310, 215, 346, 231, 394, 186, 428, 214, 470, 222, 502, 200, 543, 227, 585, 209, 627, 230, 669, 200, 720, 211, 720, 324, 0, 324)
-			fill(ui.RGB(53, 65, 83), 0, 298, 78, 280, 134, 288, 209, 258, 253, 270, 331, 242, 379, 262, 430, 243, 482, 260, 528, 229, 585, 260, 640, 246, 681, 266, 720, 246, 720, 384, 0, 384)
-			c.FillGradient(ui.Rect{Y: 294, Width: width, Height: 90}, 0, 180, []gfx.GradientStop{
-				gfx.Stop(0, ui.RGB(77, 78, 100)), gfx.Stop(0.4, ui.RGB(52, 63, 82)), gfx.Stop(1, ui.RGB(25, 42, 57)),
-			})
-			for i := 0; i < 13; i++ {
-				y := float32(299 + i*5)
-				x := float32(351 + (i*23)%71 - i*4)
-				w := float32(82 + (i*37)%142)
-				c.Rounded(ui.Rect{X: x, Y: y, Width: w, Height: 1.5}, .75, ui.RGBA(248, 172, 132, .22-float32(i)*.011))
+
+			// Bottom row: three crisp executive KPI cards.
+			kpis := []struct {
+				accent ui.Color
+				value  string
+				label  string
+				sub    string
+			}{
+				{ui.RGB(16, 185, 129), "99.98%", "局域网直连可用率", "mTLS 双向加密 · 零中心依赖"},
+				{ui.RGB(59, 130, 246), "21 ms", "核心消息 P99 延迟", "覆盖跨网段单播与群组同步"},
+				{ui.RGB(56, 189, 248), "4.2 GB", "大文件直传验收", "原版内网通 3.4 双向校验通过"},
 			}
-			fill(ui.RGB(21, 38, 51), 0, 343, 50, 329, 88, 334, 138, 320, 177, 332, 229, 330, 270, 345, 297, 353, 324, 384, 0, 384)
-			fill(ui.RGB(20, 34, 49), 720, 317, 663, 329, 625, 328, 589, 347, 549, 350, 513, 373, 495, 384, 720, 384)
-			for _, pine := range []struct{ x, y, h float32 }{{29, 346, 44}, {66, 337, 55}, {91, 339, 35}, {124, 334, 42}, {167, 337, 26}, {678, 335, 49}, {650, 344, 33}, {708, 325, 54}, {611, 348, 26}} {
-				x, y, h := pine.x, pine.y, pine.h
-				fill(ui.RGB(17, 32, 46), x-2, y, x-2, y-h*.13, x-h*.18, y-h*.13, x-h*.08, y-h*.42,
-					x-h*.14, y-h*.39, x-h*.05, y-h*.65, x-h*.09, y-h*.62, x, y-h, x+h*.09, y-h*.62,
-					x+h*.05, y-h*.65, x+h*.14, y-h*.39, x+h*.08, y-h*.42, x+h*.18, y-h*.13, x+2, y-h*.13, x+2, y)
+			for i, kpi := range kpis {
+				cx := float32(40 + i*220)
+				card := ui.Rect{X: cx, Y: 188, Width: 204, Height: 156}
+				c.RoundedBorder(card, 14, 1, ui.RGBA(148, 163, 184, 0.22), ui.RGBA(30, 41, 59, 0.85))
+				c.Rounded(ui.Rect{X: cx + 18, Y: 206, Width: 28, Height: 4}, 2, kpi.accent)
+				c.Label(kpi.value, ui.Rect{X: cx + 18, Y: 222, Width: 170, Height: 42},
+					gfx.TextStyle{Size: 30, Weight: gfx.WeightBold, Color: ui.RGB(248, 250, 252)})
+				c.Label(kpi.label, ui.Rect{X: cx + 18, Y: 274, Width: 170, Height: 22},
+					gfx.TextStyle{Size: 13.5, Weight: gfx.WeightSemibold, Color: ui.RGB(226, 232, 240)})
+				c.Label(kpi.sub, ui.Rect{X: cx + 18, Y: 302, Width: 172, Height: 20},
+					gfx.TextStyle{Size: 11, Color: ui.RGB(148, 163, 184)})
 			}
-			c.PushLayer(2)
-			c.Label("NORTH RIDGE  /  2026", ui.Rect{X: 48, Y: 43, Width: 390, Height: 22}, gfx.TextStyle{Size: 16, Weight: gfx.WeightSemibold, Color: ui.RGB(255, 224, 173)})
-			c.Label("北岭计划", ui.Rect{X: 46, Y: 72, Width: 425, Height: 74}, gfx.TextStyle{Size: 58, Weight: gfx.WeightBold, Color: ui.RGB(255, 248, 223)})
-			c.Label("山野设计季 · 秋日企划", ui.Rect{X: 50, Y: 157, Width: 352, Height: 30}, gfx.TextStyle{Size: 20, Color: ui.RGB(253, 223, 193)})
-			c.PopLayer()
 		},
 	}, nil, vivaheadless.Options{Scale: 1})
 	if err != nil {
@@ -76,102 +112,147 @@ func writePromoPoster(t *testing.T, path, avatarPath string) {
 		t.Fatal(err)
 	}
 	savePromoPNG(t, path, picture)
-	savePromoPNG(t, avatarPath, picture.SubImage(image.Rect(390, 20, 702, 332)))
+
+	// Render a dedicated minimalist executive emblem for the ops/robot group avatar.
+	emblemSess, err := vivaheadless.Open(app.Config{
+		Width: 160, Height: 160, WindowMode: app.WindowFrameless,
+		Paint: func(c *gfx.Canvas, size ui.Size) {
+			r := ui.Rect{Width: size.Width, Height: size.Height}
+			c.FillGradient(r, 0, 135, []gfx.GradientStop{
+				gfx.Stop(0, ui.RGB(29, 78, 216)),
+				gfx.Stop(1, ui.RGB(15, 23, 42)),
+			})
+			c.RoundedBorder(ui.Rect{X: 28, Y: 28, Width: 104, Height: 104}, 52, 2.5, ui.RGBA(147, 197, 253, 0.35), ui.Color{})
+			c.RoundedBorder(ui.Rect{X: 46, Y: 46, Width: 68, Height: 68}, 34, 2, ui.RGBA(56, 189, 248, 0.55), ui.Color{})
+			c.Rounded(ui.Rect{X: 66, Y: 66, Width: 28, Height: 28}, 14, ui.RGB(52, 211, 153))
+			c.Rounded(ui.Rect{X: 74, Y: 74, Width: 12, Height: 12}, 6, ui.RGB(255, 255, 255))
+		},
+	}, nil, vivaheadless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer emblemSess.Close()
+	emblemImg, err := emblemSess.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	savePromoPNG(t, avatarPath, emblemImg)
 }
 
-// Illustrative portraits, not photographs of real people. Use distinct colors
-// and silhouettes so the chat is legible even at avatar size.
-func writePromoAvatar(t *testing.T, path string, index int) {
+// writePromoAvatar copies one of the checked-in studio corporate business
+// portraits from testdata/promo/ so promo screenshots stay realistic and
+// consistent. For indices without a portrait, it returns "" so GoIM displays
+// its native corporate initials avatar alongside real portraits.
+func writePromoAvatar(t *testing.T, path string, index int) string {
 	t.Helper()
-	rgb := func(r, g, b uint8) color.NRGBA { return color.NRGBA{R: r, G: g, B: b, A: 255} }
-	backgrounds := [...]color.NRGBA{
-		rgb(156, 192, 225), rgb(255, 201, 173), rgb(163, 208, 193), rgb(232, 193, 219), rgb(235, 211, 153),
-		rgb(185, 196, 236), rgb(168, 213, 221), rgb(244, 182, 150), rgb(188, 212, 158),
+	src := filepath.Join("testdata", "promo", fmt.Sprintf("avatar-%d.png", index))
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return ""
 	}
-	shirts := [...]color.NRGBA{
-		rgb(36, 88, 145), rgb(162, 63, 79), rgb(31, 110, 105), rgb(126, 70, 148), rgb(153, 91, 39),
-		rgb(62, 76, 132), rgb(42, 107, 125), rgb(178, 73, 49), rgb(62, 106, 67),
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
 	}
-	skins := [...]color.NRGBA{rgb(247, 191, 146), rgb(248, 212, 174), rgb(213, 149, 111), rgb(241, 179, 132)}
-	hair := [...]color.NRGBA{rgb(36, 40, 56), rgb(70, 43, 47), rgb(44, 50, 59), rgb(100, 61, 45)}
-	picture := image.NewNRGBA(image.Rect(0, 0, 96, 96))
-	base, shirt, skin, ink := backgrounds[index], shirts[index], skins[index%len(skins)], hair[index%len(hair)]
-	ellipse := func(x, y, cx, cy, rx, ry float64) bool {
-		return (x-cx)*(x-cx)/(rx*rx)+(y-cy)*(y-cy)/(ry*ry) <= 1
-	}
-	for y := 0; y < 96; y++ {
-		for x := 0; x < 96; x++ {
-			xf, yf := float64(x), float64(y)
-			d := max(0, 1-math.Hypot(xf-26, yf-13)/110) * .21
-			pixel := rgb(uint8(float64(base.R)+(255-float64(base.R))*d), uint8(float64(base.G)+(255-float64(base.G))*d), uint8(float64(base.B)+(255-float64(base.B))*d))
-			long := index%3 == 1 || index == 3
-			if long && ellipse(xf, yf, 48, 46, 24, 35) {
-				pixel = ink
-			}
-			if ellipse(xf, yf, 48, 102, 36, 32) {
-				pixel = shirt
-			}
-			if ellipse(xf, yf, 48, 69, 10, 14) {
-				pixel = skin
-			}
-			if ellipse(xf, yf, 48, 36, 23, 24) {
-				pixel = ink
-			}
-			if index%4 == 1 && ellipse(xf, yf, 65, 21, 11, 11) {
-				pixel = ink
-			}
-			if ellipse(xf, yf, 48, 45, 18, 24) || ellipse(xf, yf, 29, 48, 4, 6) || ellipse(xf, yf, 67, 48, 4, 6) {
-				pixel = skin
-			}
-			if ellipse(xf, yf, 45+float64(index%3)*4, 30, 18, 10) && yf < 39+.12*(xf-48) {
-				pixel = ink
-			}
-			if ellipse(xf, yf, 41, 46, 1.5, 2) || ellipse(xf, yf, 56, 46, 1.5, 2) {
-				pixel = ink
-			}
-			if index%3 == 2 {
-				for _, cx := range []float64{41, 56} {
-					outer := ellipse(xf, yf, cx, 46, 6, 4.8)
-					inner := ellipse(xf, yf, cx, 46, 4.9, 3.7)
-					if outer && !inner {
-						pixel = ink
-					}
-				}
-				if x >= 47 && x <= 50 && y == 45 {
-					pixel = ink
-				}
-			}
-			if y >= 56 && y <= 58 && math.Abs(xf-49) <= 3-float64(y-56)*.6 {
-				pixel = rgb(168, 77, 77)
-			}
-			if ellipse(xf, yf, 36, 53, 3.2, 1.7) || ellipse(xf, yf, 61, 53, 3.2, 1.7) {
-				pixel = rgb(224, 137, 116)
-			}
-			picture.SetNRGBA(x, y, pixel)
-		}
-	}
-	savePromoPNG(t, path, picture)
+	return path
 }
 
+// writePromoGrid renders a clean corporate LAN architecture diagram thumbnail
+// for the chat files panel.
 func writePromoGrid(t *testing.T, path string) {
 	t.Helper()
-	picture := image.NewNRGBA(image.Rect(0, 0, 480, 680))
-	for y := 0; y < 680; y++ {
-		for x := 0; x < 480; x++ {
-			pixel := color.NRGBA{R: 254, G: 246, B: 230, A: 255}
-			if x > 32 && x < 448 && y > 48 && y < 628 {
-				pixel = color.NRGBA{R: 63, G: 58, B: 85, A: 255}
-				if y > 340+max(x-236, 236-x)/2 {
-					pixel = color.NRGBA{R: 29, G: 54, B: 70, A: 255}
-				}
-				if (x-330)*(x-330)+(y-220)*(y-220) < 45*45 {
-					pixel = color.NRGBA{R: 250, G: 191, B: 129, A: 255}
-				}
+	const w, h = 480, 320
+	session, err := vivaheadless.Open(app.Config{
+		Width: w, Height: h, WindowMode: app.WindowFrameless,
+		Paint: func(c *gfx.Canvas, size ui.Size) {
+			c.Fill(ui.Rect{Width: size.Width, Height: size.Height}, ui.RGB(248, 250, 252))
+			c.RoundedBorder(ui.Rect{X: 20, Y: 20, Width: w - 40, Height: h - 40}, 14, 1.5, ui.RGB(226, 232, 240), ui.RGB(255, 255, 255))
+			c.Label("LAN P2P ARCHITECTURE", ui.Rect{X: 40, Y: 36, Width: 260, Height: 20},
+				gfx.TextStyle{Size: 12, Weight: gfx.WeightSemibold, Color: ui.RGB(37, 99, 235)})
+			c.Label("跨网段直连与群机器人拓扑", ui.Rect{X: 40, Y: 60, Width: 300, Height: 26},
+				gfx.TextStyle{Size: 18, Weight: gfx.WeightBold, Color: ui.RGB(15, 23, 42)})
+
+			// Three connected node cards.
+			nodes := []struct {
+				x      float32
+				title  string
+				sub    string
+				accent ui.Color
+			}{
+				{44, "办公网段 A", "GoIM mTLS", ui.RGB(37, 99, 235)},
+				{184, "运维群主节点", "Webhook :47843", ui.RGB(16, 185, 129)},
+				{324, "研发网段 B", "NWT / FeiQ", ui.RGB(14, 165, 233)},
 			}
-			picture.SetNRGBA(x, y, pixel)
+			c.Fill(ui.Rect{X: 150, Y: 168, Width: 180, Height: 2}, ui.RGB(148, 163, 184))
+			for _, n := range nodes {
+				box := ui.Rect{X: n.x, Y: 126, Width: 112, Height: 84}
+				c.RoundedBorder(box, 10, 1.5, n.accent, ui.RGB(241, 245, 249))
+				c.Rounded(ui.Rect{X: n.x + 12, Y: 138, Width: 22, Height: 4}, 2, n.accent)
+				c.Label(n.title, ui.Rect{X: n.x + 12, Y: 150, Width: 92, Height: 20},
+					gfx.TextStyle{Size: 12.5, Weight: gfx.WeightSemibold, Color: ui.RGB(15, 23, 42)})
+				c.Label(n.sub, ui.Rect{X: n.x + 12, Y: 174, Width: 92, Height: 18},
+					gfx.TextStyle{Size: 10.5, Color: ui.RGB(100, 116, 139)})
+			}
+			c.Rounded(ui.Rect{X: 44, Y: 236, Width: 392, Height: 38}, 8, ui.RGB(239, 246, 255))
+			c.Label("SHA-256 端到端校验 · 零中心服务器 · 本地持久化发件箱", ui.Rect{X: 60, Y: 247, Width: 360, Height: 18},
+				gfx.TextStyle{Size: 12, Weight: gfx.WeightMedium, Color: ui.RGB(30, 64, 175)})
+		},
+	}, nil, vivaheadless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	img, err := session.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	savePromoPNG(t, path, img)
+}
+
+// buildPromoLinkThumb creates a crisp 112x112 BGRA bitmap for seeding the
+// robot Link card thumbnail without performing any network request.
+func buildPromoLinkThumb(t *testing.T) gfx.Bitmap {
+	t.Helper()
+	const s = 112
+	session, err := vivaheadless.Open(app.Config{
+		Width: s, Height: s, WindowMode: app.WindowFrameless,
+		Paint: func(c *gfx.Canvas, size ui.Size) {
+			r := ui.Rect{Width: size.Width, Height: size.Height}
+			c.FillGradient(r, 0, 135, []gfx.GradientStop{
+				gfx.Stop(0, ui.RGB(37, 99, 235)),
+				gfx.Stop(1, ui.RGB(15, 118, 110)),
+			})
+			c.DrawPath(gfx.NewPath(s, s,
+				gfx.MoveTo(18, 82),
+				gfx.LineTo(40, 58),
+				gfx.LineTo(58, 68),
+				gfx.LineTo(92, 30),
+			), r, gfx.PathStyle{Stroke: ui.RGB(255, 255, 255), StrokeWidth: 5})
+			c.Rounded(ui.Rect{X: 86, Y: 24, Width: 12, Height: 12}, 6, ui.RGB(255, 255, 255))
+		},
+	}, nil, vivaheadless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	img, err := session.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	pix := make([]byte, w*h*4)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			c := color.NRGBAModel.Convert(img.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA)
+			off := (y*w + x) * 4
+			a := uint32(c.A)
+			pix[off+0] = uint8(uint32(c.B) * a / 255)
+			pix[off+1] = uint8(uint32(c.G) * a / 255)
+			pix[off+2] = uint8(uint32(c.R) * a / 255)
+			pix[off+3] = c.A
 		}
 	}
-	savePromoPNG(t, path, picture)
+	return gfx.Bitmap{ID: robotImageIDBase + 99, Width: w, Height: h, Stride: w * 4, Pix: pix}
 }
 
 func savePromoPNG(t *testing.T, path string, picture image.Image) {

@@ -5,6 +5,7 @@
   <p><strong>Local network messaging and file sharing</strong></p>
   <p>
     <a href="https://ytltt.cn/goim/en/">Website</a> ·
+    <a href="https://ytltt.cn/goim/en/docs/robots/">Robot API</a> ·
     <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">Download</a> ·
     <a href="#quick-start">Quick start</a> ·
     <a href="#firewall-ports">Firewall ports</a> ·
@@ -19,7 +20,7 @@
     <a href="https://atomgit.com/Ezreal-byte/GoIM" target="_blank" rel="noopener noreferrer"><img src="https://atomgit.com/Ezreal-byte/GoIM/star/new_badge.svg" alt="AtomGit G-Star" width="250" height="54" /></a>
   </p>
   <a href="website/assets/screenshots/chat-dark.png">
-    <img src="website/assets/screenshots/chat-dark.png" alt="GoIM group chat in dark mode with an inline image, quote reply, and the chat files panel" width="100%" />
+    <img src="website/assets/screenshots/chat-dark.png" alt="GoIM group chat in dark mode with group announcement, pinned messages, emoji reactions, @mentions, quote reply, and chat files" width="100%" />
   </a>
 </div>
 
@@ -43,8 +44,12 @@ GoIM is a native desktop messenger and file-sharing app built with Go and [Viva]
     <td width="50%"><a href="website/assets/screenshots/update-mirror.png"><img src="website/assets/screenshots/update-mirror.png" alt="LAN Update Mirror admin console with cached versions, platform packages, and distribution stats" /></a><strong>LAN Update Mirror</strong></td>
   </tr>
   <tr>
-    <td width="50%"><a href="website/assets/screenshots/chat-light.png"><img src="website/assets/screenshots/chat-light.png" alt="Group chat with quote reply and file panel in light mode" /></a><strong>Light appearance</strong></td>
-    <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="Grouped contacts and presence in dark mode" /></a><strong>Contacts in dark mode</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/robot-cards.png"><img src="website/assets/screenshots/robot-cards.png" alt="Group robot Webhook messages showing Markdown, interactive ActionCard, and Link cards" /></a><strong>Group Robots &amp; Rich Cards</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/robot-modal.png"><img src="website/assets/screenshots/robot-modal.png" alt="Owner-hosted Group Robot manager modal showing local port 47843, access token, and HMAC signing settings" /></a><strong>Robot Manager &amp; Security</strong></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="website/assets/screenshots/chat-light.png"><img src="website/assets/screenshots/chat-light.png" alt="Group chat in light mode with Feishu-style left-aligned layout, emoji reactions, quote reply, and file panel" /></a><strong>Light theme &amp; Left-aligned chat</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="Grouped contacts, 2x2 mosaic group avatars, and profile details in dark mode" /></a><strong>Contacts in dark mode</strong></td>
   </tr>
 </table>
 
@@ -52,10 +57,10 @@ GoIM is a native desktop messenger and file-sharing app built with Go and [Viva]
 
 | Messaging &amp; Collaboration | Transfers, Sharing &amp; Operations |
 | --- | --- |
-| Direct and group chats, quote replies, invitations (with optional auto-accept), and membership controls | Receive prompts, Save As, cancel, retry, resume, and native in-app video playback |
-| Text, emoji, inline images, and files, with a standalone viewer for zoom, rotate, and save | End-to-end mTLS and SHA-256 verification between GoIM clients |
-| Local history, full-text search, unread counts, pinned conversations, recall, and offline retry | File/folder links, QR codes, per-project passwords, and browser uploads |
-| Contact groups, department auto-grouping, collapsible groups, light/dark themes, and Chinese/English UI | Cross-subnet IP scan / DNS-SD discovery, printer sharing, LocalSend, and LAN update mirror |
+| Direct and group chats, quote replies, group announcements, pinned messages, emoji reactions, `@mention` alerts, and typing indicators | Receive prompts, Save As, cancel, retry, resume, and native in-app video playback |
+| Text, emoji, images, files, 2×2 circular mosaic group avatars, recall re-edit, and split or left-aligned chat layouts | End-to-end mTLS and SHA-256 verification; owner-hosted LAN Group Robot Webhooks ([API Docs](https://ytltt.cn/goim/en/docs/robots/)) |
+| Local history, centered `Ctrl+K` global &amp; message search, unread counts, pinned chats, and offline redelivery | File/folder links, QR codes, per-project passwords, and browser uploads |
+| Contact groups, department auto-grouping, 6 standalone themes, profile popovers, and Chinese/English UI | Cross-subnet IP scan / DNS-SD discovery, printer sharing, LocalSend, and LAN update mirror |
 
 Direct chats support two-way voice calls with incoming-call acceptance, hang-up, microphone mute, speaker toggle, echo cancellation, and noise suppression. Configure audio devices and volume under **Settings → Calls**.
 
@@ -128,6 +133,7 @@ When using host firewalls (Windows Defender Firewall, UFW, firewalld) or inter-V
 | --- | --- | --- | --- | --- | --- |
 | **GoIM native transport** | `47842` | TCP | Inbound / Outbound | Enabled | mTLS channel for chats, files, groups, voice calls, remote desktop, print sharing, and update mirror announcements (configurable via `--listen`) |
 | **GoIM discovery** | `47841` | UDP | Inbound / Outbound | Enabled | LAN IPv4 multicast discovery (`239.192.77.77:47841`) and cross-subnet unicast IP scan discovery |
+| **Group Robot Webhook** | `47843` (configurable) | TCP | Inbound | On demand | Local HTTP Webhook server on the group owner's client; listens only while at least one owned robot is enabled ([API Docs](https://ytltt.cn/goim/en/docs/robots/)) |
 | **Web file share / LAN Update Mirror** | Ephemeral (fixed optional) | TCP | Inbound | On demand | Browser file sharing and `/u/` LAN update mirror HTTP distribution; admins can pin a fixed port (e.g. `18080`) in mirror settings for ACLs |
 | **Cross-subnet DNS-SD** | `53` (configurable) | UDP / TCP | Outbound | Disabled | Queries `_goim._tcp.<domain>` SRV and A/AAAA records on the configured internal DNS server |
 | **Neiwangtong discovery** | `9011` (configurable) | UDP | Inbound / Outbound | Enabled | Broadcast discovery and cross-subnet unicast probes for Neiwangtong |

@@ -260,3 +260,22 @@ if (docsTocLinks.length) {
     measureDocsToc();
   }
 }
+
+for (const btn of document.querySelectorAll(".code-copy")) {
+  btn.addEventListener("click", async () => {
+    const code = btn.closest(".code-block")?.querySelector("pre code");
+    if (!code) return;
+    const orig = btn.dataset.label || btn.textContent;
+    btn.dataset.label = orig;
+    const done = btn.dataset.copied || (document.documentElement.lang === "en" ? "Copied" : "已复制");
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      btn.textContent = done;
+      btn.classList.add("is-copied");
+      setTimeout(() => {
+        btn.textContent = orig;
+        btn.classList.remove("is-copied");
+      }, 1600);
+    } catch {}
+  });
+}

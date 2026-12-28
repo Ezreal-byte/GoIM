@@ -3,8 +3,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const REPO_URL = "https://github.com/Ezreal-byte/GoIM";
 const SITE_ORIGIN = "https://ytltt.cn/goim";
-const ASSET_VER = "6";
-const SCREENSHOT_VER = "0.3.6";
+const ASSET_VER = "7";
+const SCREENSHOT_VER = "0.4.0";
+const ROBOT_SHOT_VER = "0.4.0";
 const TAG_ONLY_VERSIONS = new Set(["0.2.22"]);
 const PORTABLE_ONLY_VERSIONS = new Set(["0.1.0"]);
 
@@ -14,6 +15,10 @@ function esc(str = "") {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function codeBlock(label, code, copyLabel = "复制") {
+  return `<div class="code-block"><div class="code-head"><span>${esc(label)}</span><button class="code-copy" type="button">${esc(copyLabel)}</button></div><pre><code>${esc(code)}</code></pre></div>`;
 }
 
 function prefixFor(route) {
@@ -130,9 +135,10 @@ function searchEntries(lang, route) {
       { kw: "download install windows macos linux x64 arm64 deb dmg exe zip", title: "Download GoIM", href: link("download/") },
       { kw: "docs documentation quick start guide chat voice share", title: "Docs · Quick start & overview", href: link("docs/") },
       { kw: "install windows setup portable macos linux deb kylin uos glibc gstreamer", title: "Docs · Installation & requirements", href: link("docs/install/") },
-      { kw: "network subnet ip scan dns srv firewall ports 47842 47841 9011 2425 53317", title: "Docs · Cross-subnet & firewall ports", href: link("docs/networking/") },
+      { kw: "network subnet ip scan dns srv firewall ports 47842 47841 47843 9011 2425 53317", title: "Docs · Cross-subnet & firewall ports", href: link("docs/networking/") },
       { kw: "update online self-update lan mirror offline upgrade ed25519", title: "Docs · Online updates & LAN mirror", href: link("docs/updates/") },
       { kw: "security privacy tls sha256 app lock windows hello touch id clear data", title: "Docs · Privacy & security lock", href: link("docs/security/") },
+      { kw: "robot webhook bot api 47843 access_token hmac sha256 sign timestamp nonce markdown actioncard link card idempotent alert ci", title: "Docs · Group Robot Webhook API", href: link("docs/robots/") },
       { kw: "build source go viva shotlet apache license", title: "Docs · Build from source & license", href: link("docs/building/") },
       { kw: "changelog release notes history versions 0.3.6 0.3.5", title: "Changelog · All stable releases", href: link("changelog/") },
       { kw: "compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos", title: "Compatibility · Clients & OS matrix", href: link("compatibility/") },
@@ -142,9 +148,10 @@ function searchEntries(lang, route) {
     { kw: "下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版", title: "下载 GoIM", href: link("download/") },
     { kw: "文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像", title: "文档 · 快速开始与核心功能", href: link("docs/") },
     { kw: "安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包", title: "文档 · 安装与系统运行条件", href: link("docs/install/") },
-    { kw: "跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 9011 2425 53317", title: "文档 · 跨网段发现与防火墙端口", href: link("docs/networking/") },
+    { kw: "跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 47843 9011 2425 53317", title: "文档 · 跨网段发现与防火墙端口", href: link("docs/networking/") },
     { kw: "在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519", title: "文档 · 在线更新与局域网更新源", href: link("docs/updates/") },
     { kw: "安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据", title: "文档 · 隐私安全与应用锁", href: link("docs/security/") },
+    { kw: "群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等", title: "文档 · 群机器人 Webhook 接口", href: link("docs/robots/") },
     { kw: "源码 构建 编译 Go Viva Shotlet 开源协议 Apache", title: "文档 · 从源码构建与开源许可", href: link("docs/building/") },
     { kw: "更新日志 版本历史 发布说明 0.3.6 0.3.5", title: "更新日志 · 全部稳定版本", href: link("changelog/") },
     { kw: "兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信", title: "兼容性 · 跨客户端互通与系统矩阵", href: link("compatibility/") },
@@ -275,8 +282,8 @@ function getDocsSpec(lang) {
 
           <h2 id="chat-and-calls">Chat, voice &amp; remote desktop</h2>
           <ul>
-            <li><strong>Direct &amp; group chat</strong>: Text, emoji, pictures, videos, quote replies, message search, pinned/muted chats, quick conversation filters (All / Unread / Direct / Groups) and draft badges.</li>
-            <li><strong>Appearance &amp; avatars</strong>: 5 color schemes (Classic, Slate, Pine, Crimson, Warm) in both Light and Dark modes (10 themes total) accessible from the top-right palette button, plus 24 built-in animal avatars.</li>
+            <li><strong>Direct &amp; group chat</strong>: Text, emoji, pictures, videos, quote replies, message search, pinned/muted chats, quick conversation filters (All / Unread / Direct / Groups), draft badges, and owner-hosted <a href="${relHref(r, "en/docs/robots/")}">Group Robot Webhooks</a> for LAN CI/CD &amp; monitoring alerts.</li>
+            <li><strong>Appearance &amp; avatars</strong>: 6 standalone themes (Light, Dark, Cobalt, Pine, Crimson, Warm) switchable in one click from the top-right palette button, split or left-aligned chat layouts, plus 24 built-in animal avatars.</li>
             <li><strong>Voice, video &amp; remote desktop</strong>: Direct chats support two-way voice and video calls with selectable input/output devices, plus authorized peer-to-peer remote desktop assistance.</li>
           </ul>
 
@@ -362,6 +369,7 @@ entry.office.example.       60 IN A   10.10.1.20</code></pre>
             <tbody>
               <tr><th>GoIM core</th><td><code>47842</code></td><td>TCP</td><td>In / Out</td><td>Enabled</td><td>mTLS channel for chat, files, groups, calls, remote desktop, printing &amp; update mirror announcements.</td></tr>
               <tr><th>GoIM discovery</th><td><code>47841</code></td><td>UDP</td><td>In / Out</td><td>Enabled</td><td>LAN IPv4 multicast (<code>239.192.77.77:47841</code>) and cross-subnet unicast probes.</td></tr>
+              <tr><th>Group Robot Webhook</th><td><code>47843</code> (configurable)</td><td>TCP</td><td>Inbound</td><td>On demand</td><td>Local HTTP Webhook server on the group owner’s client; listens only while at least one owned robot is enabled.</td></tr>
               <tr><th>Web share / Update mirror</th><td>Ephemeral (or fixed)</td><td>TCP</td><td>Inbound</td><td>On demand</td><td>Browser file sharing and LAN update mirror <code>/u/</code> HTTP server (fixed port configurable, e.g. <code>18080</code>).</td></tr>
               <tr><th>DNS-SD discovery</th><td><code>53</code></td><td>UDP / TCP</td><td>Outbound</td><td>Off</td><td>Queries the configured internal DNS server only when enabled.</td></tr>
               <tr><th>Neiwangtong</th><td><code>9011 / 9012 / 9013</code></td><td>UDP / UDP / TCP</td><td>In / Out</td><td>Enabled</td><td>9011 discovery, 9012 ENet control &amp; chat, 9013 file/avatar transfer.</td></tr>
@@ -438,6 +446,394 @@ entry.office.example.       60 IN A   10.10.1.20</code></pre>
         `,
       },
       {
+        slug: "robots",
+        group: "Security & dev",
+        title: "Group Robot Webhook API",
+        description: "Push automated CI/CD, monitoring and ops notifications into native GoIM groups through the group owner’s local HTTP Webhook endpoint.",
+        toc: [
+          { id: "overview", label: "Overview & quotas" },
+          { id: "quick-start", label: "Quick start" },
+          { id: "protocol", label: "Endpoints & response" },
+          { id: "security", label: "Security & HMAC signing" },
+          { id: "messages", label: "Message formats & @mentions" },
+          { id: "errors", label: "Error codes & FAQ" },
+        ],
+        body: (r) => {
+          const p = prefixFor(r);
+          return `
+          <h2 id="overview">Overview &amp; quotas</h2>
+          <p>GoIM has no central server. When a <strong>group owner</strong> adds a custom robot in a native GoIM group, GoIM automatically starts a lightweight local HTTP Webhook server directly inside the owner’s desktop client (default port <code>47843</code>, configurable). Internal monitoring tools, CI/CD pipelines and scripts can send HTTP <code>POST</code> requests directly to the owner’s LAN IP to deliver rich notifications into the group.</p>
+          <div class="callout"><p><strong>Client-hosted architecture:</strong> Messages are delivered from the group owner’s identity over P2P mTLS with a dedicated <code>Sent by robot</code> source banner and badge. The owner’s GoIM client must be online when external systems push; offline group members automatically receive messages via durable outbox redelivery when they reconnect. Older GoIM peers automatically receive a readable plain-text fallback.</p></div>
+
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Capability</th><th>Specification</th></tr></thead>
+            <tbody>
+              <tr><th>Supported groups</th><td>Native GoIM groups only (managed by the group owner; members see a read-only directory without tokens or secrets).</td></tr>
+              <tr><th>Robots per group</th><td>Up to <strong>20</strong> robots per group.</td></tr>
+              <tr><th>Rate limits</th><td>Default <strong>20 messages / min</strong> per robot (configurable <code>1–120</code>); pre-auth source IP cap <strong>240 req / min</strong>.</td></tr>
+              <tr><th>Payload size</th><td>Maximum HTTP request body size <strong>256 KiB</strong> (<code>Content-Type: application/json</code>).</td></tr>
+              <tr><th>Message types</th><td><code>text</code>, <code>markdown</code>, <code>actionCard</code> (alias <code>card</code>), and <code>link</code>; all support unified <code>at</code> mentions.</td></tr>
+              <tr><th>Idempotency</th><td>Optional <code>clientMsgId</code> (alias <code>msgKey</code>, max 64 chars); retains the latest <strong>256</strong> keys per robot across restarts.</td></tr>
+              <tr><th>Webhook listener</th><td>Listens on <code>0.0.0.0:47843</code> (configurable) on demand only while at least one owned robot is enabled.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h2 id="quick-start">Quick start</h2>
+          <ol>
+            <li>Open a native GoIM group as the <strong>group owner</strong>, open the right-side <strong>Group Info</strong> drawer, and click <strong>Group Robots → Add Robot</strong>.</li>
+            <li>Set the robot name, description, icon/color, rate limit, and security rules (<strong>HMAC-SHA256 signing</strong> is strongly recommended).</li>
+            <li>Copy the generated <strong>Access Token</strong> (<code>goimbot_...</code>), <strong>LAN / Localhost Webhook URL</strong>, and optional <strong>Signing Secret</strong> (<code>SEC...</code>).</li>
+            <li>Verify reachability with <code>GET /api/v1/robot/health</code> and send your first message:</li>
+          </ol>
+
+          <figure class="doc-figure">
+            <div class="doc-figure-bar">
+              <span>Group Robot Manager (Owner View)</span>
+              <span class="doc-figure-meta">Port 47843 · LAN / Localhost Webhook · Token &amp; Secret management</span>
+            </div>
+            <img src="${p}assets/screenshots/robot-modal.png?v=${ROBOT_SHOT_VER}" alt="GoIM Group Robot management modal showing local port 47843, access token, webhook URLs and security badges" loading="lazy">
+            <figcaption>Manage up to 20 robots per group, adjust the local Webhook listening port, toggle robots on/off, or rotate tokens and signing secrets at any time.</figcaption>
+          </figure>
+
+          ${codeBlock("Quick test (cURL · without signing)", `curl -X POST "http://192.168.1.20:47843/api/v1/robot/send?access_token=goimbot_YOUR_TOKEN" \\
+  -H "Content-Type: application/json; charset=utf-8" \\
+  -d '{
+    "msgtype": "text",
+    "text": {
+      "content": "Hello GoIM! Test alert from LAN group robot."
+    }
+  }'`, "Copy")}
+
+          <h2 id="protocol">Endpoints &amp; response envelope</h2>
+          <p>Both <strong>Query</strong> (recommended) and <strong>Path</strong> token styles are supported, plus a lightweight health endpoint. <code>Content-Type</code> must begin with <code>application/json</code>.</p>
+          ${codeBlock("HTTP Endpoints", `# Health check (GET / HEAD)
+GET  http://<owner-lan-ip>:47843/api/v1/robot/health
+
+# Send message — Query form (recommended; append timestamp & sign when signing is enabled)
+POST http://<owner-lan-ip>:47843/api/v1/robot/send?access_token={access_token}&timestamp={timestamp}&sign={urlEncodedSign}
+
+# Send message — Path form (equivalent)
+POST http://<owner-lan-ip>:47843/api/v1/robot/send/{access_token}?timestamp={timestamp}&sign={urlEncodedSign}`, "Copy")}
+
+          <h3>Top-level request fields</h3>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><th><code>msgtype</code></th><td><code>string</code></td><td>Yes</td><td>Case-insensitive (alias <code>msgType</code>): <code>text</code> / <code>markdown</code> / <code>actionCard</code> (or <code>card</code>) / <code>link</code>.</td></tr>
+              <tr><th><code>clientMsgId</code></th><td><code>string</code></td><td>No</td><td>Idempotency key (alias <code>msgKey</code>, max 64 chars) to deduplicate network retries.</td></tr>
+              <tr><th><code>at</code></th><td><code>object</code></td><td>No</td><td>Mention configuration shared across all 4 message types.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Unified JSON response</h3>
+          ${codeBlock("Success Response (HTTP 200)", `{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "msgId": "7f3a9c1b2e4d...",
+    "convId": "group:9a18e4f0...",
+    "msgType": "MARKDOWN",
+    "robotId": "rob_2bac7b98...",
+    "robotName": "Release Helper",
+    "createdAt": "2026-12-28T16:45:12.345123+08:00"
+  },
+  "requestId": "req_8c1a2e4f9b01",
+  "timestamp": "1798447512345"
+}`, "Copy")}
+          <p>When a duplicate <code>clientMsgId</code> matches a previously sent message for the same robot, GoIM skips redelivery and returns the original <code>msgId</code> with <code>"idempotent": true</code>.</p>
+
+          <h2 id="security">Security &amp; HMAC-SHA256 signing</h2>
+          <h3>Built-in LAN boundary protections</h3>
+          <ul>
+            <li><strong>LAN / loopback source enforcement</strong>: Only accepts loopback, private (RFC 1918 / ULA), link-local or host-subnet source IPs; public internet callers are rejected with <code>403 / 40301</code>.</li>
+            <li><strong>Anti-CSRF &amp; anti-DNS-rebinding</strong>: Requests with a non-empty browser <code>Origin</code> header or an untrusted <code>Host</code> header (must match <code>localhost:&lt;port&gt;</code> or a LAN IP:<code>&lt;port&gt;</code>) are rejected with <code>403 / 40301</code>. Call Webhooks from backend services, CI runners or scripts rather than directly from browser JavaScript.</li>
+          </ul>
+
+          <h3>Combinable per-robot security policies</h3>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Policy</th><th>Verification rule</th><th>Best for</th></tr></thead>
+            <tbody>
+              <tr><th><strong>HMAC-SHA256 Signing</strong></th><td>Validates 13-digit ms <code>timestamp</code> (<strong>&plusmn;5 min</strong> window) and <code>sign</code>; optionally binds nonce &amp; body hash (v2).</td><td><strong>Recommended</strong> for CI/CD, ops scripts and internal services.</td></tr>
+              <tr><th><strong>Custom Keywords</strong></th><td>Up to <strong>10</strong> keywords (max 32 chars each); title, body, card fields or button labels must include at least one.</td><td>Third-party tools that only support static Webhook URLs.</td></tr>
+              <tr><th><strong>IP / CIDR Whitelist</strong></th><td>Up to <strong>20</strong> IPv4, IPv6 or CIDR entries (e.g. <code>192.168.1.0/24</code>, <code>10.0.2.15</code>).</td><td>Dedicated monitoring hosts or fixed build servers.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>HMAC-SHA256 algorithms (v1 &amp; v2)</h3>
+          <ol>
+            <li><strong>v1 (standard compatible)</strong>: Compute <code>stringToSign = timestamp + "\\n" + secret</code>, sign with <code>HMAC-SHA256(secret, stringToSign)</code>, Base64-encode, then UTF-8 URL-encode as query parameter <code>sign</code>.</li>
+            <li><strong>v2 (anti-replay + body-hash binding)</strong>: Send a unique <code>nonce</code> (8–128 chars via <code>X-GoIM-Nonce</code>, <code>X-Synergy-Nonce</code> or query <code>nonce</code>; single-use 6-minute TTL) and optional <code>X-GoIM-Body-SHA256</code> (lowercase hex SHA-256 of the raw JSON body). Compute <code>stringToSign = timestamp + "\\n" + nonce + "\\n" + lower(bodySha256Hex) + "\\n" + secret</code>. Whenever a <code>Body-SHA256</code> header is sent, v2 verification is strictly required.</li>
+          </ol>
+
+          <details class="doc-details" open>
+            <summary>Node.js (18+) · Signed Markdown push</summary>
+            ${codeBlock("Node.js (ESM)", `import crypto from 'node:crypto';
+
+const BASE_URL = 'http://192.168.1.20:47843';
+const ACCESS_TOKEN = 'goimbot_YOUR_TOKEN';
+const SECRET = 'SEC_YOUR_SECRET';
+
+const timestamp = Date.now().toString();
+const sign = crypto
+  .createHmac('sha256', SECRET)
+  .update(\`\${timestamp}\\n\${SECRET}\`, 'utf8')
+  .digest('base64');
+
+const qs = new URLSearchParams({ access_token: ACCESS_TOKEN, timestamp, sign });
+const res = await fetch(\`\${BASE_URL}/api/v1/robot/send?\${qs}\`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  body: JSON.stringify({
+    msgtype: 'markdown',
+    clientMsgId: \`deploy-\${timestamp}\`,
+    markdown: {
+      title: 'Production CPU Alert',
+      text: '### Production CPU Alert\\n> Severity: **P1**\\n- Service: \`goim-gateway\`\\n- CPU: **93.4%** for 5m\\n[Open Grafana](https://grafana.internal/d/prod)'
+    },
+    at: { isAtAll: false, atUsernames: ['Alice'] }
+  })
+});
+console.log(await res.json());`, "Copy")}
+          </details>
+
+          <details class="doc-details">
+            <summary>Python 3 · Signed text alert (standard library)</summary>
+            ${codeBlock("Python 3", `import base64, hashlib, hmac, json, time, urllib.parse, urllib.request
+
+BASE_URL = "http://192.168.1.20:47843"
+ACCESS_TOKEN = "goimbot_YOUR_TOKEN"
+SECRET = "SEC_YOUR_SECRET"
+
+ts = str(int(time.time() * 1000))
+digest = hmac.new(SECRET.encode(), f"{ts}\\n{SECRET}".encode(), hashlib.sha256).digest()
+sign = urllib.parse.quote_plus(base64.b64encode(digest))
+
+url = f"{BASE_URL}/api/v1/robot/send?access_token={ACCESS_TOKEN}&timestamp={ts}&sign={sign}"
+payload = {
+    "msgtype": "text",
+    "text": {"content": "[Alert] Payment DB connection pool reached 92%."},
+    "at": {"isAtAll": True},
+}
+req = urllib.request.Request(
+    url,
+    data=json.dumps(payload).encode("utf-8"),
+    headers={"Content-Type": "application/json; charset=utf-8"},
+)
+with urllib.request.urlopen(req, timeout=10) as resp:
+    print(resp.read().decode("utf-8"))`, "Copy")}
+          </details>
+
+          <details class="doc-details">
+            <summary>Go · Signed request with v2 anti-replay headers</summary>
+            ${codeBlock("Go", `package main
+
+import (
+\t"bytes"
+\t"crypto/hmac"
+\t"crypto/rand"
+\t"crypto/sha256"
+\t"encoding/base64"
+\t"encoding/hex"
+\t"fmt"
+\t"io"
+\t"net/http"
+\t"net/url"
+\t"time"
+)
+
+func main() {
+\tbaseURL := "http://192.168.1.20:47843"
+\ttoken := "goimbot_YOUR_TOKEN"
+\tsecret := "SEC_YOUR_SECRET"
+\tbody := []byte(\`{"msgtype":"text","text":{"content":"[Monitor] All LAN nodes healthy"}}\`)
+
+\tts := fmt.Sprintf("%d", time.Now().UnixMilli())
+\tvar nb [8]byte
+\t_, _ = rand.Read(nb[:])
+\tnonce := hex.EncodeToString(nb[:])
+\tbodyHash := sha256.Sum256(body)
+\tbodySHA := hex.EncodeToString(bodyHash[:])
+
+\tmac := hmac.New(sha256.New, []byte(secret))
+\tmac.Write([]byte(ts + "\\n" + nonce + "\\n" + bodySHA + "\\n" + secret))
+\tsign := url.QueryEscape(base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+
+\tendpoint := fmt.Sprintf("%s/api/v1/robot/send?access_token=%s&timestamp=%s&sign=%s", baseURL, token, ts, sign)
+\treq, _ := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
+\treq.Header.Set("Content-Type", "application/json; charset=utf-8")
+\treq.Header.Set("X-GoIM-Nonce", nonce)
+\treq.Header.Set("X-GoIM-Body-SHA256", bodySHA)
+
+\tresp, err := http.DefaultClient.Do(req)
+\tif err != nil {
+\t\tpanic(err)
+\t}
+\tdefer resp.Body.Close()
+\tout, _ := io.ReadAll(resp.Body)
+\tfmt.Println(resp.StatusCode, string(out))
+}`, "Copy")}
+          </details>
+
+          <details class="doc-details">
+            <summary>PowerShell · Windows signed push</summary>
+            ${codeBlock("PowerShell", `$BaseUrl = "http://127.0.0.1:47843"
+$Token   = "goimbot_YOUR_TOKEN"
+$Secret  = "SEC_YOUR_SECRET"
+$Ts      = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds().ToString()
+
+$Hmac = New-Object System.Security.Cryptography.HMACSHA256
+$Hmac.Key = [Text.Encoding]::UTF8.GetBytes($Secret)
+$SignRaw  = [Convert]::ToBase64String($Hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("$Ts\`n$Secret")))
+$Sign     = [Uri]::EscapeDataString($SignRaw)
+
+$Body = @{
+  msgtype = "text"
+  text    = @{ content = "[Ops] Nightly backup completed successfully." }
+} | ConvertTo-Json -Depth 4 -Compress
+
+Invoke-RestMethod -Method Post \`
+  -Uri "$BaseUrl/api/v1/robot/send?access_token=$Token&timestamp=$Ts&sign=$Sign" \`
+  -ContentType "application/json; charset=utf-8" \`
+  -Body ([Text.Encoding]::UTF8.GetBytes($Body))`, "Copy")}
+          </details>
+
+          <details class="doc-details">
+            <summary>Shell / Bash (openssl + curl)</summary>
+            ${codeBlock("Bash", `BASE_URL="http://192.168.1.20:47843"
+TOKEN="goimbot_YOUR_TOKEN"
+SECRET="SEC_YOUR_SECRET"
+TS=$(($(date +%s%N)/1000000))
+
+SIGN=$(printf "%s\\n%s" "$TS" "$SECRET" \\
+  | openssl dgst -sha256 -hmac "$SECRET" -binary \\
+  | openssl base64 -A \\
+  | jq -sRr @uri)
+
+curl -X POST "\${BASE_URL}/api/v1/robot/send?access_token=\${TOKEN}&timestamp=\${TS}&sign=\${SIGN}" \\
+  -H "Content-Type: application/json; charset=utf-8" \\
+  -d '{"msgtype":"text","text":{"content":"[Alert] Signed webhook test"}}'`, "Copy")}
+          </details>
+
+          <h2 id="messages">Message formats &amp; @mentions</h2>
+          <p>GoIM natively renders four robot message formats, all carrying a top source banner and supporting unified <code>at</code> mention badges.</p>
+
+          <figure class="doc-figure">
+            <div class="doc-figure-bar">
+              <span>Rich Robot Cards · Client Rendering Preview</span>
+              <span class="doc-figure-meta">actionCard (status accent, 2-column KV grid, buttons) &amp; link card</span>
+            </div>
+            <img src="${p}assets/screenshots/robot-cards.png?v=${ROBOT_SHOT_VER}" alt="GoIM group robot actionCard and link message cards rendered in dark theme" loading="lazy">
+            <figcaption>Top: <code>actionCard</code> release summary with green status bar, 2-column KV fields and primary/danger buttons. Bottom: <code>link</code> card with thumbnail and <code>@All</code> mention badge.</figcaption>
+          </figure>
+
+          <h3>1. Plain text (<code>text</code>)</h3>
+          <p>Requires <code>text.content</code> (or top-level shorthand <code>content</code>), up to 4,000 characters.</p>
+          ${codeBlock("text example", `{
+  "msgtype": "text",
+  "clientMsgId": "alert-20261228-001",
+  "text": {
+    "content": "[On-call] Database backup starts at 22:00. Please stand by."
+  },
+  "at": {
+    "isAtAll": false,
+    "atUsernames": ["Alice"]
+  }
+}`, "Copy")}
+
+          <h3>2. Rich Markdown (<code>markdown</code>)</h3>
+          <p>Requires <code>markdown.title</code> (max 128 chars) and <code>markdown.text</code> (max 8,000 chars). Supported safe subset: headings (<code>#</code>–<code>######</code>), <code>**bold**</code>, <code>*italic*</code>, <code>~~strike~~</code>, blockquotes (<code>&gt;</code>), ordered/unordered lists, inline &amp; fenced code blocks, dividers (<code>---</code>), and <code>http://</code> / <code>https://</code> links and images.</p>
+          ${codeBlock("markdown example", `{
+  "msgtype": "markdown",
+  "markdown": {
+    "title": "Production CPU Alert",
+    "text": "### Production Alert\\n> Level: **P1 Critical**\\n\\n- Cluster: \`prod-cn-east\`\\n- Service: \`goim-gateway\`\\n- Metric: CPU **93.4%** for 5 min\\n\\n[Open Monitoring Dashboard](https://grafana.internal/d/prod)"
+  },
+  "at": { "isAtAll": true }
+}`, "Copy")}
+
+          <h3>3. Interactive card (<code>actionCard</code> / <code>card</code>)</h3>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><th><code>title</code></th><td><code>string</code></td><td>Yes</td><td>Card title &amp; conversation preview (max 128 chars).</td></tr>
+              <tr><th><code>text</code></th><td><code>string</code></td><td>Yes</td><td>Card body supporting Markdown (max 8,000 chars).</td></tr>
+              <tr><th><code>headerTheme</code></th><td><code>string</code></td><td>No</td><td>Top accent bar: <code>default</code> / <code>info</code> / <code>success</code> / <code>warning</code> / <code>danger</code>.</td></tr>
+              <tr><th><code>fields</code></th><td><code>array</code></td><td>No</td><td>Up to 12 structured KV items: <code>{"label": "...", "value": "..."}</code> (40 / 120 chars).</td></tr>
+              <tr><th><code>singleTitle</code> / <code>singleURL</code></th><td><code>string</code></td><td>No</td><td>Single full-action button pair (must specify both; takes precedence over <code>btns</code>).</td></tr>
+              <tr><th><code>btns</code></th><td><code>array</code></td><td>No</td><td>Up to 6 buttons: <code>{"title", "actionURL", "style": "default|primary|danger"}</code> (<code>http/https</code> only).</td></tr>
+              <tr><th><code>btnOrientation</code></th><td><code>string</code></td><td>No</td><td><code>"1"</code> horizontal (default) or <code>"0"</code> vertical stack.</td></tr>
+            </tbody>
+          </table></div>
+          ${codeBlock("actionCard example", `{
+  "msgtype": "actionCard",
+  "actionCard": {
+    "title": "Release v0.4.0 Deployed",
+    "text": "Smoke suite passed. Core API P99 latency is **21ms**.",
+    "headerTheme": "success",
+    "btnOrientation": "1",
+    "fields": [
+      { "label": "Environment", "value": "Production (cn-east)" },
+      { "label": "Triggered by", "value": "Chen Mo" },
+      { "label": "Branch", "value": "main @ 9f2a1c0" },
+      { "label": "Duration", "value": "38s" }
+    ],
+    "btns": [
+      { "title": "Build Logs", "actionURL": "https://ci.internal/pipelines/1024", "style": "primary" },
+      { "title": "Rollback", "actionURL": "https://ci.internal/rollback/1024", "style": "danger" }
+    ]
+  },
+  "at": { "atUsernames": ["Alice"] }
+}`, "Copy")}
+
+          <h3>4. Link card (<code>link</code>)</h3>
+          <p>Requires <code>link.title</code> (≤ 128 chars), <code>link.text</code> (≤ 1,000 chars), and <code>link.messageUrl</code> (<code>http://</code> or <code>https://</code>); optional <code>link.picUrl</code> renders a right-side thumbnail.</p>
+          ${codeBlock("link example", `{
+  "msgtype": "link",
+  "link": {
+    "title": "2026 Q4 Capacity Benchmark Report",
+    "text": "Review LAN multi-node group messaging and file transfer benchmark metrics.",
+    "messageUrl": "https://docs.internal/reports/q4-capacity",
+    "picUrl": "https://docs.internal/assets/report-thumb.png"
+  },
+  "at": { "isAtAll": true }
+}`, "Copy")}
+
+          <h3>5. Unified <code>at</code> mention object</h3>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Matching rule</th></tr></thead>
+            <tbody>
+              <tr><th><code>isAtAll</code></th><td><code>boolean</code></td><td>Mention everyone in the group (renders <code>@所有人</code> badge and triggers mention alerts).</td></tr>
+              <tr><th><code>atUserIds</code> / <code>atPeerIds</code></th><td><code>string[]</code></td><td>Matches group members by GoIM peer ID.</td></tr>
+              <tr><th><code>atUsernames</code> / <code>atNames</code></th><td><code>string[]</code></td><td>Case-insensitive match against member display name or group nickname.</td></tr>
+              <tr><th><code>atMobiles</code></th><td><code>string[]</code></td><td>Matches member profile <code>Mobile</code> or <code>Phone</code> field.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h2 id="errors">Error codes &amp; FAQ</h2>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Business <code>code</code></th><th>HTTP Status</th><th>Meaning &amp; troubleshooting</th></tr></thead>
+            <tbody>
+              <tr><th><code>0</code></th><td><code>200</code></td><td>Success (includes <code>data.idempotent: true</code> on deduplicated retries).</td></tr>
+              <tr><th><code>40001</code></th><td><code>200</code> / <code>405</code></td><td>Invalid JSON, missing/unsupported <code>msgtype</code>, wrong HTTP method, missing <code>application/json</code> header, body &gt; 256 KiB, field limit exceeded, invalid URL scheme, or malformed timestamp/nonce.</td></tr>
+              <tr><th><code>40100</code></th><td><code>401</code></td><td>Missing <code>timestamp</code>/<code>sign</code>, clock skew &gt; &plusmn;5 minutes, HMAC mismatch, <code>Body-SHA256</code> mismatch, or replayed nonce.</td></tr>
+              <tr><th><code>40301</code></th><td><code>403</code></td><td>Non-LAN caller, browser <code>Origin</code> header present, invalid <code>Host</code> header, robot disabled, group dissolved/not owner, keyword missed, or IP not whitelisted.</td></tr>
+              <tr><th><code>40401</code></th><td><code>404</code></td><td>Unknown route or invalid <code>access_token</code>.</td></tr>
+              <tr><th><code>42901</code></th><td><code>429</code></td><td>Exceeded per-robot rate limit (<code>1–120/min</code>), pre-auth IP limit (<code>240/min</code>), or replay-cache capacity.</td></tr>
+              <tr><th><code>50000</code></th><td><code>500</code></td><td>Local storage or P2P dispatch error on the owner’s client.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>FAQ</h3>
+          <ul>
+            <li><strong>Why does browser <code>fetch()</code> fail with HTTP 403?</strong> GoIM explicitly rejects requests carrying an <code>Origin</code> header to prevent websites visited in a browser from triggering CSRF against your local Webhook port. Send requests from backend services, CI jobs, <code>curl</code>, Python, Go, Node.js or PowerShell.</li>
+            <li><strong>What if the group owner or a member is offline?</strong> Because the Webhook listens on the group owner’s machine, the owner’s GoIM must be running to accept HTTP calls. For long-running production alerts, keep GoIM running on a dedicated ops/admin machine. Offline group members receive queued messages automatically once they reconnect.</li>
+            <li><strong>Does rotating a token or secret affect historical messages?</strong> No. Sent messages store an immutable snapshot of the robot name and icon; rotating credentials immediately revokes old keys without altering history.</li>
+            <li><strong>Why did signature verification fail?</strong> Verify: (1) single <code>\\n</code> between fields, (2) URL-encode Base64 output (<code>+</code>, <code>/</code>, <code>=</code>), (3) system clock within &plusmn;5 minutes of the owner’s PC, and (4) if sending <code>X-GoIM-Body-SHA256</code>, use the v2 signing string.</li>
+          </ul>
+          `;
+        },
+      },
+      {
         slug: "building",
         group: "Security & dev",
         title: "Build from source & license",
@@ -492,8 +888,8 @@ go run ./cmd/goim</code></pre>
 
         <h2 id="chat-and-calls">聊天、主题与音视频</h2>
         <ul>
-          <li><strong>单聊与群聊</strong>：支持文字、表情、图片、视频（小于 500 MiB 默认自动接收并可独立播放）、引用回复、会话搜索、消息撤回、未读与置顶管理；侧栏支持「全部／未读／单聊／群聊」快捷筛选及 <code>[草稿]</code> 提示。</li>
-          <li><strong>10 套明暗主题与 24 款内置头像</strong>：顶栏右上角调色板一键切换经典、企业蓝、青松绿、中国红、暖玉纸 5 套配色的明亮与暗黑模式；个人资料内置 24 款小动物头像，点选保存后同步给所有联系人。</li>
+          <li><strong>单聊与群聊</strong>：支持文字、表情、图片、视频（小于 500 MiB 默认自动接收并可独立播放）、引用回复、会话搜索、消息撤回、未读与置顶管理；侧栏支持「全部／未读／单聊／群聊」快捷筛选及 <code>[草稿]</code> 提示；原生群聊还支持由群主客户端承载的 <a href="${relHref(r, "docs/robots/")}">群机器人 Webhook 通知接口</a>。</li>
+          <li><strong>6 套独立主题与 24 款内置头像</strong>：顶栏右上角调色板一键切换浅色、深色、企业蓝、青松绿、中国红、暖玉纸 6 套独立主题，支持左右分布或飞书风全左侧会话布局；个人资料内置 24 款小动物头像，点选保存后同步给所有联系人。</li>
           <li><strong>语音、视频通话与远程桌面</strong>：单聊支持双向语音／视频通话（可在设置中单独选择麦克风与扬声器），并支持经双方授权的局域网远程桌面协助。</li>
         </ul>
 
@@ -580,6 +976,7 @@ entry.office.example.       60 IN A   10.10.1.20</code></pre>
           <tbody>
             <tr><th>GoIM 主通信</th><td><code>47842</code></td><td>TCP</td><td>入站 / 出站</td><td>默认启用</td><td>mTLS 加密通道，承载聊天、文件、群聊、语音、远程桌面、打印与更新源广播。</td></tr>
             <tr><th>GoIM 自动发现</th><td><code>47841</code></td><td>UDP</td><td>入站 / 出站</td><td>默认启用</td><td>同网段组播发现（<code>239.192.77.77:47841</code>）及跨网段单播扫描。</td></tr>
+            <tr><th>群机器人 Webhook</th><td><code>47843</code>（可修改）</td><td>TCP</td><td>入站</td><td>按需启动</td><td>运行在群主客户端的局域网 HTTP Webhook 服务，仅在至少启用 1 个群机器人时监听。</td></tr>
             <tr><th>Web 分享 / 更新源</th><td>随机（可固定）</td><td>TCP</td><td>入站</td><td>按需启动</td><td>浏览器文件分享与局域网更新源 <code>/u/</code> 分发，更新源支持固定端口（如 <code>18080</code>）。</td></tr>
             <tr><th>跨网段 DNS-SD</th><td><code>53</code></td><td>UDP / TCP</td><td>出站</td><td>默认关闭</td><td>仅在启用 DNS-SD 跨网段发现时查询所填内网 DNS。</td></tr>
             <tr><th>内网通互通</th><td><code>9011 / 9012 / 9013</code></td><td>UDP / UDP / TCP</td><td>入站 / 出站</td><td>默认启用</td><td>9011 发现，9012 ENet 控制与聊天，9013 文件与头像传输。</td></tr>
@@ -655,6 +1052,396 @@ entry.office.example.       60 IN A   10.10.1.20</code></pre>
         <h2 id="clear-data">清除本机数据</h2>
         <p>在「设置 → 安全与数据 → 清除所有用户数据」确认后，GoIM 会停止网络与后台任务并清除本机身份密钥、联系人、聊天记录、密码、设置与缓存。已下载、分享的原始文件及截图文件不会删除，也不影响其他设备的数据。</p>
       `,
+    },
+    {
+      slug: "robots",
+      group: "安全与开发",
+      title: "群机器人 Webhook 接口",
+      description: "通过群主 GoIM 客户端本地 HTTP Webhook 开放接口向原生群聊推送监控告警、CI/CD 构建与运维卡片通知。",
+      toc: [
+        { id: "overview", label: "原理与能力配额" },
+        { id: "quick-start", label: "5 分钟快速接入" },
+        { id: "protocol", label: "接口地址与响应封包" },
+        { id: "security", label: "安全机制与加签示例" },
+        { id: "messages", label: "4 种消息格式与 @ 提及" },
+        { id: "errors", label: "错误码与常见问题" },
+      ],
+      body: (r) => {
+        const p = prefixFor(r);
+        return `
+        <h2 id="overview">原理与能力配额</h2>
+        <p>与依赖中心服务器的传统 IM 不同，GoIM 保持无中心化设计：<strong>群主</strong>在任意 GoIM 原生群聊中添加「群机器人」后，GoIM 会在群主客户端本地按需启动轻量 HTTP Webhook 服务（默认端口 <code>47843</code>，可在管理弹窗中修改）。企业内网监控（Prometheus / Alertmanager / Zabbix）、CI/CD（Jenkins / GitLab / GitHub Actions）与各类脚本无需登录态，直接向群主局域网地址发起 HTTP <code>POST</code> 请求即可实时推送富文本与卡片消息。</p>
+        <div class="callout"><p><strong>客户端托管说明：</strong>机器人消息以群主身份经 P2P mTLS 加密分发至群成员，并在消息顶部醒目标注<code>此消息由机器人「名称」发出</code>。外部系统推送时需保证群主 GoIM 客户端在线；离线群成员会在重新上线后通过持久化发件箱自动补收；暂未升级的旧版 GoIM 客户端会自动收到可读的纯文本降级消息。</p></div>
+
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>能力项</th><th>规格说明</th></tr></thead>
+          <tbody>
+            <tr><th>适用群聊</th><td>仅支持 <strong>GoIM 原生群聊</strong>（由群主创建与管理；普通成员可在群资料抽屉只读查看机器人列表，不会同步调用 ID 或加签密钥）。</td></tr>
+            <tr><th>单群机器人上限</th><td>每个群最多 <strong>20</strong> 个机器人。</td></tr>
+            <tr><th>频率限制</th><td>单机器人默认 <strong>20 条 / 分钟</strong>（可在 <code>1 ~ 120</code> 间调整）；鉴权前按来源 IP 上限 <strong>240 次 / 分钟</strong>，超限返回 <code>42901</code>。</td></tr>
+            <tr><th>请求体上限</th><td>单次 HTTP 请求体最大 <strong>256 KiB</strong>，<code>Content-Type</code> 须为 <code>application/json</code>。</td></tr>
+            <tr><th>支持消息类型</th><td><code>text</code>（纯文本）、<code>markdown</code>（富文本）、<code>actionCard</code>（交互卡片，兼容 <code>card</code>）、<code>link</code>（图文外链），均支持统一 <code>at</code> 提及。</td></tr>
+            <tr><th>幂等去重</th><td>支持顶层传入 <code>clientMsgId</code>（别名 <code>msgKey</code>，最长 64 字符），单机器人持久化保留最近 <strong>256</strong> 条去重记录，网络重试不重复刷屏。</td></tr>
+            <tr><th>本地监听策略</th><td>仅当群主至少启用 1 个群机器人时才监听 <code>0.0.0.0:47843</code>（可修改端口），全部停用或删除后自动关闭监听。</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="quick-start">5 分钟快速接入</h2>
+        <ol>
+          <li>以<strong>群主</strong>身份打开目标 GoIM 群聊，展开右侧「群聊信息」抽屉，点击 <strong>群机器人 → 添加机器人</strong>。</li>
+          <li>填写机器人名称、用途说明、图标与配色、每分钟限流阈值，并配置安全策略（<strong>强烈建议开启「加签 (HMAC-SHA256)」</strong>）。</li>
+          <li>创建完成后，在机器人卡片中一键复制 <strong>调用 ID（<code>goimbot_...</code>）</strong>、<strong>局域网地址 / 本机地址</strong> 以及 <strong>加签密钥（<code>SEC...</code>）</strong>。</li>
+          <li>可先用 <code>GET /api/v1/robot/health</code> 探测端口连通性，随后发送首条消息：</li>
+        </ol>
+
+        <figure class="doc-figure">
+          <div class="doc-figure-bar">
+            <span>客户端群设置 · 群机器人管理与凭证弹窗</span>
+            <span class="doc-figure-meta">本地端口 47843 · 局域网/本机 Webhook · 一键复制与重置密钥</span>
+          </div>
+          <img src="${p}assets/screenshots/robot-modal.png?v=${ROBOT_SHOT_VER}" alt="GoIM 群机器人管理弹窗，展示端口 47843、调用 ID、局域网与本机 Webhook 地址及安全策略" loading="lazy">
+          <figcaption>群主可在群设置中管理最多 20 个机器人，随时修改本地监听端口、启停单个机器人、调整限流阈值或重置调用 ID 与加签密钥。</figcaption>
+        </figure>
+
+        ${codeBlock("快速测试（cURL · 未开启加签模式）", `curl -X POST "http://192.168.1.20:47843/api/v1/robot/send?access_token=goimbot_替换为你的调用ID" \\
+  -H "Content-Type: application/json; charset=utf-8" \\
+  -d '{
+    "msgtype": "text",
+    "text": {
+      "content": "Hello GoIM！这是一条来自局域网群机器人的测试通知。"
+    }
+  }'`)}
+
+        <h2 id="protocol">接口地址与响应封包</h2>
+        <p>支持 <strong>Query 参数（推荐）</strong> 与 <strong>Path 路径</strong> 两种等价调用方式，并提供无鉴权健康检查接口；发送接口的 <code>Content-Type</code> 必须以 <code>application/json</code> 开头。</p>
+        ${codeBlock("HTTP Endpoint", `# 健康检查（支持 GET / HEAD）
+GET  http://<群主局域网IP>:47843/api/v1/robot/health
+
+# 1. Query 形式（推荐，开启加签时追加 timestamp 与 sign）
+POST http://<群主局域网IP>:47843/api/v1/robot/send?access_token={access_token}&timestamp={timestamp}&sign={urlEncodedSign}
+
+# 2. Path 形式（等价）
+POST http://<群主局域网IP>:47843/api/v1/robot/send/{access_token}?timestamp={timestamp}&sign={urlEncodedSign}`)}
+
+        <h3>通用请求顶层字段</h3>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><th><code>msgtype</code></th><td><code>string</code></td><td>是</td><td>消息类型（大小写不敏感，兼容 <code>msgType</code>）：<code>text</code> / <code>markdown</code> / <code>actionCard</code>（或 <code>card</code>）/ <code>link</code>。</td></tr>
+            <tr><th><code>clientMsgId</code></th><td><code>string</code></td><td>否</td><td>幂等键（别名 <code>msgKey</code>，最长 64 字符），用于避免网络重试导致群内重复推送。</td></tr>
+            <tr><th><code>at</code></th><td><code>object</code></td><td>否</td><td>统一 <code>@</code> 提及配置，适用于全部 4 种消息类型。</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>统一 JSON 响应示例</h3>
+        ${codeBlock("JSON Response (HTTP 200)", `{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "msgId": "7f3a9c1b2e4d...",
+    "convId": "group:9a18e4f0...",
+    "msgType": "MARKDOWN",
+    "robotId": "rob_2bac7b98...",
+    "robotName": "发布通知助手",
+    "createdAt": "2026-12-28T16:45:12.345123+08:00"
+  },
+  "requestId": "req_8c1a2e4f9b01",
+  "timestamp": "1798447512345"
+}`)}
+        <p>若命中同机器人已入库的幂等键 <code>clientMsgId</code>，接口直接返回首次发送的 <code>msgId</code> 并附带 <code>"idempotent": true</code>，不会重复广播。</p>
+
+        <h2 id="security">安全机制与加签示例</h2>
+        <h3>内置局域网边界防护</h3>
+        <ul>
+          <li><strong>仅允许本机与局域网来源</strong>：仅接受回环、私网（RFC 1918 / ULA）、链路本地或宿主网卡所在子网的来源 IP，拒绝公网访问（返回 <code>403 / 40301</code>）。</li>
+          <li><strong>防浏览器 CSRF 与 DNS 重绑定</strong>：任何携带非空 <code>Origin</code> 请求头的请求、或 <code>Host</code> 头非 <code>localhost:&lt;port&gt;</code> / 本机及私网 IP:<code>&lt;port&gt;</code> 的请求均会被直接拒绝（<code>403 / 40301</code>）。请从服务端、CI/CD 或命令行脚本调用，不要直接从网页浏览器 <code>fetch</code> 调用。</li>
+        </ul>
+
+        <h3>可自由组合的三重安全策略</h3>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>安全策略</th><th>校验规则</th><th>适用场景</th></tr></thead>
+          <tbody>
+            <tr><th><strong>加签（HMAC-SHA256）</strong></th><td>校验 13 位毫秒 <code>timestamp</code>（误差 <strong>&plusmn;5 分钟</strong>）与 <code>sign</code>，支持可选 v2 防重放与请求体摘要绑定。</td><td><strong>强烈推荐</strong>，适合自研服务、CI/CD 与监控告警脚本。</td></tr>
+            <tr><th><strong>自定义关键词</strong></th><td>最多 <strong>10</strong> 个关键词（单个最长 32 字符），标题、正文、卡片字段或按钮中至少命中 1 个才允许发送。</td><td>适合仅支持填写静态 URL、无法编写加签代码的第三方系统。</td></tr>
+            <tr><th><strong>IP / CIDR 白名单</strong></th><td>最多 <strong>20</strong> 条规则，支持单个 IPv4 / IPv6 与 CIDR 网段（如 <code>192.168.1.0/24</code>、<code>10.0.2.15</code>）。</td><td>适合固定内网监控机、跳板机或构建服务器。</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>HMAC-SHA256 加签算法（v1 与 v2）</h3>
+        <ol>
+          <li><strong>v1 标准模式（兼容 Synergy IM / 钉钉风格）</strong>：取当前 13 位毫秒时间戳 <code>timestamp</code>，拼接 <code>stringToSign = timestamp + "\\n" + secret</code>，用 <code>secret</code> 计算 <code>HMAC-SHA256</code> 后先做标准 Base64 编码，再做 UTF-8 URL 编码作为查询参数 <code>sign</code>。</li>
+          <li><strong>v2 增强模式（防重放 + 请求体完整性校验）</strong>：传入唯一随机串 <code>nonce</code>（8~128 字符，支持 <code>X-GoIM-Nonce</code> / <code>X-Synergy-Nonce</code> 请求头或 <code>nonce</code> 查询参数，6 分钟内单次有效），并可选传入 <code>X-GoIM-Body-SHA256</code>（或 <code>X-Synergy-Body-SHA256</code>，原始请求体的小写十六进制 SHA-256）；待签名串为 <code>timestamp + "\\n" + nonce + "\\n" + lower(bodySha256Hex) + "\\n" + secret</code>。当携带 <code>Body-SHA256</code> 请求头时强制按 v2 校验。</li>
+        </ol>
+
+        <details class="doc-details" open>
+          <summary>Node.js (18+) · 加签发送 Markdown 通知</summary>
+          ${codeBlock("Node.js (ESM)", `import crypto from 'node:crypto';
+
+const BASE_URL = 'http://192.168.1.20:47843';
+const ACCESS_TOKEN = 'goimbot_替换为你的调用ID';
+const SECRET = 'SEC替换为你的加签密钥';
+
+const timestamp = Date.now().toString();
+const sign = crypto
+  .createHmac('sha256', SECRET)
+  .update(\`\${timestamp}\\n\${SECRET}\`, 'utf8')
+  .digest('base64');
+
+const qs = new URLSearchParams({ access_token: ACCESS_TOKEN, timestamp, sign });
+const res = await fetch(\`\${BASE_URL}/api/v1/robot/send?\${qs}\`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  body: JSON.stringify({
+    msgtype: 'markdown',
+    clientMsgId: \`deploy-\${timestamp}\`,
+    markdown: {
+      title: '生产环境 CPU 告警汇总',
+      text: '### 生产告警详情\\n> 告警级别：**P1 严重**\\n- 服务：\`goim-gateway\`\\n- 指标：CPU 持续 5 分钟 **93.4%**\\n- 处理人：请核查，[打开监控面板](https://grafana.internal/d/prod)'
+    },
+    at: { isAtAll: false, atUsernames: ['林晓'] }
+  })
+});
+console.log(await res.json());`)}
+        </details>
+
+        <details class="doc-details">
+          <summary>Python 3 · 零依赖加签发送告警</summary>
+          ${codeBlock("Python 3", `import base64, hashlib, hmac, json, time, urllib.parse, urllib.request
+
+BASE_URL = "http://192.168.1.20:47843"
+ACCESS_TOKEN = "goimbot_替换为你的调用ID"
+SECRET = "SEC替换为你的加签密钥"
+
+ts = str(int(time.time() * 1000))
+digest = hmac.new(SECRET.encode("utf-8"), f"{ts}\\n{SECRET}".encode("utf-8"), hashlib.sha256).digest()
+sign = urllib.parse.quote_plus(base64.b64encode(digest))
+
+url = f"{BASE_URL}/api/v1/robot/send?access_token={ACCESS_TOKEN}&timestamp={ts}&sign={sign}"
+payload = {
+    "msgtype": "text",
+    "text": {"content": "【告警】支付网关连接池使用率达到 92%，请值班同学尽快排查！"},
+    "at": {"isAtAll": True},
+}
+req = urllib.request.Request(
+    url,
+    data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+    headers={"Content-Type": "application/json; charset=utf-8"},
+)
+with urllib.request.urlopen(req, timeout=10) as resp:
+    print(resp.read().decode("utf-8"))`)}
+        </details>
+
+        <details class="doc-details">
+          <summary>Go · v2 防重放 + Body-SHA256 严格加签示例</summary>
+          ${codeBlock("Go", `package main
+
+import (
+\t"bytes"
+\t"crypto/hmac"
+\t"crypto/rand"
+\t"crypto/sha256"
+\t"encoding/base64"
+\t"encoding/hex"
+\t"fmt"
+\t"io"
+\t"net/http"
+\t"net/url"
+\t"time"
+)
+
+func main() {
+\tbaseURL := "http://192.168.1.20:47843"
+\ttoken := "goimbot_替换为你的调用ID"
+\tsecret := "SEC替换为你的加签密钥"
+\tbody := []byte(\`{"msgtype":"text","text":{"content":"【监控】局域网核心节点健康检查全部通过"}}\`)
+
+\tts := fmt.Sprintf("%d", time.Now().UnixMilli())
+\tvar nb [8]byte
+\t_, _ = rand.Read(nb[:])
+\tnonce := hex.EncodeToString(nb[:])
+\tsum := sha256.Sum256(body)
+\tbodySHA := hex.EncodeToString(sum[:])
+
+\tmac := hmac.New(sha256.New, []byte(secret))
+\tmac.Write([]byte(ts + "\\n" + nonce + "\\n" + bodySHA + "\\n" + secret))
+\tsign := url.QueryEscape(base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+
+\tendpoint := fmt.Sprintf("%s/api/v1/robot/send?access_token=%s&timestamp=%s&sign=%s", baseURL, token, ts, sign)
+\treq, _ := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
+\treq.Header.Set("Content-Type", "application/json; charset=utf-8")
+\treq.Header.Set("X-GoIM-Nonce", nonce)
+\treq.Header.Set("X-GoIM-Body-SHA256", bodySHA)
+
+\tresp, err := http.DefaultClient.Do(req)
+\tif err != nil {
+\t\tpanic(err)
+\t}
+\tdefer resp.Body.Close()
+\tout, _ := io.ReadAll(resp.Body)
+\tfmt.Println(resp.StatusCode, string(out))
+}`)}
+        </details>
+
+        <details class="doc-details">
+          <summary>PowerShell · Windows 原生加签推送</summary>
+          ${codeBlock("PowerShell", `$BaseUrl = "http://127.0.0.1:47843"
+$Token   = "goimbot_替换为你的调用ID"
+$Secret  = "SEC替换为你的加签密钥"
+$Ts      = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds().ToString()
+
+$Hmac = New-Object System.Security.Cryptography.HMACSHA256
+$Hmac.Key = [Text.Encoding]::UTF8.GetBytes($Secret)
+$SignRaw  = [Convert]::ToBase64String($Hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("$Ts\`n$Secret")))
+$Sign     = [Uri]::EscapeDataString($SignRaw)
+
+$Body = @{
+  msgtype = "text"
+  text    = @{ content = "【运维】夜间数据库例行备份已完成。" }
+} | ConvertTo-Json -Depth 4 -Compress
+
+Invoke-RestMethod -Method Post \`
+  -Uri "$BaseUrl/api/v1/robot/send?access_token=$Token&timestamp=$Ts&sign=$Sign" \`
+  -ContentType "application/json; charset=utf-8" \`
+  -Body ([Text.Encoding]::UTF8.GetBytes($Body))`)}
+        </details>
+
+        <details class="doc-details">
+          <summary>Shell / Bash（openssl + curl）</summary>
+          ${codeBlock("Bash", `BASE_URL="http://192.168.1.20:47843"
+TOKEN="goimbot_替换为你的调用ID"
+SECRET="SEC替换为你的加签密钥"
+TS=$(($(date +%s%N)/1000000))
+
+SIGN=$(printf "%s\\n%s" "$TS" "$SECRET" \\
+  | openssl dgst -sha256 -hmac "$SECRET" -binary \\
+  | openssl base64 -A \\
+  | jq -sRr @uri)
+
+curl -X POST "\${BASE_URL}/api/v1/robot/send?access_token=\${TOKEN}&timestamp=\${TS}&sign=\${SIGN}" \\
+  -H "Content-Type: application/json; charset=utf-8" \\
+  -d '{"msgtype":"text","text":{"content":"【告警】测试加签通知"}}'`)}
+        </details>
+
+        <h2 id="messages">4 种消息格式与 @ 提及</h2>
+        <p>GoIM 客户端原生渲染 4 种机器人消息形态，顶部均展示统一机器人来源横幅，并支持结构化 <code>@</code> 提及标签与强提醒。</p>
+
+        <figure class="doc-figure">
+          <div class="doc-figure-bar">
+            <span>GoIM 群机器人卡片 · 桌面客户端实际渲染效果</span>
+            <span class="doc-figure-meta">actionCard（状态色条 · 双列 KV 字段 · 动作按钮）与 link 图文外链卡片</span>
+          </div>
+          <img src="${p}assets/screenshots/robot-cards.png?v=${ROBOT_SHOT_VER}" alt="GoIM 群机器人 actionCard 通知卡片与 link 图文链接卡片在深色主题下的渲染效果" loading="lazy">
+          <figcaption>上方为 <code>actionCard</code> 发布通知卡片（含绿色状态色条、双列属性字段与主/危险按钮）；下方为 <code>link</code> 图文外链播报卡片与 <code>@所有人</code> 标签。</figcaption>
+        </figure>
+
+        <h3>1. 纯文本消息（<code>text</code>）</h3>
+        <p>使用 <code>text.content</code>（亦兼容顶层简写 <code>content</code>），支持 <code>\\n</code> 换行，最长 4000 字符。</p>
+        ${codeBlock("text 请求示例", `{
+  "msgtype": "text",
+  "clientMsgId": "alert-20261228-001",
+  "text": {
+    "content": "【告警】支付网关连接池使用率达到 92%，请值班同学尽快排查数据库连接状态。"
+  },
+  "at": {
+    "isAtAll": false,
+    "atUsernames": ["林晓"]
+  }
+}`)}
+
+        <h3>2. Markdown 富文本消息（<code>markdown</code>）</h3>
+        <p>必填 <code>markdown.title</code>（最长 128 字符，用作卡片标题与会话预览）和 <code>markdown.text</code>（最长 8000 字符）。支持安全 Markdown 子集：<code>#</code>–<code>######</code> 标题、<code>**加粗**</code>、<code>*斜体*</code>、<code>~~删除线~~</code>、<code>&gt;</code> 引用、无序/有序列表、行内代码与围栏代码块、<code>---</code> 分割线，以及仅允许 <code>http://</code> 与 <code>https://</code> 协议的链接和图片。</p>
+        ${codeBlock("markdown 请求示例", `{
+  "msgtype": "markdown",
+  "markdown": {
+    "title": "生产环境 CPU 告警汇总",
+    "text": "### 生产告警详情\\n> 告警级别：**P1 严重** · 触发集群 \`prod-cn-east\`\\n\\n- 服务：\`goim-gateway\`\\n- 指标：CPU 持续 5 分钟 **93.4%** ~~原阈值 80%~~\\n- 处理人：请核查，[打开监控面板](https://grafana.internal/d/prod)"
+  },
+  "at": { "isAtAll": true }
+}`)}
+
+        <h3>3. 交互式通知卡片（<code>actionCard</code> / <code>card</code>）</h3>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><th><code>title</code></th><td><code>string</code></td><td>是</td><td>卡片标题与会话预览，最长 128 字符。</td></tr>
+            <tr><th><code>text</code></th><td><code>string</code></td><td>是</td><td>卡片正文，支持 Markdown 语法，最长 8000 字符。</td></tr>
+            <tr><th><code>headerTheme</code></th><td><code>string</code></td><td>否</td><td>顶部状态色条：<code>default</code> / <code>info</code>（蓝）/ <code>success</code>（绿）/ <code>warning</code>（琥珀）/ <code>danger</code>（红）。</td></tr>
+            <tr><th><code>fields</code></th><td><code>array</code></td><td>否</td><td>双列 KV 属性网格，最多 12 项，每项 <code>{"label": "字段名", "value": "字段值"}</code>（最长 40 / 120 字符）。</td></tr>
+            <tr><th><code>singleTitle</code> / <code>singleURL</code></th><td><code>string</code></td><td>否</td><td>单按钮标题与链接（须同时填写，优先级高于 <code>btns</code>）。</td></tr>
+            <tr><th><code>btns</code></th><td><code>array</code></td><td>否</td><td>多按钮数组，最多 6 项：<code>{"title", "actionURL", "style"}</code>；<code>style</code> 可选 <code>default</code> / <code>primary</code> / <code>danger</code>，链接仅限 <code>http/https</code>。</td></tr>
+            <tr><th><code>btnOrientation</code></th><td><code>string</code></td><td>否</td><td>按钮排列方向：<code>"1"</code> 横排（默认）、<code>"0"</code> 竖排。</td></tr>
+          </tbody>
+        </table></div>
+        ${codeBlock("actionCard 请求示例", `{
+  "msgtype": "actionCard",
+  "actionCard": {
+    "title": "版本 v0.4.0 生产发布完成",
+    "text": "自动化冒烟测试全部通过，核心接口 P99 耗时 **21ms**。",
+    "headerTheme": "success",
+    "btnOrientation": "1",
+    "fields": [
+      { "label": "发布环境", "value": "生产集群 (cn-east)" },
+      { "label": "触发人", "value": "陈默 (chen.mo)" },
+      { "label": "代码分支", "value": "main @ 9f2a1c0" },
+      { "label": "总耗时", "value": "38 秒" }
+    ],
+    "btns": [
+      { "title": "查看构建日志", "actionURL": "https://ci.internal/pipelines/1024", "style": "primary" },
+      { "title": "一键回滚", "actionURL": "https://ci.internal/rollback/1024", "style": "danger" }
+    ]
+  },
+  "at": { "atUsernames": ["林晓"] }
+}`)}
+
+        <h3>4. 图文链接卡片（<code>link</code>）</h3>
+        <p>必填 <code>link.title</code>（最长 128 字符）、<code>link.text</code>（最长 1000 字符）与 <code>link.messageUrl</code>（<code>http://</code> 或 <code>https://</code>），可选 <code>link.picUrl</code> 在右侧渲染缩略图。</p>
+        ${codeBlock("link 请求示例", `{
+  "msgtype": "link",
+  "link": {
+    "title": "2026 Q4 系统容量压测报告",
+    "text": "点击查看局域网多节点群聊吞吐与文件直传压测完整指标与优化建议。",
+    "messageUrl": "https://docs.internal/reports/q4-capacity",
+    "picUrl": "https://docs.internal/assets/report-thumb.png"
+  },
+  "at": { "isAtAll": true }
+}`)}
+
+        <h3>5. 通用 <code>at</code> 提及参数</h3>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>字段</th><th>类型</th><th>匹配规则</th></tr></thead>
+          <tbody>
+            <tr><th><code>isAtAll</code></th><td><code>boolean</code></td><td>是否 <code>@所有人</code>（默认 <code>false</code>），为 <code>true</code> 时显示 <code>@所有人</code> 标签并触发群提醒。</td></tr>
+            <tr><th><code>atUserIds</code> / <code>atPeerIds</code></th><td><code>string[]</code></td><td>按群成员的 GoIM Peer ID 精确匹配。</td></tr>
+            <tr><th><code>atUsernames</code> / <code>atNames</code></th><td><code>string[]</code></td><td>按成员昵称或本群昵称匹配（不区分大小写）。</td></tr>
+            <tr><th><code>atMobiles</code></th><td><code>string[]</code></td><td>按成员个人资料中的手机号或座机号匹配。</td></tr>
+          </tbody>
+        </table></div>
+        <p>客户端会自动忽略非当前群成员的标识，避免产生无效提醒。</p>
+
+        <h2 id="errors">错误码与常见问题</h2>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>业务码 <code>code</code></th><th>HTTP 状态</th><th>含义与排查建议</th></tr></thead>
+          <tbody>
+            <tr><th><code>0</code></th><td><code>200</code></td><td>发送成功（命中幂等去重时附带 <code>data.idempotent = true</code>）。</td></tr>
+            <tr><th><code>40001</code></th><td><code>200</code> / <code>405</code></td><td>参数非法或缺失（如 JSON 语法错误、缺少/不支持的 <code>msgtype</code>、请求方法错误、未传 <code>application/json</code>、请求体超 256 KiB、字段超长、非 <code>http/https</code> 链接、时间戳或 Nonce 格式非法）。</td></tr>
+            <tr><th><code>40100</code></th><td><code>401</code></td><td>加签校验失败（缺少 <code>timestamp</code>/<code>sign</code>、时间差超过 &plusmn;5 分钟、HMAC 不匹配、<code>Body-SHA256</code> 不匹配或 Nonce 重复使用）。</td></tr>
+            <tr><th><code>40301</code></th><td><code>403</code></td><td>拒绝调用（非局域网来源 IP、携带浏览器 <code>Origin</code> 头、非法 <code>Host</code> 头、机器人已停用、群已解散或当前设备非群主、未命中关键词、来源 IP 不在白名单）。</td></tr>
+            <tr><th><code>40401</code></th><td><code>404</code></td><td>接口路径不存在或 <code>access_token</code> 无效。</td></tr>
+            <tr><th><code>42901</code></th><td><code>429</code></td><td>触发频率限制（超出单机器人 <code>1~120 条/分钟</code>、来源 IP 预鉴权 <code>240 次/分钟</code> 或防重放缓存上限）。</td></tr>
+            <tr><th><code>50000</code></th><td><code>500</code></td><td>群主客户端本地持久化或分发异常，请结合 <code>requestId</code> 检查客户端日志。</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>常见问题（FAQ）</h3>
+        <ul>
+          <li><strong>Q1：为什么浏览器里直接 <code>fetch</code> 调用返回 403？</strong> 为防止网页跨站请求伪造（CSRF）攻击本机 Webhook 端口，GoIM 会主动拒绝携带 <code>Origin</code> 请求头的请求。请通过服务端代码、CI/CD 任务、<code>curl</code>、Python、Go、Node.js 或 PowerShell 发起调用。</li>
+          <li><strong>Q2：群主或群成员离线时会怎样？</strong> Webhook 服务运行在群主电脑上，因此推送时需保证群主 GoIM 在线（长期生产告警建议部署在常开机的运维/管理机上）。离线群成员的消息会自动进入群主发件箱，成员重连后立即补投。</li>
+          <li><strong>Q3：为什么提示「签名校验失败」？</strong> 请依次检查：① 待签名串中间是否为单个换行符 <code>\\n</code>；② Base64 结果是否进行了 URL 编码（<code>+</code>、<code>/</code>、<code>=</code>）；③ 调用机与群主客户端时钟差是否在 &plusmn;5 分钟内；④ 若传入了 <code>X-GoIM-Body-SHA256</code>，必须使用 v2 待签名格式。</li>
+          <li><strong>Q4：重置调用 ID 或加签密钥会影响历史消息吗？</strong> 不会。已发送消息保留了机器人名称与图标快照，重置仅吊销旧凭证并立即启用新凭证。</li>
+          <li><strong>Q5：如何防止业务重试导致重复刷屏？</strong> 在顶层传入业务唯一幂等键 <code>clientMsgId</code>（或 <code>msgKey</code>），同一机器人重复提交将直接返回原 <code>msgId</code> 且不重复入群。</li>
+        </ul>
+        `;
+      },
     },
     {
       slug: "building",

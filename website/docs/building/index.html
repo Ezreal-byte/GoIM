@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="从源码构建与开源许可 · GoIM 文档">
   <meta property="og:description" content="使用 Go 与 Viva 从源码构建 GoIM、运行无头冒烟测试以及开源许可证说明。">
-  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.3.6">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.4.0">
   <meta property="og:url" content="https://ytltt.cn/goim/docs/building/">
   <link rel="canonical" href="https://ytltt.cn/goim/docs/building/">
   <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/building/">
@@ -17,8 +17,8 @@
   <link rel="icon" href="../../assets/goim.png">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
   <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="../../style.css?v=6">
-  <script defer src="../../site.js?v=6"></script>
+  <link rel="stylesheet" href="../../style.css?v=7">
+  <script defer src="../../site.js?v=7"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -55,11 +55,11 @@
   <main id="main">
     <div class="page-wide">
       <div class="docs-shell">
-        <aside class="docs-sidebar" aria-label="文档导航"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../../docs/">快速开始与核心功能</a></li><li><a href="../../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../../docs/security/">隐私安全与应用锁</a></li><li><a href="../../docs/building/" aria-current="page">从源码构建与开源许可</a></li></ul></div></aside>
+        <aside class="docs-sidebar" aria-label="文档导航"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../../docs/">快速开始与核心功能</a></li><li><a href="../../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../../docs/security/">隐私安全与应用锁</a></li><li><a href="../../docs/robots/">群机器人 Webhook 接口</a></li><li><a href="../../docs/building/" aria-current="page">从源码构建与开源许可</a></li></ul></div></aside>
         <article class="docs-article">
           <details class="docs-mobile-nav">
             <summary><span>文档目录</span><span>▾</span></summary>
-            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../../docs/">快速开始与核心功能</a></li><li><a href="../../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../../docs/security/">隐私安全与应用锁</a></li><li><a href="../../docs/building/" aria-current="page">从源码构建与开源许可</a></li></ul></div></div>
+            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../../docs/">快速开始与核心功能</a></li><li><a href="../../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../../docs/security/">隐私安全与应用锁</a></li><li><a href="../../docs/robots/">群机器人 Webhook 接口</a></li><li><a href="../../docs/building/" aria-current="page">从源码构建与开源许可</a></li></ul></div></div>
           </details>
           <p class="docs-kicker">安全与开发</p>
           <h1>从源码构建与开源许可</h1>
@@ -83,7 +83,7 @@ go run ./cmd/goim</code></pre>
         <p>GoIM 采用 <a href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache License 2.0</a> 开源。感谢 <a href="https://github.com/vivaui/viva" target="_blank" rel="noopener noreferrer">t8y2 / Viva</a> 与 <a href="https://github.com/imjakey/shotlet" target="_blank" rel="noopener noreferrer">imjakey / Shotlet</a> 提供优秀的开源基础能力。</p>
       </div>
           <nav class="docs-pager" aria-label="上下篇">
-    <a href="../../docs/security/"><small>上一篇</small><strong>← 隐私安全与应用锁</strong></a>
+    <a href="../../docs/robots/"><small>上一篇</small><strong>← 群机器人 Webhook 接口</strong></a>
     
   </nav>
         </article>
@@ -101,9 +101,10 @@ go run ./cmd/goim</code></pre>
       <li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="../../download/">下载 GoIM</a></li>
       <li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="../../docs/">文档 · 快速开始与核心功能</a></li>
       <li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="../../docs/install/">文档 · 安装与系统运行条件</a></li>
-      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 9011 2425 53317"><a href="../../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
+      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 47843 9011 2425 53317"><a href="../../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
       <li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="../../docs/updates/">文档 · 在线更新与局域网更新源</a></li>
       <li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="../../docs/security/">文档 · 隐私安全与应用锁</a></li>
+      <li data-keywords="群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等"><a href="../../docs/robots/">文档 · 群机器人 Webhook 接口</a></li>
       <li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="../../docs/building/">文档 · 从源码构建与开源许可</a></li>
       <li data-keywords="更新日志 版本历史 发布说明 0.3.6 0.3.5"><a href="../../changelog/">更新日志 · 全部稳定版本</a></li>
       <li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="../../compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li>

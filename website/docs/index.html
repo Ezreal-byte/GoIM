@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="快速开始与核心功能 · GoIM 文档">
   <meta property="og:description" content="两台电脑接入同一局域网即可开始聊天、语音、传文件、网页分享和共享打印机，无需中心服务器。">
-  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.3.6">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.4.0">
   <meta property="og:url" content="https://ytltt.cn/goim/docs/">
   <link rel="canonical" href="https://ytltt.cn/goim/docs/">
   <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/">
@@ -17,8 +17,8 @@
   <link rel="icon" href="../assets/goim.png">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/inter-latin.woff2">
   <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="../style.css?v=6">
-  <script defer src="../site.js?v=6"></script>
+  <link rel="stylesheet" href="../style.css?v=7">
+  <script defer src="../site.js?v=7"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -55,11 +55,11 @@
   <main id="main">
     <div class="page-wide">
       <div class="docs-shell">
-        <aside class="docs-sidebar" aria-label="文档导航"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../docs/" aria-current="page">快速开始与核心功能</a></li><li><a href="../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../docs/security/">隐私安全与应用锁</a></li><li><a href="../docs/building/">从源码构建与开源许可</a></li></ul></div></aside>
+        <aside class="docs-sidebar" aria-label="文档导航"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../docs/" aria-current="page">快速开始与核心功能</a></li><li><a href="../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../docs/security/">隐私安全与应用锁</a></li><li><a href="../docs/robots/">群机器人 Webhook 接口</a></li><li><a href="../docs/building/">从源码构建与开源许可</a></li></ul></div></aside>
         <article class="docs-article">
           <details class="docs-mobile-nav">
             <summary><span>文档目录</span><span>▾</span></summary>
-            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../docs/" aria-current="page">快速开始与核心功能</a></li><li><a href="../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../docs/security/">隐私安全与应用锁</a></li><li><a href="../docs/building/">从源码构建与开源许可</a></li></ul></div></div>
+            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../docs/" aria-current="page">快速开始与核心功能</a></li><li><a href="../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../docs/security/">隐私安全与应用锁</a></li><li><a href="../docs/robots/">群机器人 Webhook 接口</a></li><li><a href="../docs/building/">从源码构建与开源许可</a></li></ul></div></div>
           </details>
           <p class="docs-kicker">快速入门</p>
           <h1>快速开始与核心功能</h1>
@@ -75,8 +75,8 @@
 
         <h2 id="chat-and-calls">聊天、主题与音视频</h2>
         <ul>
-          <li><strong>单聊与群聊</strong>：支持文字、表情、图片、视频（小于 500 MiB 默认自动接收并可独立播放）、引用回复、会话搜索、消息撤回、未读与置顶管理；侧栏支持「全部／未读／单聊／群聊」快捷筛选及 <code>[草稿]</code> 提示。</li>
-          <li><strong>10 套明暗主题与 24 款内置头像</strong>：顶栏右上角调色板一键切换经典、企业蓝、青松绿、中国红、暖玉纸 5 套配色的明亮与暗黑模式；个人资料内置 24 款小动物头像，点选保存后同步给所有联系人。</li>
+          <li><strong>单聊与群聊</strong>：支持文字、表情、图片、视频（小于 500 MiB 默认自动接收并可独立播放）、引用回复、会话搜索、消息撤回、未读与置顶管理；侧栏支持「全部／未读／单聊／群聊」快捷筛选及 <code>[草稿]</code> 提示；原生群聊还支持由群主客户端承载的 <a href="../docs/robots/">群机器人 Webhook 通知接口</a>。</li>
+          <li><strong>6 套独立主题与 24 款内置头像</strong>：顶栏右上角调色板一键切换浅色、深色、企业蓝、青松绿、中国红、暖玉纸 6 套独立主题，支持左右分布或飞书风全左侧会话布局；个人资料内置 24 款小动物头像，点选保存后同步给所有联系人。</li>
           <li><strong>语音、视频通话与远程桌面</strong>：单聊支持双向语音／视频通话（可在设置中单独选择麦克风与扬声器），并支持经双方授权的局域网远程桌面协助。</li>
         </ul>
 
@@ -109,9 +109,10 @@
       <li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="../download/">下载 GoIM</a></li>
       <li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="../docs/">文档 · 快速开始与核心功能</a></li>
       <li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="../docs/install/">文档 · 安装与系统运行条件</a></li>
-      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 9011 2425 53317"><a href="../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
+      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 47843 9011 2425 53317"><a href="../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
       <li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="../docs/updates/">文档 · 在线更新与局域网更新源</a></li>
       <li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="../docs/security/">文档 · 隐私安全与应用锁</a></li>
+      <li data-keywords="群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等"><a href="../docs/robots/">文档 · 群机器人 Webhook 接口</a></li>
       <li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="../docs/building/">文档 · 从源码构建与开源许可</a></li>
       <li data-keywords="更新日志 版本历史 发布说明 0.3.6 0.3.5"><a href="../changelog/">更新日志 · 全部稳定版本</a></li>
       <li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="../compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li>

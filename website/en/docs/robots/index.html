@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Group Robot Webhook API · GoIM Docs</title>
+  <meta name="description" content="Push automated CI/CD, monitoring and ops notifications into native GoIM groups through the group owner’s local HTTP Webhook endpoint.">
+  <meta name="theme-color" content="#1a1a1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Group Robot Webhook API · GoIM Docs">
+  <meta property="og:description" content="Push automated CI/CD, monitoring and ops notifications into native GoIM groups through the group owner’s local HTTP Webhook endpoint.">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.4.0">
+  <meta property="og:url" content="https://ytltt.cn/goim/en/docs/robots/">
+  <link rel="canonical" href="https://ytltt.cn/goim/en/docs/robots/">
+  <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/robots/">
+  <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/docs/robots/">
+  <link rel="icon" href="../../../assets/goim.png">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="../../../style.css?v=7">
+  <script defer src="../../../site.js?v=7"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="nav-inner">
+      <a class="brand" href="../../../en/" aria-label="GoIM Home"><img src="../../../assets/goim.png" width="26" height="26" alt="">GoIM</a>
+      <nav class="nav-links" aria-label="Navigation">
+        <a href="../../../en/docs/" aria-current="page">Documentation</a>
+        <a href="../../../en/download/">Download</a>
+        <a href="../../../en/changelog/">Changelog</a>
+        <a href="../../../en/compatibility/">Compatibility</a>
+      </nav>
+      <div class="tools">
+        <button class="search-open js-only" type="button" aria-label="Search the site"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#search"></use></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+        <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#moon"></use></svg></button>
+        <details class="language"><summary aria-label="Choose language"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#languages"></use></svg></summary>
+          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../../../docs/robots/">简体中文</a><a hreflang="en" lang="en" href="../../../en/docs/robots/" aria-current="page">English</a></div>
+        </details>
+        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub repository"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#github"></use></svg></a>
+        <details class="mobile-menu"><summary aria-label="Menu"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#chevron-down"></use></svg></summary>
+          <nav class="popover">
+            <a href="../../../en/docs/" aria-current="page">Documentation</a>
+            <a href="../../../en/download/">Download</a>
+            <a href="../../../en/changelog/">Changelog</a>
+            <a href="../../../en/compatibility/">Compatibility</a>
+            <a href="../../../docs/robots/" lang="zh-CN">简体中文</a>
+            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
+            <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#moon"></use></svg></button>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="page-wide">
+      <div class="docs-shell">
+        <aside class="docs-sidebar" aria-label="Documentation navigation"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../../en/docs/">Quick start &amp; overview</a></li><li><a href="../../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../../en/docs/networking/">Cross-subnet &amp; firewall ports</a></li><li><a href="../../../en/docs/updates/">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../../en/docs/security/">Privacy &amp; security lock</a></li><li><a href="../../../en/docs/robots/" aria-current="page">Group Robot Webhook API</a></li><li><a href="../../../en/docs/building/">Build from source &amp; license</a></li></ul></div></aside>
+        <article class="docs-article">
+          <details class="docs-mobile-nav">
+            <summary><span>Documentation menu</span><span>▾</span></summary>
+            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../../en/docs/">Quick start &amp; overview</a></li><li><a href="../../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../../en/docs/networking/">Cross-subnet &amp; firewall ports</a></li><li><a href="../../../en/docs/updates/">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../../en/docs/security/">Privacy &amp; security lock</a></li><li><a href="../../../en/docs/robots/" aria-current="page">Group Robot Webhook API</a></li><li><a href="../../../en/docs/building/">Build from source &amp; license</a></li></ul></div></div>
+          </details>
+          <p class="docs-kicker">Security &amp; dev</p>
+          <h1>Group Robot Webhook API</h1>
+          <p class="docs-lead">Push automated CI/CD, monitoring and ops notifications into native GoIM groups through the group owner’s local HTTP Webhook endpoint.</p>
+          <div class="prose">
+          <h2 id="overview">Overview &amp; quotas</h2>
+          <p>GoIM has no central server. When a <strong>group owner</strong> adds a custom robot in a native GoIM group, GoIM automatically starts a lightweight local HTTP Webhook server directly inside the owner’s desktop client (default port <code>47843</code>, configurable). Internal monitoring tools, CI/CD pipelines and scripts can send HTTP <code>POST</code> requests directly to the owner’s LAN IP to deliver rich notifications into the group.</p>
+          <div class="callout"><p><strong>Client-hosted architecture:</strong> Messages are delivered from the group owner’s identity over P2P mTLS with a dedicated <code>Sent by robot</code> source banner and badge. The owner’s GoIM client must be online when external systems push; offline group members automatically receive messages via durable outbox redelivery when they reconnect. Older GoIM peers automatically receive a readable plain-text fallback.</p></div>
+
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Capability</th><th>Specification</th></tr></thead>
+            <tbody>
+              <tr><th>Supported groups</th><td>Native GoIM groups only (managed by the group owner; members see a read-only directory without tokens or secrets).</td></tr>
+              <tr><th>Robots per group</th><td>Up to <strong>20</strong> robots per group.</td></tr>
+              <tr><th>Rate limits</th><td>Default <strong>20 messages / min</strong> per robot (configurable <code>1–120</code>); pre-auth source IP cap <strong>240 req / min</strong>.</td></tr>
+              <tr><th>Payload size</th><td>Maximum HTTP request body size <strong>256 KiB</strong> (<code>Content-Type: application/json</code>).</td></tr>
+              <tr><th>Message types</th><td><code>text</code>, <code>markdown</code>, <code>actionCard</code> (alias <code>card</code>), and <code>link</code>; all support unified <code>at</code> mentions.</td></tr>
+              <tr><th>Idempotency</th><td>Optional <code>clientMsgId</code> (alias <code>msgKey</code>, max 64 chars); retains the latest <strong>256</strong> keys per robot across restarts.</td></tr>
+              <tr><th>Webhook listener</th><td>Listens on <code>0.0.0.0:47843</code> (configurable) on demand only while at least one owned robot is enabled.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h2 id="quick-start">Quick start</h2>
+          <ol>
+            <li>Open a native GoIM group as the <strong>group owner</strong>, open the right-side <strong>Group Info</strong> drawer, and click <strong>Group Robots → Add Robot</strong>.</li>
+            <li>Set the robot name, description, icon/color, rate limit, and security rules (<strong>HMAC-SHA256 signing</strong> is strongly recommended).</li>
+            <li>Copy the generated <strong>Access Token</strong> (<code>goimbot_...</code>), <strong>LAN / Localhost Webhook URL</strong>, and optional <strong>Signing Secret</strong> (<code>SEC...</code>).</li>
+            <li>Verify reachability with <code>GET /api/v1/robot/health</code> and send your first message:</li>
+          </ol>
+
+          <figure class="doc-figure">
+            <div class="doc-figure-bar">
+              <span>Group Robot Manager (Owner View)</span>
+              <span class="doc-figure-meta">Port 47843 · LAN / Localhost Webhook · Token &amp; Secret management</span>
+            </div>
+            <img src="../../../assets/screenshots/robot-modal.png?v=0.4.0" alt="GoIM Group Robot management modal showing local port 47843, access token, webhook URLs and security badges" loading="lazy">
+            <figcaption>Manage up to 20 robots per group, adjust the local Webhook listening port, toggle robots on/off, or rotate tokens and signing secrets at any time.</figcaption>
+          </figure>
+
+          <div class="code-block"><div class="code-head"><span>Quick test (cURL · without signing)</span><button class="code-copy" type="button">Copy</button></div><pre><code>curl -X POST &quot;http://192.168.1.20:47843/api/v1/robot/send?access_token=goimbot_YOUR_TOKEN&quot; \
+  -H &quot;Content-Type: application/json; charset=utf-8&quot; \
+  -d '{
+    &quot;msgtype&quot;: &quot;text&quot;,
+    &quot;text&quot;: {
+      &quot;content&quot;: &quot;Hello GoIM! Test alert from LAN group robot.&quot;
+    }
+  }'</code></pre></div>
+
+          <h2 id="protocol">Endpoints &amp; response envelope</h2>
+          <p>Both <strong>Query</strong> (recommended) and <strong>Path</strong> token styles are supported, plus a lightweight health endpoint. <code>Content-Type</code> must begin with <code>application/json</code>.</p>
+          <div class="code-block"><div class="code-head"><span>HTTP Endpoints</span><button class="code-copy" type="button">Copy</button></div><pre><code># Health check (GET / HEAD)
+GET  http://&lt;owner-lan-ip&gt;:47843/api/v1/robot/health
+
+# Send message — Query form (recommended; append timestamp &amp; sign when signing is enabled)
+POST http://&lt;owner-lan-ip&gt;:47843/api/v1/robot/send?access_token={access_token}&amp;timestamp={timestamp}&amp;sign={urlEncodedSign}
+
+# Send message — Path form (equivalent)
+POST http://&lt;owner-lan-ip&gt;:47843/api/v1/robot/send/{access_token}?timestamp={timestamp}&amp;sign={urlEncodedSign}</code></pre></div>
+
+          <h3>Top-level request fields</h3>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><th><code>msgtype</code></th><td><code>string</code></td><td>Yes</td><td>Case-insensitive (alias <code>msgType</code>): <code>text</code> / <code>markdown</code> / <code>actionCard</code> (or <code>card</code>) / <code>link</code>.</td></tr>
+              <tr><th><code>clientMsgId</code></th><td><code>string</code></td><td>No</td><td>Idempotency key (alias <code>msgKey</code>, max 64 chars) to deduplicate network retries.</td></tr>
+              <tr><th><code>at</code></th><td><code>object</code></td><td>No</td><td>Mention configuration shared across all 4 message types.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Unified JSON response</h3>
+          <div class="code-block"><div class="code-head"><span>Success Response (HTTP 200)</span><button class="code-copy" type="button">Copy</button></div><pre><code>{
+  &quot;code&quot;: 0,
+  &quot;message&quot;: &quot;ok&quot;,
+  &quot;data&quot;: {
+    &quot;msgId&quot;: &quot;7f3a9c1b2e4d...&quot;,
+    &quot;convId&quot;: &quot;group:9a18e4f0...&quot;,
+    &quot;msgType&quot;: &quot;MARKDOWN&quot;,
+    &quot;robotId&quot;: &quot;rob_2bac7b98...&quot;,
+    &quot;robotName&quot;: &quot;Release Helper&quot;,
+    &quot;createdAt&quot;: &quot;2026-12-28T16:45:12.345123+08:00&quot;
+  },
+  &quot;requestId&quot;: &quot;req_8c1a2e4f9b01&quot;,
+  &quot;timestamp&quot;: &quot;1798447512345&quot;
+}</code></pre></div>
+          <p>When a duplicate <code>clientMsgId</code> matches a previously sent message for the same robot, GoIM skips redelivery and returns the original <code>msgId</code> with <code>"idempotent": true</code>.</p>
+
+          <h2 id="security">Security &amp; HMAC-SHA256 signing</h2>
+          <h3>Built-in LAN boundary protections</h3>
+          <ul>
+            <li><strong>LAN / loopback source enforcement</strong>: Only accepts loopback, private (RFC 1918 / ULA), link-local or host-subnet source IPs; public internet callers are rejected with <code>403 / 40301</code>.</li>
+            <li><strong>Anti-CSRF &amp; anti-DNS-rebinding</strong>: Requests with a non-empty browser <code>Origin</code> header or an untrusted <code>Host</code> header (must match <code>localhost:&lt;port&gt;</code> or a LAN IP:<code>&lt;port&gt;</code>) are rejected with <code>403 / 40301</code>. Call Webhooks from backend services, CI runners or scripts rather than directly from browser JavaScript.</li>
+          </ul>
+
+          <h3>Combinable per-robot security policies</h3>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Policy</th><th>Verification rule</th><th>Best for</th></tr></thead>
+            <tbody>
+              <tr><th><strong>HMAC-SHA256 Signing</strong></th><td>Validates 13-digit ms <code>timestamp</code> (<strong>&plusmn;5 min</strong> window) and <code>sign</code>; optionally binds nonce &amp; body hash (v2).</td><td><strong>Recommended</strong> for CI/CD, ops scripts and internal services.</td></tr>
+              <tr><th><strong>Custom Keywords</strong></th><td>Up to <strong>10</strong> keywords (max 32 chars each); title, body, card fields or button labels must include at least one.</td><td>Third-party tools that only support static Webhook URLs.</td></tr>
+              <tr><th><strong>IP / CIDR Whitelist</strong></th><td>Up to <strong>20</strong> IPv4, IPv6 or CIDR entries (e.g. <code>192.168.1.0/24</code>, <code>10.0.2.15</code>).</td><td>Dedicated monitoring hosts or fixed build servers.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>HMAC-SHA256 algorithms (v1 &amp; v2)</h3>
+          <ol>
+            <li><strong>v1 (standard compatible)</strong>: Compute <code>stringToSign = timestamp + "\n" + secret</code>, sign with <code>HMAC-SHA256(secret, stringToSign)</code>, Base64-encode, then UTF-8 URL-encode as query parameter <code>sign</code>.</li>
+            <li><strong>v2 (anti-replay + body-hash binding)</strong>: Send a unique <code>nonce</code> (8–128 chars via <code>X-GoIM-Nonce</code>, <code>X-Synergy-Nonce</code> or query <code>nonce</code>; single-use 6-minute TTL) and optional <code>X-GoIM-Body-SHA256</code> (lowercase hex SHA-256 of the raw JSON body). Compute <code>stringToSign = timestamp + "\n" + nonce + "\n" + lower(bodySha256Hex) + "\n" + secret</code>. Whenever a <code>Body-SHA256</code> header is sent, v2 verification is strictly required.</li>
+          </ol>
+
+          <details class="doc-details" open>
+            <summary>Node.js (18+) · Signed Markdown push</summary>
+            <div class="code-block"><div class="code-head"><span>Node.js (ESM)</span><button class="code-copy" type="button">Copy</button></div><pre><code>import crypto from 'node:crypto';
+
+const BASE_URL = 'http://192.168.1.20:47843';
+const ACCESS_TOKEN = 'goimbot_YOUR_TOKEN';
+const SECRET = 'SEC_YOUR_SECRET';
+
+const timestamp = Date.now().toString();
+const sign = crypto
+  .createHmac('sha256', SECRET)
+  .update(`${timestamp}\n${SECRET}`, 'utf8')
+  .digest('base64');
+
+const qs = new URLSearchParams({ access_token: ACCESS_TOKEN, timestamp, sign });
+const res = await fetch(`${BASE_URL}/api/v1/robot/send?${qs}`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  body: JSON.stringify({
+    msgtype: 'markdown',
+    clientMsgId: `deploy-${timestamp}`,
+    markdown: {
+      title: 'Production CPU Alert',
+      text: '### Production CPU Alert\n&gt; Severity: **P1**\n- Service: `goim-gateway`\n- CPU: **93.4%** for 5m\n[Open Grafana](https://grafana.internal/d/prod)'
+    },
+    at: { isAtAll: false, atUsernames: ['Alice'] }
+  })
+});
+console.log(await res.json());</code></pre></div>
+          </details>
+
+          <details class="doc-details">
+            <summary>Python 3 · Signed text alert (standard library)</summary>
+            <div class="code-block"><div class="code-head"><span>Python 3</span><button class="code-copy" type="button">Copy</button></div><pre><code>import base64, hashlib, hmac, json, time, urllib.parse, urllib.request
+
+BASE_URL = &quot;http://192.168.1.20:47843&quot;
+ACCESS_TOKEN = &quot;goimbot_YOUR_TOKEN&quot;
+SECRET = &quot;SEC_YOUR_SECRET&quot;
+
+ts = str(int(time.time() * 1000))
+digest = hmac.new(SECRET.encode(), f&quot;{ts}\n{SECRET}&quot;.encode(), hashlib.sha256).digest()
+sign = urllib.parse.quote_plus(base64.b64encode(digest))
+
+url = f&quot;{BASE_URL}/api/v1/robot/send?access_token={ACCESS_TOKEN}&amp;timestamp={ts}&amp;sign={sign}&quot;
+payload = {
+    &quot;msgtype&quot;: &quot;text&quot;,
+    &quot;text&quot;: {&quot;content&quot;: &quot;[Alert] Payment DB connection pool reached 92%.&quot;},
+    &quot;at&quot;: {&quot;isAtAll&quot;: True},
+}
+req = urllib.request.Request(
+    url,
+    data=json.dumps(payload).encode(&quot;utf-8&quot;),
+    headers={&quot;Content-Type&quot;: &quot;application/json; charset=utf-8&quot;},
+)
+with urllib.request.urlopen(req, timeout=10) as resp:
+    print(resp.read().decode(&quot;utf-8&quot;))</code></pre></div>
+          </details>
+
+          <details class="doc-details">
+            <summary>Go · Signed request with v2 anti-replay headers</summary>
+            <div class="code-block"><div class="code-head"><span>Go</span><button class="code-copy" type="button">Copy</button></div><pre><code>package main
+
+import (
+	&quot;bytes&quot;
+	&quot;crypto/hmac&quot;
+	&quot;crypto/rand&quot;
+	&quot;crypto/sha256&quot;
+	&quot;encoding/base64&quot;
+	&quot;encoding/hex&quot;
+	&quot;fmt&quot;
+	&quot;io&quot;
+	&quot;net/http&quot;
+	&quot;net/url&quot;
+	&quot;time&quot;
+)
+
+func main() {
+	baseURL := &quot;http://192.168.1.20:47843&quot;
+	token := &quot;goimbot_YOUR_TOKEN&quot;
+	secret := &quot;SEC_YOUR_SECRET&quot;
+	body := []byte(`{&quot;msgtype&quot;:&quot;text&quot;,&quot;text&quot;:{&quot;content&quot;:&quot;[Monitor] All LAN nodes healthy&quot;}}`)
+
+	ts := fmt.Sprintf(&quot;%d&quot;, time.Now().UnixMilli())
+	var nb [8]byte
+	_, _ = rand.Read(nb[:])
+	nonce := hex.EncodeToString(nb[:])
+	bodyHash := sha256.Sum256(body)
+	bodySHA := hex.EncodeToString(bodyHash[:])
+
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(ts + &quot;\n&quot; + nonce + &quot;\n&quot; + bodySHA + &quot;\n&quot; + secret))
+	sign := url.QueryEscape(base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+
+	endpoint := fmt.Sprintf(&quot;%s/api/v1/robot/send?access_token=%s&amp;timestamp=%s&amp;sign=%s&quot;, baseURL, token, ts, sign)
+	req, _ := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
+	req.Header.Set(&quot;Content-Type&quot;, &quot;application/json; charset=utf-8&quot;)
+	req.Header.Set(&quot;X-GoIM-Nonce&quot;, nonce)
+	req.Header.Set(&quot;X-GoIM-Body-SHA256&quot;, bodySHA)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	fmt.Println(resp.StatusCode, string(out))
+}</code></pre></div>
+          </details>
+
+          <details class="doc-details">
+            <summary>PowerShell · Windows signed push</summary>
+            <div class="code-block"><div class="code-head"><span>PowerShell</span><button class="code-copy" type="button">Copy</button></div><pre><code>$BaseUrl = &quot;http://127.0.0.1:47843&quot;
+$Token   = &quot;goimbot_YOUR_TOKEN&quot;
+$Secret  = &quot;SEC_YOUR_SECRET&quot;
+$Ts      = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds().ToString()
+
+$Hmac = New-Object System.Security.Cryptography.HMACSHA256
+$Hmac.Key = [Text.Encoding]::UTF8.GetBytes($Secret)
+$SignRaw  = [Convert]::ToBase64String($Hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes(&quot;$Ts`n$Secret&quot;)))
+$Sign     = [Uri]::EscapeDataString($SignRaw)
+
+$Body = @{
+  msgtype = &quot;text&quot;
+  text    = @{ content = &quot;[Ops] Nightly backup completed successfully.&quot; }
+} | ConvertTo-Json -Depth 4 -Compress
+
+Invoke-RestMethod -Method Post `
+  -Uri &quot;$BaseUrl/api/v1/robot/send?access_token=$Token&amp;timestamp=$Ts&amp;sign=$Sign&quot; `
+  -ContentType &quot;application/json; charset=utf-8&quot; `
+  -Body ([Text.Encoding]::UTF8.GetBytes($Body))</code></pre></div>
+          </details>
+
+          <details class="doc-details">
+            <summary>Shell / Bash (openssl + curl)</summary>
+            <div class="code-block"><div class="code-head"><span>Bash</span><button class="code-copy" type="button">Copy</button></div><pre><code>BASE_URL=&quot;http://192.168.1.20:47843&quot;
+TOKEN=&quot;goimbot_YOUR_TOKEN&quot;
+SECRET=&quot;SEC_YOUR_SECRET&quot;
+TS=$(($(date +%s%N)/1000000))
+
+SIGN=$(printf &quot;%s\n%s&quot; &quot;$TS&quot; &quot;$SECRET&quot; \
+  | openssl dgst -sha256 -hmac &quot;$SECRET&quot; -binary \
+  | openssl base64 -A \
+  | jq -sRr @uri)
+
+curl -X POST &quot;${BASE_URL}/api/v1/robot/send?access_token=${TOKEN}&amp;timestamp=${TS}&amp;sign=${SIGN}&quot; \
+  -H &quot;Content-Type: application/json; charset=utf-8&quot; \
+  -d '{&quot;msgtype&quot;:&quot;text&quot;,&quot;text&quot;:{&quot;content&quot;:&quot;[Alert] Signed webhook test&quot;}}'</code></pre></div>
+          </details>
+
+          <h2 id="messages">Message formats &amp; @mentions</h2>
+          <p>GoIM natively renders four robot message formats, all carrying a top source banner and supporting unified <code>at</code> mention badges.</p>
+
+          <figure class="doc-figure">
+            <div class="doc-figure-bar">
+              <span>Rich Robot Cards · Client Rendering Preview</span>
+              <span class="doc-figure-meta">actionCard (status accent, 2-column KV grid, buttons) &amp; link card</span>
+            </div>
+            <img src="../../../assets/screenshots/robot-cards.png?v=0.4.0" alt="GoIM group robot actionCard and link message cards rendered in dark theme" loading="lazy">
+            <figcaption>Top: <code>actionCard</code> release summary with green status bar, 2-column KV fields and primary/danger buttons. Bottom: <code>link</code> card with thumbnail and <code>@All</code> mention badge.</figcaption>
+          </figure>
+
+          <h3>1. Plain text (<code>text</code>)</h3>
+          <p>Requires <code>text.content</code> (or top-level shorthand <code>content</code>), up to 4,000 characters.</p>
+          <div class="code-block"><div class="code-head"><span>text example</span><button class="code-copy" type="button">Copy</button></div><pre><code>{
+  &quot;msgtype&quot;: &quot;text&quot;,
+  &quot;clientMsgId&quot;: &quot;alert-20261228-001&quot;,
+  &quot;text&quot;: {
+    &quot;content&quot;: &quot;[On-call] Database backup starts at 22:00. Please stand by.&quot;
+  },
+  &quot;at&quot;: {
+    &quot;isAtAll&quot;: false,
+    &quot;atUsernames&quot;: [&quot;Alice&quot;]
+  }
+}</code></pre></div>
+
+          <h3>2. Rich Markdown (<code>markdown</code>)</h3>
+          <p>Requires <code>markdown.title</code> (max 128 chars) and <code>markdown.text</code> (max 8,000 chars). Supported safe subset: headings (<code>#</code>–<code>######</code>), <code>**bold**</code>, <code>*italic*</code>, <code>~~strike~~</code>, blockquotes (<code>&gt;</code>), ordered/unordered lists, inline &amp; fenced code blocks, dividers (<code>---</code>), and <code>http://</code> / <code>https://</code> links and images.</p>
+          <div class="code-block"><div class="code-head"><span>markdown example</span><button class="code-copy" type="button">Copy</button></div><pre><code>{
+  &quot;msgtype&quot;: &quot;markdown&quot;,
+  &quot;markdown&quot;: {
+    &quot;title&quot;: &quot;Production CPU Alert&quot;,
+    &quot;text&quot;: &quot;### Production Alert\n&gt; Level: **P1 Critical**\n\n- Cluster: `prod-cn-east`\n- Service: `goim-gateway`\n- Metric: CPU **93.4%** for 5 min\n\n[Open Monitoring Dashboard](https://grafana.internal/d/prod)&quot;
+  },
+  &quot;at&quot;: { &quot;isAtAll&quot;: true }
+}</code></pre></div>
+
+          <h3>3. Interactive card (<code>actionCard</code> / <code>card</code>)</h3>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><th><code>title</code></th><td><code>string</code></td><td>Yes</td><td>Card title &amp; conversation preview (max 128 chars).</td></tr>
+              <tr><th><code>text</code></th><td><code>string</code></td><td>Yes</td><td>Card body supporting Markdown (max 8,000 chars).</td></tr>
+              <tr><th><code>headerTheme</code></th><td><code>string</code></td><td>No</td><td>Top accent bar: <code>default</code> / <code>info</code> / <code>success</code> / <code>warning</code> / <code>danger</code>.</td></tr>
+              <tr><th><code>fields</code></th><td><code>array</code></td><td>No</td><td>Up to 12 structured KV items: <code>{"label": "...", "value": "..."}</code> (40 / 120 chars).</td></tr>
+              <tr><th><code>singleTitle</code> / <code>singleURL</code></th><td><code>string</code></td><td>No</td><td>Single full-action button pair (must specify both; takes precedence over <code>btns</code>).</td></tr>
+              <tr><th><code>btns</code></th><td><code>array</code></td><td>No</td><td>Up to 6 buttons: <code>{"title", "actionURL", "style": "default|primary|danger"}</code> (<code>http/https</code> only).</td></tr>
+              <tr><th><code>btnOrientation</code></th><td><code>string</code></td><td>No</td><td><code>"1"</code> horizontal (default) or <code>"0"</code> vertical stack.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="code-block"><div class="code-head"><span>actionCard example</span><button class="code-copy" type="button">Copy</button></div><pre><code>{
+  &quot;msgtype&quot;: &quot;actionCard&quot;,
+  &quot;actionCard&quot;: {
+    &quot;title&quot;: &quot;Release v0.4.0 Deployed&quot;,
+    &quot;text&quot;: &quot;Smoke suite passed. Core API P99 latency is **21ms**.&quot;,
+    &quot;headerTheme&quot;: &quot;success&quot;,
+    &quot;btnOrientation&quot;: &quot;1&quot;,
+    &quot;fields&quot;: [
+      { &quot;label&quot;: &quot;Environment&quot;, &quot;value&quot;: &quot;Production (cn-east)&quot; },
+      { &quot;label&quot;: &quot;Triggered by&quot;, &quot;value&quot;: &quot;Chen Mo&quot; },
+      { &quot;label&quot;: &quot;Branch&quot;, &quot;value&quot;: &quot;main @ 9f2a1c0&quot; },
+      { &quot;label&quot;: &quot;Duration&quot;, &quot;value&quot;: &quot;38s&quot; }
+    ],
+    &quot;btns&quot;: [
+      { &quot;title&quot;: &quot;Build Logs&quot;, &quot;actionURL&quot;: &quot;https://ci.internal/pipelines/1024&quot;, &quot;style&quot;: &quot;primary&quot; },
+      { &quot;title&quot;: &quot;Rollback&quot;, &quot;actionURL&quot;: &quot;https://ci.internal/rollback/1024&quot;, &quot;style&quot;: &quot;danger&quot; }
+    ]
+  },
+  &quot;at&quot;: { &quot;atUsernames&quot;: [&quot;Alice&quot;] }
+}</code></pre></div>
+
+          <h3>4. Link card (<code>link</code>)</h3>
+          <p>Requires <code>link.title</code> (≤ 128 chars), <code>link.text</code> (≤ 1,000 chars), and <code>link.messageUrl</code> (<code>http://</code> or <code>https://</code>); optional <code>link.picUrl</code> renders a right-side thumbnail.</p>
+          <div class="code-block"><div class="code-head"><span>link example</span><button class="code-copy" type="button">Copy</button></div><pre><code>{
+  &quot;msgtype&quot;: &quot;link&quot;,
+  &quot;link&quot;: {
+    &quot;title&quot;: &quot;2026 Q4 Capacity Benchmark Report&quot;,
+    &quot;text&quot;: &quot;Review LAN multi-node group messaging and file transfer benchmark metrics.&quot;,
+    &quot;messageUrl&quot;: &quot;https://docs.internal/reports/q4-capacity&quot;,
+    &quot;picUrl&quot;: &quot;https://docs.internal/assets/report-thumb.png&quot;
+  },
+  &quot;at&quot;: { &quot;isAtAll&quot;: true }
+}</code></pre></div>
+
+          <h3>5. Unified <code>at</code> mention object</h3>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Matching rule</th></tr></thead>
+            <tbody>
+              <tr><th><code>isAtAll</code></th><td><code>boolean</code></td><td>Mention everyone in the group (renders <code>@所有人</code> badge and triggers mention alerts).</td></tr>
+              <tr><th><code>atUserIds</code> / <code>atPeerIds</code></th><td><code>string[]</code></td><td>Matches group members by GoIM peer ID.</td></tr>
+              <tr><th><code>atUsernames</code> / <code>atNames</code></th><td><code>string[]</code></td><td>Case-insensitive match against member display name or group nickname.</td></tr>
+              <tr><th><code>atMobiles</code></th><td><code>string[]</code></td><td>Matches member profile <code>Mobile</code> or <code>Phone</code> field.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h2 id="errors">Error codes &amp; FAQ</h2>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Business <code>code</code></th><th>HTTP Status</th><th>Meaning &amp; troubleshooting</th></tr></thead>
+            <tbody>
+              <tr><th><code>0</code></th><td><code>200</code></td><td>Success (includes <code>data.idempotent: true</code> on deduplicated retries).</td></tr>
+              <tr><th><code>40001</code></th><td><code>200</code> / <code>405</code></td><td>Invalid JSON, missing/unsupported <code>msgtype</code>, wrong HTTP method, missing <code>application/json</code> header, body &gt; 256 KiB, field limit exceeded, invalid URL scheme, or malformed timestamp/nonce.</td></tr>
+              <tr><th><code>40100</code></th><td><code>401</code></td><td>Missing <code>timestamp</code>/<code>sign</code>, clock skew &gt; &plusmn;5 minutes, HMAC mismatch, <code>Body-SHA256</code> mismatch, or replayed nonce.</td></tr>
+              <tr><th><code>40301</code></th><td><code>403</code></td><td>Non-LAN caller, browser <code>Origin</code> header present, invalid <code>Host</code> header, robot disabled, group dissolved/not owner, keyword missed, or IP not whitelisted.</td></tr>
+              <tr><th><code>40401</code></th><td><code>404</code></td><td>Unknown route or invalid <code>access_token</code>.</td></tr>
+              <tr><th><code>42901</code></th><td><code>429</code></td><td>Exceeded per-robot rate limit (<code>1–120/min</code>), pre-auth IP limit (<code>240/min</code>), or replay-cache capacity.</td></tr>
+              <tr><th><code>50000</code></th><td><code>500</code></td><td>Local storage or P2P dispatch error on the owner’s client.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>FAQ</h3>
+          <ul>
+            <li><strong>Why does browser <code>fetch()</code> fail with HTTP 403?</strong> GoIM explicitly rejects requests carrying an <code>Origin</code> header to prevent websites visited in a browser from triggering CSRF against your local Webhook port. Send requests from backend services, CI jobs, <code>curl</code>, Python, Go, Node.js or PowerShell.</li>
+            <li><strong>What if the group owner or a member is offline?</strong> Because the Webhook listens on the group owner’s machine, the owner’s GoIM must be running to accept HTTP calls. For long-running production alerts, keep GoIM running on a dedicated ops/admin machine. Offline group members receive queued messages automatically once they reconnect.</li>
+            <li><strong>Does rotating a token or secret affect historical messages?</strong> No. Sent messages store an immutable snapshot of the robot name and icon; rotating credentials immediately revokes old keys without altering history.</li>
+            <li><strong>Why did signature verification fail?</strong> Verify: (1) single <code>\n</code> between fields, (2) URL-encode Base64 output (<code>+</code>, <code>/</code>, <code>=</code>), (3) system clock within &plusmn;5 minutes of the owner’s PC, and (4) if sending <code>X-GoIM-Body-SHA256</code>, use the v2 signing string.</li>
+          </ul>
+          </div>
+          <nav class="docs-pager" aria-label="Pagination">
+    <a href="../../../en/docs/security/"><small>Previous</small><strong>← Privacy &amp; security lock</strong></a>
+    <a class="next" href="../../../en/docs/building/"><small>Next</small><strong>Build from source &amp; license →</strong></a>
+  </nav>
+        </article>
+        <aside class="docs-toc" aria-label="On this page">
+          <div class="docs-toc-title">On this page</div>
+          <nav class="docs-toc-list"><a href="#overview" class="is-active">Overview &amp; quotas</a><a href="#quick-start">Quick start</a><a href="#protocol">Endpoints &amp; response</a><a href="#security">Security &amp; HMAC signing</a><a href="#messages">Message formats &amp; @mentions</a><a href="#errors">Error codes &amp; FAQ</a></nav>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="narrow"><div><span>GoIM · Windows, macOS and Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache License 2.0</a></div></footer>
+  <dialog id="search-dialog" aria-label="Search the site">
+    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#search"></use></svg><input type="search" aria-label="Search the site" placeholder="Search the site" autocomplete="off"><button type="button" aria-label="Close search"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../../assets/icons.svg#x"></use></svg></button></div>
+    <ul class="results">
+      <li data-keywords="download install windows macos linux x64 arm64 deb dmg exe zip"><a href="../../../en/download/">Download GoIM</a></li>
+      <li data-keywords="docs documentation quick start guide chat voice share"><a href="../../../en/docs/">Docs · Quick start &amp; overview</a></li>
+      <li data-keywords="install windows setup portable macos linux deb kylin uos glibc gstreamer"><a href="../../../en/docs/install/">Docs · Installation &amp; requirements</a></li>
+      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 47843 9011 2425 53317"><a href="../../../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
+      <li data-keywords="update online self-update lan mirror offline upgrade ed25519"><a href="../../../en/docs/updates/">Docs · Online updates &amp; LAN mirror</a></li>
+      <li data-keywords="security privacy tls sha256 app lock windows hello touch id clear data"><a href="../../../en/docs/security/">Docs · Privacy &amp; security lock</a></li>
+      <li data-keywords="robot webhook bot api 47843 access_token hmac sha256 sign timestamp nonce markdown actioncard link card idempotent alert ci"><a href="../../../en/docs/robots/">Docs · Group Robot Webhook API</a></li>
+      <li data-keywords="build source go viva shotlet apache license"><a href="../../../en/docs/building/">Docs · Build from source &amp; license</a></li>
+      <li data-keywords="changelog release notes history versions 0.3.6 0.3.5"><a href="../../../en/changelog/">Changelog · All stable releases</a></li>
+      <li data-keywords="compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos"><a href="../../../en/compatibility/">Compatibility · Clients &amp; OS matrix</a></li>
+    </ul>
+    <p class="empty" role="status" hidden>No results. Try “Kylin”, “Neiwangtong”, “ports” or “download”.</p>
+  </dialog>
+</body>
+</html>

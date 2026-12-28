@@ -255,6 +255,50 @@ html:has(dialog[open]) { overflow: hidden; }
   border: 1px solid var(--border); border-radius: 12px; background: var(--card);
 }
 .prose pre code { padding: 0; background: transparent; font-size: 13px; line-height: 1.6; }
+.code-block {
+  margin: 16px 0; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--card); overflow: hidden;
+}
+.code-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 14px; background: var(--secondary); border-bottom: 1px solid var(--border);
+  font-size: 12.5px; font-weight: 600; color: var(--muted);
+}
+.code-copy {
+  padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--card); color: var(--fg); font-size: 12px; font-weight: 500;
+  transition: border-color .14s ease, color .14s ease;
+}
+.code-copy:hover { border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); color: var(--primary); }
+.code-copy.is-copied { border-color: var(--primary); color: var(--primary); }
+.code-block pre { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.doc-details {
+  margin: 12px 0; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--card); overflow: hidden;
+}
+.doc-details > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 11px 15px; font-size: 14px; font-weight: 600; color: var(--fg);
+  background: var(--secondary); user-select: none;
+}
+.doc-details > summary::after { content: "▾"; color: var(--muted); transition: transform .15s ease; }
+.doc-details[open] > summary::after { transform: rotate(180deg); }
+.doc-details .code-block { margin: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.doc-figure {
+  margin: 20px 0; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--card); overflow: hidden;
+}
+.doc-figure-bar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px;
+  padding: 9px 14px; background: var(--secondary); border-bottom: 1px solid var(--border);
+  font-size: 12.5px; font-weight: 600; color: var(--fg);
+}
+.doc-figure-meta { font-weight: 400; color: var(--muted); }
+.doc-figure img { width: 100%; display: block; }
+.doc-figure figcaption {
+  padding: 10px 14px; border-top: 1px solid var(--border);
+  font-size: 13px; line-height: 1.6; color: var(--muted);
+}
 .callout {
   margin: 18px 0; padding: 14px 16px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));

@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Privacy &amp; security lock · GoIM Docs">
   <meta property="og:description" content="End-to-end LAN mTLS transport, SHA-256 integrity checks, app lock with Windows Hello / Touch ID and local data reset.">
-  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.3.6">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.4.0">
   <meta property="og:url" content="https://ytltt.cn/goim/en/docs/security/">
   <link rel="canonical" href="https://ytltt.cn/goim/en/docs/security/">
   <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/security/">
@@ -17,8 +17,8 @@
   <link rel="icon" href="../../../assets/goim.png">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
   <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="../../../style.css?v=6">
-  <script defer src="../../../site.js?v=6"></script>
+  <link rel="stylesheet" href="../../../style.css?v=7">
+  <script defer src="../../../site.js?v=7"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -55,11 +55,11 @@
   <main id="main">
     <div class="page-wide">
       <div class="docs-shell">
-        <aside class="docs-sidebar" aria-label="Documentation navigation"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../../en/docs/">Quick start &amp; overview</a></li><li><a href="../../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../../en/docs/networking/">Cross-subnet &amp; firewall ports</a></li><li><a href="../../../en/docs/updates/">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../../en/docs/security/" aria-current="page">Privacy &amp; security lock</a></li><li><a href="../../../en/docs/building/">Build from source &amp; license</a></li></ul></div></aside>
+        <aside class="docs-sidebar" aria-label="Documentation navigation"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../../en/docs/">Quick start &amp; overview</a></li><li><a href="../../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../../en/docs/networking/">Cross-subnet &amp; firewall ports</a></li><li><a href="../../../en/docs/updates/">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../../en/docs/security/" aria-current="page">Privacy &amp; security lock</a></li><li><a href="../../../en/docs/robots/">Group Robot Webhook API</a></li><li><a href="../../../en/docs/building/">Build from source &amp; license</a></li></ul></div></aside>
         <article class="docs-article">
           <details class="docs-mobile-nav">
             <summary><span>Documentation menu</span><span>▾</span></summary>
-            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../../en/docs/">Quick start &amp; overview</a></li><li><a href="../../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../../en/docs/networking/">Cross-subnet &amp; firewall ports</a></li><li><a href="../../../en/docs/updates/">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../../en/docs/security/" aria-current="page">Privacy &amp; security lock</a></li><li><a href="../../../en/docs/building/">Build from source &amp; license</a></li></ul></div></div>
+            <div class="docs-mobile-body"><div class="docs-nav-group"><div class="docs-nav-heading">Getting started</div><ul class="docs-nav-list"><li><a href="../../../en/docs/">Quick start &amp; overview</a></li><li><a href="../../../en/docs/install/">Installation &amp; requirements</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Networking &amp; admin</div><ul class="docs-nav-list"><li><a href="../../../en/docs/networking/">Cross-subnet &amp; firewall ports</a></li><li><a href="../../../en/docs/updates/">Online updates &amp; LAN mirror</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">Security &amp; dev</div><ul class="docs-nav-list"><li><a href="../../../en/docs/security/" aria-current="page">Privacy &amp; security lock</a></li><li><a href="../../../en/docs/robots/">Group Robot Webhook API</a></li><li><a href="../../../en/docs/building/">Build from source &amp; license</a></li></ul></div></div>
           </details>
           <p class="docs-kicker">Security &amp; dev</p>
           <h1>Privacy &amp; security lock</h1>
@@ -90,7 +90,7 @@
         </div>
           <nav class="docs-pager" aria-label="Pagination">
     <a href="../../../en/docs/updates/"><small>Previous</small><strong>← Online updates &amp; LAN mirror</strong></a>
-    <a class="next" href="../../../en/docs/building/"><small>Next</small><strong>Build from source &amp; license →</strong></a>
+    <a class="next" href="../../../en/docs/robots/"><small>Next</small><strong>Group Robot Webhook API →</strong></a>
   </nav>
         </article>
         <aside class="docs-toc" aria-label="On this page">
@@ -107,9 +107,10 @@
       <li data-keywords="download install windows macos linux x64 arm64 deb dmg exe zip"><a href="../../../en/download/">Download GoIM</a></li>
       <li data-keywords="docs documentation quick start guide chat voice share"><a href="../../../en/docs/">Docs · Quick start &amp; overview</a></li>
       <li data-keywords="install windows setup portable macos linux deb kylin uos glibc gstreamer"><a href="../../../en/docs/install/">Docs · Installation &amp; requirements</a></li>
-      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 9011 2425 53317"><a href="../../../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
+      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 47843 9011 2425 53317"><a href="../../../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
       <li data-keywords="update online self-update lan mirror offline upgrade ed25519"><a href="../../../en/docs/updates/">Docs · Online updates &amp; LAN mirror</a></li>
       <li data-keywords="security privacy tls sha256 app lock windows hello touch id clear data"><a href="../../../en/docs/security/">Docs · Privacy &amp; security lock</a></li>
+      <li data-keywords="robot webhook bot api 47843 access_token hmac sha256 sign timestamp nonce markdown actioncard link card idempotent alert ci"><a href="../../../en/docs/robots/">Docs · Group Robot Webhook API</a></li>
       <li data-keywords="build source go viva shotlet apache license"><a href="../../../en/docs/building/">Docs · Build from source &amp; license</a></li>
       <li data-keywords="changelog release notes history versions 0.3.6 0.3.5"><a href="../../../en/changelog/">Changelog · All stable releases</a></li>
       <li data-keywords="compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos"><a href="../../../en/compatibility/">Compatibility · Clients &amp; OS matrix</a></li>

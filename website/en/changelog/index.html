@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Changelog · GoIM">
   <meta property="og:description" content="Stable release history and user-visible changes for GoIM.">
-  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.3.6">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.4.0">
   <meta property="og:url" content="https://ytltt.cn/goim/en/changelog/">
   <link rel="canonical" href="https://ytltt.cn/goim/en/changelog/">
   <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/changelog/">
@@ -17,8 +17,8 @@
   <link rel="icon" href="../../assets/goim.png">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
   <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="../../style.css?v=6">
-  <script defer src="../../site.js?v=6"></script>
+  <link rel="stylesheet" href="../../style.css?v=7">
+  <script defer src="../../site.js?v=7"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -60,9 +60,11 @@
       </div>
       <div class="changelog-shell">
         <aside class="changelog-sidebar changelog-sidebar-left" aria-label="Versions">
-          <div class="changelog-sidebar-title"><span>Releases (44)</span></div>
+          <div class="changelog-sidebar-title"><span>Releases (46)</span></div>
           <nav class="changelog-version-list">
-            <a class="changelog-version-link is-active" href="#v0-3-6" aria-current="true"><span>v0.3.6</span><small>Latest</small></a>
+            <a class="changelog-version-link is-active" href="#v0-3-8" aria-current="true"><span>v0.3.8</span><small>Latest</small></a>
+            <a class="changelog-version-link" href="#v0-3-7"><span>v0.3.7</span></a>
+            <a class="changelog-version-link" href="#v0-3-6"><span>v0.3.6</span></a>
             <a class="changelog-version-link" href="#v0-3-5"><span>v0.3.5</span></a>
             <a class="changelog-version-link" href="#v0-3-4"><span>v0.3.4</span></a>
             <a class="changelog-version-link" href="#v0-3-3"><span>v0.3.3</span></a>
@@ -110,13 +112,51 @@
         </aside>
         <div class="changelog-content">
           <div class="callout" style="margin-bottom:28px"><p>Detailed release notes are authored in Simplified Chinese from GoIM’s repository history; download packages and version tags apply to both Chinese and English interfaces.</p></div>
+          <article class="changelog-release" id="v0-3-8" data-changelog-release="v0-3-8">
+            <div class="changelog-release-head">
+              <div class="changelog-release-meta">
+                <span class="changelog-version-pill"><span class="dot"></span>v0.3.8</span>
+                <span class="changelog-release-date">Current stable release</span>
+              </div>
+              <a class="changelog-download" href="../../en/download/">Download latest</a>
+            </div>
+            <div class="changelog-body"><section><h3 id="v0-3-8-s0">新功能</h3><ul><li><strong>文件接收目录自动归类（#76）</strong>。在「设置 → 文件与共享 → 接收目录与规则」新增「文件归类方式」选项，支持：</li><li><strong>默认（直接平铺）</strong>：保持原有接收目录直接平铺保存；</li><li><strong>按用户（备注／名称）</strong>：按发送者备注名（未备注时用昵称）自动创建子文件夹保存，自动清洗跨平台非法文件名字符；</li><li><strong>按时间（按天）</strong>：按接收日期（<code>YYYY-MM-DD</code>）自动创建子文件夹保存。</li><li><strong>GIF 动态个人头像（#74）</strong>。个人资料现已支持上传 GIF 动图作为头像，裁切弹窗内支持实时动态预览与自由缩放定位，保存后自动按裁切区域多帧合成并同步给已连接的 GoIM 联系人；头像在侧边栏本人图标、会话标题栏、聊天消息可视区、个人资料弹窗及联系人详情卡片均支持动图播放，与旧版 GoIM 及内网通互通时自动兼容显示首帧静态头像。</li><li><strong>个人在线时长统计（#74）</strong>。在「个人资料」弹窗及「联系人 → 本人详情」新增「在线时长」统计，展示本次在线时长与跨重启累计在线时长，数据仅保存在本机并标注「仅自己可见」，绝不向任何联系人广播。</li></ul><p>支持 GoIM 单聊／群聊文件与文件夹、内网通与飞秋／飞鸽接收文件以及共享文件下载，网页传入与 LocalSend 保持各自独立目录不受影响。</p></section><section><h3 id="v0-3-8-s1">改进与修复</h3><ul><li><strong>群聊与建群场景统一优先显示好友备注（#80）</strong>。为联系人设置备注后，在创建／邀请群聊选择器（支持按备注搜索）、群聊消息气泡、群成员列表、待确认邀请／群主转让、群详情与群主信息、群消息引用、聊天记录窗口、文件详情及系统桌面通知中均统一优先显示备注名；<code>@</code> 提及列表按备注展示与搜索，同时写入消息正文时自动使用群昵称／原名以防私密备注外泄。</li><li><strong>主界面按 <code>Esc</code> 自动收起到系统托盘（#80）</strong>。在无弹窗、右键菜单、下拉框、抽屉、搜索栏、引用条、拖拽预览、来电提醒或输入法组合态时，在主窗口按 <code>Esc</code> 键可直接将 GoIM 隐藏至系统托盘，符合常用桌面 IM 交互习惯。</li></ul></section><p class="changelog-compare"><a href="https://github.com/Ezreal-byte/GoIM/compare/v0.3.7...v0.3.8" target="_blank" rel="noopener noreferrer">查看 0.3.7 到 0.3.8 的全部改动 →</a></p><section class="changelog-downloads" aria-label="Download v0.3.8">
+      <div class="changelog-downloads-head">
+        <h3 id="v0-3-8-downloads">Downloads (v0.3.8)</h3>
+        <div class="changelog-downloads-meta">
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/SHA256SUMS" target="_blank" rel="noopener noreferrer">SHA256SUMS</a>
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/tag/v0.3.8" target="_blank" rel="noopener noreferrer">GitHub Release</a>
+        </div>
+      </div>
+      <div class="changelog-dl-grid"><div class="changelog-dl-row"><span class="changelog-dl-os">Windows</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_windows_amd64-Setup.exe" target="_blank" rel="noopener noreferrer"><span>x64 Setup</span><code>.exe</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_windows_amd64.zip" target="_blank" rel="noopener noreferrer"><span>x64 Portable</span><code>.zip</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_windows_arm64-Setup.exe" target="_blank" rel="noopener noreferrer"><span>ARM64 Setup</span><code>.exe</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_windows_arm64.zip" target="_blank" rel="noopener noreferrer"><span>ARM64 Portable</span><code>.zip</code></a></div></div><div class="changelog-dl-row"><span class="changelog-dl-os">macOS</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_darwin_arm64.dmg" target="_blank" rel="noopener noreferrer"><span>Apple silicon</span><code>.dmg</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_darwin_arm64.zip" target="_blank" rel="noopener noreferrer"><span>Apple silicon</span><code>.zip</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_darwin_amd64.dmg" target="_blank" rel="noopener noreferrer"><span>Intel</span><code>.dmg</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_darwin_amd64.zip" target="_blank" rel="noopener noreferrer"><span>Intel</span><code>.zip</code></a></div></div><div class="changelog-dl-row"><span class="changelog-dl-os">Linux</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_linux_amd64.deb" target="_blank" rel="noopener noreferrer"><span>x64</span><code>.deb</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_linux_amd64.tar.gz" target="_blank" rel="noopener noreferrer"><span>x64</span><code>.tar.gz</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_linux_arm64.deb" target="_blank" rel="noopener noreferrer"><span>ARM64</span><code>.deb</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.8/GoIM_0.3.8_linux_arm64.tar.gz" target="_blank" rel="noopener noreferrer"><span>ARM64</span><code>.tar.gz</code></a></div></div></div>
+    </section></div>
+          </article>
+          <article class="changelog-release" id="v0-3-7" data-changelog-release="v0-3-7">
+            <div class="changelog-release-head">
+              <div class="changelog-release-meta">
+                <span class="changelog-version-pill"><span class="dot"></span>v0.3.7</span>
+                
+              </div>
+              <a class="changelog-download" href="#v0-3-7-downloads">Download</a>
+            </div>
+            <div class="changelog-body"><section><h3 id="v0-3-7-s0">新功能</h3><ul><li><strong>自定义表情包与收藏（#73）</strong>。表情面板底部新增微信风格的「默认表情／收藏表情包」切换栏，支持批量导入 PNG、JPEG 与 GIF 动图（聊天中与表情面板均支持 GIF 动图播放），支持在聊天窗口右键任意图片或表情包一键「添加到表情包」，按由新到旧 5 列网格展示，右键支持「移到最前」与「删除表情包」。</li><li><strong>GoIM 原生单聊与群聊文件夹直传（#77）</strong>。GoIM 客户端之间现已支持直接发送和接收文件夹（保留子目录结构、空目录与文件修改时间，逐文件 SHA-256 校验与断点重试，另存为支持直接选择目标目录）；与 0.3.7 以下旧版 GoIM 互通时自动检测能力并给出清晰升级提示。</li><li><strong>聊天气泡双击直接打开文件与文件夹（#77）</strong>。在聊天窗口双击已接收或本机可用的文件、文件夹气泡即可直接通过系统默认程序或文件管理器打开，无需再进入右侧详情栏二次点击。</li><li><strong>聊天记录一键回到底部与未读消息跳转（#72）</strong>。向上翻阅历史记录时右下角悬浮显示「回到底部」胶囊按钮，期间收到新消息时自动切换为「N 条新消息」；切入包含多条屏幕外未读消息的会话时，右上角悬浮显示「N 条未读消息」，点击直达并高亮最早一条未读消息。</li><li><strong>创建群聊与邀请成员一键全选在线联系人（#71）</strong>。在群聊成员选择弹窗的搜索栏右侧新增「全选／取消全选」按钮，自动按当前搜索条件与同一客户端类型规则批量勾选全部可邀请的在线联系人。</li></ul></section><section><h3 id="v0-3-7-s1">改进</h3><ul><li><strong>大幅加快截图启动速度（#78）</strong>。启动后在后台预热并按文件指纹缓存 Shotlet 辅助进程自检结果，消除每次点击截图的重复启动开销，同时根据是否隐藏窗口大幅缩短等待延迟；上游 Shotlet Windows 端同步优化为仅加载首个可用中文字体（减少约 28 MB 启动读取）并对 1:1 抓屏启用 <code>BitBlt</code> 与 32 位向量化像素转换。</li><li><strong>大局域网数百联系人稳定性与低 CPU 占用</strong>。针对数百名内网通／飞秋／飞鸽联系人场景，解耦收包与落盘、优化内网通心跳与容错，并去除全量 JSON 快照编解码，大幅降低联系人在线数波动与 CPU／磁盘占用。</li></ul></section><section><h3 id="v0-3-7-s2">修复</h3><ul><li><strong>修复文件共享与聊天详情中无法打开已下载文件夹（#75）</strong>。在传输页及聊天文件详情点击打开已下载的文件夹时，改为直接调用系统文件管理器打开目录，不再误按普通文件处理并提示「无法打开项目」。</li><li><strong>修复浏览他人共享文件夹时无法双击进入子文件夹（#75）</strong>。现在浏览他人共享的目录时，可直接双击子文件夹行进入下级目录，与自己共享的文件夹体验一致。</li></ul></section><p class="changelog-compare"><a href="https://github.com/Ezreal-byte/GoIM/compare/v0.3.6...v0.3.7" target="_blank" rel="noopener noreferrer">查看 0.3.6 到 0.3.7 的全部改动 →</a></p><section class="changelog-downloads" aria-label="Download v0.3.7">
+      <div class="changelog-downloads-head">
+        <h3 id="v0-3-7-downloads">Downloads (v0.3.7)</h3>
+        <div class="changelog-downloads-meta">
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/SHA256SUMS" target="_blank" rel="noopener noreferrer">SHA256SUMS</a>
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/tag/v0.3.7" target="_blank" rel="noopener noreferrer">GitHub Release</a>
+        </div>
+      </div>
+      <div class="changelog-dl-grid"><div class="changelog-dl-row"><span class="changelog-dl-os">Windows</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_windows_amd64-Setup.exe" target="_blank" rel="noopener noreferrer"><span>x64 Setup</span><code>.exe</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_windows_amd64.zip" target="_blank" rel="noopener noreferrer"><span>x64 Portable</span><code>.zip</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_windows_arm64-Setup.exe" target="_blank" rel="noopener noreferrer"><span>ARM64 Setup</span><code>.exe</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_windows_arm64.zip" target="_blank" rel="noopener noreferrer"><span>ARM64 Portable</span><code>.zip</code></a></div></div><div class="changelog-dl-row"><span class="changelog-dl-os">macOS</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_darwin_arm64.dmg" target="_blank" rel="noopener noreferrer"><span>Apple silicon</span><code>.dmg</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_darwin_arm64.zip" target="_blank" rel="noopener noreferrer"><span>Apple silicon</span><code>.zip</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_darwin_amd64.dmg" target="_blank" rel="noopener noreferrer"><span>Intel</span><code>.dmg</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_darwin_amd64.zip" target="_blank" rel="noopener noreferrer"><span>Intel</span><code>.zip</code></a></div></div><div class="changelog-dl-row"><span class="changelog-dl-os">Linux</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_linux_amd64.deb" target="_blank" rel="noopener noreferrer"><span>x64</span><code>.deb</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_linux_amd64.tar.gz" target="_blank" rel="noopener noreferrer"><span>x64</span><code>.tar.gz</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_linux_arm64.deb" target="_blank" rel="noopener noreferrer"><span>ARM64</span><code>.deb</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.3.7/GoIM_0.3.7_linux_arm64.tar.gz" target="_blank" rel="noopener noreferrer"><span>ARM64</span><code>.tar.gz</code></a></div></div></div>
+    </section></div>
+          </article>
           <article class="changelog-release" id="v0-3-6" data-changelog-release="v0-3-6">
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.3.6</span>
-                <span class="changelog-release-date">Current stable release</span>
+                
               </div>
-              <a class="changelog-download" href="../../en/download/">Download latest</a>
+              <a class="changelog-download" href="#v0-3-6-downloads">Download</a>
             </div>
             <div class="changelog-body"><section><h3 id="v0-3-6-s0">新功能</h3><ul><li><strong>顶栏快捷主题切换与 10 套明暗配色</strong>。新增「经典」「企业蓝」「青松绿」「中国红」「暖玉纸」5 套配色，每套配色均支持独立的明亮与暗黑模式（共 10 套主题）。点击主窗口顶栏右上角调色板图标即可一键切换明暗外观与主题配色，「设置 → 外观显示」同步升级为可视化双色主题卡片网格。</li><li><strong>24 款内置小动物头像</strong>。在「个人资料」头像旁新增「内置头像」选择入口，内置橘猫、柴犬、熊猫、小兔、狐狸、考拉、企鹅、哈士奇、小鹿、恐龙、独角兽等 24 款小动物头像，点选预览并保存后同步展示给 GoIM 与内网通联系人。</li><li><strong>会话列表快捷筛选与草稿标记</strong>。消息侧栏搜索框下方新增「全部」「未读」「单聊」「群聊」筛选胶囊，快速定位未读消息或按会话类型筛选；切换会话后未发送的文字会在列表中显示 <code>[草稿]</code> 提示。</li></ul></section><section><h3 id="v0-3-6-s1">改进</h3><ul><li><strong>聊天界面布局与视觉焕新</strong>。采用 12px 圆角画布与更柔和的中性色板，移除会话列表冗余横线分割；文本、图片、视频、文件及打印消息统一改为顶对齐头像与顶部发送者／时间元信息；收窄右侧抽屉比例，「聊天文件」顶部升级为分段筛选条，并统一独立聊天窗、查看器、打印、语音与历史记录窗口的顶栏风格。</li><li><strong>内网通文件夹中断提示更准确</strong>。当内网通文件夹数据流异常中断时，不再误显示为「发送方已撤回」，而是展示实际失败原因并提示让对方重新发送。</li></ul></section><section><h3 id="v0-3-6-s2">修复</h3><ul><li><strong>修复内网通大文件夹与多文件目录双向传输失败</strong>。支持按批（每批最多 100 个条目或 100 MiB）收发目录清单、按批断点续传以及 500 ms 进度确认帧，修复此前与原版内网通互传超过 100 个文件、超过 100 MiB 或耗时较长的文件夹时中断失败的问题。</li><li><strong>修复接收文件夹后提示「本机文件不可用」</strong>。已完整接收落盘的文件夹现可正确识别为「本机可用」，详情页提供「打开文件夹」与「所在位置」操作按钮。</li><li><strong>修复接收文件与文件夹后修改时间变为当前时间</strong>。接收内网通文件夹、单文件以及新版 GoIM 发送的文件时，自动还原源文件与子目录的原始修改时间。</li><li><strong>修复「设置 → 常规与资料」名片未显示本机头像</strong>。个人名片卡片现可正确展示已设置的本机头像与当前在线状态。</li></ul></section><p class="changelog-compare"><a href="https://github.com/Ezreal-byte/GoIM/compare/v0.3.5...v0.3.6" target="_blank" rel="noopener noreferrer">查看 0.3.5 到 0.3.6 的全部改动 →</a></p><section class="changelog-downloads" aria-label="Download v0.3.6">
       <div class="changelog-downloads-head">
@@ -948,7 +988,17 @@
           </article>
         </div>
         <aside class="changelog-sidebar changelog-sidebar-right" aria-label="Release contents">
-          <div data-changelog-toc="v0-3-6">
+          <div data-changelog-toc="v0-3-8">
+            <p class="changelog-toc-title">v0.3.8</p>
+            <p class="changelog-toc-subtitle">In this release</p>
+            <nav class="changelog-toc-list"><a href="#v0-3-8-s0">新功能</a><a href="#v0-3-8-s1">改进与修复</a><a href="#v0-3-8-downloads">Downloads</a></nav>
+          </div>
+          <div data-changelog-toc="v0-3-7" hidden>
+            <p class="changelog-toc-title">v0.3.7</p>
+            <p class="changelog-toc-subtitle">In this release</p>
+            <nav class="changelog-toc-list"><a href="#v0-3-7-s0">新功能</a><a href="#v0-3-7-s1">改进</a><a href="#v0-3-7-s2">修复</a><a href="#v0-3-7-downloads">Downloads</a></nav>
+          </div>
+          <div data-changelog-toc="v0-3-6" hidden>
             <p class="changelog-toc-title">v0.3.6</p>
             <p class="changelog-toc-subtitle">In this release</p>
             <nav class="changelog-toc-list"><a href="#v0-3-6-s0">新功能</a><a href="#v0-3-6-s1">改进</a><a href="#v0-3-6-s2">修复</a><a href="#v0-3-6-downloads">Downloads</a></nav>
@@ -1179,9 +1229,10 @@
       <li data-keywords="download install windows macos linux x64 arm64 deb dmg exe zip"><a href="../../en/download/">Download GoIM</a></li>
       <li data-keywords="docs documentation quick start guide chat voice share"><a href="../../en/docs/">Docs · Quick start &amp; overview</a></li>
       <li data-keywords="install windows setup portable macos linux deb kylin uos glibc gstreamer"><a href="../../en/docs/install/">Docs · Installation &amp; requirements</a></li>
-      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 9011 2425 53317"><a href="../../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
+      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 47843 9011 2425 53317"><a href="../../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
       <li data-keywords="update online self-update lan mirror offline upgrade ed25519"><a href="../../en/docs/updates/">Docs · Online updates &amp; LAN mirror</a></li>
       <li data-keywords="security privacy tls sha256 app lock windows hello touch id clear data"><a href="../../en/docs/security/">Docs · Privacy &amp; security lock</a></li>
+      <li data-keywords="robot webhook bot api 47843 access_token hmac sha256 sign timestamp nonce markdown actioncard link card idempotent alert ci"><a href="../../en/docs/robots/">Docs · Group Robot Webhook API</a></li>
       <li data-keywords="build source go viva shotlet apache license"><a href="../../en/docs/building/">Docs · Build from source &amp; license</a></li>
       <li data-keywords="changelog release notes history versions 0.3.6 0.3.5"><a href="../../en/changelog/">Changelog · All stable releases</a></li>
       <li data-keywords="compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos"><a href="../../en/compatibility/">Compatibility · Clients &amp; OS matrix</a></li>
