@@ -572,11 +572,13 @@ func (u *UI) drawMessage(conversation domain.Conversation, message domain.Messag
 		return
 	}
 	if isVoiceRecord(message) {
-		u.drawVoiceRecord(message)
+		bubbleWidth := min(float32(620), max(float32(250), ui.PageBounds().Width*0.64))
+		u.drawVoiceRecord(conversation, message, bubbleWidth)
 		return
 	}
 	if message.RemoteDesktop != nil {
-		u.drawRemoteDesktopRecord(message)
+		bubbleWidth := min(float32(620), max(float32(250), ui.PageBounds().Width*0.64))
+		u.drawRemoteDesktopRecord(conversation, message, bubbleWidth)
 		return
 	}
 	if message.Kind == "system" {

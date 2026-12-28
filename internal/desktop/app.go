@@ -376,6 +376,7 @@ type appIDs struct {
 	memberProfileDismiss gfx.ID
 	memberProfileClose   gfx.ID
 	memberProfileTalk    gfx.ID
+	memberProfileCard    memberProfilePopoverIDs
 	memberMuteToggle     gfx.ID
 	memberPinToggle      gfx.ID
 	memberRobots         gfx.ID
@@ -573,41 +574,44 @@ type UI struct {
 	composerBox   ui.Box
 	chatFind      chatFindState
 
-	compose        composeState
-	robotModal     robotModalState
-	robotMarkdown  markdownCache
-	robotImages    *robotImageCache
-	memberSearch   ui.Field
-	renameOpen     bool
-	renameGroupID  string
-	renameField    ui.Field
-	nicknameOpen   bool
-	nicknameGroup  string
-	nicknameField  ui.Field
-	nicknameErr    string
-	memberMenu     string
-	memberProfile  string
-	fileSearch     ui.Field
-	fileFilter     string
-	drawer         string
-	activeFileID   string
-	fileReturn     string
-	confirm        confirmation
-	shellMenu      shellMenuState
-	organize       organizeState
-	lockUI         lockUIState
-	quickSwitch    quickSwitchState
-	focusSearch    bool
-	focusedID      gfx.ID
-	mainPinned     bool
-	lastBody       ui.Rect
-	lastChat       ui.Rect
-	lastDialogBody ui.Rect
-	profile        profileState
-	groupAvatar    profileAvatarCropState
-	avatarGroup    string
-	filePickerOpen bool
-	nativeWindow   windowGeometry
+	compose                   composeState
+	robotModal                robotModalState
+	robotMarkdown             markdownCache
+	robotImages               *robotImageCache
+	memberSearch              ui.Field
+	renameOpen                bool
+	renameGroupID             string
+	renameField               ui.Field
+	nicknameOpen              bool
+	nicknameGroup             string
+	nicknameField             ui.Field
+	nicknameErr               string
+	memberMenu                string
+	memberProfile             string
+	memberProfileAnchor       ui.Rect
+	memberProfileAnchorBox    ui.Box
+	memberProfileRevealMobile bool
+	fileSearch                ui.Field
+	fileFilter                string
+	drawer                    string
+	activeFileID              string
+	fileReturn                string
+	confirm                   confirmation
+	shellMenu                 shellMenuState
+	organize                  organizeState
+	lockUI                    lockUIState
+	quickSwitch               quickSwitchState
+	focusSearch               bool
+	focusedID                 gfx.ID
+	mainPinned                bool
+	lastBody                  ui.Rect
+	lastChat                  ui.Rect
+	lastDialogBody            ui.Rect
+	profile                   profileState
+	groupAvatar               profileAvatarCropState
+	avatarGroup               string
+	filePickerOpen            bool
+	nativeWindow              windowGeometry
 
 	clipboardImage    func() ([]byte, error)
 	clipboardCacheDir func() (string, error)
@@ -1657,6 +1661,7 @@ func (u *UI) initIDs() {
 	u.ids.memberProfileDismiss = u.tree.ID(u.ids.dialog, "member-profile-dismiss")
 	u.ids.memberProfileClose = u.tree.ID(u.ids.dialog, "member-profile-close")
 	u.ids.memberProfileTalk = u.tree.ID(u.ids.dialog, "member-profile-message")
+	u.initMemberProfilePopoverIDs()
 	u.ids.memberMuteToggle = u.tree.ID(u.ids.dialog, "member-mute")
 	u.ids.memberPinToggle = u.tree.ID(u.ids.dialog, "member-pin")
 	u.ids.groupAvatarScope = u.tree.ID(u.ids.dialog, "group-avatar-crop-scope")
@@ -3782,7 +3787,7 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 			u.closeQuickSwitch()
 			return gfx.EventResult{Handled: true, Repaint: true}
 		case u.memberProfile != "":
-			u.memberProfile = ""
+			u.closeMemberProfile()
 			return gfx.EventResult{Handled: true, Repaint: true}
 		case u.memberMenu != "":
 			u.memberMenu = ""

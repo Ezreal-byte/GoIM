@@ -5,7 +5,6 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"goim/internal/i18n"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -444,8 +443,7 @@ func (u *UI) drawMemberMenu(canvas *gfx.Canvas, viewport ui.Rect, group domain.G
 
 	switch {
 	case canvas.Clicked(u.memberInfoIDs[peer.ID]):
-		u.memberMenu = ""
-		u.memberProfile = peer.ID
+		u.openMemberProfile(peer.ID, anchor)
 	case canvas.Clicked(u.memberMessageIDs[peer.ID]):
 		u.memberMenu = ""
 		u.startDirectFromMembers(peer.ID)
@@ -460,59 +458,10 @@ func (u *UI) drawMemberMenu(canvas *gfx.Canvas, viewport ui.Rect, group domain.G
 	}
 }
 
-func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
-	peer := u.state.Peer(u.memberProfile)
-	if peer.ID == "" {
-		u.memberProfile = ""
-		return
-	}
-	groupID := u.state.Conversation(u.selected).GroupID
-	if u.section == sectionContacts {
-		groupID = u.contactGroup
-	}
-	group := u.state.Group(groupID)
-	dialog := components.BeginDialog(canvas, u.theme, viewport, components.DialogOptions{
-		Layer: 74, Scope: u.ids.memberProfileScope, DismissID: u.ids.memberProfileDismiss,
-		CloseID: u.ids.memberProfileClose, InitialFocusID: u.ids.memberProfileTalk,
-		ContentSize: ui.Size{Width: 460}, FitBody: true, BodyHeight: min(478, viewport.Height*0.66),
-		ButtonSize: dialogActionButtonSize,
-	})
-	title := i18n.T("联系人资料")
-	if group.ID != "" && slices.Contains(group.Members, peer.ID) {
-		title = i18n.T("成员资料")
-	}
-	layout := dialog.Begin(title, "")
-	u.dialogPage.Draw(canvas, layout.Body, func() {
-		ui.Part("member-profile")
-		ui.Scroll().Fill().Gap(8).Children(func() {
-			u.drawContactProfile(peer, group, 52)
-		})
-	})
-	self := peer.ID == u.state.Self.ID
-	action := i18n.T("发消息")
-	if self {
-		action = i18n.T("编辑资料")
-	}
-	paintDialogActions(canvas, u.theme, layout.Footer,
-		components.ButtonAction{ID: u.ids.memberProfileTalk, Label: action})
-	dialog.End()
-	switch {
-	case canvas.Clicked(u.ids.memberProfileDismiss), canvas.Clicked(u.ids.memberProfileClose):
-		u.memberProfile = ""
-	case canvas.Clicked(u.ids.memberProfileTalk):
-		if self {
-			u.memberProfile = ""
-			u.openProfile()
-		} else {
-			u.startDirectFromMembers(peer.ID)
-		}
-	}
-}
-
 func (u *UI) startDirectFromMembers(peerID string) {
 	open := func() {
 		u.memberMenu = ""
-		u.memberProfile = ""
+		u.closeMemberProfile()
 		if u.presentMemberChat != nil {
 			u.presentMemberChat(peerID)
 			return

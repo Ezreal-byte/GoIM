@@ -115,6 +115,7 @@ func (u *UI) concealConversation(concealed bool) {
 		u.closeChatPickers()
 		u.closeShellMenu()
 		u.closeGroupRobotModal()
+		u.closeMemberProfile()
 		u.closeDrawer()
 		u.moreOpen = false
 		u.confirm = confirmation{}

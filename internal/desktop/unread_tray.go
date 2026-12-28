@@ -102,23 +102,39 @@ func trayConversationVisible(c domain.Conversation) bool {
 }
 
 func (r *desktopRuntime) openUnreadChat(id string) {
+	if !trayConversationVisible(r.ui.state.Conversation(id)) {
+		return
+	}
+	r.openNotificationChat(id)
+}
+
+// openNotificationChat brings GoIM to the foreground and jumps directly to
+// conversation id (even if unread was already cleared elsewhere), stopping
+// taskbar/tray attention and marking the opened conversation read.
+func (r *desktopRuntime) openNotificationChat(id string) {
 	u := r.ui
-	if !trayConversationVisible(u.state.Conversation(id)) {
+	if u == nil || id == "" {
+		return
+	}
+	if u.state.Conversation(id).ID == "" {
 		return
 	}
 	if u.lockVisible() {
+		r.pendingNotificationConv = id
 		if r.window != nil {
 			r.window.Show()
 		}
 		u.SetWindowVisible(true)
 		return
 	}
+	r.pendingNotificationConv = ""
 	r.stopAttention()
 	if detached := r.conversationWindows[id]; detached != nil {
 		detached.ui.focusChat = true
 		detached.ui.invalidator.Invalidate()
 		detached.window.Show()
 		detached.ui.SetWindowVisible(true)
+		r.stopDetachedTaskbarFlash(detached)
 		return
 	}
 	if r.window != nil {
@@ -131,12 +147,14 @@ func (r *desktopRuntime) openUnreadChat(id string) {
 	u.setSection(sectionMessages)
 	if u.section == sectionMessages {
 		u.selectConversation(id)
+		u.focusChat = true
 	}
 	u.invalidator.Invalidate()
 }
 
 func (r *desktopRuntime) dismissUnreadTrayReminder() {
 	r.trayReminderPaused = true
+	r.syncTrayUnreadIcon(false)
 	r.stopAttention()
 	if r.messageSound != nil {
 		r.messageSound.stop()

@@ -348,7 +348,7 @@ func (u *UI) drawContactGroupProfile(group domain.Group, compact bool) {
 					ui.Text(name).Ellipsis()
 				})
 			if row.Clicked() && peer.ID != "" {
-				u.memberProfile = id
+				u.openMemberProfileFromBox(id, row)
 			}
 		}
 	})
@@ -372,13 +372,21 @@ func (u *UI) chatPeerAvatar(hit gfx.ID, peerID, name, path string, size float32)
 		u.avatarWithPresence(name, path, size, false, false, u.palette.chat)
 		return
 	}
-	ui.Stack().Size(size, size).
-		HitWith(hit, i18n.T("查看资料")+" · "+name, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true}).
+	avatarBox := ui.Stack().Size(size, size).Radius(size/2).
+		Hover(ui.Look{}.Ring(2, u.theme.Primary.WithAlpha(0.35))).
+		HitWith(hit, i18n.T("查看资料")+" · "+name, gfx.HitOptions{
+			Role:      gfx.RoleButton,
+			Cursor:    gfx.PointerCursorHand,
+			SkipFocus: true,
+		}).
 		Children(func() { u.peerAvatarStatus(name, path, size, u.state.Peer(peerID), u.palette.chat) })
+	if avatarBox.Clicked() {
+		u.openMemberProfileFromBox(peerID, avatarBox)
+		return
+	}
 	if event, ok := ui.Canvas().PointerOn(hit); ok && event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonSecondary {
 		u.openShellMenu(shellMenuAvatar, peerID, event.X, event.Y)
-		ui.
-			Canvas().Consume()
+		ui.Canvas().Consume()
 	}
 }
 
@@ -388,8 +396,9 @@ func (u *UI) drawAvatarContextMenu(canvas *gfx.Canvas, viewport ui.Rect) {
 	menu.End()
 	if canvas.Clicked(u.ids.shellMenuProfile) {
 		id := u.shellMenu.target
+		anchor := ui.Rect{X: u.shellMenu.x, Y: u.shellMenu.y, Width: 1, Height: 1}
 		u.closeShellMenu()
-		u.memberProfile = id
+		u.openMemberProfile(id, anchor)
 	} else if canvas.Clicked(u.ids.shellMenuDismiss) {
 		u.closeShellMenu()
 	}

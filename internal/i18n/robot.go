@@ -121,6 +121,19 @@ func init() {
 		"调用 ID 已重置，旧凭证立即失效":                     "Access token reset; the old token is now invalid",
 		"加签密钥已重置，请更新调用方配置":                      "Sign secret reset; update your webhook caller",
 		"机器人凭证已重置":                              "Robot credentials reset",
+		"关闭资料卡片":                                "Close profile card",
+		"原名：":                                   "Original name: ",
+		"暂无更多资料":                                "No additional details",
+		"点击复制":                                  "Copy ",
+		"显示手机号":                                 "Show phone number",
+		"隐藏手机号":                                 "Hide phone number",
+		"查看通话详情":                                "View call details",
+		"点击回拨":                                  "Click to call back",
+		"远程协助请求":                                "Remote assistance request",
+		"时长 ":                                   "Duration ",
+		"点击再次请求远程协助":                            "Click to request remote assistance again",
+		"点击发起远程桌面":                              "Click to start remote desktop",
+		"查看消息":                                  "Open chat",
 	} {
 		if _, exists := en[label]; !exists {
 			en[label] = english
