@@ -18,9 +18,13 @@ func TestNormalizeDisplayLineBreaks(t *testing.T) {
 	tests := []struct {
 		name, in, want string
 	}{
+		{"empty", "", ""},
+		{"single cr", "\r", "\n"},
 		{"plain", "10.22.33.44 ft.dmc-shepl.ccdcpro", "10.22.33.44 ft.dmc-shepl.ccdcpro"},
 		{"lf", "a\nb\nc", "a\nb\nc"},
 		{"crlf preserved", "第一行  \r\n第二行🙂\n第三行", "第一行  \r\n第二行🙂\n第三行"},
+		{"cr before crlf", "a\r\r\nb", "a\n\r\nb"},
+		{"invalid utf8 preserved around cr", "\xff\r\xfe", "\xff\n\xfe"},
 		{"bare cr", "luyue/Gu@nK.80n7\r10.22.33.44 ft.dmc-shepl.ccdcpro", "luyue/Gu@nK.80n7\n10.22.33.44 ft.dmc-shepl.ccdcpro"},
 		{"leading cr", "\r10.22.33.44 ft.dmc-shepl.ccdcpro", "\n10.22.33.44 ft.dmc-shepl.ccdcpro"},
 		{"trailing cr", "10.22.33.44\r", "10.22.33.44\n"},
@@ -52,7 +56,7 @@ func TestNeiwangtongIntranetLinkAndBareCRMessagesRenderCompletely(t *testing.T) 
 		`{&quot;lnk&quot;:{&quot;v&quot;:&quot;https://ft.dmc-shepl.cc&quot;}},` +
 		`{&quot;txt&quot;:{&quot;t&quot;:&quot;normal&quot;,&quot;v&quot;:&quot;dcpro:9080/\r\n管控中心地址（北京）：&quot;}},` +
 		`{&quot;lnk&quot;:{&quot;v&quot;:&quot;https://ft.dmc-bjepl.cc&quot;}},` +
-		`{&quot;txt&quot;:{&quot;t&quot;:&quot;normal&quot;,&quot;v&quot;:&quot;dcpro:9080/\r\n用户名/密码：echenly/Zygz@2025 luyue/Gu@nK.80n7\r10.22.33.44 ft.dmc-shepl.ccdcpro\r10.22.33.45 ft.dmc-bjepl.ccdcpro&quot;}}` +
+		`{&quot;txt&quot;:{&quot;t&quot;:&quot;normal&quot;,&quot;v&quot;:&quot;dcpro:9080/\r\n用户名/密码：echenly/Zygz@2025 luyue/Gu@nK.80n7\r10.22.33.41 ft.wire-sh.ccdcpro\r10.22.33.42 ft.wire-bj.ccdcpro&quot;}}` +
 		`]}</MSG><MSG_TIME>0</MSG_TIME><OFFLINE>0</OFFLINE><HIDE_RECORD>0</HIDE_RECORD></X_SEND_MSG>`
 	parsed1, err := neiwangtong.ParseDirectMessage([]byte(wire1))
 	if err != nil {
@@ -76,8 +80,8 @@ func TestNeiwangtongIntranetLinkAndBareCRMessagesRenderCompletely(t *testing.T) 
 		{
 			ID: "conv-nwt", Kind: "direct", PeerID: "peer-a", Title: "刘玉彬-网站组-锐捷",
 			UpdatedAt: now,
-			// Legacy stored preview with leading bare CR must still show in sidebar.
-			Preview: "\r10.22.33.44 ft.dmc-shepl.ccdcpro",
+			// Distinct legacy stored preview with leading bare CR must still show in sidebar.
+			Preview: "\r10.22.33.40 ft.sidebar-preview.ccdcpro",
 		},
 	}
 	st.Messages = []domain.Message{
@@ -87,16 +91,16 @@ func TestNeiwangtongIntranetLinkAndBareCRMessagesRenderCompletely(t *testing.T) 
 			Text:      parsed1.Text(),
 		},
 		{
-			// Persisted legacy message from v0.3.8 with raw bare CR before IP+domain.
+			// Distinct persisted legacy message from v0.3.8 with raw bare CR before IP+domain.
 			ID: "m2-legacy-cr", ConversationID: "conv-nwt", SenderID: "peer-a", Kind: "text",
 			CreatedAt: now.Add(-2 * time.Minute),
-			Text:      "\r10.22.33.44 ft.dmc-shepl.ccdcpro\r10.22.33.45 ft.dmc-bjepl.ccdcpro",
+			Text:      "\r10.22.33.44 ft.legacy-cr1.ccdcpro\r10.22.33.45 ft.legacy-cr2.ccdcpro",
 		},
 		{
-			// Persisted legacy message with vertical tab / Unicode line separator.
+			// Distinct persisted legacy message with vertical tab / Unicode line separator.
 			ID: "m3-legacy-vt", ConversationID: "conv-nwt", SenderID: "peer-a", Kind: "text",
 			CreatedAt: now.Add(-1 * time.Minute),
-			Text:      "\v10.22.33.46 ft.dmc-gz.ccdcpro\u202810.22.33.47 ft.dmc-sz.ccdcpro",
+			Text:      "\v10.22.33.46 ft.legacy-vt.ccdcpro\u202810.22.33.47 ft.legacy-ls.ccdcpro",
 		},
 	}
 
@@ -123,14 +127,17 @@ func TestNeiwangtongIntranetLinkAndBareCRMessagesRenderCompletely(t *testing.T) 
 		}
 	}
 
-	// Verify every hosts line renders as its own painted text label (not clipped
-	// below a single line's DirectWrite clip rect) and sidebar preview is visible.
+	// Verify every distinct hosts line (sidebar preview, wire msg, legacy CR msg,
+	// legacy VT/LS msg) renders independently as a clean painted label.
 	snap := h.snapshot()
 	wantPainted := []string{
-		"10.22.33.44 ft.dmc-shepl.ccdcpro",
-		"10.22.33.45 ft.dmc-bjepl.ccdcpro",
-		"10.22.33.46 ft.dmc-gz.ccdcpro",
-		"10.22.33.47 ft.dmc-sz.ccdcpro",
+		"10.22.33.40 ft.sidebar-preview",
+		"10.22.33.41 ft.wire-sh.ccdcpro",
+		"10.22.33.42 ft.wire-bj.ccdcpro",
+		"10.22.33.44 ft.legacy-cr1.ccdcpro",
+		"10.22.33.45 ft.legacy-cr2.ccdcpro",
+		"10.22.33.46 ft.legacy-vt.ccdcpro",
+		"10.22.33.47 ft.legacy-ls.ccdcpro",
 	}
 	for _, needle := range wantPainted {
 		found := false
@@ -143,6 +150,18 @@ func TestNeiwangtongIntranetLinkAndBareCRMessagesRenderCompletely(t *testing.T) 
 		if !found {
 			t.Fatalf("expected painted line containing %q without embedded control breaks", needle)
 		}
+	}
+
+	// Sidebar conversationCard on a rebuildPresentation-prepared multiline preview
+	// must allocate zero times on Paint.
+	conv := h.ui.conversations[0]
+	if strings.ContainsAny(conv.Preview, "\r\n\v\f\u0085\u2028\u2029") {
+		t.Fatalf("rebuildPresentation left line breaks in sidebar preview: %q", conv.Preview)
+	}
+	if allocs := testing.AllocsPerRun(50, func() {
+		_ = h.ui.conversationCard(conv)
+	}); allocs != 0 {
+		t.Fatalf("conversationCard allocated %.1f times per frame, want 0", allocs)
 	}
 
 	if dir := os.Getenv("GOIM_NWT_DISPLAY_SHOT"); dir != "" {
@@ -160,5 +179,61 @@ func TestNeiwangtongIntranetLinkAndBareCRMessagesRenderCompletely(t *testing.T) 
 		if err := sess.Screenshot(filepath.Join(dir, "fixed-nwt-display.png")); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestRobotAndHistoryControlLineBreaksNormalized(t *testing.T) {
+	parsed := parseSafeMarkdown("第一行\v第二行\f第三行\u0085第四行\u2028第五行\u2029第六行")
+	if parsed == nil || len(parsed.blocks) == 0 {
+		t.Fatal("parseSafeMarkdown produced no blocks")
+	}
+	joined := parsed.blocks[0].raw
+	if strings.ContainsAny(joined, "\r\v\f\u0085\u2028\u2029") {
+		t.Fatalf("parseSafeMarkdown retained control line breaks: %q", joined)
+	}
+	if strings.Count(joined, "\n") != 5 {
+		t.Fatalf("parseSafeMarkdown line breaks = %d, want 5: %q", strings.Count(joined, "\n"), joined)
+	}
+
+	rawRobot := &domain.RobotMessage{
+		RobotName: "运维告警",
+		Card: &domain.RobotCardPayload{
+			Title:  "告警\v标题",
+			Text:   "内容\u2028第二行",
+			Fields: []domain.RobotCardField{{Label: "主机\r名", Value: "10.0.0.1\fprod"}},
+		},
+		Link: &domain.RobotLinkPayload{
+			Title: "链接\u0085标题",
+			Text:  "摘要\u2029行二",
+		},
+	}
+	norm := normalizeRobotDisplay(rawRobot)
+	if norm == rawRobot {
+		t.Fatal("expected copy-on-write clone for dirty robot message")
+	}
+	if rawRobot.Card.Title != "告警\v标题" {
+		t.Fatal("normalizeRobotDisplay mutated original state pointer")
+	}
+	if norm.Card.Title != "告警\n标题" || norm.Card.Fields[0].Label != "主机 名" ||
+		norm.Card.Fields[0].Value != "10.0.0.1\nprod" || norm.Link.Title != "链接\n标题" || norm.Link.Text != "摘要\n行二" {
+		t.Fatalf("unexpected normalized robot display: %+v", norm)
+	}
+	if same := normalizeRobotDisplay(norm); same != norm {
+		t.Fatal("expected clean robot message to return original pointer without cloning")
+	}
+
+	now := time.Now()
+	st := shellTestState(t)
+	st.Messages = []domain.Message{
+		{
+			ID: "robot-hist", ConversationID: "conv-group", SenderID: st.Self.ID,
+			Kind: domain.MessageKindRobotCard, Text: "兜底", CreatedAt: now,
+			Robot: rawRobot,
+		},
+	}
+	hv := newHistoryWindowView(newShellTestBackend(st), "conv-group")
+	defer hv.Close()
+	if len(hv.all) != 1 || strings.ContainsAny(hv.all[0].text, "\r\v\f\u0085\u2028\u2029") {
+		t.Fatalf("history robot preview still contains control line breaks: %+v", hv.all)
 	}
 }

@@ -119,8 +119,8 @@ func newTextBlock(kind mdBlockKind, level int, prefix, raw string) mdBlock {
 }
 
 func parseSafeMarkdown(raw string) *parsedMarkdown {
-	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
-	normalized = strings.ReplaceAll(normalized, "\r", "\n")
+	normalized := normalizeDisplayLineBreaks(raw)
+	normalized = strings.ReplaceAll(normalized, "\r\n", "\n")
 	lines := strings.Split(normalized, "\n")
 
 	var blocks []mdBlock

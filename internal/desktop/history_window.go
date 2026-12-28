@@ -196,7 +196,7 @@ func (v *historyWindowView) refresh() {
 			file.Name = r.text
 			r.icon = *fileTypeIcon(file)
 		case m.IsRobot():
-			r.text = m.RobotPreview()
+			r.text = normalizeDisplayLineBreaks(m.RobotPreview())
 			r.meta = m.Robot.NoticeBanner()
 			r.icon = robotAvatarIcon(m.Robot.AvatarIcon)
 		}

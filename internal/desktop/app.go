@@ -2908,6 +2908,9 @@ func (u *UI) rebuildPresentation(oldError string) {
 	u.conversations = u.conversations[:0]
 	for _, conversation := range u.state.Conversations {
 		if !conversation.Hidden {
+			if strings.ContainsAny(conversation.Preview, "\r\n\v\f\u0085\u2028\u2029") {
+				conversation.Preview = compactSingleLine(conversation.Preview)
+			}
 			u.conversations = append(u.conversations, conversation)
 		}
 	}
@@ -3116,6 +3119,9 @@ func (u *UI) rebuildSelection() {
 	u.messages = append(u.messages[:0], u.state.ChatMessages(u.selected)...)
 	for i := range u.messages {
 		u.messages[i].Text = normalizeDisplayLineBreaks(u.messages[i].Text)
+		if u.messages[i].Robot != nil {
+			u.messages[i].Robot = normalizeRobotDisplay(u.messages[i].Robot)
+		}
 	}
 	keepSelection := false
 	for _, m := range u.messages {

@@ -1134,7 +1134,7 @@ func (s *Service) receiveProfile(id string, remote netip.AddrPort, info wireProf
 		msgFeature := strings.TrimSpace(hs.Features.Message)
 		p.peer.NudgeSupported = hs.Features.Major == 3 && msgFeature != "" && msgFeature != "0"
 	}
-	p.peer.Name, p.peer.Group, p.peer.Sign = info.Name, info.Group, info.Sign
+	p.peer.Name, p.peer.Group, p.peer.Sign = info.Name, info.Group, normalizeNativeLineEndings(info.Sign)
 	p.peer.DirectReceive = info.ActiveSend == 1
 	p.peer.Company, p.peer.Department, p.peer.Phone, p.peer.Mobile, p.peer.Email = info.Company, info.Department, info.Phone, info.Mobile, info.Email
 	p.peer.Gender = ""

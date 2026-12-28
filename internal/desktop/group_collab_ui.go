@@ -142,7 +142,7 @@ func (u *UI) openGroupAnnouncementModal(groupID string) {
 	u.moreOpen = false
 	content := ""
 	if ann := u.state.GroupCollabFor(group.ID).Announcement; ann != nil {
-		content = ann.Content
+		content = normalizeDisplayLineBreaks(ann.Content)
 	}
 	u.groupAnnModal = groupAnnouncementModalState{
 		open:       true,

@@ -284,36 +284,45 @@ func parseChatParts(packet uint64, content string, group bool) (DirectMessage, e
 	}
 	var previous string
 	var previousLink bool
+	var previousSynthetic bool
+	var previousTargetReplaced bool
 	var endedWithCR bool
 	for _, raw := range mj.Dt {
 		entry := readChatEntry(raw, hasFile)
 		switch {
 		case !entry.known:
 			endedWithCR = false
-			m.Parts = append(m.Parts, MessagePart{Text: spaceLink(previous, previousLink, UnsupportedContent, false, true)})
-			previous, previousLink = UnsupportedContent, false
+			text := spaceLink(previous, previousLink, previousSynthetic, previousTargetReplaced, UnsupportedContent, false, true)
+			m.Parts = append(m.Parts, MessagePart{Text: text})
+			previous, previousLink, previousSynthetic, previousTargetReplaced = UnsupportedContent, false, true, false
 		case entry.image != nil:
 			endedWithCR = false
 			m.Parts = append(m.Parts, MessagePart{Image: entry.image})
-			previous, previousLink = "", false
+			previous, previousLink, previousSynthetic, previousTargetReplaced = "", false, false, false
 		case entry.file != nil:
 			endedWithCR = false
 			m.Parts = append(m.Parts, MessagePart{File: entry.file})
-			previous, previousLink = "", false
+			previous, previousLink, previousSynthetic, previousTargetReplaced = "", false, false, false
 		case entry.text != "":
 			rawText := entry.text
-			if endedWithCR && strings.HasPrefix(rawText, "\n") {
-				rawText = rawText[1:]
+			if entry.rawText {
+				if endedWithCR && strings.HasPrefix(rawText, "\n") {
+					rawText = rawText[1:]
+				}
+				endedWithCR = strings.HasSuffix(rawText, "\r")
+			} else {
+				endedWithCR = false
 			}
-			endedWithCR = strings.HasSuffix(rawText, "\r")
 			normalized := normalizeNativeLineEndings(rawText)
 			if normalized == "" {
-				previousLink = false
+				previousLink, previousSynthetic, previousTargetReplaced = false, false, false
 				continue
 			}
-			text := spaceLink(previous, previousLink, normalized, entry.link, false)
+			text := spaceLink(previous, previousLink, previousSynthetic, previousTargetReplaced, normalized, entry.linkFragment, false)
 			m.Parts = append(m.Parts, MessagePart{Text: text})
-			previous, previousLink = text, entry.link
+			previous, previousLink, previousSynthetic, previousTargetReplaced = text, entry.linkFragment, false, entry.targetReplaced
+		default:
+			endedWithCR = false
 		}
 	}
 	return m, nil

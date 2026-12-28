@@ -443,3 +443,14 @@ func TestTypingIndicatorGoIMAndFeiQAndExpiry(t *testing.T) {
 		t.Fatal("FeiQ peer going offline must clear typing indicator")
 	}
 }
+
+func TestSanitizeAnnouncementContentNormalizesControlBreaks(t *testing.T) {
+	got, err := sanitizeAnnouncementContent("第一行\r\n第二行\r第三行\v第四行\f第五行\u0085第六行\u2028第七行\u2029第八行")
+	if err != nil {
+		t.Fatalf("sanitizeAnnouncementContent failed: %v", err)
+	}
+	want := "第一行\n第二行\n第三行\n第四行\n第五行\n第六行\n第七行\n第八行"
+	if got != want {
+		t.Fatalf("sanitizeAnnouncementContent = %q, want %q", got, want)
+	}
+}
