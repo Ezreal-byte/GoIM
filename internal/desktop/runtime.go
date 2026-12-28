@@ -55,6 +55,8 @@ type desktopRuntime struct {
 	notificationError       atomic.Bool
 	notifyQueue             chan queuedNotification
 	notifyFn                func(app.Notification) error
+	platformNotifier        *platformNotificationClient
+	pendingNotificationConv string
 	autostartSetSW          func(enabled, software bool) error
 	autostartSyncMu         sync.Mutex
 	autostartSynced         bool
@@ -64,7 +66,9 @@ type desktopRuntime struct {
 	autostartSyncPending    bool
 	autostartSyncWantSW     bool
 	trayNormal              app.StatusIcon
+	trayUnread              app.StatusIcon
 	trayFlash               app.StatusIcon
+	trayHasUnread           bool
 	flashTimer              *time.Timer
 	flashDue                time.Time
 	flashUntil              time.Time
@@ -106,8 +110,10 @@ type desktopRuntime struct {
 }
 
 type queuedNotification struct {
-	note        app.Notification
-	reportError bool
+	note           app.Notification
+	conversationID string
+	avatar         string
+	reportError    bool
 }
 
 func softwareRenderingEnvActive() bool {
@@ -141,7 +147,7 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 	icon, statusIcon := windowIcon(), trayIcon()
 	r := &desktopRuntime{
 		ui: shell, backend: backend, seen: make(map[string]bool), heardTransfers: make(map[string]bool), badge: -1,
-		trayNormal: statusIcon, trayFlash: attentionIcon(statusIcon),
+		trayNormal: statusIcon, trayUnread: unreadBadgeIcon(statusIcon), trayFlash: attentionIcon(statusIcon),
 		conversationWindows: make(map[string]*detachedConversationWindow),
 		printWindows:        make(map[string]*printWindowEntry),
 		screenshotContext:   screenshotContext,
@@ -149,6 +155,9 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 		notifyFn:            app.SendNotification,
 	}
 	if !headlessApplication() {
+		r.platformNotifier = newPlatformNotificationClient(func(convID string) {
+			r.postOnUI(func() { r.openNotificationChat(convID) })
+		})
 		r.notifyQueue = make(chan queuedNotification, 16)
 		go r.runNotificationWorker(shell.done)
 	}
@@ -202,6 +211,9 @@ func Run(backend domain.Backend, restartArguments []string, reopen <-chan struct
 		}
 		if r.tray != nil {
 			r.tray.Remove()
+		}
+		if r.platformNotifier != nil {
+			r.platformNotifier.Close()
 		}
 	}()
 	app.SetFaultHandler(func(fault app.Fault) {
@@ -389,6 +401,11 @@ func (r *desktopRuntime) observe() {
 	}
 	s := r.ui.state
 	locked := r.ui.lockVisible()
+	if !locked && r.pendingNotificationConv != "" {
+		target := r.pendingNotificationConv
+		r.pendingNotificationConv = ""
+		r.openNotificationChat(target)
+	}
 	if locked && r.captureCancel != nil {
 		r.captureCancel()
 	}
@@ -433,9 +450,14 @@ func (r *desktopRuntime) observe() {
 	attention := false
 	var attentionConversations map[string]bool
 	unread := 0
+	visibleUnread := 0
 	for _, c := range s.Conversations {
 		unread += c.Unread
+		if trayConversationVisible(c) {
+			visibleUnread += c.Unread
+		}
 	}
+	r.syncTrayUnreadIcon(visibleUnread > 0 && !r.trayReminderPaused)
 	if unread == 0 {
 		r.stopAttention()
 	}
@@ -463,7 +485,7 @@ func (r *desktopRuntime) observe() {
 		if conv.Muted || conv.Hidden {
 			continue
 		}
-		if !s.Locked && !r.window.Hidden() && !r.window.Minimized() && mainForeground &&
+		if !locked && !r.window.Hidden() && !r.window.Minimized() && mainForeground &&
 			r.ui.section == sectionMessages && r.ui.selected == m.ConversationID && !r.ui.modalOpen() {
 			continue
 		}
@@ -501,19 +523,24 @@ func (r *desktopRuntime) observe() {
 		if len([]rune(body)) > 100 {
 			body = string([]rune(body)[:100]) + "…"
 		}
+		avatar := peer.Avatar
 		if conv.Kind == "group" {
 			name = conv.Title + " · " + name
+			if g := s.Group(conv.GroupID); g.Avatar != "" {
+				avatar = g.Avatar
+			}
 		}
-		if s.Locked || s.Settings.HideNotificationText {
-			name, body = "GoIM", i18n.T("收到一条新消息")
+		if locked || s.Settings.HideNotificationText {
+			name, body, avatar = "GoIM", i18n.T("收到一条新消息"), ""
 		}
 		if s.Settings.DesktopNotifications {
-			r.sendNotification(app.Notification{Title: name, Body: body}, true)
+			r.sendConversationNotification(app.Notification{Title: name, Body: body}, m.ConversationID, avatar, true)
 		}
 	}
 	resumeReminder := attention && unread > 0 && r.trayReminderPaused
 	if resumeReminder {
 		r.trayReminderPaused = false
+		r.syncTrayUnreadIcon(visibleUnread > 0)
 	}
 	r.syncUnreadTray(unread, resumeReminder)
 	transferAttention := false
@@ -636,7 +663,16 @@ func (r *desktopRuntime) postOnUI(fn func()) {
 }
 
 func (r *desktopRuntime) sendNotification(note app.Notification, reportError bool) {
-	item := queuedNotification{note: note, reportError: reportError}
+	r.sendConversationNotification(note, "", "", reportError)
+}
+
+func (r *desktopRuntime) sendConversationNotification(note app.Notification, conversationID, avatar string, reportError bool) {
+	item := queuedNotification{
+		note:           note,
+		conversationID: conversationID,
+		avatar:         avatar,
+		reportError:    reportError,
+	}
 	if r.notifyQueue != nil {
 		select {
 		case r.notifyQueue <- item:
@@ -659,6 +695,11 @@ func (r *desktopRuntime) runNotificationWorker(done <-chan struct{}) {
 }
 
 func (r *desktopRuntime) deliverNotification(item queuedNotification) {
+	if item.conversationID != "" && r.platformNotifier != nil {
+		if handled, err := r.platformNotifier.Send(item.note.Title, item.note.Body, item.conversationID, item.avatar); handled && err == nil {
+			return
+		}
+	}
 	send := r.notifyFn
 	if send == nil {
 		send = app.SendNotification

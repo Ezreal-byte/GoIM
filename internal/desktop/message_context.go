@@ -16,7 +16,7 @@ import (
 )
 
 func (u *UI) messageContextPointer(c *gfx.Canvas, id gfx.ID, m domain.Message) {
-	if id.IsZero() || m.ID == "" || m.Kind == "system" {
+	if id.IsZero() || m.ID == "" || (m.Kind == "system" && !isRecordMessage(m)) {
 		return
 	}
 	if event, ok := c.PointerOn(id); ok && event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonSecondary {
@@ -56,7 +56,9 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	}
 	conv := u.state.Conversation(m.ConversationID)
 	peer := u.state.Peer(conv.PeerID)
-	canRecall := !m.Recalled && m.SenderID == u.state.Self.ID && u.canRecallMessage(conv, peer, m)
+	isVoice := !m.Recalled && isVoiceRecord(m)
+	isRD := !m.Recalled && m.RemoteDesktop != nil
+	canRecall := !m.Recalled && m.Kind != "system" && m.SenderID == u.state.Self.ID && u.canRecallMessage(conv, peer, m)
 	canQuote := !m.Recalled && m.Kind != "system" && u.chatReadOnlyReason(conv) == ""
 	f := u.state.File(m.FileID)
 	isAttachment := !m.Recalled && (m.Kind == "file" || m.Kind == "image")
@@ -64,6 +66,10 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	copyText := m.Text
 	if m.IsRobot() {
 		copyText = m.RobotCopyText()
+	} else if isVoice {
+		copyText = voiceRecordLabel(m)
+	} else if isRD {
+		copyText = remoteDesktopRecordLabel(*m.RemoteDesktop)
 	}
 	if u.shellMenu.messageText && u.textSelection.id == u.messageTextIDs[m.ID] {
 		if selection := u.textSelection.selected(); selection != "" {
@@ -102,6 +108,9 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	if canFavoriteSticker {
 		rows++
 	}
+	if isVoice {
+		rows++
+	}
 	if canRecall {
 		rows++
 	}
@@ -109,6 +118,9 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	if !m.Recalled {
 		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuCopy, Label: i18n.T("复制"), Icon: Copy,
 			Disabled: copyFile && !available || !copyFile && copyText == ""})
+	}
+	if isVoice {
+		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuCallDetail, Label: i18n.T("查看通话详情"), Icon: u.iconPhone})
 	}
 	if canQuote {
 		menu.AddItem(components.ContextMenuItem{ID: u.ids.messageMenuQuote, Label: i18n.T("引用"), Icon: Reply})
@@ -161,6 +173,13 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 		u.closeShellMenu()
 		if canFavoriteSticker {
 			u.submit(domain.Command{Kind: domain.ImportStickers, Paths: []string{path}})
+		}
+	case c.Clicked(u.ids.messageMenuCallDetail):
+		u.closeShellMenu()
+		if isVoice {
+			u.closeDrawer()
+			u.activeVoiceRecord = m
+			u.drawer = "files"
 		}
 	case c.Clicked(u.ids.messageMenuRecall):
 		u.closeShellMenu()
