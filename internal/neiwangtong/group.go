@@ -102,9 +102,9 @@ func (info groupInfoWire) toInviteInfo() (GroupInviteInfo, error) {
 		Intro:               normalizeNativeLineEndings(strings.TrimSpace(info.Intro)),
 		Announcement:        info.announcement(),
 		AnnouncementPresent: info.Announcement != nil,
-		InfoVersion:    info.InfoVersion,
-		MembersVersion: info.MembersVersion,
-		PhotoMD5:       strings.ToLower(strings.TrimSpace(info.PhotoMD5)),
+		InfoVersion:         info.InfoVersion,
+		MembersVersion:      info.MembersVersion,
+		PhotoMD5:            strings.ToLower(strings.TrimSpace(info.PhotoMD5)),
 	}
 	if !validNativeID(out.ID) || !validNativeID(out.OwnerID) || out.Name == "" ||
 		len(out.Name) > 160 || !utf8.ValidString(out.Name) {
@@ -117,6 +117,21 @@ func (info groupInfoWire) toInviteInfo() (GroupInviteInfo, error) {
 		}
 	}
 	return out, nil
+}
+
+// InviteInfo keeps all group commands consistent. An omitted announcement
+// leaves the recipient's copy intact, while an explicit empty value clears it.
+func (r GroupRoster) InviteInfo() GroupInviteInfo {
+	return GroupInviteInfo{
+		ID:                  r.ID,
+		Name:                r.Name,
+		OwnerID:             r.OwnerID,
+		Announcement:        r.Announcement,
+		AnnouncementPresent: r.AnnouncementPresent,
+		InfoVersion:         r.InfoVersion,
+		MembersVersion:      r.MembersVersion,
+		PhotoMD5:            r.PhotoMD5,
+	}
 }
 
 func (info GroupInviteInfo) toWire() groupInfoWire {
@@ -270,15 +285,7 @@ func FormatGroupQueryReply(reply GroupQueryReply) ([]byte, error) {
 	if err := reply.Roster.validate(); err != nil {
 		return nil, err
 	}
-	infoWire := groupInfoWire{
-		ID:             strings.ToLower(reply.Roster.ID),
-		Name:           reply.Roster.Name,
-		OwnerID:        strings.ToLower(reply.Roster.OwnerID),
-		Announcement:   &reply.Roster.Announcement,
-		InfoVersion:    reply.Roster.InfoVersion,
-		MembersVersion: reply.Roster.MembersVersion,
-		PhotoMD5:       strings.ToLower(reply.Roster.PhotoMD5),
-	}
+	infoWire := reply.Roster.InviteInfo().toWire()
 	return xml.Marshal(struct {
 		XMLName xml.Name      `xml:"X_QGROUP_REQ_USER_RSP"`
 		DocVer  string        `xml:"docver,attr"`
@@ -514,11 +521,7 @@ func (s *Service) sendGroupInfo(peerID string, roster GroupRoster, kind uint32) 
 	if !member {
 		return errors.New("native group recipient is not a member")
 	}
-	wire := groupRosterWire{DocVer: "1", Members: roster.Members}
-	wire.Info.ID, wire.Info.Name, wire.Info.OwnerID = roster.ID, roster.Name, roster.OwnerID
-	wire.Info.Announcement = &roster.Announcement
-	wire.Info.InfoVersion, wire.Info.MembersVersion = roster.InfoVersion, roster.MembersVersion
-	wire.Info.PhotoMD5 = roster.PhotoMD5
+	wire := groupRosterWire{DocVer: "1", Info: roster.InviteInfo().toWire(), Members: roster.Members}
 	var payload any = wire
 	if kind == CmdGroupInfo {
 		payload = struct {

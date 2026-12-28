@@ -311,6 +311,21 @@ func TestNeiwangtongGroupAnnouncementBidirectionalAndLocalPins(t *testing.T) {
 		t.Fatalf("unexpected NWT local pins: %+v", pins)
 	}
 
+	// An owner clearing the announcement must still emit QGROUP_ANN.
+	if err := n.setGroupAnnouncement(nwtGroupID, "", false); err != nil {
+		t.Fatal(err)
+	}
+	cleared, err := n.nativeRosterForDelivery(nwtGroupID, nwtPeer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cleared.AnnouncementPresent || cleared.Announcement != "" || cleared.InfoVersion <= roster.InfoVersion {
+		t.Fatalf("missing explicit announcement clear: %+v", cleared)
+	}
+	if len(n.Snapshot().GroupCollabFor(nwtGroupID).Pins) != 1 {
+		t.Fatal("announcement clear removed a local pin")
+	}
+
 	// 3. Remote-owned Neiwangtong group: receiving 3003 roster & 3002 push info syncs <QGROUP_ANN> while preserving local pins!
 	const remoteWireGroup = "99998888777766665555444433332222"
 	selfWire := keyIDFromNative(nativeIDForGoIM(n.Snapshot().Self.ID))

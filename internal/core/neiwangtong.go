@@ -697,10 +697,7 @@ func (n *Node) neiwangtongPending(peer string, value pending) error {
 			return service.SendGroupInfo(peer, roster)
 		}
 		if e.Status == "invite" {
-			if err := service.SendGroupInvite(peer, neiwangtong.GroupInviteInfo{
-				ID: roster.ID, Name: roster.Name, OwnerID: roster.OwnerID, InfoVersion: roster.InfoVersion,
-				MembersVersion: roster.MembersVersion, Announcement: roster.Announcement, AnnouncementPresent: true, PhotoMD5: roster.PhotoMD5,
-			}); err != nil {
+			if err := service.SendGroupInvite(peer, roster.InviteInfo()); err != nil {
 				return err
 			}
 		}

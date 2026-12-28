@@ -145,11 +145,17 @@ func (n *Node) nativeRosterForDelivery(groupID, recipient string) (neiwangtong.G
 	if ann := state.GroupCollabFor(groupID).Announcement; ann != nil {
 		announcement = ann.Content
 	}
-	roster := neiwangtong.GroupRoster{ID: room.WireID, Name: group.Name, OwnerID: room.Owner,
-		Announcement: announcement,
-		InfoVersion:  room.InfoVersion, MembersVersion: room.MembersVersion,
-		PhotoMD5: group.AvatarMD5,
-		Members:  make([]neiwangtong.GroupMember, 0, len(group.Members))}
+	roster := neiwangtong.GroupRoster{
+		ID:                  room.WireID,
+		Name:                group.Name,
+		OwnerID:             room.Owner,
+		Announcement:        announcement,
+		AnnouncementPresent: true,
+		InfoVersion:         room.InfoVersion,
+		MembersVersion:      room.MembersVersion,
+		PhotoMD5:            group.AvatarMD5,
+		Members:             make([]neiwangtong.GroupMember, 0, len(group.Members)),
+	}
 	for _, id := range group.Members {
 		if id == state.Self.ID {
 			roster.Members = append(roster.Members, neiwangtong.GroupMember{ID: room.Owner, Name: state.Self.Name})
@@ -441,10 +447,7 @@ func (n *Node) handleNativeGroupRoster(peerID string, roster neiwangtong.GroupRo
 		}
 		if known && (roster.MembersVersion < current.MembersVersion ||
 			!fromSync && roster.MembersVersion == current.MembersVersion && roster.InfoVersion <= current.InfoVersion) {
-			applyNativeGroupInfoLocked(p, id, owner.ID, neiwangtong.GroupInviteInfo{
-				OwnerID: peerID, Name: roster.Name, InfoVersion: roster.InfoVersion,
-				Announcement: roster.Announcement, AnnouncementPresent: roster.AnnouncementPresent,
-			})
+			applyNativeGroupInfoLocked(p, id, owner.ID, roster.InviteInfo())
 			return nil
 		}
 		self := keyIDFromNative(nativeIDForGoIM(s.Self.ID))
@@ -644,7 +647,7 @@ func (n *Node) receiveNeiwangtongGroupQuery(service *neiwangtong.Service, peerID
 		if ann := state.GroupCollabFor(group.ID).Announcement; ann != nil {
 			announcement = ann.Content
 		}
-		info := neiwangtong.GroupInviteInfo{
+		roster := neiwangtong.GroupRoster{
 			ID:                  room.WireID,
 			Name:                group.Name,
 			OwnerID:             room.Owner,
@@ -654,19 +657,10 @@ func (n *Node) receiveNeiwangtongGroupQuery(service *neiwangtong.Service, peerID
 			MembersVersion:      room.MembersVersion,
 			PhotoMD5:            group.AvatarMD5,
 		}
+		info := roster.InviteInfo()
 		reply = neiwangtong.GroupQueryReply{Kind: replyKind, Ret: neiwangtong.GroupQueryOK, GroupID: room.WireID, Info: &info}
 		if replyKind == neiwangtong.CmdGroupReqUserRsp {
-			roster := neiwangtong.GroupRoster{
-				ID:                  room.WireID,
-				Name:                group.Name,
-				OwnerID:             room.Owner,
-				Announcement:        announcement,
-				AnnouncementPresent: true,
-				InfoVersion:         room.InfoVersion,
-				MembersVersion:      room.MembersVersion,
-				PhotoMD5:            group.AvatarMD5,
-				Members:             make([]neiwangtong.GroupMember, 0, len(group.Members)),
-			}
+			roster.Members = make([]neiwangtong.GroupMember, 0, len(group.Members))
 			valid := true
 			for _, memberID := range group.Members {
 				if memberID == state.Self.ID {

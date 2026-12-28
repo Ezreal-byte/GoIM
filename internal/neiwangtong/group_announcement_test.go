@@ -117,3 +117,44 @@ func TestGroupInviteAndInfoReplyAnnouncementPresence(t *testing.T) {
 		}
 	}
 }
+
+func TestRosterAnnouncementPresenceAcrossPushAndQuery(t *testing.T) {
+	const owner = "aaaa1111bbbb2222cccc3333dddd4444"
+	const group = "eeee5555ffff66667777888899990000"
+	for _, tc := range []struct {
+		name  string
+		input *string
+		want  string
+	}{
+		{"omitted", nil, ""},
+		{"cleared", new(""), ""},
+		{"multiline", new("首行\r第二行\u2028末行 <&>"), "首行\n第二行\n末行 <&>"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			push, err := xml.Marshal(groupRosterWire{DocVer: "1",
+				Info:    groupInfoWire{ID: group, OwnerID: owner, Name: "研发", InfoVersion: 2, MembersVersion: 1, Announcement: tc.input},
+				Members: []GroupMember{{ID: owner, Name: "群主"}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			roster, err := ParseGroupRoster(push)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := FormatGroupQueryReply(GroupQueryReply{Kind: CmdGroupReqUserRsp, Ret: GroupQueryOK, GroupID: group, Roster: &roster})
+			if err != nil {
+				t.Fatal(err)
+			}
+			reply, err := ParseGroupQueryReply(CmdGroupReqUserRsp, data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, got := range []*GroupRoster{&roster, reply.Roster} {
+				if got == nil || got.AnnouncementPresent != (tc.input != nil) || got.Announcement != tc.want {
+					t.Fatalf("3003/3007 announcement mismatch: %+v", got)
+				}
+			}
+		})
+	}
+}
