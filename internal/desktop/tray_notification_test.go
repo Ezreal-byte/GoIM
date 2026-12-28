@@ -41,6 +41,13 @@ func TestUnreadBadgeIconDrawsRedDotOnTopRight(t *testing.T) {
 	if base.RGBA[0] != 30 || base.RGBA[2] != 220 {
 		t.Fatal("unreadBadgeIcon mutated source icon RGBA")
 	}
+
+	// macOS template icon must drop Template:true so the red dot is never tinted monochrome (Critical #4).
+	macTemplate := app.StatusIcon{Size: 44, RGBA: make([]byte, 44*44*4), Template: true}
+	macBadged := unreadBadgeIcon(macTemplate)
+	if macBadged.Template {
+		t.Fatal("unreadBadgeIcon must clear Template on macOS so red dot renders in color")
+	}
 }
 
 func TestPersistentTrayUnreadBadgeAndClickableNotificationJump(t *testing.T) {
@@ -127,22 +134,50 @@ func TestPersistentTrayUnreadBadgeAndClickableNotificationJump(t *testing.T) {
 			t.Fatal("expected plain normal tray icon once all unread messages are cleared")
 		}
 
-		// 5. Clicking a notification while locked records pendingNotificationConv, and unlocking jumps to it!
-		h.ui.state.Locked = true
-		h.ui.state.Conversations[0].Unread = 2
-		h.ui.state.Revision++
+		// 5. Clicking a notification while locked (even if a profile popover was open before lock)
+		// records pendingNotificationConv, and unlocking jumps directly without being blocked!
+		h.ui.openMemberProfile("peer-a", h.ui.lastBody)
+		lockedState := h.ui.state
+		lockedState.Locked = true
+		lockedState.Conversations[0].Unread = 2
+		lockedState.Revision++
+		h.backend.setState(lockedState)
+		h.ui.refresh()
 		r.observe()
+		if h.ui.memberProfile != "" {
+			t.Fatal("locking must clear open memberProfile popover")
+		}
 		r.openNotificationChat("conv-group")
 		if r.pendingNotificationConv != "conv-group" {
 			t.Fatalf("expected pendingNotificationConv=conv-group while locked, got %q", r.pendingNotificationConv)
 		}
-		h.ui.state.Locked = false
-		h.ui.state.Revision++
+		unlockedState := lockedState
+		unlockedState.Locked = false
+		unlockedState.Revision++
+		h.backend.setState(unlockedState)
+		h.ui.refresh()
 		r.observe()
 		if r.pendingNotificationConv != "" || h.ui.selected != "conv-group" {
 			t.Fatalf("unlocking did not jump to pending notification conversation: pending=%q selected=%q",
 				r.pendingNotificationConv, h.ui.selected)
 		}
+
+		// 5b. Clicking notification for already-selected conversation while chatFind is open closes search and scrolls to end.
+		h.ui.chatFind.open = true
+		h.ui.chatScrollToEnd = false
+		r.openNotificationChat("conv-group")
+		if h.ui.chatFind.open || !h.ui.chatScrollToEnd {
+			t.Fatalf("openNotificationChat on active chat should close search & scroll to end: find=%v scroll=%v",
+				h.ui.chatFind.open, h.ui.chatScrollToEnd)
+		}
+
+		// 5c. Hidden conversation notification is ignored safely.
+		h.ui.state.Conversations[1].Hidden = true
+		r.openNotificationChat("conv-alice")
+		if h.ui.selected != "conv-group" {
+			t.Fatalf("hidden conversation should not be selected, got %q", h.ui.selected)
+		}
+		h.ui.state.Conversations[1].Hidden = false
 
 		// 6. Dismissing unread tray reminder clears the persistent red-dot icon immediately.
 		r.dismissUnreadTrayReminder()

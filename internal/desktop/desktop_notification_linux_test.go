@@ -2,7 +2,10 @@
 
 package desktop
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestLinuxNotificationIDTrackingAndEviction(t *testing.T) {
 	var activated string
@@ -41,5 +44,21 @@ func TestLinuxNotificationIDTrackingAndEviction(t *testing.T) {
 	client.forgetNotificationID(9001)
 	if _, exists := client.byID[9001]; exists {
 		t.Fatal("expected forgotten ID 9001 removed")
+	}
+
+	// Early NotificationClosed racing ahead of trackNotificationIDLocked suppresses stale tracking.
+	client.closedEarly = make(map[uint32]time.Time)
+	client.forgetNotificationID(9999)
+	client.trackNotificationIDLocked(9999, "conv-dnd")
+	if _, exists := client.byID[9999]; exists {
+		t.Fatal("expected early-closed notification 9999 not to be tracked")
+	}
+
+	// Markup escaping and NUL byte stripping.
+	if got := sanitizeDBusNotificationText("a < b && c > d\x00!", true); got != "a &lt; b &amp;&amp; c &gt; d!" {
+		t.Fatalf("sanitizeDBusNotificationText(markup=true) = %q", got)
+	}
+	if got := sanitizeDBusNotificationText("raw <ok>\x00", false); got != "raw <ok>" {
+		t.Fatalf("sanitizeDBusNotificationText(markup=false) = %q", got)
 	}
 }

@@ -217,11 +217,12 @@ func (u *UI) drawContactContextMenu(canvas *gfx.Canvas, viewport ui.Rect) {
 	case canvas.Clicked(u.ids.shellMenuOrganize) && !peer.ContactHidden:
 		u.openOrganize(peer.ID)
 	case canvas.Clicked(u.ids.shellMenuProfile):
+		anchor := ui.Rect{X: u.shellMenu.x, Y: u.shellMenu.y, Width: 1, Height: 1}
 		u.closeShellMenu()
 		if u.section == sectionContacts {
 			u.showContact(peer.ID)
 		} else {
-			u.memberProfile = peer.ID
+			u.openMemberProfile(peer.ID, anchor)
 		}
 	case canvas.Clicked(u.ids.shellMenuNewGroup):
 		u.closeShellMenu()
@@ -365,7 +366,7 @@ func (u *UI) requestDeleteConversation(conversation domain.Conversation) {
 			u.closeChatPickers()
 			u.moreOpen = false
 			u.memberMenu = ""
-			u.memberProfile = ""
+			u.closeMemberProfile()
 			u.closeDrawer()
 			u.setChatEditorText("")
 			u.chatScrollToEnd = true

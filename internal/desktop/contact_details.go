@@ -340,15 +340,18 @@ func (u *UI) drawContactGroupProfile(group domain.Group, compact bool) {
 		for _, id := range group.Members {
 			peer := u.state.Peer(id)
 			name := u.groupMemberName(group.ID, id)
+			var avatarAnchor ui.Box
 			row := ui.Row().FillWidth().Height(40).PadX(5).Radius(radiusControl).Items(ui.Center).Gap(9).
 				Hover(ui.Look{}.Background(u.palette.hover)).
 				HitWith(u.contactMemberIDs[id], name, gfx.HitOptions{Role: gfx.RoleButton}).
 				Children(func() {
-					u.avatarStatus(name, peer.Avatar, 30, peer.VisibleOnline())
+					avatarAnchor = ui.Row().Size(30, 30).Shrink(0).Children(func() {
+						u.avatarStatus(name, peer.Avatar, 30, peer.VisibleOnline())
+					})
 					ui.Text(name).Ellipsis()
 				})
 			if row.Clicked() && peer.ID != "" {
-				u.openMemberProfileFromBox(id, row)
+				u.openMemberProfileFromBox(id, avatarAnchor)
 			}
 		}
 	})

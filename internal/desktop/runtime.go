@@ -450,9 +450,14 @@ func (r *desktopRuntime) observe() {
 	attention := false
 	var attentionConversations map[string]bool
 	unread := 0
+	visibleUnread := 0
 	for _, c := range s.Conversations {
 		unread += c.Unread
+		if trayConversationVisible(c) {
+			visibleUnread += c.Unread
+		}
 	}
+	r.syncTrayUnreadIcon(visibleUnread > 0 && !r.trayReminderPaused)
 	if unread == 0 {
 		r.stopAttention()
 	}
@@ -480,7 +485,7 @@ func (r *desktopRuntime) observe() {
 		if conv.Muted || conv.Hidden {
 			continue
 		}
-		if !s.Locked && !r.window.Hidden() && !r.window.Minimized() && mainForeground &&
+		if !locked && !r.window.Hidden() && !r.window.Minimized() && mainForeground &&
 			r.ui.section == sectionMessages && r.ui.selected == m.ConversationID && !r.ui.modalOpen() {
 			continue
 		}
@@ -525,7 +530,7 @@ func (r *desktopRuntime) observe() {
 				avatar = g.Avatar
 			}
 		}
-		if s.Locked || s.Settings.HideNotificationText {
+		if locked || s.Settings.HideNotificationText {
 			name, body, avatar = "GoIM", i18n.T("收到一条新消息"), ""
 		}
 		if s.Settings.DesktopNotifications {
@@ -535,14 +540,8 @@ func (r *desktopRuntime) observe() {
 	resumeReminder := attention && unread > 0 && r.trayReminderPaused
 	if resumeReminder {
 		r.trayReminderPaused = false
+		r.syncTrayUnreadIcon(visibleUnread > 0)
 	}
-	visibleUnread := 0
-	for _, c := range s.Conversations {
-		if trayConversationVisible(c) {
-			visibleUnread += c.Unread
-		}
-	}
-	r.syncTrayUnreadIcon(visibleUnread > 0 && !r.trayReminderPaused)
 	r.syncUnreadTray(unread, resumeReminder)
 	transferAttention := false
 	var done, total int64

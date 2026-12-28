@@ -679,7 +679,7 @@ func (u *UI) closeDrawer() {
 	u.activeFileID = ""
 	u.fileReturn = ""
 	u.memberMenu = ""
-	u.memberProfile = ""
+	u.closeMemberProfile()
 	u.resetGroupRename()
 	u.nicknameOpen = false
 	u.nicknameGroup = ""

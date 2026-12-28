@@ -92,6 +92,8 @@ func (u *UI) requestLock() {
 	}
 	u.saveCurrentDraft()
 	u.closeChatPickers()
+	u.closeMemberProfile()
+	u.closeGroupRobotModal()
 	u.panels.settingsExtra.resetSecrets()
 	u.panels.closeShareInteractions()
 	s := &u.lockUI

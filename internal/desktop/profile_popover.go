@@ -131,77 +131,104 @@ func (u *UI) profileStatusColors(peer domain.Peer) (dot, pillBg, pillFg ui.Color
 }
 
 type profilePopoverRow struct {
-	label     string
-	display   string
-	copyValue string
-	copyID    gfx.ID
-	mono      bool
-	isMobile  bool
+	label          string
+	display        string
+	copyValue      string
+	copyToastValue string
+	copyID         gfx.ID
+	mono           bool
+	canReveal      bool
 }
 
-func (u *UI) buildMemberProfileRows(peer domain.Peer, group domain.Group, inGroup, self bool) (contactRows []profilePopoverRow, deviceRows []profilePopoverRow) {
+// buildMemberProfileRows fills stack-backed arrays so drawing the popover never
+// allocates row slices on Paint, and returns whether an online-duration timer refresh is needed.
+func (u *UI) buildMemberProfileRows(
+	peer domain.Peer,
+	group domain.Group,
+	inGroup, self bool,
+	contactBuf *[9]profilePopoverRow,
+	deviceBuf *[3]profilePopoverRow,
+) (contactRows []profilePopoverRow, deviceRows []profilePopoverRow, scheduleOnlineRefresh bool) {
+	cn := 0
+	addContact := func(row profilePopoverRow) {
+		if cn < len(contactBuf) {
+			contactBuf[cn] = row
+			cn++
+		}
+	}
 	if inGroup {
-		contactRows = append(contactRows, profilePopoverRow{label: "群聊", display: group.Name})
+		addContact(profilePopoverRow{label: "群聊", display: group.Name})
 		role := i18n.T("群成员")
 		if group.OwnerID == peer.ID {
 			role = i18n.T("群主")
 		}
-		contactRows = append(contactRows, profilePopoverRow{label: "群内角色", display: role})
+		addContact(profilePopoverRow{label: "群内角色", display: role})
 	}
 	if peer.ContactGroup != "" {
-		contactRows = append(contactRows, profilePopoverRow{label: "联系人分组", display: peer.ContactGroup})
+		addContact(profilePopoverRow{label: "联系人分组", display: peer.ContactGroup})
 	}
 	if idx := slices.Index(profileGenderValues[:], peer.Details.Gender); idx > 0 {
-		contactRows = append(contactRows, profilePopoverRow{label: "性别", display: i18n.T(profileGenderLabels[idx])})
+		addContact(profilePopoverRow{label: "性别", display: i18n.T(profileGenderLabels[idx])})
 	}
 	if v := strings.TrimSpace(peer.Details.Company); v != "" {
-		contactRows = append(contactRows, profilePopoverRow{
-			label: "公司", display: v, copyValue: v, copyID: u.ids.memberProfileCard.copyCompany,
+		addContact(profilePopoverRow{
+			label: "公司", display: v, copyValue: v, copyToastValue: v, copyID: u.ids.memberProfileCard.copyCompany,
 		})
 	}
 	if v := strings.TrimSpace(peer.Details.Department); v != "" {
-		contactRows = append(contactRows, profilePopoverRow{
-			label: "部门", display: v, copyValue: v, copyID: u.ids.memberProfileCard.copyDept,
+		addContact(profilePopoverRow{
+			label: "部门", display: v, copyValue: v, copyToastValue: v, copyID: u.ids.memberProfileCard.copyDept,
 		})
 	}
 	if v := strings.TrimSpace(peer.Details.Email); v != "" {
-		contactRows = append(contactRows, profilePopoverRow{
-			label: "邮箱", display: v, copyValue: v, copyID: u.ids.memberProfileCard.copyEmail,
+		addContact(profilePopoverRow{
+			label: "邮箱", display: v, copyValue: v, copyToastValue: v, copyID: u.ids.memberProfileCard.copyEmail,
 		})
 	}
 	if v := strings.TrimSpace(peer.Details.Mobile); v != "" {
-		display := maskProfileMobile(v)
-		if u.memberProfileRevealMobile {
+		masked := maskProfileMobile(v)
+		canReveal := masked != v
+		display := masked
+		toastVal := masked
+		if !canReveal || u.memberProfileRevealMobile {
 			display = v
+			toastVal = v
 		}
-		contactRows = append(contactRows, profilePopoverRow{
-			label: "手机", display: display, copyValue: v, copyID: u.ids.memberProfileCard.copyMobile, mono: true, isMobile: true,
+		addContact(profilePopoverRow{
+			label: "手机", display: display, copyValue: v, copyToastValue: toastVal,
+			copyID: u.ids.memberProfileCard.copyMobile, mono: true, canReveal: canReveal,
 		})
 	}
 	if v := strings.TrimSpace(peer.Details.Phone); v != "" {
-		contactRows = append(contactRows, profilePopoverRow{
-			label: "座机", display: v, copyValue: v, copyID: u.ids.memberProfileCard.copyPhone, mono: true,
+		addContact(profilePopoverRow{
+			label: "座机", display: v, copyValue: v, copyToastValue: v, copyID: u.ids.memberProfileCard.copyPhone, mono: true,
 		})
 	}
 
+	dn := 0
+	addDevice := func(row profilePopoverRow) {
+		if dn < len(deviceBuf) {
+			deviceBuf[dn] = row
+			dn++
+		}
+	}
 	if address := displayPeerAddress(u.state, peer); address != "" {
-		deviceRows = append(deviceRows, profilePopoverRow{
-			label: "设备地址", display: address, copyValue: address, copyID: u.ids.memberProfileCard.copyAddress, mono: true,
+		addDevice(profilePopoverRow{
+			label: "设备地址", display: address, copyValue: address, copyToastValue: address,
+			copyID: u.ids.memberProfileCard.copyAddress, mono: true,
 		})
 	}
 	if peer.Version != "" {
-		deviceRows = append(deviceRows, profilePopoverRow{label: "版本", display: peer.Version, mono: true})
+		addDevice(profilePopoverRow{label: "版本", display: peer.Version, mono: true})
 	}
 	if self {
 		if sessionText, totalText, ok := u.selfOnlineDurationSummary(time.Now()); ok {
 			summary := i18n.T("本次 ") + sessionText + " · " + i18n.T("累计 ") + totalText
-			deviceRows = append(deviceRows, profilePopoverRow{label: "在线时长", display: summary})
-			if c := ui.Canvas(); c != nil {
-				c.RequestFrameIn(30 * time.Second)
-			}
+			addDevice(profilePopoverRow{label: "在线时长", display: summary})
+			scheduleOnlineRefresh = true
 		}
 	}
-	return contactRows, deviceRows
+	return contactBuf[:cn], deviceBuf[:dn], scheduleOnlineRefresh
 }
 
 func (u *UI) positionMemberProfileCard(viewport ui.Rect, cardW, cardH float32) ui.Rect {
@@ -268,12 +295,24 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 		title = i18n.T("成员资料")
 	}
 
-	contactRows, deviceRows := u.buildMemberProfileRows(peer, group, inGroup, self)
+	var contactBuf [9]profilePopoverRow
+	var deviceBuf [3]profilePopoverRow
+	contactRows, deviceRows, scheduleOnlineRefresh := u.buildMemberProfileRows(peer, group, inGroup, self, &contactBuf, &deviceBuf)
+	if scheduleOnlineRefresh && canvas != nil {
+		canvas.RequestFrameIn(30 * time.Second)
+	}
 
-	// Estimate card height accurately so short profiles stay crisp and compact
-	// while richly populated profiles scroll cleanly without clipping.
+	english := i18n.Language() == i18n.English
 	scale := max(float32(1), u.theme.Metrics.ScaledText(1))
-	cardW := min(max(float32(344), float32(344)*min(scale, 1.35)), max(260, viewport.Width-24))
+	baseW := float32(348)
+	if english {
+		baseW = 396
+	}
+	cardW := min(max(baseW, baseW*min(scale, 1.35)), max(260, viewport.Width-24))
+	labelW := u.textExtent(72, 54)
+	if english {
+		labelW = u.textExtent(96, 72)
+	}
 	headerH := float32(118) * scale
 	if peer.Signature != "" {
 		headerH += 26 * scale
@@ -301,11 +340,15 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 
 	canvas.PushLayer(74)
 	defer canvas.PopLayer()
-	canvas.Hit(u.ids.memberProfileDismiss, viewport)
+	canvas.PushFocusScope(u.ids.memberProfileScope)
+	defer canvas.PopFocusScope()
+	canvas.HitWithOptions(u.ids.memberProfileDismiss, viewport, i18n.T("关闭资料卡片"), gfx.HitOptions{
+		Role: gfx.RoleButton, SkipFocus: true, Backdrop: true,
+	})
 	canvas.Block(cardRect)
 
 	var startChat, editProfile, startVoice, startVideo, startRemote bool
-	var copyLabel, copyVal string
+	var copyLabel, copyVal, copyToastVal string
 	var toggleMobile bool
 
 	u.dialogPage.Draw(canvas, cardRect, func() {
@@ -316,17 +359,16 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 				// Compact caption bar + close button
 				ui.Row().FillWidth().PadSides(10, 12, 2, 16).Items(ui.Center).Children(func() {
 					ui.Text(title).FontSize(textSize(11)).Weight(gfx.WeightMedium).Muted().Grow(1)
-					if u.iconButton(u.ids.memberProfileClose, u.iconX, i18n.T("关闭"), 24).Clicked() {
+					if u.sizedIconButton(u.ids.memberProfileClose, u.iconX, i18n.T("关闭资料卡片"), 24, 14).Clicked() {
 						u.closeMemberProfile()
 					}
 				})
 
-				// Top Identity Header (Synergy IM UserProfilePopover style)
+				// Top Identity Header (circular avatar consistent with GoIM avatar cache + status badge)
 				ui.Column().FillWidth().PadSides(4, 16, 12, 16).Gap(8).Children(func() {
 					ui.Row().FillWidth().Items(ui.Start).Gap(13).Children(func() {
-						// Rounded-square 54x54 avatar with presence dot
 						ui.Stack().Size(54, 54).Shrink(0).Children(func() {
-							ui.Stack().Size(54, 54).Radius(12).Clip().Background(u.palette.mutedAvatar).Children(func() {
+							ui.Stack().Size(54, 54).Radius(27).Clip().Background(u.palette.mutedAvatar).Children(func() {
 								u.withAnimatedAvatar(func() {
 									bm := u.liveAvatarBitmap(ui.Canvas(), peer.Avatar)
 									if bitmapReady(bm) {
@@ -338,14 +380,13 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 									})
 								})
 							})
-							ui.Stack().Size(14, 14).Absolute().Right(-1).Bottom(-1).Radius(7).
+							ui.Stack().Size(14, 14).Absolute().Right(0).Bottom(0).Radius(7).
 								Background(u.palette.fileCard).Center().Children(func() {
 								ui.Row().Size(9, 9).Radius(4.5).Background(dotColor)
 							})
 						})
 
 						ui.Column().Grow(1).MinWidth(0).Gap(4).Children(func() {
-							// Name + status pill
 							ui.Row().FillWidth().MinWidth(0).Items(ui.Center).Gap(6).Children(func() {
 								ui.Text(displayName).FontSize(textSize(15.5)).Weight(gfx.WeightSemibold).Ellipsis()
 								ui.Row().PadSides(2, 7, 2, 6).Radius(99).Gap(4).Items(ui.Center).
@@ -355,12 +396,10 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 								})
 							})
 
-							// Original name when remark is set
 							if orig := remarkUsername(peer); orig != "" {
 								ui.Text(i18n.T("原名：") + orig).FontSize(textSize(11.5)).Muted().Ellipsis()
 							}
 
-							// Client type & group role badges
 							ui.Row().FillWidth().Items(ui.Center).Gap(6).Children(func() {
 								ui.Row().PadSides(1, 6, 1, 6).Radius(5).Background(u.palette.selected).Shrink(0).Children(func() {
 									ui.Text(contactClientLabel(peer)).FontSize(textSize(10.5)).Weight(gfx.WeightMedium).Color(u.palette.selectedText)
@@ -389,8 +428,8 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 							ui.Column().FillWidth().Gap(5).Children(func() {
 								ui.Text(i18n.T("联系资料")).FontSize(textSize(11)).Weight(gfx.WeightSemibold).Muted()
 								for _, row := range contactRows {
-									if clickedCopy, clickedReveal := u.drawProfilePopoverRow(row); clickedCopy {
-										copyLabel, copyVal = i18n.T(row.label), row.copyValue
+									if clickedCopy, clickedReveal := u.drawProfilePopoverRow(row, labelW, english); clickedCopy {
+										copyLabel, copyVal, copyToastVal = i18n.T(row.label), row.copyValue, row.copyToastValue
 									} else if clickedReveal {
 										toggleMobile = true
 									}
@@ -404,8 +443,8 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 							ui.Column().FillWidth().Gap(5).Children(func() {
 								ui.Text(i18n.T("设备信息")).FontSize(textSize(11)).Weight(gfx.WeightSemibold).Muted()
 								for _, row := range deviceRows {
-									if clickedCopy, _ := u.drawProfilePopoverRow(row); clickedCopy {
-										copyLabel, copyVal = i18n.T(row.label), row.copyValue
+									if clickedCopy, _ := u.drawProfilePopoverRow(row, labelW, english); clickedCopy {
+										copyLabel, copyVal, copyToastVal = i18n.T(row.label), row.copyValue, row.copyToastValue
 									}
 								}
 							})
@@ -418,7 +457,7 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 
 				ui.Row().FillWidth().Height(1).Background(u.palette.border)
 
-				// Bottom Action Tile Bar (WeChat / Synergy IM style)
+				// Bottom Action Tile Bar
 				ui.Row().FillWidth().PadSides(8, 10, 8, 10).Gap(4).
 					Background(u.palette.incoming).Items(ui.Center).Justify(ui.Center).Children(func() {
 					if self {
@@ -446,6 +485,7 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 				})
 			})
 	})
+	canvas.TrapFocus(u.ids.memberProfileScope)
 
 	switch {
 	case canvas.Clicked(u.ids.memberProfileDismiss):
@@ -454,17 +494,18 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 		u.memberProfileRevealMobile = !u.memberProfileRevealMobile
 		canvas.RequestFrame()
 	case copyVal != "":
-		lbl, val := copyLabel, copyVal
+		lbl, val, toastVal := copyLabel, copyVal, copyToastVal
+		isEN := english
 		canvas.AfterPaint(func() {
 			if err := app.SetClipboardText(val); err != nil {
 				u.showToast(i18n.T("复制失败"), err.Error(), components.ToastError)
 				return
 			}
 			msg := lbl + i18n.T("已复制")
-			if u.state.Settings.Language == "en" {
+			if isEN {
 				msg = lbl + " copied"
 			}
-			u.showToast(msg, val, components.ToastSuccess)
+			u.showToast(msg, toastVal, components.ToastSuccess)
 		})
 	case editProfile:
 		u.closeMemberProfile()
@@ -483,17 +524,24 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 	}
 }
 
-func (u *UI) drawProfilePopoverRow(row profilePopoverRow) (clickedCopy, clickedReveal bool) {
+func (u *UI) drawProfilePopoverRow(row profilePopoverRow, labelW float32, english bool) (clickedCopy, clickedReveal bool) {
+	labelText := i18n.T(row.label)
 	ui.Row().FillWidth().MinHeight(24).Gap(8).Items(ui.Center).Children(func() {
-		ui.Text(i18n.T(row.label)).Width(64).FontSize(textSize(11.5)).Muted().Ellipsis().Shrink(0)
+		ui.Text(labelText).Width(labelW).FontSize(textSize(11.5)).Muted().Ellipsis().Shrink(0)
 		ui.Row().Grow(1).MinWidth(0).Gap(4).Items(ui.Center).Children(func() {
 			if !row.copyID.IsZero() && row.copyValue != "" {
+				copyActionLabel := i18n.T("复制") + labelText
+				copyHint := i18n.T("点击复制") + labelText
+				if english {
+					copyActionLabel = i18n.T("复制") + " " + labelText
+					copyHint = i18n.T("点击复制") + labelText
+				}
 				valBox := ui.Row().Grow(1).MinWidth(0).PadSides(2, 4, 2, 4).Radius(4).
 					Hover(ui.Look{}.Background(u.palette.hover)).
-					HitWith(row.copyID, i18n.T("复制")+i18n.T(row.label), gfx.HitOptions{
+					HitWith(row.copyID, copyActionLabel, gfx.HitOptions{
 						Role:   gfx.RoleButton,
 						Cursor: gfx.PointerCursorHand,
-						Hint:   i18n.T("点击复制") + i18n.T(row.label),
+						Hint:   copyHint,
 					}).Children(func() {
 					t := ui.Text(row.display).FontSize(textSize(12)).Ellipsis()
 					if row.mono {
@@ -509,14 +557,14 @@ func (u *UI) drawProfilePopoverRow(row profilePopoverRow) (clickedCopy, clickedR
 					t.Mono()
 				}
 			}
-			if row.isMobile {
+			if row.canReveal {
 				ic := Eye
 				tip := i18n.T("显示手机号")
 				if u.memberProfileRevealMobile {
 					ic = robotIconEyeOff
 					tip = i18n.T("隐藏手机号")
 				}
-				if u.iconButton(u.ids.memberProfileCard.revealMobile, ic, tip, 22).Clicked() {
+				if u.sizedIconButton(u.ids.memberProfileCard.revealMobile, ic, tip, 22, 13).Clicked() {
 					clickedReveal = true
 				}
 			}

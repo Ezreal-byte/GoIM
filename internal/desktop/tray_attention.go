@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/vivaui/viva/app"
+
+	"goim/internal/brand"
 )
 
 const attentionInterval = 500 * time.Millisecond
@@ -37,11 +39,22 @@ func attentionIcon(icon app.StatusIcon) app.StatusIcon {
 // with a thin white halo onto the top-right corner of the tray icon so unread
 // status stays clearly visible long after the initial blink finishes.
 func unreadBadgeIcon(icon app.StatusIcon) app.StatusIcon {
+	// On macOS, template icons are tinted monochrome by AppKit and discard RGB
+	// colors, turning a red dot + white halo into a monochrome blob. Build the
+	// badged variant over the full-color brand mark with Template: false instead.
+	if icon.Template {
+		if colorIcon := colorTrayBaseIcon(icon.Size); len(colorIcon.RGBA) > 0 {
+			icon = colorIcon
+		} else {
+			icon.Template = false
+		}
+	}
 	size := icon.Size
 	if size <= 0 || len(icon.RGBA) < size*size*4 {
 		return icon
 	}
 	out := icon
+	out.Template = false
 	out.RGBA = append([]byte(nil), icon.RGBA...)
 
 	// Place the badge near the top-right corner without clipping its halo.
@@ -91,6 +104,39 @@ func unreadBadgeIcon(icon app.StatusIcon) app.StatusIcon {
 		}
 	}
 	return out
+}
+
+func colorTrayBaseIcon(targetSize int) app.StatusIcon {
+	if targetSize <= 0 {
+		targetSize = 32
+	}
+	img := brand.Image("goim-64")
+	if img == nil {
+		return app.StatusIcon{}
+	}
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w <= 0 || h <= 0 {
+		return app.StatusIcon{}
+	}
+	rgba := make([]byte, targetSize*targetSize*4)
+	for y := 0; y < targetSize; y++ {
+		sy := b.Min.Y + y*h/targetSize
+		for x := 0; x < targetSize; x++ {
+			sx := b.Min.X + x*w/targetSize
+			r, g, bl, a := img.At(sx, sy).RGBA()
+			i := (y*targetSize + x) * 4
+			if a == 0 {
+				continue
+			}
+			// Convert premultiplied 16-bit RGBA back to straight 8-bit RGBA for app.StatusIcon.
+			rgba[i] = uint8(min(255, (r*255+a/2)/a))
+			rgba[i+1] = uint8(min(255, (g*255+a/2)/a))
+			rgba[i+2] = uint8(min(255, (bl*255+a/2)/a))
+			rgba[i+3] = uint8(a >> 8)
+		}
+	}
+	return app.StatusIcon{Size: targetSize, RGBA: rgba, Template: false}
 }
 
 func (r *desktopRuntime) baseTrayIcon() app.StatusIcon {
@@ -186,14 +232,17 @@ func (r *desktopRuntime) flashMainTaskbar() {
 		r.flashTaskbarHook("main", r.window, "GoIM")
 		return
 	}
+	if !taskbarFlashSupported() {
+		return
+	}
 	r.captureMainWindowHandle()
 	if flashNativeTaskbarWindow(r.mainWindowHandle) {
 		r.taskbarFlashing = true
 		return
 	}
-	// On Linux (X11/UKUI/GTK) and macOS, Viva provides native window attention
-	// (_NET_WM_STATE_DEMANDS_ATTENTION / urgency hint / dock bounce) without
-	// popping up the window or stealing keyboard focus.
+	// On Linux (X11/UKUI/GTK), Viva provides native window attention
+	// (_NET_WM_STATE_DEMANDS_ATTENTION / urgency hint) without popping up
+	// the window or stealing keyboard focus.
 	if err := r.window.RequestAttention(); err == nil {
 		r.taskbarFlashing = true
 	}
@@ -207,6 +256,9 @@ func (r *desktopRuntime) flashDetachedTaskbar(entry *detachedConversationWindow)
 	if r.flashTaskbarHook != nil {
 		entry.taskbarFlashing = true
 		r.flashTaskbarHook(entry.id, entry.window, title)
+		return
+	}
+	if !taskbarFlashSupported() {
 		return
 	}
 	if !isNativeWindowValid(entry.windowHandle) {

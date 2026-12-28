@@ -2,10 +2,12 @@ package desktop
 
 import (
 	"testing"
+	"time"
 
 	"github.com/vivaui/viva/gfx"
 
 	"goim/internal/domain"
+	"goim/internal/i18n"
 )
 
 func TestGroupAvatarLeftClickPopoverActionsAndPrivacy(t *testing.T) {
@@ -121,4 +123,65 @@ func TestProfilePopoverDisablesUnsupportedRemoteDesktopAndCalls(t *testing.T) {
 	if hit, ok := h.findHit(h.ui.ids.memberProfileTalk); !ok || hit.Disabled {
 		t.Fatalf("expected direct chat action enabled, got ok=%v hit=%+v", ok, hit)
 	}
+}
+
+func TestProfilePopoverSelfNoPanicLockResetAndEnglishLayout(t *testing.T) {
+	st := shellTestState(t)
+	st.SessionStartedAt = time.Now().Add(-15 * time.Minute)
+	st.PriorOnlineSeconds = 3600
+	st.Self.Details = domain.ProfileDetails{
+		Company:    "Starlight Technologies",
+		Department: "Core Infrastructure",
+		Email:      "me@starlight.local",
+		Mobile:     "13900138888",
+		Phone:      "010-88886666",
+	}
+	st.Peers[0].Details = st.Self.Details
+	st.Peers[0].Version = "v0.3.8"
+
+	// 1. Opening self profile popover with SessionStartedAt set MUST NOT panic (Critical #1).
+	h := newShellTestHarness(t, st)
+	h.ui.openMemberProfile(st.Self.ID, h.ui.lastBody)
+	h.wake()
+	snap := h.snapshot()
+	requireShellLayout(t, snap)
+	if !h.hasText("编辑资料") || !h.hasText("在线时长") {
+		t.Fatal("self profile popover missing edit action or online duration")
+	}
+	// Focus trap must be active while popover is open (Medium #6).
+	if h.ui.ids.memberProfileScope.IsZero() {
+		t.Fatal("memberProfileScope not initialized")
+	}
+
+	// 2. Opening peer popover, revealing mobile, then locking closes popover and clears revealed flag (Critical #3).
+	h.ui.openMemberProfile("peer-a", h.ui.lastBody)
+	h.wake()
+	h.clickID(h.ui.ids.memberProfileCard.revealMobile)
+	if !h.ui.memberProfileRevealMobile {
+		t.Fatal("expected mobile revealed before lock")
+	}
+	stLocked := st
+	stLocked.Locked = true
+	stLocked.Revision++
+	h.publish(stLocked)
+	if h.ui.memberProfile != "" || h.ui.memberProfileRevealMobile {
+		t.Fatalf("locking must close profile popover and reset reveal flag: id=%q reveal=%v",
+			h.ui.memberProfile, h.ui.memberProfileRevealMobile)
+	}
+
+	// 3. English locale layout check (Medium #8).
+	prevLang := i18n.Language()
+	t.Cleanup(func() { i18n.SetLanguage(prevLang) })
+	stEN := st
+	stEN.Settings.Language = "en"
+	stEN.Settings.InterfaceFontSize = 16
+	hEN := newShellTestHarness(t, stEN)
+	hEN.ui.selected = "conv-group"
+	hEN.ui.refresh()
+	hEN.wake()
+	hEN.clickID(hEN.ui.messageAvatarIDs["message-1"])
+	if !hEN.hasText("Company") || !hEN.hasText("Phone") || !hEN.hasText("Remote desktop") {
+		t.Fatal("English profile popover missing translated labels")
+	}
+	requireShellLayout(t, hEN.snapshot())
 }

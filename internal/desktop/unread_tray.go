@@ -116,7 +116,8 @@ func (r *desktopRuntime) openNotificationChat(id string) {
 	if u == nil || id == "" {
 		return
 	}
-	if u.state.Conversation(id).ID == "" {
+	conv := u.state.Conversation(id)
+	if conv.ID == "" || conv.Hidden {
 		return
 	}
 	if u.lockVisible() {
@@ -128,15 +129,18 @@ func (r *desktopRuntime) openNotificationChat(id string) {
 		return
 	}
 	r.pendingNotificationConv = ""
-	r.stopAttention()
 	if detached := r.conversationWindows[id]; detached != nil {
+		r.stopTrayAttention()
+		r.stopDetachedTaskbarFlash(detached)
+		detached.ui.closeChatSearch()
+		detached.ui.chatScrollToEnd = true
 		detached.ui.focusChat = true
 		detached.ui.invalidator.Invalidate()
 		detached.window.Show()
 		detached.ui.SetWindowVisible(true)
-		r.stopDetachedTaskbarFlash(detached)
 		return
 	}
+	r.stopAttention()
 	if r.window != nil {
 		r.window.Show()
 	}
@@ -146,7 +150,12 @@ func (r *desktopRuntime) openNotificationChat(id string) {
 	}
 	u.setSection(sectionMessages)
 	if u.section == sectionMessages {
-		u.selectConversation(id)
+		if u.selected == id {
+			u.closeChatSearch()
+			u.chatScrollToEnd = true
+		} else {
+			u.selectConversation(id)
+		}
 		u.focusChat = true
 	}
 	u.invalidator.Invalidate()
