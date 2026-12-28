@@ -19,7 +19,10 @@ func (n *Node) execute(c domain.Command) error {
 	locked := n.data.State.Locked
 	n.mu.Unlock()
 	if locked && c.Kind != domain.UnlockApp && c.Kind != domain.UnlockAppSystem && c.Kind != domain.ReportError {
-		if c.Kind == domain.SendChatDraft || c.Kind == domain.SendText && c.OnResult != nil {
+		if c.Kind == domain.SendChatDraft || (c.Kind == domain.SendText || c.Kind == domain.RecallMessage) && c.OnResult != nil {
+			if c.Kind == domain.RecallMessage {
+				return errors.New("应用已锁定，请解锁后撤回消息。")
+			}
 			return errors.New("应用已锁定，请解锁后发送消息。")
 		}
 		return nil
@@ -111,8 +114,10 @@ func (n *Node) execute(c domain.Command) error {
 	case domain.MoveStickerToTop:
 		return n.moveStickerToTop(c.Value)
 	case domain.SendText:
+		_ = n.reportTyping(c.ConversationID, false)
 		return n.sendTextQuoted(c.ConversationID, c.Text, c.QuoteMessageID)
 	case domain.SendChatDraft:
+		_ = n.reportTyping(c.ConversationID, false)
 		return n.sendChatDraftQuoted(c.ConversationID, c.DraftParts, c.QuoteMessageID)
 	case domain.SendFiles:
 		n.async(func() {
@@ -277,7 +282,7 @@ func (n *Node) execute(c domain.Command) error {
 		return n.updateProfile(c.Name, c.Value, c.AvatarBGRA, c.AvatarSize, c.AvatarCrop, c.Signature, c.Presence, c.ProfileDetails, c.RemoveAvatar)
 	case domain.SetLockPassword, domain.SetSystemUnlock, domain.LockApp, domain.UnlockApp, domain.UnlockAppSystem:
 		err := n.updateLock(c)
-		if err == nil && c.Kind == domain.LockApp {
+		if err == nil && (c.Kind == domain.LockApp || c.Kind == domain.SetLockPassword && c.Bool) {
 			n.lockLocalSend()
 			n.mu.Lock()
 			n.clearAllTypingLocked()
@@ -605,25 +610,33 @@ func (n *Node) sendTextWithDraft(convID, text, quoteMessageID string, draft chat
 			denied = err
 			return nil
 		}
-		m := domain.Message{ID: newID(), ConversationID: convID, SenderID: s.Self.ID, Kind: "text", Text: text, Quote: quote, CreatedAt: time.Now(), Status: "pending"}
-		for _, v := range s.GroupNicknames {
-			if v.GroupID == conv.GroupID && v.PeerID == s.Self.ID {
-				m.Nickname = v.Name
-			}
-		}
-		addMessageState(s, m)
+		out := queueText(p, conv, text, quote, targets)
 		draft.advance(s, convID)
-		p.MessageTargets[m.ID] = targets
-		var deliveries []pending
-		for _, id := range targets {
-			peer := p.State.Peer(id)
-			queued := conv.Kind == "direct" && peer.Transport == transportNWT && !peer.Online
-			deliveries = append(deliveries, pending{PeerID: id, QueuedOffline: queued, Envelope: envelope{Type: "message", Message: m}})
-		}
-		return deliveries
+		return out
 	})
 	return errors.Join(err, denied)
 }
+func queueText(p *persisted, conv domain.Conversation, text string, quote *domain.MessageQuote, targets []string) []pending {
+	s := &p.State
+	convID := conv.ID
+	m := domain.Message{ID: newID(), ConversationID: convID, SenderID: s.Self.ID, Kind: "text", Text: text, Quote: quote, CreatedAt: time.Now(), Status: "pending"}
+	for _, v := range s.GroupNicknames {
+		if v.GroupID == conv.GroupID && v.PeerID == s.Self.ID {
+			m.Nickname = v.Name
+		}
+	}
+	addMessageState(s, m)
+
+	p.MessageTargets[m.ID] = targets
+	var deliveries []pending
+	for _, id := range targets {
+		peer := p.State.Peer(id)
+		queued := conv.Kind == "direct" && peer.Transport == transportNWT && !peer.Online
+		deliveries = append(deliveries, pending{PeerID: id, QueuedOffline: queued, Envelope: envelope{Type: "message", Message: m}})
+	}
+	return deliveries
+}
+
 func recipients(s domain.State, c domain.Conversation) ([]string, error) {
 	if c.ID == "" {
 		return nil, errors.New("请选择会话")

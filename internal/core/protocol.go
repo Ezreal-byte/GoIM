@@ -343,6 +343,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		conn.Close()
 		return
 	}
+	n.resetTypingPeerLocked(pc.peer.ID)
 	n.connections[pc.peer.ID] = pc
 	// Established messaging peers have their own lifetime and must not consume
 	// the admission budget for handshakes and temporary file connections.
@@ -353,6 +354,10 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		s := &data.State
 		i := peerIndex(s, pc.peer.ID)
 		peer := pc.peer
+		if data.CapabilitiesKnown == nil {
+			data.CapabilitiesKnown = make(map[string]bool)
+		}
+		data.CapabilitiesKnown[peer.ID] = true
 		peer.Online = true
 		peer.LastSeen = time.Now()
 		if i < 0 {
@@ -379,6 +384,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 		n.mu.Lock()
 		current := n.connections[pc.peer.ID] == pc
 		if current {
+			n.resetTypingPeerLocked(pc.peer.ID)
 			delete(n.connections, pc.peer.ID)
 			delete(n.relayRoutes, pc.peer.ID)
 			delete(n.peerUpdateMirrors, pc.peer.ID)
@@ -402,7 +408,7 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 				}
 			})
 			n.voicePeerDisconnected(pc.peer.ID)
-			n.clearTypingPeer(pc.peer.ID)
+
 		}
 	}()
 	if err != nil {
@@ -535,6 +541,21 @@ func (n *Node) flushPeer(peer string, replay bool) {
 	}()
 }
 
+func optionalGroupFrame(kind string) bool {
+	return kind == "group_collab" || kind == "message_reaction" || kind == "group_robots"
+}
+func supportsFrame(p domain.Peer, kind string) bool {
+	switch kind {
+	case "group_collab":
+		return p.GroupCollabSupported
+	case "message_reaction":
+		return p.ReactionSupported
+	case "group_robots":
+		return p.RobotSupported
+	}
+	return false
+}
+
 func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 	n.mu.Lock()
 	var list []pending
@@ -602,42 +623,23 @@ func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 					out.Message.Quote = nil
 				}
 			}
-			if out.Type == "group_robots" {
+			if optionalGroupFrame(out.Type) {
 				n.mu.Lock()
-				robotOK := n.data.State.Peer(peer).RobotSupported
+				remote := n.data.State.Peer(peer)
+				known := n.data.CapabilitiesKnown[peer]
 				n.mu.Unlock()
-				if !robotOK {
-					_ = n.durable(func(data *persisted) []pending {
-						delete(data.Outbox, p.Envelope.ID)
-						return nil
-					})
-					*nativeSequence = p.Sequence
-					continue
-				}
-			}
-			if out.Type == "message_reaction" {
-				n.mu.Lock()
-				reactionOK := n.data.State.Peer(peer).ReactionSupported
-				n.mu.Unlock()
-				if !reactionOK {
-					_ = n.durable(func(data *persisted) []pending {
-						delete(data.Outbox, p.Envelope.ID)
-						return nil
-					})
-					*nativeSequence = p.Sequence
-					continue
-				}
-			}
-			if out.Type == "group_collab" {
-				n.mu.Lock()
-				collabOK := n.data.State.Peer(peer).GroupCollabSupported
-				n.mu.Unlock()
-				if !collabOK {
-					_ = n.durable(func(data *persisted) []pending {
-						delete(data.Outbox, p.Envelope.ID)
-						return nil
-					})
-					*nativeSequence = p.Sequence
+				if !supportsFrame(remote, out.Type) && (known || online) {
+					// A peer learned from a group roster has not necessarily sent a hello.
+					// A relay checks the target connection before forwarding. Keep
+					// unconfirmed work queued until acknowledged or a direct hello.
+					if known {
+						_ = n.durable(func(data *persisted) []pending {
+							if data.CapabilitiesKnown[peer] && !supportsFrame(data.State.Peer(peer), out.Type) {
+								delete(data.Outbox, p.Envelope.ID)
+							}
+							return nil
+						})
+					}
 					continue
 				}
 			}
@@ -652,6 +654,9 @@ func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 				}
 			}
 			if n.send(peer, out) != nil {
+				if optionalGroupFrame(out.Type) {
+					continue
+				}
 				return
 			}
 			*nativeSequence = p.Sequence
@@ -794,7 +799,7 @@ func (n *Node) receiveFrom(peer string, e envelope, source *peerConn) error {
 		return nil
 	}
 	if e.Type == "typing" {
-		n.receiveTyping(peer, e.Status == "start")
+		n.receiveTypingFrom(peer, e.Status == "start", source)
 		return nil
 	}
 	if e.Type == "ack" {
@@ -942,6 +947,8 @@ func (n *Node) receiveFrom(peer string, e envelope, source *peerConn) error {
 }
 func (n *Node) receiveMessage(peer string, e envelope) error {
 	m := e.Message
+	// Aggregate reactions are local state. Only authenticated reaction frames can populate them.
+	m.Reactions = nil
 	m.Deleted, m.Recalled = false, false
 	// Text envelopes cannot attach authority over file or print records.
 	m.FileID, m.PrintJobID = "", ""
@@ -995,6 +1002,7 @@ func (n *Node) receiveMessage(peer string, e envelope) error {
 		}
 		// Stamp receipt with local time so peer clock skew cannot reorder chat history.
 		m.CreatedAt = time.Now()
+		p.mergePendingReactions(&m)
 		addMessageState(s, m)
 		return nil
 	})

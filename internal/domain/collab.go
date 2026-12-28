@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 const (
@@ -65,29 +63,9 @@ func NormalizeReactionEmoji(raw string) string {
 	return s
 }
 
-// ValidReactionEmoji checks that emoji is a bounded, non-control UTF-8 token
-// suitable for message reactions.
+// ValidReactionEmoji accepts only the supported normalized reaction set.
 func ValidReactionEmoji(emoji string) bool {
-	if emoji == "" || len(emoji) > MaxReactionEmojiBytes || !utf8.ValidString(emoji) {
-		return false
-	}
-	if strings.ContainsFunc(emoji, func(r rune) bool {
-		return unicode.IsControl(r) || unicode.IsSpace(r)
-	}) {
-		return false
-	}
-	if slices.Contains(QuickReactionEmojis[:], emoji) {
-		return true
-	}
-	// Reject plain ASCII letters/digits/punctuation so arbitrary text cannot pose as an emoji.
-	hasNonASCII := false
-	for _, r := range emoji {
-		if r > 0x7f {
-			hasNonASCII = true
-			break
-		}
-	}
-	return hasNonASCII
+	return len(emoji) <= MaxReactionEmojiBytes && slices.Contains(QuickReactionEmojis[:], emoji)
 }
 
 // CloneMessageReactions deep-copies a slice of MessageReaction.

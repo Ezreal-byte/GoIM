@@ -33,6 +33,8 @@ type persisted struct {
 	PeerRemarks             map[string]string            `json:",omitempty"`
 	TotalOnlineSeconds      int64                        `json:",omitempty"`
 	MessageTargets          map[string][]string
+	PendingReactions        []pendingReaction `json:",omitempty"`
+	CapabilitiesKnown       map[string]bool   `json:",omitempty"`
 	MessageRecalls          map[string]bool
 	MemberProjects          map[string]memberCatalog `json:",omitempty"`
 	CatalogRevisions        map[string]uint64
@@ -92,6 +94,10 @@ func openStore(dir string) (*bolt.DB, persisted, error) {
 		return nil, data, fmt.Errorf("数据库版本 %d 高于当前应用支持版本", data.Version)
 	}
 	data.Version = 1
+	data.normalizeStoredReactions()
+	if data.CapabilitiesKnown == nil {
+		data.CapabilitiesKnown = make(map[string]bool)
+	}
 	if data.MessageTargets == nil {
 		data.MessageTargets = make(map[string][]string)
 	}

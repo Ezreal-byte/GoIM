@@ -41,6 +41,9 @@ func (n *Node) durable(mutator func(*persisted) []pending) error {
 		}
 	}
 	for i := range deliveries {
+		if optionalGroupFrame(deliveries[i].Envelope.Type) {
+			n.data.compactCollabQueue(deliveries[i])
+		}
 		n.data.NextSequence++
 		deliveries[i].Sequence = n.data.NextSequence
 		e := &deliveries[i].Envelope
@@ -122,5 +125,35 @@ func addMessageState(s *domain.State, m domain.Message) {
 		} else {
 			s.Conversations[i].Unread++
 		}
+	}
+}
+
+// Only the last snapshot or toggled value matters. Bound work for peers that
+// have never negotiated capabilities, without pruning normal messages.
+func (p *persisted) compactCollabQueue(next pending) {
+	e := next.Envelope
+	count := 0
+	var oldest pending
+	for id, old := range p.Outbox {
+		if old.PeerID != next.PeerID || old.Envelope.Type != e.Type {
+			continue
+		}
+		if e.Type == "message_reaction" {
+			a, b := e.Reaction, old.Envelope.Reaction
+			if a != nil && b != nil && a.ConversationID == b.ConversationID && a.MessageID == b.MessageID && a.Emoji == b.Emoji {
+				delete(p.Outbox, id)
+				continue
+			}
+		} else if deliveryGroup(p, old) == deliveryGroup(p, next) {
+			delete(p.Outbox, id)
+			continue
+		}
+		if count == 0 || old.Sequence < oldest.Sequence {
+			oldest = old
+		}
+		count++
+	}
+	if count >= maxPendingReactions && !p.CapabilitiesKnown[next.PeerID] {
+		delete(p.Outbox, oldest.Envelope.ID)
 	}
 }

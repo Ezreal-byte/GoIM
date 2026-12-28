@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+	"strings"
 	"time"
 
 	"goim/internal/domain"
@@ -27,7 +28,7 @@ func relayBody(packet relayPacket) []byte {
 
 func relayType(kind string) bool {
 	switch kind {
-	case "message", "message_recall", "group_invite", "group_state", "invite_reply", "group_leave",
+	case "group_collab", "message_reaction", "group_robots", "message", "message_recall", "group_invite", "group_state", "invite_reply", "group_leave",
 		"ownership_offer", "ownership_accept", "ownership_result", "group_nickname", "file_offer", "file_retry", "file_status", "ack":
 		return true
 	}
@@ -37,6 +38,27 @@ func relayType(kind string) bool {
 func relayGroupAllows(state domain.State, from, to string, message envelope) bool {
 	if message.Type == "ack" {
 		return true
+	}
+	if optionalGroupFrame(message.Type) {
+		// Optional group metadata may travel only through a current member of
+		// that exact group. Never expose a direct-chat reaction to a group relay.
+		var gid string
+		switch message.Type {
+		case "message_reaction":
+			if message.Reaction != nil && strings.HasPrefix(message.Reaction.ConversationID, "group:") {
+				gid = strings.TrimPrefix(message.Reaction.ConversationID, "group:")
+			}
+		case "group_robots":
+			if message.GroupRobots != nil {
+				gid = message.GroupRobots.GroupID
+			}
+		case "group_collab":
+			if message.GroupCollab != nil {
+				gid = message.GroupCollab.GroupID
+			}
+		}
+		g := state.Group(gid)
+		return gid != "" && g.Transport == domain.TransportGoIM && groupAllows(g, from, to) && contains(g.Members, state.Self.ID) && (message.Type == "message_reaction" || from == g.OwnerID)
 	}
 	groups := state.Groups
 	if verifyGroup(message.Group) {
@@ -68,6 +90,12 @@ func (n *Node) sendRelayed(target string, message envelope) error {
 	var ids []string
 	for id, connection := range n.connections {
 		if connection.peer.RelaySupported && n.relayRoutes[id][target] {
+			if optionalGroupFrame(message.Type) {
+				gid := deliveryGroup(&n.data, pending{Envelope: message})
+				if !contains(n.data.State.Group(gid).Members, id) || !supportsFrame(connection.peer, message.Type) {
+					continue
+				}
+			}
 			ids = append(ids, id)
 		}
 	}
@@ -108,6 +136,10 @@ func (n *Node) receiveRelayed(via string, packet *relayPacket) error {
 	self := n.data.State.Self.ID
 	allowed := relayGroupAllows(n.data.State, packet.From, packet.To, message)
 	target := n.connections[packet.To]
+	if optionalGroupFrame(message.Type) && packet.To == self {
+		gid := deliveryGroup(&n.data, pending{Envelope: message})
+		allowed = allowed && contains(n.data.State.Group(gid).Members, via)
+	}
 	if packet.To == self && allowed {
 		if n.relayRoutes[via] == nil {
 			n.relayRoutes[via] = make(map[string]bool)
@@ -122,6 +154,11 @@ func (n *Node) receiveRelayed(via string, packet *relayPacket) error {
 		return n.receive(packet.From, message)
 	}
 	if via != packet.From || target == nil {
+		return nil
+	}
+	if optionalGroupFrame(message.Type) && !supportsFrame(target.peer, message.Type) {
+		// A route is not a capability advertisement. Leave the sender's work
+		// unacknowledged until the destination negotiates directly.
 		return nil
 	}
 	return target.send(envelope{Type: "relay", Relay: packet})

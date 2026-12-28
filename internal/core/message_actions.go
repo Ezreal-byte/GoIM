@@ -58,11 +58,12 @@ func refreshMessagePreview(s *domain.State, conversation string) {
 }
 
 func (n *Node) deleteMessage(conversation, id string) error {
-	return n.change(func(s *domain.State) {
+	return n.durable(func(p *persisted) []pending {
+		s := &p.State
 		if i := messageIndex(s, conversation, id); i >= 0 {
 			m := &s.Messages[i]
 			if m.Deleted {
-				return
+				return nil
 			}
 			c := convIndex(s, conversation)
 			if c >= 0 && m.SenderID != s.Self.ID && m.Kind != "system" {
@@ -77,28 +78,11 @@ func (n *Node) deleteMessage(conversation, id string) error {
 				}
 			}
 			m.Deleted, m.Text, m.Quote, m.Robot, m.Reactions = true, "", nil, nil, nil
-			// Remove any local-only pin for this deleted message.
-			if gid, ok := strings.CutPrefix(conversation, "group:"); ok && gid != "" {
-				entry := s.GroupCollabFor(gid).Clone()
-				if len(entry.Pins) > 0 {
-					kept := entry.Pins[:0]
-					changed := false
-					for _, pin := range entry.Pins {
-						if pin.LocalOnly && pin.MessageID == id {
-							changed = true
-							continue
-						}
-						kept = append(kept, pin)
-					}
-					if changed {
-						entry.GroupID = gid
-						entry.Pins = kept
-						upsertGroupCollabLocked(s, entry)
-					}
-				}
-			}
+			p.forgetPendingReactions(conversation, id)
+			clearLocalPins(s, conversation, id)
 			refreshMessagePreview(s, conversation)
 		}
+		return nil
 	})
 }
 
@@ -220,6 +204,12 @@ func (n *Node) receiveMessageRecall(peer string, e envelope) error {
 			}
 		}
 		p.MessageRecalls[messageRecallKey(peer, m.ConversationID, m.ID)] = true
+		for _, pin := range s.GroupCollabFor(strings.TrimPrefix(m.ConversationID, "group:")).Pins {
+			if pin.SenderID == peer && pin.MessageID == m.ID {
+				p.forgetPendingReactions(m.ConversationID, m.ID)
+				return n.autoUnpinMessageLocked(p, m.ConversationID, m.ID, true)
+			}
+		}
 		return nil
 	})
 	if err == nil {
@@ -230,6 +220,8 @@ func (n *Node) receiveMessageRecall(peer string, e envelope) error {
 
 func applyMessageRecall(p *persisted, m domain.Message) []string {
 	s := &p.State
+	p.forgetPendingReactions(m.ConversationID, m.ID)
+	clearLocalPins(s, m.ConversationID, m.ID)
 	attachment := m.FileID != "" && (m.Kind == "file" || m.Kind == "image" || m.Kind == "print")
 	p.MessageRecalls[messageRecallKey(m.SenderID, m.ConversationID, m.ID)] = true
 	if i := messageIndex(s, m.ConversationID, m.ID); i >= 0 {

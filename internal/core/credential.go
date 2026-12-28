@@ -6,7 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
-	"strings"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -162,14 +162,7 @@ func (n *Node) deleteConversation(id string) error {
 		c := &s.Conversations[i]
 		c.Hidden, c.Pinned, c.Unread, c.Draft, c.Preview = true, false, 0, "", ""
 		c.DraftParts = nil
-		messages := s.Messages[:0]
-		for _, m := range s.Messages {
-			if m.ConversationID != id {
-				messages = append(messages, m)
-			}
-		}
-		clear(s.Messages[len(messages):])
-		s.Messages = messages
+		clearLocalHistory(p, id)
 		s.Notice = "会话记录已删除"
 		return nil
 	})
@@ -185,38 +178,22 @@ func (n *Node) clearConversationHistory(id string) error {
 		c := &s.Conversations[i]
 		c.Unread = 0
 		c.Preview = ""
-		messages := s.Messages[:0]
-		for _, m := range s.Messages {
-			if m.ConversationID != id {
-				messages = append(messages, m)
-			} else {
-				delete(p.MessageTargets, m.ID)
-			}
-		}
-		clear(s.Messages[len(messages):])
-		s.Messages = messages
-		// Clear local-only pinned messages for this group when local history is wiped.
-		if gid, ok := strings.CutPrefix(id, "group:"); ok && gid != "" {
-			entry := s.GroupCollabFor(gid).Clone()
-			if len(entry.Pins) > 0 {
-				kept := entry.Pins[:0]
-				changed := false
-				for _, pin := range entry.Pins {
-					if pin.LocalOnly {
-						changed = true
-						continue
-					}
-					kept = append(kept, pin)
-				}
-				if changed {
-					entry.GroupID = gid
-					entry.Pins = kept
-					upsertGroupCollabLocked(s, entry)
-				}
-			}
-		}
+		clearLocalHistory(p, id)
 		s.Notice = "聊天记录已清空"
 		s.NoticeSeq++
 		return nil
 	})
+}
+
+func clearLocalHistory(p *persisted, id string) {
+	s := &p.State
+	s.Messages = slices.DeleteFunc(s.Messages, func(m domain.Message) bool {
+		if m.ConversationID != id {
+			return false
+		}
+		delete(p.MessageTargets, m.ID)
+		return true
+	})
+	p.forgetPendingReactions(id, "")
+	clearLocalPins(s, id, "")
 }

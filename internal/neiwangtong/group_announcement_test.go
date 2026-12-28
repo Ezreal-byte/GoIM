@@ -36,7 +36,7 @@ func TestGroupAnnouncementCodecsAcrossAllNativeCommands(t *testing.T) {
 		DocVer: "1",
 		Info: groupInfoWire{
 			ID: groupID, Name: "研发群", OwnerID: ownerID,
-			Announcement: ann, InfoVersion: 5, MembersVersion: 3,
+			Announcement: new(ann), InfoVersion: 5, MembersVersion: 3,
 		},
 		Members: []GroupMember{{ID: ownerID, Name: "群主"}, {ID: peerID, Name: "成员"}},
 	}
@@ -86,5 +86,34 @@ func TestGroupAnnouncementCodecsAcrossAllNativeCommands(t *testing.T) {
 	}
 	if crInfo.Announcement != "第一行\n第二行\n第三行" {
 		t.Fatalf("crInfo.Announcement = %q, want normalized LF", crInfo.Announcement)
+	}
+}
+
+func TestGroupInviteAndInfoReplyAnnouncementPresence(t *testing.T) {
+	const owner = "aaaa1111bbbb2222cccc3333dddd4444"
+	const group = "eeee5555ffff66667777888899990000"
+	for _, ann := range []string{"", "研发 <A&B> 🚀\n第二行"} {
+		for _, present := range []bool{false, true} {
+			if ann != "" && !present {
+				continue
+			}
+			info := GroupInviteInfo{ID: group, OwnerID: owner, Name: "研发", InfoVersion: 2, MembersVersion: 1, Announcement: ann, AnnouncementPresent: present}
+			data, err := FormatGroupInvite(info)
+			if err != nil {
+				t.Fatal(err)
+			}
+			decoded, err := ParseGroupInvite(data)
+			if err != nil || decoded != info {
+				t.Fatalf("3000: got %+v err=%v", decoded, err)
+			}
+			data, err = FormatGroupQueryReply(GroupQueryReply{Kind: CmdGroupReqInfoRsp, GroupID: group, Info: &info, Ret: GroupQueryOK})
+			if err != nil {
+				t.Fatal(err)
+			}
+			reply, err := ParseGroupQueryReply(CmdGroupReqInfoRsp, data)
+			if err != nil || reply.Info == nil || *reply.Info != info {
+				t.Fatalf("3005: got %+v err=%v", reply.Info, err)
+			}
+		}
 	}
 }

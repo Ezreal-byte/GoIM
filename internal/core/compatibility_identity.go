@@ -186,6 +186,14 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 		return
 	}
 	previous, known := n.compatPeers[compatibilityEndpoint{value.Transport, value.ID}]
+	if known && value.Transport == legacyIPMSG && previous.Online &&
+		(!value.Online || previous.Address != value.Address || previous.ClientType != value.ClientType) {
+		id := value.ID
+		if bridge, ok := bridgeFor(&n.data, id); ok {
+			id = bridge.CanonicalID
+		}
+		n.resetTypingPeerLocked(id)
+	}
 	sameProfile := known && previous.ContactGroup == value.ContactGroup && sameCompatibilityProfile(&previous, &value)
 	if sameProfile && previous.Online == value.Online {
 		n.mu.Unlock()

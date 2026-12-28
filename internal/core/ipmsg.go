@@ -176,9 +176,6 @@ func (n *Node) receiveLegacyPeer(peer ipmsgproto.Peer) {
 	if !utf8.ValidString(sig) || len(sig) > 512 {
 		sig = ""
 	}
-	if !peer.Online {
-		n.receiveLegacyTyping(peer.ID, false)
-	}
 	n.observeCompatibilityPeer(domain.Peer{
 		ID: peer.ID, Name: name, Address: peer.Address, Online: peer.Online,
 		Presence: presence, Transport: legacyIPMSG, ClientType: client,
@@ -198,11 +195,10 @@ func (n *Node) receiveLegacyTyping(wirePeerID string, active bool) {
 			canonical = wirePeerID
 		}
 	}
-	n.mu.Unlock()
-	if canonical == "" {
-		return
+	if canonical != "" && (!active || peer.ClientType == domain.ClientFeiQ) {
+		n.updateTypingLocked(canonical, active)
 	}
-	n.receiveTyping(canonical, active)
+	n.mu.Unlock()
 }
 
 var errUnboundIPMSGPeer = errors.New("旧飞鸽／飞秋会话的登录身份未确认，请选择当前联系人重新发送")

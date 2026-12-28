@@ -438,6 +438,11 @@ func TestTypingIndicatorGoIMAndFeiQAndExpiry(t *testing.T) {
 	if !b.Snapshot().IsPeerTyping(feiqWire) {
 		t.Fatal("expected FeiQ typing indicator active")
 	}
+	b.receiveLegacyPeer(ipmsgproto.Peer{ID: feiqWire, Name: "飞秋同事", Online: true, FeiQ: true, Address: "192.168.1.61:2425"})
+	if b.Snapshot().IsPeerTyping(feiqWire) {
+		t.Fatal("typing should expire on address change")
+	}
+	b.receiveLegacyTyping(feiqWire, true)
 	b.receiveLegacyPeer(ipmsgproto.Peer{ID: feiqWire, Name: "飞秋同事", Online: false, FeiQ: true, Address: "192.168.1.60:2425"})
 	if b.Snapshot().IsPeerTyping(feiqWire) {
 		t.Fatal("FeiQ peer going offline must clear typing indicator")

@@ -44,6 +44,7 @@ type GroupMember struct {
 type GroupRoster struct {
 	ID, Name, OwnerID           string
 	Announcement                string
+	AnnouncementPresent         bool
 	InfoVersion, MembersVersion uint64
 	PhotoMD5                    string
 	Members                     []GroupMember
@@ -55,14 +56,15 @@ type GroupMessage struct {
 }
 
 type GroupInviteInfo struct {
-	ID             string
-	Name           string
-	OwnerID        string
-	Intro          string
-	Announcement   string
-	InfoVersion    uint64
-	MembersVersion uint64
-	PhotoMD5       string
+	ID                  string
+	Name                string
+	OwnerID             string
+	Intro               string
+	Announcement        string
+	AnnouncementPresent bool
+	InfoVersion         uint64
+	MembersVersion      uint64
+	PhotoMD5            string
 }
 
 type GroupInviteReply struct {
@@ -85,13 +87,21 @@ func normalizeGroupXML(data []byte) []byte {
 	return bytes.ReplaceAll(data, []byte("</GROUP_INFO_VER>"), []byte("</QGROUP_INFO_VER>"))
 }
 
+func (info groupInfoWire) announcement() string {
+	if info.Announcement == nil {
+		return ""
+	}
+	return normalizeNativeLineEndings(strings.TrimSpace(*info.Announcement))
+}
+
 func (info groupInfoWire) toInviteInfo() (GroupInviteInfo, error) {
 	out := GroupInviteInfo{
-		ID:             strings.ToLower(strings.TrimSpace(info.ID)),
-		Name:           strings.TrimSpace(info.Name),
-		OwnerID:        strings.ToLower(strings.TrimSpace(info.OwnerID)),
-		Intro:          normalizeNativeLineEndings(strings.TrimSpace(info.Intro)),
-		Announcement:   normalizeNativeLineEndings(strings.TrimSpace(info.Announcement)),
+		ID:                  strings.ToLower(strings.TrimSpace(info.ID)),
+		Name:                strings.TrimSpace(info.Name),
+		OwnerID:             strings.ToLower(strings.TrimSpace(info.OwnerID)),
+		Intro:               normalizeNativeLineEndings(strings.TrimSpace(info.Intro)),
+		Announcement:        info.announcement(),
+		AnnouncementPresent: info.Announcement != nil,
 		InfoVersion:    info.InfoVersion,
 		MembersVersion: info.MembersVersion,
 		PhotoMD5:       strings.ToLower(strings.TrimSpace(info.PhotoMD5)),
@@ -110,12 +120,16 @@ func (info groupInfoWire) toInviteInfo() (GroupInviteInfo, error) {
 }
 
 func (info GroupInviteInfo) toWire() groupInfoWire {
+	var ann *string
+	if info.AnnouncementPresent || info.Announcement != "" {
+		ann = &info.Announcement
+	}
 	return groupInfoWire{
 		ID:             strings.ToLower(info.ID),
 		Name:           info.Name,
 		OwnerID:        strings.ToLower(info.OwnerID),
 		Intro:          info.Intro,
-		Announcement:   info.Announcement,
+		Announcement:   ann,
 		InfoVersion:    info.InfoVersion,
 		MembersVersion: info.MembersVersion,
 		PhotoMD5:       strings.ToLower(info.PhotoMD5),
@@ -260,7 +274,7 @@ func FormatGroupQueryReply(reply GroupQueryReply) ([]byte, error) {
 		ID:             strings.ToLower(reply.Roster.ID),
 		Name:           reply.Roster.Name,
 		OwnerID:        strings.ToLower(reply.Roster.OwnerID),
-		Announcement:   reply.Roster.Announcement,
+		Announcement:   &reply.Roster.Announcement,
 		InfoVersion:    reply.Roster.InfoVersion,
 		MembersVersion: reply.Roster.MembersVersion,
 		PhotoMD5:       strings.ToLower(reply.Roster.PhotoMD5),
@@ -313,16 +327,19 @@ func ParseGroupQueryReply(kind uint32, data []byte) (GroupQueryReply, error) {
 	if err != nil {
 		return GroupQueryReply{}, err
 	}
+	if groupID != info.ID {
+		return GroupQueryReply{}, errors.New("inconsistent native group ID")
+	}
 	out.Info = &info
 	if kind == CmdGroupReqUserRsp {
 		for i := range wire.Members {
 			wire.Members[i].ID = strings.ToLower(strings.TrimSpace(wire.Members[i].ID))
 		}
 		roster := GroupRoster{
-			ID:             info.ID,
-			Name:           info.Name,
-			OwnerID:        info.OwnerID,
-			Announcement:   info.Announcement,
+			ID:           info.ID,
+			Name:         info.Name,
+			OwnerID:      info.OwnerID,
+			Announcement: info.Announcement, AnnouncementPresent: info.AnnouncementPresent,
 			InfoVersion:    info.InfoVersion,
 			MembersVersion: info.MembersVersion,
 			PhotoMD5:       info.PhotoMD5,
@@ -446,15 +463,15 @@ type groupRosterWire struct {
 }
 
 type groupInfoWire struct {
-	ID             string `xml:"QGROUP_ID"`
-	Name           string `xml:"QGROUP_NAME"`
-	OwnerID        string `xml:"QGROUP_MASTER"`
-	Intro          string `xml:"QGROUP_INTR"`
-	Announcement   string `xml:"QGROUP_ANN"`
-	InfoVersion    uint64 `xml:"QGROUP_INFO_VER"`
-	MembersVersion uint64 `xml:"QGROUP_USER_VER"`
-	AllowInvite    int    `xml:"QGROUP_ALLOW_OTHER_ADD"`
-	PhotoMD5       string `xml:"QGROUP_PHOTO_MD5"`
+	ID             string  `xml:"QGROUP_ID"`
+	Name           string  `xml:"QGROUP_NAME"`
+	OwnerID        string  `xml:"QGROUP_MASTER"`
+	Intro          string  `xml:"QGROUP_INTR"`
+	Announcement   *string `xml:"QGROUP_ANN"`
+	InfoVersion    uint64  `xml:"QGROUP_INFO_VER"`
+	MembersVersion uint64  `xml:"QGROUP_USER_VER"`
+	AllowInvite    int     `xml:"QGROUP_ALLOW_OTHER_ADD"`
+	PhotoMD5       string  `xml:"QGROUP_PHOTO_MD5"`
 }
 
 func (s *Service) SendGroupRoster(peerID string, roster GroupRoster) error {
@@ -499,7 +516,7 @@ func (s *Service) sendGroupInfo(peerID string, roster GroupRoster, kind uint32) 
 	}
 	wire := groupRosterWire{DocVer: "1", Members: roster.Members}
 	wire.Info.ID, wire.Info.Name, wire.Info.OwnerID = roster.ID, roster.Name, roster.OwnerID
-	wire.Info.Announcement = roster.Announcement
+	wire.Info.Announcement = &roster.Announcement
 	wire.Info.InfoVersion, wire.Info.MembersVersion = roster.InfoVersion, roster.MembersVersion
 	wire.Info.PhotoMD5 = roster.PhotoMD5
 	var payload any = wire
@@ -621,7 +638,7 @@ func ParseGroupRoster(data []byte) (GroupRoster, error) {
 	}
 	info := wire.Info
 	roster := GroupRoster{ID: strings.ToLower(info.ID), Name: strings.TrimSpace(info.Name),
-		OwnerID: strings.ToLower(info.OwnerID), Announcement: normalizeNativeLineEndings(strings.TrimSpace(info.Announcement)),
+		OwnerID: strings.ToLower(info.OwnerID), Announcement: info.announcement(), AnnouncementPresent: info.Announcement != nil,
 		InfoVersion:    info.InfoVersion,
 		MembersVersion: info.MembersVersion, PhotoMD5: strings.ToLower(strings.TrimSpace(info.PhotoMD5)),
 		Members: wire.Members}

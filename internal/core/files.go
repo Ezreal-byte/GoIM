@@ -585,6 +585,7 @@ func (n *Node) receiveOffer(peer string, e envelope) error {
 					message.PrintJobID = printJob.ID
 					message.Text = "打印 " + f.Name
 				}
+				p.mergePendingReactions(&message)
 				addMessageState(s, message)
 				if i := convIndex(s, f.ConversationID); i >= 0 {
 					if isPrint {

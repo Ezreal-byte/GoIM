@@ -60,6 +60,7 @@ type Node struct {
 	nudgeRecvAt              map[string]time.Time
 	nudgeEventSeq            uint64
 	nudgeEvent               domain.NudgeEvent
+	typingWriters            map[string]*typingWriter
 	typingIncoming           map[string]time.Time
 	typingExpiryTimer        *time.Timer
 	typingSentAt             map[string]time.Time

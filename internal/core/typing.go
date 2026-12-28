@@ -58,42 +58,84 @@ func (n *Node) reportTyping(conversationID string, active bool) error {
 		}
 		n.typingSentActive[peer.ID] = false
 	}
-	legacy := n.legacy
-	wireID := ""
-	if canFeiQ {
-		wireID = wireCompatibilityID(&n.data, peer.ID, legacyIPMSG)
-	}
+	n.queueTypingLocked(peer, active)
 	n.mu.Unlock()
+	return nil
+}
 
-	if canGoIM {
+// Only one writer runs per peer. A pending start can be replaced by a stop
+// while a previous write is blocked, without delaying other conversations.
+type typingWriter struct{ next func() }
+
+func (n *Node) queueTypingLocked(peer domain.Peer, active bool) {
+	if n.closing {
+		return
+	}
+	var send func()
+	if peer.Transport == legacyIPMSG {
+		legacy, wire := n.legacy, wireCompatibilityID(&n.data, peer.ID, legacyIPMSG)
+		if legacy == nil || wire == "" {
+			return
+		}
+		send = func() { _ = legacy.SendTyping(wire, active) }
+	} else {
+		pc := n.connections[peer.ID]
+		if pc == nil {
+			return
+		}
 		status := "stop"
 		if active {
 			status = "start"
 		}
-		peerID := peer.ID
-		n.async(func() {
-			_ = n.send(peerID, envelope{Type: "typing", Status: status})
-		})
-		return nil
+		send = func() { _ = pc.send(envelope{Type: "typing", Status: status}) }
 	}
-	if canFeiQ && legacy != nil && wireID != "" {
-		n.async(func() {
-			_ = legacy.SendTyping(wireID, active)
-		})
+	if n.typingWriters == nil {
+		n.typingWriters = make(map[string]*typingWriter)
 	}
-	return nil
+	if w := n.typingWriters[peer.ID]; w != nil {
+		w.next = send
+		return
+	}
+	w := &typingWriter{next: send}
+	n.typingWriters[peer.ID] = w
+	n.workers.Add(1)
+	go n.writeTyping(peer.ID, w)
+}
+
+func (n *Node) writeTyping(id string, w *typingWriter) {
+	defer n.workers.Done()
+	for {
+		n.mu.Lock()
+		send := w.next
+		w.next = nil
+		if n.closing || send == nil {
+			delete(n.typingWriters, id)
+			n.mu.Unlock()
+			return
+		}
+		n.mu.Unlock()
+		send()
+	}
 }
 
 func (n *Node) receiveTyping(peerID string, active bool) {
-	if peerID == "" {
+	n.receiveTypingFrom(peerID, active, nil)
+}
+
+func (n *Node) receiveTypingFrom(peerID string, active bool, source *peerConn) {
+	n.mu.Lock()
+	if source == nil || n.connections[peerID] == source {
+		n.updateTypingLocked(peerID, active)
+	}
+	n.mu.Unlock()
+}
+
+// Validate the source and update the timer under the same lock as route changes.
+func (n *Node) updateTypingLocked(peerID string, active bool) {
+	if peerID == "" || n.closing || n.data.State.Locked || peerID == n.data.State.Self.ID {
 		return
 	}
 	now := time.Now()
-	n.mu.Lock()
-	if n.closing || peerID == n.data.State.Self.ID {
-		n.mu.Unlock()
-		return
-	}
 	if n.typingIncoming == nil {
 		n.typingIncoming = make(map[string]time.Time)
 	}
@@ -113,9 +155,6 @@ func (n *Node) receiveTyping(peerID string, active bool) {
 	n.rescheduleTypingTimerLocked(now)
 	if changed {
 		n.data.State.Revision++
-	}
-	n.mu.Unlock()
-	if changed {
 		n.signal()
 	}
 }
@@ -124,7 +163,27 @@ func (n *Node) clearTypingPeer(peerID string) {
 	n.receiveTyping(peerID, false)
 }
 
+func (n *Node) resetTypingPeerLocked(id string) {
+	if _, ok := n.typingIncoming[id]; ok {
+		delete(n.typingIncoming, id)
+		n.data.State.Revision++
+		n.signal()
+		n.rescheduleTypingTimerLocked(time.Now())
+	}
+	delete(n.typingSentAt, id)
+	delete(n.typingSentActive, id)
+	if w := n.typingWriters[id]; w != nil {
+		w.next = nil
+	}
+}
+
 func (n *Node) clearAllTypingLocked() {
+	for id, active := range n.typingSentActive {
+		if active {
+			n.queueTypingLocked(n.data.State.Peer(id), false)
+		}
+	}
+	clear(n.typingSentAt)
 	clear(n.typingIncoming)
 	clear(n.typingSentActive)
 	if n.typingExpiryTimer != nil {

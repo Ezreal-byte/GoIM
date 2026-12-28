@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"goim/internal/domain"
 )
@@ -64,17 +65,17 @@ func (n *Node) toggleMessageReaction(conversationID, messageID, rawEmoji string)
 			return nil
 		}
 
+		targets, err := recipients(*s, conv)
+		if err != nil {
+			rejected = err
+			return nil
+		}
 		action, applyErr := applyMessageReactionToggle(m, emoji, s.Self.ID)
 		if applyErr != nil {
 			rejected = applyErr
 			return nil
 		}
 
-		targets, err := recipients(*s, conv)
-		if err != nil {
-			rejected = err
-			return nil
-		}
 		wire := &wireMessageReaction{
 			ConversationID: conversationID,
 			MessageID:      messageID,
@@ -114,11 +115,17 @@ func (n *Node) receiveMessageReaction(peer string, e envelope) error {
 		if !strings.HasPrefix(convID, "group:") {
 			convID = directID(s.Self.ID, peer)
 		}
-		if !conversationAllows(s, convID, peer) {
+		if !conversationAllows(s, convID, peer) || s.Peer(peer).Transport != domain.TransportGoIM || peer == s.Self.ID {
+			return nil
+		}
+		if gid, group := strings.CutPrefix(convID, "group:"); group && s.Group(gid).Transport != domain.TransportGoIM {
 			return nil
 		}
 		idx := messageIndex(s, convID, r.MessageID)
 		if idx < 0 {
+			if len(r.MessageID) <= maxQuoteIDRunes && len(convID) <= 256 && !s.Conversation(convID).Hidden && !p.MessageRecalls[messageRecallKey(peer, convID, r.MessageID)] {
+				p.deferReaction(pendingReaction{ConversationID: convID, MessageID: r.MessageID, PeerID: peer, Emoji: emoji, Expires: time.Now().Add(24 * time.Hour)}, r.Action)
+			}
 			return nil
 		}
 		m := &s.Messages[idx]
@@ -178,5 +185,86 @@ func applyMessageReactionAction(m *domain.Message, emoji, peerID, action string)
 			Emoji:   emoji,
 			PeerIDs: []string{peerID},
 		})
+	}
+}
+
+// Persist pending adds before ACK so a restart cannot lose a reaction that
+// arrived ahead of its message. A remove cancels its matching add.
+type pendingReaction struct {
+	ConversationID, MessageID, PeerID, Emoji string
+	Expires                                  time.Time
+}
+
+const maxPendingReactions = 512
+
+func (p *persisted) deferReaction(r pendingReaction, action string) {
+	now := time.Now()
+	p.PendingReactions = slices.DeleteFunc(p.PendingReactions, func(old pendingReaction) bool {
+		return !old.Expires.After(now) || old.ConversationID == r.ConversationID && old.MessageID == r.MessageID && old.PeerID == r.PeerID && old.Emoji == r.Emoji
+	})
+	if action != "add" {
+		return
+	}
+	if len(p.PendingReactions) >= maxPendingReactions {
+		p.PendingReactions = slices.Delete(p.PendingReactions, 0, len(p.PendingReactions)-maxPendingReactions+1)
+	}
+	p.PendingReactions = append(p.PendingReactions, r)
+}
+
+func (p *persisted) mergePendingReactions(m *domain.Message) {
+	now := time.Now()
+	p.PendingReactions = slices.DeleteFunc(p.PendingReactions, func(r pendingReaction) bool {
+		if !r.Expires.After(now) {
+			return true
+		}
+		if r.MessageID != m.ID || r.ConversationID != m.ConversationID {
+			return false
+		}
+		if conversationAllows(&p.State, m.ConversationID, r.PeerID) && domain.ValidReactionEmoji(r.Emoji) {
+			applyMessageReactionAction(m, r.Emoji, r.PeerID, "add")
+		}
+		return true
+	})
+}
+
+func (p *persisted) forgetPendingReactions(conv, msg string) {
+	p.PendingReactions = slices.DeleteFunc(p.PendingReactions, func(r pendingReaction) bool {
+		return r.ConversationID == conv && (msg == "" || r.MessageID == msg)
+	})
+}
+
+func (p *persisted) normalizeStoredReactions() {
+	s := &p.State
+	now := time.Now()
+	p.PendingReactions = slices.DeleteFunc(p.PendingReactions, func(r pendingReaction) bool { return !r.Expires.After(now) })
+	for i := range s.Messages {
+		m := &s.Messages[i]
+		if len(m.Reactions) == 0 {
+			continue
+		}
+		old := m.Reactions
+		m.Reactions = nil
+		if m.Deleted || m.Recalled || m.Kind == "system" {
+			continue
+		}
+		c := s.Conversation(m.ConversationID)
+		if c.ID == "" || c.Kind == "group" && s.Group(c.GroupID).Transport != domain.TransportGoIM || c.Kind == "direct" && s.Peer(c.PeerID).Transport != domain.TransportGoIM {
+			continue
+		}
+		for _, rx := range old {
+			emoji := domain.NormalizeReactionEmoji(rx.Emoji)
+			if !domain.ValidReactionEmoji(emoji) {
+				continue
+			}
+			for _, id := range rx.PeerIDs {
+				if id == "" {
+					continue
+				}
+				if id != s.Self.ID && !(c.Kind == "direct" && c.PeerID == id || c.Kind == "group" && contains(s.Group(c.GroupID).Members, id)) {
+					continue
+				}
+				applyMessageReactionAction(m, emoji, id, "add")
+			}
+		}
 	}
 }

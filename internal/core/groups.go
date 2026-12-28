@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"goim/internal/domain"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -86,6 +87,12 @@ func installGroupState(s *domain.State, g domain.Group) {
 	if i < 0 {
 		s.Groups = append(s.Groups, g)
 	} else {
+		if ownerEpoch(s.Groups[i]) != ownerEpoch(g) {
+			// Keep the previous preview until the new owner's first signed snapshot.
+			entry := s.GroupCollabFor(g.ID).Clone()
+			entry.Revision = 0
+			upsertGroupCollabLocked(s, entry)
+		}
 		g.Left = s.Groups[i].Left
 		s.Groups[i] = g
 	}
@@ -171,12 +178,22 @@ func deliveryGroup(p *persisted, delivery pending) string {
 
 func deliveryAllowed(p *persisted, delivery pending) bool {
 	id := deliveryGroup(p, delivery)
+	if delivery.Envelope.Type == "group_collab" {
+		g := p.State.Group(id)
+		w := delivery.Envelope.GroupCollab
+		if w == nil || g.OwnerID != p.State.Self.ID || w.OwnerID != g.OwnerID || w.OwnerEpoch != ownerEpoch(g) {
+			return false
+		}
+	}
 	return id == "" || groupAllows(p.State.Group(id), p.State.Self.ID, delivery.PeerID)
 }
 
 func (n *Node) cancelInvalidGroup(p *persisted, g domain.Group) []pending {
 	var out []pending
 	local := p.State.Group(g.ID)
+	p.PendingReactions = slices.DeleteFunc(p.PendingReactions, func(r pendingReaction) bool {
+		return r.ConversationID == "group:"+g.ID && !groupAllows(local, p.State.Self.ID, r.PeerID)
+	})
 	for i := range p.State.Transfers {
 		t := &p.State.Transfers[i]
 		if t.ConversationID != "group:"+g.ID || terminalTransfer(t.Status) || receiveAlreadyPublished(p, t.ID) {
@@ -195,7 +212,7 @@ func (n *Node) cancelInvalidGroup(p *persisted, g domain.Group) []pending {
 		}
 	}
 	for id, d := range p.Outbox {
-		if deliveryGroup(p, d) == g.ID && !groupAllows(local, p.State.Self.ID, d.PeerID) {
+		if deliveryGroup(p, d) == g.ID && !deliveryAllowed(p, d) {
 			delete(p.Outbox, id)
 		}
 	}
@@ -644,6 +661,18 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			if old.Left || old.Dissolved || !contains(old.Members, s.Self.ID) {
 				return errors.New("已退出的成员不能接任群主")
 			}
+			// The previous owner signs the final snapshot independently from the legacy group.
+			var inherited *domain.GroupCollab
+			if w := e.GroupCollab; w != nil {
+				if !verifyGroupCollab(old, *w) {
+					return errors.New("群主交接的协作状态无效")
+				}
+				clean, err := cleanGroupCollab(w)
+				if err != nil {
+					return err
+				}
+				inherited = &clean
+			}
 			g = old
 			g.Ownership = append(g.Ownership, proof)
 			g.OwnerID = s.Self.ID
@@ -651,6 +680,7 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			g.Epoch = proof.Epoch
 			signGroup(&g, n.key)
 			if err := n.durable(func(p *persisted) []pending {
+				entry := p.State.GroupCollabFor(g.ID).Clone()
 				installGroupState(&p.State, g)
 				cleanupNonOwnedGroupRobotsLocked(p)
 				for i := range p.State.Invitations {
@@ -659,7 +689,15 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 						v.Status = "completed"
 					}
 				}
-				return groupDeliveries(p.State, g)
+				out := groupDeliveries(p.State, g)
+				if inherited != nil && inherited.Revision >= entry.Revision {
+					entry = *inherited
+				}
+				entry.GroupID = g.ID
+				removeRecalledPins(p, &entry)
+				entry.Revision = 1
+				upsertGroupCollabLocked(&p.State, entry)
+				return append(out, n.groupCollabDeliveriesLocked(p.State, g, entry)...)
 			}); err != nil {
 				return err
 			}
@@ -765,6 +803,7 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			}
 			return []pending{{PeerID: peer, Envelope: envelope{
 				Type: "group_state", Group: g, GroupAvatar: groupAvatarBytes(g), Proof: proof,
+				GroupCollab: n.buildSignedGroupCollab(g, p.State.GroupCollabFor(g.ID)),
 			}}}
 		}); err != nil {
 			return err
