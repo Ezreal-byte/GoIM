@@ -181,10 +181,13 @@ func TestFeiQNudgeReleaseFilesAndQunMessage(t *testing.T) {
 	if ack := readPkt(); ack.baseCommand() != commandReceived || ack.Extra != "105" {
 		t.Fatalf("expected ANS_MSG receipt for flagged qun msg, got %+v", ack)
 	}
-	// Windows FeiQ CRLF / bare CR / RichEdit soft-break VT (\v) must normalize to LF.
-	sendRaw(feiqHdr + ":106:feiquser:feiqhost:288:" + encodeGBKBestEffort("123123\r\n第二行\r第三行\v\v{/font;-18 宋体;}") + "\x00")
-	if got := <-msgCh; got != "123123\n第二行\n第三行\n\n" {
-		t.Fatalf("normalized multiline msg = %q, want %q", got, "123123\n第二行\n第三行\n\n")
+	// Windows FeiQ CRLF / bare CR / RichEdit soft-break VT (\v) / FF (\f) / NEL must normalize to LF.
+	sendRaw(feiqHdr + ":106:feiquser:feiqhost:288:" + encodeGBKBestEffort("123123\r\n第二行\r第三行\v\f\v{/font;-18 宋体;}") + "\x00")
+	if got := <-msgCh; got != "123123\n第二行\n第三行\n\n\n" {
+		t.Fatalf("normalized multiline msg = %q, want %q", got, "123123\n第二行\n第三行\n\n\n")
+	}
+	if got := normalizeLegacyLineEndings("a\fb\u0085c\u2028d\u2029e"); got != "a\nb\nc\nd\ne" {
+		t.Fatalf("normalizeLegacyLineEndings = %q", got)
 	}
 }
 

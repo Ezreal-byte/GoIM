@@ -70,4 +70,21 @@ func TestGroupAnnouncementCodecsAcrossAllNativeCommands(t *testing.T) {
 	if parsedReply.Roster == nil || parsedReply.Roster.Announcement != ann {
 		t.Fatalf("parsed query reply lost announcement: %+v", parsedReply)
 	}
+
+	// 4. Bare CR / Unicode line breaks in QGROUP_ANN normalize to LF.
+	crAnnRaw := []byte(`<X_QGROUP_PUSH_INFO docver="1"><INFO>` +
+		`<QGROUP_ID>` + groupID + `</QGROUP_ID>` +
+		`<QGROUP_NAME>研发群</QGROUP_NAME>` +
+		`<QGROUP_MASTER>` + ownerID + `</QGROUP_MASTER>` +
+		`<QGROUP_ANN>第一行&#13;第二行` + "\u2028" + `第三行</QGROUP_ANN>` +
+		`<QGROUP_INFO_VER>6</QGROUP_INFO_VER>` +
+		`<QGROUP_USER_VER>3</QGROUP_USER_VER>` +
+		`</INFO></X_QGROUP_PUSH_INFO>`)
+	crInfo, err := ParseGroupInfo(crAnnRaw)
+	if err != nil {
+		t.Fatalf("ParseGroupInfo(crAnnRaw) failed: %v", err)
+	}
+	if crInfo.Announcement != "第一行\n第二行\n第三行" {
+		t.Fatalf("crInfo.Announcement = %q, want normalized LF", crInfo.Announcement)
+	}
 }

@@ -525,7 +525,7 @@ func (u *UI) drawGroupAnnouncementModal(canvas *gfx.Canvas, viewport ui.Rect) {
 					if current == "" {
 						ui.Text(i18n.T("暂未设置群公告")).FontSize(textSize(13)).Muted()
 					} else {
-						ui.Wrap(current).FillWidth().FontSize(textSize(13.5)).LineHeight(textSize(21))
+						ui.Wrap(normalizeDisplayLineBreaks(current)).FillWidth().FontSize(textSize(13.5)).LineHeight(textSize(21))
 					}
 				})
 			}

@@ -167,7 +167,7 @@ func (u *UI) contactIdentity(peer domain.Peer, name string, avatarSize float32, 
 				})
 			})
 			if peer.Signature != "" {
-				ui.Paragraph(peer.Signature, 2).FillWidth().FontSize(textSize(13)).Muted().LineHeight(textSize(19))
+				ui.Paragraph(normalizeDisplayLineBreaks(peer.Signature), 2).FillWidth().FontSize(textSize(13)).Muted().LineHeight(textSize(19))
 			}
 		})
 		if showEdit {

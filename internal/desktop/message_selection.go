@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/vivaui/viva/base"
 	"github.com/vivaui/viva/gfx"
@@ -28,6 +29,65 @@ func (s *messageTextSelection) selected() string {
 		return ""
 	}
 	return s.text[min(a, b):max(a, b)]
+}
+
+// normalizeDisplayLineBreaks converts line-breaking characters that Viva's
+// paragraph wrapper does not split (bare CR, VT, FF, NEL, LS, PS) into LF so
+// DirectWrite never places continuation lines below a single line's rasterized
+// clip rect. Valid CRLF sequences are preserved untouched, and clean strings
+// return with zero allocations.
+func normalizeDisplayLineBreaks(s string) string {
+	needs := false
+	for i := 0; i < len(s); {
+		b := s[i]
+		if b < 0x80 {
+			if b == '\v' || b == '\f' || (b == '\r' && (i+1 >= len(s) || s[i+1] != '\n')) {
+				needs = true
+				break
+			}
+			i++
+			continue
+		}
+		r, sz := utf8.DecodeRuneInString(s[i:])
+		if r == '\u0085' || r == '\u2028' || r == '\u2029' {
+			needs = true
+			break
+		}
+		i += sz
+	}
+	if !needs {
+		return s
+	}
+	var out strings.Builder
+	out.Grow(len(s))
+	for i := 0; i < len(s); {
+		b := s[i]
+		if b < 0x80 {
+			switch b {
+			case '\r':
+				if i+1 < len(s) && s[i+1] == '\n' {
+					out.WriteString("\r\n")
+					i += 2
+					continue
+				}
+				out.WriteByte('\n')
+			case '\v', '\f':
+				out.WriteByte('\n')
+			default:
+				out.WriteByte(b)
+			}
+			i++
+			continue
+		}
+		r, sz := utf8.DecodeRuneInString(s[i:])
+		if r == '\u0085' || r == '\u2028' || r == '\u2029' {
+			out.WriteByte('\n')
+		} else {
+			out.WriteString(s[i : i+sz])
+		}
+		i += sz
+	}
+	return out.String()
 }
 
 func (u *UI) messageParagraph(m domain.Message, limit int, size, height float32) {

@@ -90,8 +90,8 @@ func (info groupInfoWire) toInviteInfo() (GroupInviteInfo, error) {
 		ID:             strings.ToLower(strings.TrimSpace(info.ID)),
 		Name:           strings.TrimSpace(info.Name),
 		OwnerID:        strings.ToLower(strings.TrimSpace(info.OwnerID)),
-		Intro:          strings.TrimSpace(info.Intro),
-		Announcement:   strings.TrimSpace(info.Announcement),
+		Intro:          normalizeNativeLineEndings(strings.TrimSpace(info.Intro)),
+		Announcement:   normalizeNativeLineEndings(strings.TrimSpace(info.Announcement)),
 		InfoVersion:    info.InfoVersion,
 		MembersVersion: info.MembersVersion,
 		PhotoMD5:       strings.ToLower(strings.TrimSpace(info.PhotoMD5)),
@@ -621,7 +621,7 @@ func ParseGroupRoster(data []byte) (GroupRoster, error) {
 	}
 	info := wire.Info
 	roster := GroupRoster{ID: strings.ToLower(info.ID), Name: strings.TrimSpace(info.Name),
-		OwnerID: strings.ToLower(info.OwnerID), Announcement: strings.TrimSpace(info.Announcement),
+		OwnerID: strings.ToLower(info.OwnerID), Announcement: normalizeNativeLineEndings(strings.TrimSpace(info.Announcement)),
 		InfoVersion:    info.InfoVersion,
 		MembersVersion: info.MembersVersion, PhotoMD5: strings.ToLower(strings.TrimSpace(info.PhotoMD5)),
 		Members: wire.Members}

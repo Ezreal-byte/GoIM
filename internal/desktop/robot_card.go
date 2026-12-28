@@ -317,7 +317,7 @@ func (u *UI) drawRobotLinkCard(message domain.Message, own bool, maxWidth float3
 					ui.Icon(ExternalLink).Size(12, 12).Color(u.palette.secondaryText).Shrink(0)
 				})
 				if strings.TrimSpace(link.Text) != "" {
-					ui.Wrap(link.Text).FontSize(textSize(11.5)).LineHeight(textSize(17)).Muted().MaxLines(2)
+					ui.Wrap(normalizeDisplayLineBreaks(link.Text)).FontSize(textSize(11.5)).LineHeight(textSize(17)).Muted().MaxLines(2)
 				}
 				u.drawRobotMentionTags(r)
 			})

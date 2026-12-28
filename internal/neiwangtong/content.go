@@ -357,15 +357,35 @@ func formatBreak(value json.RawMessage) string {
 			name = fragment.V
 		}
 	}
-	if name == "nl" || name == "br" || name == "\n" {
+	if name == "nl" || name == "br" || name == "\n" || name == "\r" || name == "\r\n" {
 		return "\n"
 	}
 	return ""
 }
 
-// spaceLink keeps a link apart from the surrounding words, so the desktop's
-// link detection sees the same URL the sender meant.
-func spaceLink(previous string, previousLink bool, value string, link bool) string {
+// normalizeNativeLineEndings converts Windows CRLF, bare CR (U+000D, emitted by
+// stock RichEdit), RichEdit soft breaks (VT U+000B), form feed (U+000C), and
+// Unicode line/paragraph separators (U+0085, U+2028, U+2029) into LF so chat
+// bubbles split every line identically to DirectWrite/CoreText/Pango.
+func normalizeNativeLineEndings(s string) string {
+	if !strings.ContainsAny(s, "\r\v\f\u0085\u2028\u2029") {
+		return s
+	}
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	s = strings.ReplaceAll(s, "\v", "\n")
+	s = strings.ReplaceAll(s, "\f", "\n")
+	s = strings.ReplaceAll(s, "\u0085", "\n")
+	s = strings.ReplaceAll(s, "\u2028", "\n")
+	return strings.ReplaceAll(s, "\u2029", "\n")
+}
+
+// spaceLink separates two back-to-back link fragments or a link followed by a
+// synthesized placeholder (UnsupportedContent). It never injects a space between
+// a link fragment and adjacent message text: stock Neiwangtong preserves spaces
+// inside its txt runs and can split custom intranet TLDs (such as .ccdcpro) into
+// a lnk fragment ("...cc") followed immediately by a txt remainder ("dcpro:9080/").
+func spaceLink(previous string, previousLink bool, value string, link, synthetic bool) string {
 	if previous == "" || value == "" {
 		return value
 	}
@@ -374,7 +394,7 @@ func spaceLink(previous string, previousLink bool, value string, link bool) stri
 	if unicode.IsSpace(first) || unicode.IsSpace(last) {
 		return value
 	}
-	if previousLink && !strings.ContainsRune("，。！？；：、", first) || link && last < utf8.RuneSelf {
+	if previousLink && (link || synthetic) {
 		return " " + value
 	}
 	return value

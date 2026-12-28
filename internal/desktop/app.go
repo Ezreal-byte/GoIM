@@ -2861,8 +2861,12 @@ func (u *UI) conversationTitle(conversation domain.Conversation) string {
 
 func (u *UI) conversationCard(conversation domain.Conversation) conversationCardData {
 	title := u.conversationTitle(conversation)
+	preview := conversation.Preview
+	if strings.ContainsAny(preview, "\r\n\v\f\u0085\u2028\u2029") {
+		preview = compactSingleLine(preview)
+	}
 	card := conversationCardData{
-		title: title, avatarName: title, preview: conversation.Preview,
+		title: title, avatarName: title, preview: preview,
 		updatedAt: conversation.UpdatedAt, pinned: conversation.Pinned,
 		muted: conversation.Muted, unread: conversation.Unread,
 	}
@@ -3110,6 +3114,9 @@ func (u *UI) selectAfterSnapshot(oldSelected string) {
 
 func (u *UI) rebuildSelection() {
 	u.messages = append(u.messages[:0], u.state.ChatMessages(u.selected)...)
+	for i := range u.messages {
+		u.messages[i].Text = normalizeDisplayLineBreaks(u.messages[i].Text)
+	}
 	keepSelection := false
 	for _, m := range u.messages {
 		u.ensureID(u.messageIDs, u.ids.chat, "message:", m.ID)

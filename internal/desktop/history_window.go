@@ -167,7 +167,7 @@ func (v *historyWindowView) refresh() {
 			key = len(v.keys) + 1
 			v.keys[m.ID] = key
 		}
-		r := historyResult{message: m, name: v.senderLabel(m.SenderID), day: friendlyDay(m.CreatedAt), time: shortTime(m.CreatedAt), text: m.Text, key: key}
+		r := historyResult{message: m, name: v.senderLabel(m.SenderID), day: friendlyDay(m.CreatedAt), time: shortTime(m.CreatedAt), text: normalizeDisplayLineBreaks(m.Text), key: key}
 		peer := v.state.Peer(m.SenderID)
 		r.username = remarkUsername(peer)
 		if m.Nickname != "" && conversation.Kind == "group" && peer.Remark == "" {
