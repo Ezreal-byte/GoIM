@@ -246,7 +246,7 @@ func TestPromoScreenshots(t *testing.T) {
 		st.Settings.UpdateMirror = domain.UpdateMirrorConfig{Enabled: true, MaxConcurrent: 6, Port: 18080}
 		st.UpdateMirror = domain.UpdateMirrorState{
 			Running:         true,
-			Endpoint:        "http://192.168.50.18:18080/u",
+			Endpoint:        "http://192.0.2.18:18080/u",
 			LatestVersion:   "0.3.8",
 			ActiveDownloads: 2,
 			MaxConcurrent:   6,
@@ -362,7 +362,7 @@ func promoState(t *testing.T) domain.State {
 	}
 
 	state := domain.State{
-		Settings: settings, Revision: 1, ListenAddress: "192.168.50.18:47842",
+		Settings: settings, Revision: 1, ListenAddress: "192.0.2.18:47842",
 		SubnetScanStatus: domain.SubnetScanStatus{
 			TotalIPs:   508,
 			ScannedIPs: 508,
@@ -374,16 +374,16 @@ func promoState(t *testing.T) domain.State {
 			Signature: "专注局域网直连架构与内网协同交付",
 			Details: domain.ProfileDetails{
 				Company: "星河数科 · 研发中心", Department: "平台架构部",
-				Phone: "010-82601801", Mobile: "13800138001", Email: "zhou.yuan@corp.internal",
+				Phone: "010-00000000", Mobile: "13800138000", Email: "zhou.yuan@corp.internal",
 			},
 		},
 		DeviceShare: domain.DeviceShare{
-			URL: "http://192.168.50.18:47842/", ReceiveDir: filepath.Join(dir, "网页接收"),
+			URL: "http://192.0.2.18:47842/", ReceiveDir: filepath.Join(dir, "网页接收"),
 		},
 		LocalSend: domain.LocalSendStatus{Active: true, Alias: "周予安的工作站", Devices: []domain.LocalSendDevice{
-			{ID: "ios", Name: "林晚的 iPhone 16 Pro", Model: "iOS", Type: "mobile", Address: "192.168.50.42:53317"},
-			{ID: "android", Name: "会议室工作平板", Model: "Android", Type: "tablet", Address: "192.168.50.63:53317"},
-			{ID: "mac", Name: "许知远的 MacBook Pro", Model: "macOS", Type: "desktop", Address: "192.168.50.22:53317"},
+			{ID: "ios", Name: "林晚的 iPhone 16 Pro", Model: "iOS", Type: "mobile", Address: "192.0.2.42:53317"},
+			{ID: "android", Name: "会议室工作平板", Model: "Android", Type: "tablet", Address: "192.0.2.63:53317"},
+			{ID: "mac", Name: "许知远的 MacBook Pro", Model: "macOS", Type: "desktop", Address: "192.0.2.22:53317"},
 		}},
 		TypingPeers:            []string{"su"},
 		RemoteDesktopAvailable: true,
@@ -391,7 +391,7 @@ func promoState(t *testing.T) domain.State {
 			Running:      true,
 			Port:         domain.DefaultRobotWebhookPort,
 			ListenAddr:   "0.0.0.0:47843",
-			LANBaseURL:   "http://192.168.50.18:47843",
+			LANBaseURL:   "http://192.0.2.18:47843",
 			LocalBaseURL: "http://127.0.0.1:47843",
 		},
 	}
@@ -403,15 +403,15 @@ func promoState(t *testing.T) domain.State {
 		presence                           domain.Presence
 		online                             bool
 	}{
-		{"self", "周予安", "平台架构部", "专注局域网直连架构与内网协同交付", "zhou.yuan@corp.internal", "13800138001", domain.PresenceOnline, true},
-		{"lin", "林晚", "平台架构部", "正在核对 Q4 核心平台发布指标与交付清单", "lin.wan@corp.internal", "13800138002", domain.PresenceOnline, true},
-		{"xu", "许知远", "基础研发部", "负责跨网段传输引擎与内网通协议互通", "xu.zhiyuan@corp.internal", "13800138003", domain.PresenceOnline, true},
-		{"su", "苏禾", "平台架构部", "产品交付评审中，有急事请直接语音", "su.he@corp.internal", "13800138004", domain.PresenceBusy, true},
-		{"chen", "陈墨", "运维与安全", "CI/CD 自动化发布与 Prometheus 告警值守", "chen.mo@corp.internal", "13800138005", domain.PresenceOnline, true},
-		{"xia", "夏岚", "运维与安全", "机房巡检与信创终端兼容性验收", "xia.lan@corp.internal", "13800138006", domain.PresenceOffline, false},
-		{"gu", "顾行之", "基础研发部", "客户端渲染性能优化与自动化测试", "gu.xingzhi@corp.internal", "13800138007", domain.PresenceOnline, true},
-		{"cheng", "程小满", "平台架构部", "企业客户私有化部署与文档维护", "cheng.xm@corp.internal", "13800138008", domain.PresenceOnline, true},
-		{"shen", "沈白", "运维与安全", "内网安全基线与 TLS 证书管理", "shen.bai@corp.internal", "13800138009", domain.PresenceOffline, false},
+		{"self", "周予安", "平台架构部", "专注局域网直连架构与内网协同交付", "zhou.yuan@corp.internal", "13800138000", domain.PresenceOnline, true},
+		{"lin", "林晚", "平台架构部", "正在核对 Q4 核心平台发布指标与交付清单", "lin.wan@corp.internal", "13800138000", domain.PresenceOnline, true},
+		{"xu", "许知远", "基础研发部", "负责跨网段传输引擎与内网通协议互通", "xu.zhiyuan@corp.internal", "13800138000", domain.PresenceOnline, true},
+		{"su", "苏禾", "平台架构部", "产品交付评审中，有急事请直接语音", "su.he@corp.internal", "13800138000", domain.PresenceBusy, true},
+		{"chen", "陈墨", "运维与安全", "CI/CD 自动化发布与 Prometheus 告警值守", "chen.mo@corp.internal", "13800138000", domain.PresenceOnline, true},
+		{"xia", "夏岚", "运维与安全", "机房巡检与信创终端兼容性验收", "xia.lan@corp.internal", "13800138000", domain.PresenceOffline, false},
+		{"gu", "顾行之", "基础研发部", "客户端渲染性能优化与自动化测试", "gu.xingzhi@corp.internal", "13800138000", domain.PresenceOnline, true},
+		{"cheng", "程小满", "平台架构部", "企业客户私有化部署与文档维护", "cheng.xm@corp.internal", "13800138000", domain.PresenceOnline, true},
+		{"shen", "沈白", "运维与安全", "内网安全基线与 TLS 证书管理", "shen.bai@corp.internal", "13800138000", domain.PresenceOffline, false},
 	}
 	for i, spec := range peerSpecs {
 		avatar := writePromoAvatar(t, filepath.Join(dir, fmt.Sprintf("avatar-%d.png", i)), i)
@@ -422,7 +422,7 @@ func promoState(t *testing.T) domain.State {
 		}
 		state.Peers = append(state.Peers, domain.Peer{
 			ID: spec.id, Name: spec.name, Avatar: avatar, Online: spec.online,
-			Address:      fmt.Sprintf("192.168.50.%d:47842", 20+i),
+			Address:      fmt.Sprintf("192.0.2.%d:47842", 20+i),
 			ContactGroup: spec.dept, LastSeen: at(-30 - i),
 			Presence: spec.presence, Signature: spec.sig,
 			Details: domain.ProfileDetails{
@@ -492,15 +492,15 @@ func promoState(t *testing.T) domain.State {
 			CanManage:       true,
 			EnableSign:      true,
 			Keywords:        []string{"发布", "告警", "报告"},
-			IPWhitelist:     []string{"127.0.0.1", "192.168.50.0/24"},
+			IPWhitelist:     []string{"127.0.0.1", "192.0.2.0/24"},
 			RateLimitPerMin: 20,
 			TotalSentCount:  18,
 			LastSentAt:      at(-2),
 			CreatedAt:       at(-1440),
-			WebhookToken:    "goimbot_2bac7b98d9f5baba8a31defc735514fe",
-			WebhookURL:      "http://192.168.50.18:47843/api/v1/robot/send?access_token=goimbot_2bac7b98d9f5baba8a31defc735514fe",
-			LocalWebhookURL: "http://127.0.0.1:47843/api/v1/robot/send?access_token=goimbot_2bac7b98d9f5baba8a31defc735514fe",
-			SignSecret:      "SEC527425fc60ea4bd28a1b875e4e7a61010c063ca605691a8c",
+			WebhookToken:    "goimbot_0123456789abcdef0123456789abcdef",
+			WebhookURL:      "http://192.0.2.18:47843/api/v1/robot/send?access_token=goimbot_0123456789abcdef0123456789abcdef",
+			LocalWebhookURL: "http://127.0.0.1:47843/api/v1/robot/send?access_token=goimbot_0123456789abcdef0123456789abcdef",
+			SignSecret:      "SECabcdef0123456789abcdef0123456789abcdef01234567",
 		},
 	}
 
@@ -525,7 +525,7 @@ func promoState(t *testing.T) domain.State {
 	state.Files = append(state.Files, domain.File{
 		ID: "poster", Name: "Q4_发布指标看板.png", MIME: "image/png", InlineImage: true, Size: stat.Size(),
 		SenderID: "lin", ConversationID: "core-group", SourcePath: posterPath, CreatedAt: at(-23),
-		Shared: true, ShareURL: "http://192.168.50.18:47842/s/poster",
+		Shared: true, ShareURL: "http://192.0.2.18:47842/s/poster",
 	})
 	for _, item := range []struct {
 		id, name, mime, sender string
@@ -566,14 +566,14 @@ func promoState(t *testing.T) domain.State {
 		domain.File{
 			ID: "delivery", Name: "Q4_核心平台交付资料", Size: 1717986918, ShareFolder: true,
 			ShareEntryCount: 32, SenderID: "lin", Shared: true, CreatedAt: at(2),
-			MemberURL: "http://192.168.50.21:47842/s/delivery",
-			ShareURL:  "http://192.168.50.18:47842/s/delivery",
+			MemberURL: "http://192.0.2.21:47842/s/delivery",
+			ShareURL:  "http://192.0.2.18:47842/s/delivery",
 		},
 		domain.File{
 			ID: "archive", Name: "研发规范归档", Size: 3650722201, ShareFolder: true,
 			ShareEntryCount: 128, SenderID: "xu", Shared: true, ShareProtected: true,
-			MemberURL: "http://192.168.50.22:47842/s/archive",
-			CreatedAt: at(-1080), ShareURL: "http://192.168.50.18:47842/s/archive",
+			MemberURL: "http://192.0.2.22:47842/s/archive",
+			CreatedAt: at(-1080), ShareURL: "http://192.0.2.18:47842/s/archive",
 		},
 		domain.File{
 			ID: "peer-notes", Name: "技术评审会议纪要.pdf", MIME: "application/pdf",
@@ -587,7 +587,7 @@ func promoState(t *testing.T) domain.State {
 
 	checklist := state.File("checklist")
 	checklist.Shared = true
-	checklist.ShareURL = "http://192.168.50.18:47842/s/checklist"
+	checklist.ShareURL = "http://192.0.2.18:47842/s/checklist"
 	for index := range state.Files {
 		if state.Files[index].ID == checklist.ID {
 			state.Files[index] = checklist
@@ -621,7 +621,7 @@ func promoState(t *testing.T) domain.State {
 			Size: 586 * 1024 * 1024, UpdatedAt: at(-9),
 		},
 		domain.Transfer{
-			ID: "web-receive", FileID: "web-file", WebSender: "192.168.50.28", Direction: "receive",
+			ID: "web-receive", FileID: "web-file", WebSender: "192.0.2.28", Direction: "receive",
 			Status: "completed", Name: "机房网络拓扑图.pdf", Size: 482734, Done: 482734, UpdatedAt: at(-2),
 		},
 		domain.Transfer{

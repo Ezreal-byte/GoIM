@@ -22,7 +22,7 @@ func TestGroupAvatarLeftClickPopoverActionsAndPrivacy(t *testing.T) {
 		Company:    "星河科技",
 		Department: "基础架构部",
 		Email:      "alice@example.com",
-		Mobile:     "13800135678",
+		Mobile:     "13800138000",
 	}
 
 	for _, theme := range []string{"light", "dark"} {
@@ -40,7 +40,7 @@ func TestGroupAvatarLeftClickPopoverActionsAndPrivacy(t *testing.T) {
 				t.Fatalf("[%s] left-clicking group avatar did not open anchored profile popover: id=%q anchor=%+v",
 					theme, h.ui.memberProfile, h.ui.memberProfileAnchor)
 			}
-			for _, want := range []string{"成员资料", "Alice", "星河科技", "基础架构部", "138****5678", "设备信息", "发消息", "语音通话", "视频通话", "远程桌面"} {
+			for _, want := range []string{"成员资料", "Alice", "星河科技", "基础架构部", "138****8000", "设备信息", "发消息", "语音通话", "视频通话", "远程桌面"} {
 				if !h.hasText(want) {
 					t.Fatalf("[%s] profile popover missing %q", theme, want)
 				}
@@ -49,7 +49,7 @@ func TestGroupAvatarLeftClickPopoverActionsAndPrivacy(t *testing.T) {
 
 			// Toggle reveal mobile -> full number visible
 			h.clickID(h.ui.ids.memberProfileCard.revealMobile)
-			if !h.hasText("13800135678") {
+			if !h.hasText("13800138000") {
 				t.Fatalf("[%s] revealing mobile did not display full number", theme)
 			}
 			// Copy email -> placed in clipboard
@@ -133,7 +133,7 @@ func TestProfilePopoverSelfNoPanicLockResetAndEnglishLayout(t *testing.T) {
 		Company:    "Starlight Technologies",
 		Department: "Core Infrastructure",
 		Email:      "me@starlight.local",
-		Mobile:     "13900138888",
+		Mobile:     "13800138000",
 		Phone:      "010-88886666",
 	}
 	st.Peers[0].Details = st.Self.Details

@@ -339,9 +339,9 @@ func TestPhase2CollabScreenshotQA(t *testing.T) {
 		st.Peers[1].ReactionSupported = true
 		st.Peers[1].GroupCollabSupported = true
 		st.Peers = append(st.Peers,
-			domain.Peer{ID: "peer-d", Name: "苏晴", Online: true, Avatar: avatarC, Address: "10.0.0.15:45123", ReactionSupported: true, GroupCollabSupported: true},
-			domain.Peer{ID: "peer-nwt", Name: "内网通王工", Online: true, Transport: domain.TransportNeiwangtong, ClientType: domain.ClientNeiwangtong, Version: "3.4.3055", Address: "10.0.0.31:9012"},
-			domain.Peer{ID: "peer-feiq", Name: "飞秋李工", Online: true, Transport: domain.TransportIPMSG, ClientType: domain.ClientFeiQ, TypingSupported: true, Address: "10.0.0.32:2425"},
+			domain.Peer{ID: "peer-d", Name: "苏晴", Online: true, Avatar: avatarC, Address: "192.0.2.15:45123", ReactionSupported: true, GroupCollabSupported: true},
+			domain.Peer{ID: "peer-nwt", Name: "内网通王工", Online: true, Transport: domain.TransportNeiwangtong, ClientType: domain.ClientNeiwangtong, Version: "3.4.3055", Address: "192.0.2.31:9012"},
+			domain.Peer{ID: "peer-feiq", Name: "飞秋李工", Online: true, Transport: domain.TransportIPMSG, ClientType: domain.ClientFeiQ, TypingSupported: true, Address: "192.0.2.32:2425"},
 		)
 		now := time.Now()
 		st.Groups[0].Name = "研发协作群"
@@ -359,7 +359,7 @@ func TestPhase2CollabScreenshotQA(t *testing.T) {
 		st.Conversations = append(st.Conversations,
 			domain.Conversation{
 				ID: "conv-nwt-group", Kind: "group", GroupID: "group-nwt", Title: "内网通联调群",
-				Preview: "测试服务器地址：10.0.0.88:8080", UpdatedAt: now.Add(-3 * time.Minute), Opened: true,
+				Preview: "测试服务器地址：192.0.2.88:8080", UpdatedAt: now.Add(-3 * time.Minute), Opened: true,
 			},
 			domain.Conversation{
 				ID: "conv-feiq", Kind: "direct", PeerID: "peer-feiq", Title: "飞秋李工",
@@ -377,7 +377,7 @@ func TestPhase2CollabScreenshotQA(t *testing.T) {
 					UpdatedAt: now.Add(-20 * time.Minute),
 				},
 				Pins: []domain.GroupPinnedMessage{
-					{MessageID: "m-pin-1", SenderID: "peer-a", SenderName: "陈思远", Kind: "text", Preview: "测试环境入口：10.0.0.8:8080 · 账号 dev / 密码见群文件", PinnedBy: st.Self.ID, PinnedAt: now.Add(-10 * time.Minute)},
+					{MessageID: "m-pin-1", SenderID: "peer-a", SenderName: "陈思远", Kind: "text", Preview: "测试环境入口：192.0.2.8:8080 · 账号 dev / 密码见群文件", PinnedBy: st.Self.ID, PinnedAt: now.Add(-10 * time.Minute)},
 					{MessageID: "m-pin-2", SenderID: "peer-b", SenderName: "周明", Kind: "text", Preview: "本周值班安排：周一二陈思远、周三四周明、周五林晓", PinnedBy: st.Self.ID, PinnedAt: now.Add(-30 * time.Minute)},
 				},
 			},
@@ -390,14 +390,14 @@ func TestPhase2CollabScreenshotQA(t *testing.T) {
 					UpdatedAt: now.Add(-15 * time.Minute),
 				},
 				Pins: []domain.GroupPinnedMessage{
-					{MessageID: "m-nwt-1", SenderID: "peer-nwt", SenderName: "内网通王工", Kind: "text", Preview: "测试服务器地址：10.0.0.88:8080", PinnedBy: st.Self.ID, PinnedAt: now.Add(-3 * time.Minute), LocalOnly: true},
+					{MessageID: "m-nwt-1", SenderID: "peer-nwt", SenderName: "内网通王工", Kind: "text", Preview: "测试服务器地址：192.0.2.88:8080", PinnedBy: st.Self.ID, PinnedAt: now.Add(-3 * time.Minute), LocalOnly: true},
 				},
 			},
 		}
 		st.Messages = []domain.Message{
 			{
 				ID: "m-pin-1", ConversationID: "conv-group", SenderID: "peer-a", Kind: "text",
-				Text: "测试环境入口：10.0.0.8:8080 · 账号 dev / 密码见群文件", CreatedAt: now.Add(-10 * time.Minute),
+				Text: "测试环境入口：192.0.2.8:8080 · 账号 dev / 密码见群文件", CreatedAt: now.Add(-10 * time.Minute),
 				Reactions: []domain.MessageReaction{
 					{Emoji: "👍", PeerIDs: []string{st.Self.ID, "peer-b", "peer-d"}},
 					{Emoji: "❤️", PeerIDs: []string{"peer-a", "peer-d"}},
@@ -414,7 +414,7 @@ func TestPhase2CollabScreenshotQA(t *testing.T) {
 			},
 			{
 				ID: "m-nwt-1", ConversationID: "conv-nwt-group", SenderID: "peer-nwt", Kind: "text",
-				Text: "测试服务器地址：10.0.0.88:8080", CreatedAt: now.Add(-3 * time.Minute), Status: "delivered",
+				Text: "测试服务器地址：192.0.2.88:8080", CreatedAt: now.Add(-3 * time.Minute), Status: "delivered",
 			},
 			{
 				ID: "m-feiq-1", ConversationID: "conv-feiq", SenderID: "peer-feiq", Kind: "text",

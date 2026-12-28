@@ -605,7 +605,7 @@ func TestPhase1UXPolishScreenshotQA(t *testing.T) {
 		st.Peers[0].Signature = "专注客户端交互与性能优化"
 		st.Peers[0].Version = "v0.3.9"
 		st.Peers[0].Details = domain.ProfileDetails{
-			Company: "星河研发中心", Department: "桌面端架构组", Email: "siyuan@example.com", Mobile: "13900138888",
+			Company: "星河研发中心", Department: "桌面端架构组", Email: "siyuan@example.com", Mobile: "13800138000",
 		}
 		st.Peers[1].Name = "周明"
 		st.Peers[1].Avatar = avatarB

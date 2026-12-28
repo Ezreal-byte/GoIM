@@ -165,7 +165,7 @@ func TestGroupRobotModalOwnerAndMemberReadOnly(t *testing.T) {
 	state.RobotServer = domain.RobotServerStatus{
 		Running:      true,
 		Port:         47843,
-		LANBaseURL:   "http://192.168.1.10:47843",
+		LANBaseURL:   "http://192.0.2.10:47843",
 		LocalBaseURL: "http://127.0.0.1:47843",
 	}
 	state.GroupRobots = []domain.GroupRobot{
@@ -181,7 +181,7 @@ func TestGroupRobotModalOwnerAndMemberReadOnly(t *testing.T) {
 			EnableSign:      true,
 			RateLimitPerMin: 20,
 			WebhookToken:    "goimbot_0123456789abcdef0123456789abcdef",
-			WebhookURL:      "http://192.168.1.10:47843/api/v1/robot/send?access_token=goimbot_0123456789abcdef0123456789abcdef",
+			WebhookURL:      "http://192.0.2.10:47843/api/v1/robot/send?access_token=goimbot_0123456789abcdef0123456789abcdef",
 			LocalWebhookURL: "http://127.0.0.1:47843/api/v1/robot/send?access_token=goimbot_0123456789abcdef0123456789abcdef",
 			SignSecret:      "SECabcdef0123456789abcdef0123456789abcdef01234567",
 		},
