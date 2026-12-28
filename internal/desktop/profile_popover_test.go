@@ -125,6 +125,41 @@ func TestProfilePopoverDisablesUnsupportedRemoteDesktopAndCalls(t *testing.T) {
 	}
 }
 
+func TestGIFAvatarProfilePopoverPaintsRoundedFrame(t *testing.T) {
+	gifPath := writeTestGIFAvatar(t, 40, 24)
+	state := shellTestState(t)
+	state.Peers[0].Avatar = gifPath
+	h := newShellTestHarness(t, state)
+	h.ui.selected = "conv-group"
+	h.ui.refresh()
+	h.wake()
+	h.waitFor(func() bool {
+		return len(h.ui.gifCache[gifPath].frames) == 2
+	})
+	h.clickID(h.ui.messageAvatarIDs["message-1"])
+	h.settle()
+
+	for _, painted := range h.snapshot().Images {
+		if painted.Bounds.Width != 54 || painted.Bounds.Height != 54 {
+			continue
+		}
+		matchesGIF := false
+		for _, frame := range h.ui.gifCache[gifPath].frames {
+			if painted.Bitmap.ID == frame.bitmap.ID {
+				matchesGIF = true
+				break
+			}
+		}
+		if matchesGIF {
+			if painted.Radius != 27 {
+				t.Fatalf("profile popover GIF avatar radius = %v, want 27", painted.Radius)
+			}
+			return
+		}
+	}
+	t.Fatal("profile popover did not paint the GIF avatar at 54x54")
+}
+
 func TestProfilePopoverSelfNoPanicLockResetAndEnglishLayout(t *testing.T) {
 	st := shellTestState(t)
 	st.SessionStartedAt = time.Now().Add(-15 * time.Minute)

@@ -817,7 +817,7 @@ func (u *UI) avatarPresence(name, path string, size float32, status domain.Prese
 				}
 			}
 			if bitmapReady(bitmap) {
-				ui.Image(bitmap).Fill()
+				ui.Image(bitmap).Fill().Radius(size / 2)
 				return
 			}
 			ui.Row().Fill().Items(ui.Center).Justify(ui.Center).Children(func() {

@@ -386,7 +386,7 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 								u.withAnimatedAvatar(func() {
 									bm := u.liveAvatarBitmap(ui.Canvas(), peer.Avatar)
 									if bitmapReady(bm) {
-										ui.Image(bm).Fill()
+										ui.Image(bm).Fill().Radius(27)
 										return
 									}
 									ui.Row().Fill().Center().Children(func() {
