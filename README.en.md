@@ -28,7 +28,7 @@ GoIM is a native desktop messenger and file-sharing app built with Go and [Viva]
 
 <table>
   <tr>
-    <td width="50%"><a href="website/assets/screenshots/contacts-light.png"><img src="website/assets/screenshots/contacts-light.png" alt="Grouped contacts, collapsible groups, and presence" /></a><strong>Contacts</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/contacts-light.png"><img src="website/assets/screenshots/contacts-light.png" alt="Grouped contacts and profile details with one-click voice call, video call, remote desktop, and chat" /></a><strong>Contacts &amp; quick actions</strong></td>
     <td width="50%"><a href="website/assets/screenshots/transfers-dark.png"><img src="website/assets/screenshots/transfers-dark.png" alt="Transfer list showing progress and status for chat, file share, and web uploads" /></a><strong>Transfers</strong></td>
   </tr>
   <tr>
@@ -49,7 +49,7 @@ GoIM is a native desktop messenger and file-sharing app built with Go and [Viva]
   </tr>
   <tr>
     <td width="50%"><a href="website/assets/screenshots/chat-light.png"><img src="website/assets/screenshots/chat-light.png" alt="Group chat in light mode with Feishu-style left-aligned layout, emoji reactions, quote reply, and file panel" /></a><strong>Light theme &amp; Left-aligned chat</strong></td>
-    <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="Grouped contacts, 2x2 mosaic group avatars, and profile details in dark mode" /></a><strong>Contacts in dark mode</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="Dark-mode contacts with 2x2 mosaic group avatars and direct voice, video, and remote desktop actions" /></a><strong>Contacts in dark mode</strong></td>
   </tr>
 </table>
 

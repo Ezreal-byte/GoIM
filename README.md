@@ -28,7 +28,7 @@ GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的原生桌面即�
 
 <table>
   <tr>
-    <td width="50%"><a href="website/assets/screenshots/contacts-light.png"><img src="website/assets/screenshots/contacts-light.png" alt="联系人分组、可折叠群聊与在线状态" /></a><strong>联系人与分组</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/contacts-light.png"><img src="website/assets/screenshots/contacts-light.png" alt="联系人分组、企业资料，支持一键发起语音通话、视频通话、远程桌面与会话" /></a><strong>联系人资料与快捷操作</strong></td>
     <td width="50%"><a href="website/assets/screenshots/transfers-dark.png"><img src="website/assets/screenshots/transfers-dark.png" alt="文件传输列表显示聊天、文件分享和网页接收的来源、进度与状态" /></a><strong>文件传输</strong></td>
   </tr>
   <tr>
@@ -49,7 +49,7 @@ GoIM 是基于 Go 和 [Viva](https://github.com/vivaui/viva) 的原生桌面即�
   </tr>
   <tr>
     <td width="50%"><a href="website/assets/screenshots/chat-light.png"><img src="website/assets/screenshots/chat-light.png" alt="浅色外观与飞书风全左侧消息布局下的群聊、表情回应、引用回复和聊天文件" /></a><strong>浅色外观与左对齐聊天模式</strong></td>
-    <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="暗色外观下的联系人分组、2×2 宫格群头像与企业资料" /></a><strong>暗色联系人与资料</strong></td>
+    <td width="50%"><a href="website/assets/screenshots/contacts-dark.png"><img src="website/assets/screenshots/contacts-dark.png" alt="暗色外观下的联系人分组、2×2 宫格群头像，支持直接发起语音、视频与远程桌面" /></a><strong>暗色联系人与资料</strong></td>
   </tr>
 </table>
 

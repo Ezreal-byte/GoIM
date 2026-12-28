@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const REPO_URL = "https://github.com/Ezreal-byte/GoIM";
 const SITE_ORIGIN = "https://ytltt.cn/goim";
 const ASSET_VER = "7";
-const SCREENSHOT_VER = "0.4.0";
+const SCREENSHOT_VER = "0.4.1";
 const ROBOT_SHOT_VER = "0.4.0";
 const TAG_ONLY_VERSIONS = new Set(["0.2.22"]);
 const PORTABLE_ONLY_VERSIONS = new Set(["0.1.0"]);
