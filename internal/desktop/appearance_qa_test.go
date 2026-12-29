@@ -113,6 +113,20 @@ func TestTitlebarThemePopoverSwitchesModesAndSchemes(t *testing.T) {
 		t.Fatal("clicking outside theme popover did not close it")
 	}
 
+	// Right-clicking outside the popover must also close it (never leave it stuck above a context menu).
+	h.clickID(h.ui.ids.titleTheme)
+	h.settle()
+	if !h.ui.themePopoverOpen {
+		t.Fatal("expected theme popover open before right-click")
+	}
+	if err := h.driver.ClickButton(popRect.X-24, popRect.Y+24, gfx.PointerButtonSecondary); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	if h.ui.themePopoverOpen {
+		t.Fatal("right-clicking outside theme popover did not close it")
+	}
+
 	// Clicking the theme button again while open closes it without reopening.
 	h.clickID(h.ui.ids.titleTheme)
 	h.settle()

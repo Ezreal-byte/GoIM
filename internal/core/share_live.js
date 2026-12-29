@@ -30,7 +30,7 @@
         if (dialog?.open) dialog.addEventListener('close', whenIdle, {once:true});
         else if (dialog?.dataset.uploadActive === 'true') dialog.addEventListener('uploadidle', whenIdle, {once:true});
         else if (search && document.activeElement === search) search.addEventListener('blur', () => setTimeout(whenIdle, 180), {once:true});
-        else if (document.querySelector('.pick input:checked')) document.querySelector('.selectable').addEventListener('change', whenIdle, {once:true});
+        else if (document.querySelector('.pick input:checked:not(:disabled)')) document.querySelector('.selectable').addEventListener('change', whenIdle, {once:true});
         else refresh();
       }
       whenIdle();

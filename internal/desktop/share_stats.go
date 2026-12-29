@@ -296,7 +296,7 @@ func (p *Panels) drawOwnedShare(theme ui.Theme, project panelShareEntry, submit 
 					ui.Row().FillWidth().Grow(1).PadX(15).Gap(12).Items(ui.Center).Children(func() {
 						ui.Row().MinWidth(0).Grow(1).Gap(10).Items(ui.Center).Children(func() {
 							drawFileIcon(theme, item.icon, 28, 20)
-							ui.Text(item.name).MinWidth(0).Grow(1).Ellipsis()
+							ui.Text(item.name).MinWidth(0).Grow(1).Ellipsis().OverflowTooltip(item.name)
 						})
 						ui.Text(item.size).Width(sizeWidth).Muted().FontSize(textSize(13)).Ellipsis()
 						if countWidth > 0 {

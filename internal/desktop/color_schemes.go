@@ -537,7 +537,12 @@ func (u *UI) drawThemePopover(canvas *gfx.Canvas, viewport ui.Rect) {
 		canvas.RequestFrame()
 		return
 	}
-	if canvas.Clicked(u.ids.themePopoverDismiss) {
+	dismissed := canvas.Clicked(u.ids.themePopoverDismiss)
+	if event, ok := canvas.PointerOn(u.ids.themePopoverDismiss); ok &&
+		event.Kind == gfx.PointerDown && event.Button == gfx.PointerButtonSecondary {
+		dismissed = true
+	}
+	if dismissed {
 		u.themePopoverOpen = false
 		u.themePopoverRect = ui.Rect{}
 	}

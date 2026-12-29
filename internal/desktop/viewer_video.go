@@ -176,7 +176,11 @@ func (u *UI) drawViewerVideo(c *gfx.Canvas, stage ui.Rect, theme ui.Theme, muted
 func (u *UI) drawVideoControls(c *gfx.Canvas, stage, viewport ui.Rect, theme ui.Theme) {
 	s := &u.surface.viewer
 	ids := u.surface.ids
-	colors := paletteFor(theme, u.state.Settings.ColorScheme)
+	scheme := u.state.Settings.ColorScheme
+	if theme.Background.Red < 0.5 && scheme != "dark" {
+		scheme = "dark"
+	}
+	colors := paletteFor(theme, scheme)
 	bar := ui.Rect{X: stage.X, Y: stage.Bottom() - videoControlsHeight, Width: stage.Width, Height: videoControlsHeight}
 	c.Fill(bar, colors.rail)
 	c.Fill(ui.Rect{X: bar.X, Y: bar.Y, Width: bar.Width, Height: 1}, colors.chromeBorder)
@@ -402,6 +406,10 @@ func (u *UI) drawVideoRateMenu(c *gfx.Canvas, viewport, anchor ui.Rect, theme ui
 
 	c.PushLayer(84)
 	defer c.PopLayer()
+	c.PushFocusScope(ids.videoSpeedScope)
+	defer c.PopFocusScope()
+	c.TrapFocus(ids.videoSpeedScope)
+	c.ReturnFocus(ids.videoSpeedScope)
 	c.HitWithOptions(ids.videoSpeedDismiss, viewport, i18n.T("关闭倍速菜单"), gfx.HitOptions{
 		Role: gfx.RoleButton, SkipFocus: true, Backdrop: true,
 	})
@@ -411,6 +419,7 @@ func (u *UI) drawVideoRateMenu(c *gfx.Canvas, viewport, anchor ui.Rect, theme ui
 	c.RoundedBorder(menuRect, 8, 1, colors.border, ui.Color{})
 
 	currentRate := effectiveVideoRate(s.videoRate)
+	var selectedID gfx.ID
 	// Render fastest speed (3.0x) at top down to slowest (0.75x) at bottom.
 	for row := 0; row < len(videoPlaybackRates); row++ {
 		idx := len(videoPlaybackRates) - 1 - row
@@ -423,6 +432,9 @@ func (u *UI) drawVideoRateMenu(c *gfx.Canvas, viewport, anchor ui.Rect, theme ui
 			Height: itemH,
 		}
 		selected := math.Abs(currentRate-rate) < 0.01
+		if selected {
+			selectedID = id
+		}
 		fg := theme.Foreground
 		weight := gfx.WeightRegular
 		if selected {
@@ -449,6 +461,9 @@ func (u *UI) drawVideoRateMenu(c *gfx.Canvas, viewport, anchor ui.Rect, theme ui
 			c.RequestFrame()
 			return
 		}
+	}
+	if !selectedID.IsZero() {
+		c.SetInitialFocus(selectedID)
 	}
 	if c.Clicked(ids.videoSpeedDismiss) {
 		s.videoRateMenuOpen = false

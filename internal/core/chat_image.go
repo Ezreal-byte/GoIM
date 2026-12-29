@@ -123,8 +123,8 @@ func inspectStaticWebP(r io.Reader) bool {
 			if buf[0]&0x02 != 0 {
 				return false
 			}
-			vp8xW = 1 + int(buf[4]) | int(buf[5])<<8 | int(buf[6])<<16
-			vp8xH = 1 + int(buf[7]) | int(buf[8])<<8 | int(buf[9])<<16
+			vp8xW = 1 + (int(buf[4]) | int(buf[5])<<8 | int(buf[6])<<16)
+			vp8xH = 1 + (int(buf[7]) | int(buf[8])<<8 | int(buf[9])<<16)
 			if !validBounds(vp8xW, vp8xH) {
 				return false
 			}

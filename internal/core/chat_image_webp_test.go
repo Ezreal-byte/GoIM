@@ -80,6 +80,20 @@ func TestWebPQualifiesAsInlineImageAndSticker(t *testing.T) {
 	if got := inspectInlineImage(bytes.NewReader(bareVP8X)); got != "" {
 		t.Fatalf("bare VP8X webp returned %q, want empty", got)
 	}
+	// Static VP8X WebP whose dimensions are multiples of 512 (e.g. 512x512, 1024x512)
+	// must parse 24-bit (width-1)/(height-1) before adding 1 without bit-carry corruption.
+	for _, dim := range [][2]int{{512, 512}, {1024, 512}, {2048, 1536}} {
+		w, h := dim[0], dim[1]
+		bits := uint32(w-1) | (uint32(h-1) << 14)
+		vp8lHeader := []byte{0x2f, byte(bits), byte(bits >> 8), byte(bits >> 16), byte(bits >> 24)}
+		staticVP8X := buildVP8XWebP(0x00, w, h, struct {
+			id   [4]byte
+			data []byte
+		}{id: [4]byte{'V', 'P', '8', 'L'}, data: vp8lHeader})
+		if got := inspectInlineImage(bytes.NewReader(staticVP8X)); got != "image/webp" {
+			t.Fatalf("static VP8X %dx%d webp returned %q, want image/webp", w, h, got)
+		}
+	}
 	animPath := filepath.Join(dir, "anim.webp")
 	if err := os.WriteFile(animPath, animWebP, 0600); err != nil {
 		t.Fatal(err)

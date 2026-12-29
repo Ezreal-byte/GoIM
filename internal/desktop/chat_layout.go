@@ -32,7 +32,7 @@ type chatSurfaceIDs struct {
 	viewerScope                                             gfx.ID
 	viewerStage                                             gfx.ID
 	videoPlay, videoBack, videoForward                      gfx.ID
-	videoProgress, videoMute, videoSpeed, videoSpeedDismiss gfx.ID
+	videoProgress, videoMute, videoSpeed, videoSpeedScope, videoSpeedDismiss gfx.ID
 	videoSpeedRates                                         [6]gfx.ID
 	viewerClose                                             gfx.ID
 	viewerPrevious                                          gfx.ID
@@ -82,6 +82,7 @@ func (u *UI) newChatSurface(workspace *ui.Page) *chatSurface {
 			videoProgress:     u.tree.ID(u.ids.dialog, "video-progress"),
 			videoMute:         u.tree.ID(u.ids.dialog, "video-mute"),
 			videoSpeed:        u.tree.ID(u.ids.dialog, "video-speed"),
+			videoSpeedScope:   u.tree.ID(u.ids.dialog, "video-speed-scope"),
 			videoSpeedDismiss: u.tree.ID(u.ids.dialog, "video-speed-dismiss"),
 			videoSpeedRates: [6]gfx.ID{
 				u.tree.ID(u.ids.dialog, "video-speed-075"),

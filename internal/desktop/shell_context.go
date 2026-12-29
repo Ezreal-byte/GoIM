@@ -49,6 +49,8 @@ func (u *UI) closeShellMenu() {
 
 func (u *UI) openShellMenu(kind, target string, x, y float32) {
 	u.closeChatPickers()
+	u.themePopoverOpen = false
+	u.themePopoverRect = ui.Rect{}
 	u.moreOpen = false
 	u.memberMenu = ""
 	u.shellMenu = shellMenuState{open: true, kind: kind, target: target, x: x, y: y}
