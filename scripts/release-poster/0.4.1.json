@@ -1,0 +1,65 @@
+{
+  "version": "0.4.1",
+  "badge": "正式发布",
+  "date_iso": "2026-12-29",
+  "date_display": "2026.12.29",
+  "tagline": "局域网即时通讯与文件传输",
+  "release_url": "https://github.com/Ezreal-byte/GoIM/releases/tag/v0.4.1",
+  "footer_hint": "打开「设置 → 更新与关于」即可检查更新",
+  "primary": {
+    "title_html": "媒体预览与分享<em>「再进一步」</em>",
+    "columns": [
+      {
+        "from": "媒体预览",
+        "to": "WebP 与倍速播放",
+        "body_html": "聊天支持静态 WebP 内联预览与表情包导入；视频预览新增进度条拖动与 0.75x–3.0x 倍速切换。"
+      },
+      {
+        "from": "网页分享",
+        "to": "实时搜索与排序",
+        "body_html": "局域网分享页支持按文件名实时筛选，按名称、大小、时间排序，桌面端与移动端同步适配。"
+      }
+    ],
+    "aside": "向 0.4.0 及更早客户端、内网通与飞秋发送 WebP 时自动兼容降级为普通文件。"
+  },
+  "little": [
+    {
+      "title": "主题切换 · 快速查找打磨",
+      "body_html": "主题弹窗精简边距，切换后保持打开便于连续预览；Ctrl+K 聊天记录行移除多余按钮、日期居中。",
+      "icon_svg": "<svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"11\"/><path d=\"M16 10v6l4 2.5\"/></svg>"
+    },
+    {
+      "title": "更多文件类型图标",
+      "body_html": "补充 Word、SVG、Android、Apple、CAD、Dart、电子书、字体与 Kotlin 等 11 类格式图标。",
+      "icon_svg": "<svg viewBox=\"0 0 32 32\"><rect x=\"6\" y=\"5\" width=\"20\" height=\"22\" rx=\"3\"/><path d=\"M11 12h10M11 17h10M11 22h6\"/></svg>"
+    }
+  ],
+  "upgrades": [
+    {
+      "label": "动态头像圆角",
+      "desc_html": "动态 GIF 头像在聊天、会话列表与资料卡片中统一圆形裁切。"
+    },
+    {
+      "label": "单层悬浮提示",
+      "desc_html": "统一桌面悬浮提示链路，消除悬停栏与右键菜单的双重提示框。"
+    },
+    {
+      "label": "跨平台桌面",
+      "desc_html": "Windows、macOS、Linux，支持 amd64 与 arm64。"
+    }
+  ],
+  "fixes": [
+    {
+      "label": "锁屏与远程按钮",
+      "desc_html": "修复浅色主题下锁屏主按钮白底白字，恢复远程协助红色主按钮。"
+    },
+    {
+      "label": "视频暗色控制栏",
+      "desc_html": "修复浅色主题下内嵌暗色视频控制栏与倍速菜单配色及焦点隔离。"
+    },
+    {
+      "label": "WebP 与分享页",
+      "desc_html": "修复 VP8X 512 倍数尺寸解析、双清除图标与筛选态刷新停滞。"
+    }
+  ]
+}
