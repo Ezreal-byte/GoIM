@@ -195,6 +195,7 @@ func (u *UI) reconcileContactSelection() {
 	hidden := u.sidebarFilter == "hidden"
 	if hidden {
 		u.contactGroup = ""
+		u.contactPendingInvites = false
 	}
 	if u.contactPeer != "" {
 		peer, ok := u.state.LookupPeer(u.contactPeer)
@@ -236,7 +237,7 @@ func (u *UI) drawContacts() ui.Box {
 				u.contactGroupHeader(*item.group, item.collapsed)
 			case i == 0:
 				u.selfContactRow()
-				u.drawInvitations()
+				u.pendingInvitesContactRow()
 				u.drawGroupChats()
 			case w.empty:
 				ui.Row().Height(8)
@@ -284,8 +285,23 @@ func (u *UI) indexContacts(query string) {
 			add(g, u.collapsed[g.Name] && query == "")
 		}
 	}
+	hasHeaderMatch := false
+	if !hidden && query != "" {
+		hasHeaderMatch = containsFold(u.selfDisplayName(), query) ||
+			containsFold(i18n.T("我"), query) ||
+			containsFold(i18n.T("个人资料"), query) ||
+			u.pendingInvitesMatches(query)
+		if !hasHeaderMatch {
+			for _, conv := range u.groupChats {
+				if containsFold(u.conversationTitle(conv), query) {
+					hasHeaderMatch = true
+					break
+				}
+			}
+		}
+	}
 	w.empty = !hidden && total == 0
-	if w.empty || visible == 0 && query != "" && (hidden || !containsFold(u.selfDisplayName(), query)) {
+	if w.empty || visible == 0 && query != "" && (hidden || !hasHeaderMatch) {
 		w.rows = append(w.rows, contactItem{})
 	}
 }

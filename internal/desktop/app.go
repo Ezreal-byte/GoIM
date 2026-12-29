@@ -75,7 +75,6 @@ type palette struct {
 	bubbleBorder            ui.Color
 	fileCard                ui.Color
 	fileBorder              ui.Color
-	invite                  ui.Color
 	successText, dangerText ui.Color
 	success                 ui.Color
 	danger                  ui.Color
@@ -233,6 +232,7 @@ type appIDs struct {
 	themeTiles          [6]gfx.ID
 	sidebarSearch       gfx.ID
 	sidebarRefresh      gfx.ID
+	pendingInvitesRow   gfx.ID
 	convFilterAll       gfx.ID
 	convFilterUnread    gfx.ID
 	convFilterDirect    gfx.ID
@@ -500,32 +500,33 @@ type UI struct {
 
 	ids appIDs
 
-	section            string
-	selected           string
-	pendingPeer        string
-	pendingGroup       string
-	sidebarFilter      string
-	convFilter         string
-	hiddenCollapsed    bool
-	groupsCollapsed    bool
-	collapsed          map[string]bool
-	sidebarSearch      ui.Field
-	connectOpen        bool
-	connectPending     bool
-	themePopoverOpen   bool
-	themeAnchor        ui.Rect
-	themePopoverRect   ui.Rect
-	connectionSequence uint64
-	connectField       ui.Field
-	connectRoute       connectionRoute
-	contactPeer        string
-	contactDrag        ui.DragState
-	contactListBounds  ui.Rect
-	contactWindow      contactWindow
-	contactScrollTime  time.Duration
-	acceptContactDrop  func(gfx.ID, gfx.ID) bool
-	moveDroppedContact func(gfx.ID, gfx.ID)
-	contactGroup       string
+	section               string
+	selected              string
+	pendingPeer           string
+	pendingGroup          string
+	sidebarFilter         string
+	convFilter            string
+	hiddenCollapsed       bool
+	groupsCollapsed       bool
+	collapsed             map[string]bool
+	sidebarSearch         ui.Field
+	connectOpen           bool
+	connectPending        bool
+	themePopoverOpen      bool
+	themeAnchor           ui.Rect
+	themePopoverRect      ui.Rect
+	connectionSequence    uint64
+	connectField          ui.Field
+	connectRoute          connectionRoute
+	contactPeer           string
+	contactDrag           ui.DragState
+	contactListBounds     ui.Rect
+	contactWindow         contactWindow
+	contactScrollTime     time.Duration
+	acceptContactDrop     func(gfx.ID, gfx.ID) bool
+	moveDroppedContact    func(gfx.ID, gfx.ID)
+	contactGroup          string
+	contactPendingInvites bool
 
 	contactRefreshSequence  uint64
 	contactRefreshRequested bool
@@ -1547,6 +1548,7 @@ func (u *UI) initIDs() {
 	u.ids.emptyCompose = u.tree.ID(u.ids.side, "empty-compose")
 	u.ids.sidebarSurface = u.tree.ID(u.ids.side, "surface")
 	u.ids.selfRow = u.tree.ID(u.ids.side, "self-row")
+	u.ids.pendingInvitesRow = u.tree.ID(u.ids.side, "pending-invites-row")
 	u.ids.mentionScope = u.tree.ID(u.ids.chat, "mention-scope")
 	u.ids.mentionDismiss = u.tree.ID(u.ids.chat, "mention-dismiss")
 	u.ids.emojiScope = u.tree.ID(u.ids.chat, "emoji-scope")
@@ -2064,6 +2066,11 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 		transferBadge = compactCount(active)
 		transferHint = intString(active) + i18n.T(" 个文件任务未完成")
 	}
+	inviteBadge, inviteHint := "", ""
+	if pending := len(u.invitations); pending > 0 {
+		inviteBadge = compactCount(pending)
+		inviteHint = intString(pending) + i18n.T(" 条待确认邀请")
+	}
 	selfName := u.selfDisplayName()
 	selfAvatar := u.selfAvatarPath()
 	u.railPage.Draw(canvas, bounds, func() {
@@ -2078,7 +2085,8 @@ func (u *UI) drawRail(canvas *gfx.Canvas, bounds ui.Rect) {
 			ui.Row().Height(avatarGap)
 			messages = u.railItemBadged(u.ids.navMessages, u.iconMessage, i18n.T("消息"),
 				u.section == sectionMessages, unreadBadge, unreadHint, itemHeight)
-			contacts = u.railItem(u.ids.navContacts, u.iconUsers, i18n.T("联系人"), u.section == sectionContacts, itemHeight)
+			contacts = u.railItemBadged(u.ids.navContacts, u.iconUsers, i18n.T("联系人"),
+				u.section == sectionContacts, inviteBadge, inviteHint, itemHeight)
 			transfers = u.railItemBadged(u.ids.navTransfers, u.iconTransfers, i18n.T("传输"),
 				u.section == sectionTransfers, transferBadge, transferHint, itemHeight)
 			shares = u.railItem(u.ids.navShares, FolderOutput, "文件共享", u.section == sectionShares, itemHeight)
@@ -2195,13 +2203,21 @@ func (u *UI) drawSidebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	var refresh bool
 	var list ui.Box
 	u.sidebarPage.Draw(canvas, bounds, func() {
-		bottom := float32(6)
-		if u.section == sectionContacts {
-			bottom = 4
-		}
-		ui.Column().Fill().PadSides(10, 8, bottom, 8).Children(func() {
-			ui.TextField(&u.sidebarSearch, i18n.T("搜索"), u.searchPlaceholder(), ui.WithID(u.ids.sidebarSearch)).
+		ui.Column().Fill().PadSides(10, 8, 6, 8).Children(func() {
+			searchField := ui.TextField(&u.sidebarSearch, i18n.T("搜索"), u.searchPlaceholder(), ui.WithID(u.ids.sidebarSearch)).
 				Icon(u.iconSearch).FillWidth().Height(36)
+			if u.section == sectionContacts {
+				searchField.Addons().SetEnd(components.InputGroupSlot{
+					Kind:       components.InputGroupSlotButton,
+					ID:         u.ids.sidebarRefresh,
+					Icon:       u.iconRefresh,
+					Label:      i18n.T("刷新联系人"),
+					Hint:       i18n.T("刷新联系人"),
+					Disabled:   u.state.ContactRefresh.Pending,
+					ButtonSize: components.InputGroupButtonIconXS,
+				})
+				refresh = ui.Canvas().Clicked(u.ids.sidebarRefresh)
+			}
 			ui.Row().Height(6)
 			if u.section == sectionMessages {
 				u.drawConversationFilters()
@@ -2215,13 +2231,6 @@ func (u *UI) drawSidebar(canvas *gfx.Canvas, bounds ui.Rect) {
 				list = u.drawContacts()
 			} else {
 				list = ui.Scroll().Grow(1).Gap(2).HitWith(u.ids.sidebarSurface, i18n.T("侧栏列表"), gfx.HitOptions{Role: gfx.RoleGroup, SkipFocus: true}).Children(u.drawConversationList)
-			}
-			if u.section == sectionContacts {
-				ui.Divider().FillWidth()
-				ui.Row().FillWidth().PadSides(max(8, u.theme.Metrics.ScaledText(8)), 0, 4, 0).Items(ui.Center).Gap(4).Children(func() {
-					ui.Spacer()
-					refresh = u.iconButton(u.ids.sidebarRefresh, u.iconRefresh, i18n.T("刷新联系人"), 36).Clicked()
-				})
 			}
 		})
 	})
@@ -2345,99 +2354,6 @@ func (u *UI) selfContactRow() {
 		u.showContact(self.ID)
 	}
 	ui.Row().Height(2)
-}
-
-func (u *UI) drawInvitations() {
-	if len(u.invitations) == 0 {
-		return
-	}
-	joinCount, transferCount := 0, 0
-	for _, invitation := range u.invitations {
-		if invitationKind(invitation) == "ownership" {
-			transferCount++
-		} else {
-			joinCount++
-		}
-	}
-	if joinCount == 0 && transferCount == 0 {
-		return
-	}
-	ui.Row().Height(8)
-	if joinCount > 0 {
-		ui.Row().Height(24).Items(ui.Center).Children(func() {
-			ui.Text(i18n.T("群聊邀请")).FontSize(textSize(12)).Weight(gfx.WeightSemibold)
-			ui.Row().Width(6)
-			u.badgeText(intString(joinCount), false)
-		})
-		for _, invitation := range u.invitations {
-			if invitationKind(invitation) != "ownership" {
-				u.invitationCard(invitation, false)
-			}
-		}
-	}
-	if transferCount > 0 {
-		if joinCount > 0 {
-			ui.Row().Height(4)
-		}
-		ui.Row().Height(24).Items(ui.Center).Children(func() {
-			ui.Text(i18n.T("群主转让")).FontSize(textSize(12)).Weight(gfx.WeightSemibold)
-			ui.Row().Width(6)
-			u.badgeText(intString(transferCount), false)
-		})
-		for _, invitation := range u.invitations {
-			if invitationKind(invitation) == "ownership" {
-				u.invitationCard(invitation, true)
-			}
-		}
-	}
-	ui.Row().Height(12)
-}
-
-func (u *UI) invitationCard(invitation domain.Invitation, ownership bool) {
-	ui.Column().FillWidth().Pad(11).Radius(radiusControl).Background(u.palette.invite).
-		Border(1, u.palette.fileBorder).Gap(8).Children(func() {
-		ui.Row().Items(ui.Center).Gap(9).Children(func() {
-			u.initialsAvatar(invitation.GroupName, 30)
-			ui.Column().Grow(1).Gap(2).Children(func() {
-				name := invitation.GroupName
-				if name == "" {
-					name = i18n.T("群聊")
-				}
-				ui.Text(name).FontSize(textSize(13)).Weight(gfx.WeightMedium).Ellipsis()
-				from := ""
-				if peer := u.state.Peer(invitation.FromID); peer.DisplayName() != "" {
-					from = peer.DisplayName()
-				}
-				if from == "" {
-					from = invitation.FromName
-				}
-				description := from + i18n.T(" 邀请你加入")
-				if ownership {
-					description = from + i18n.T(" 提议将群主转让给你")
-				}
-				ui.Text(description).FontSize(textSize(11)).Muted().Ellipsis()
-				if !ownership {
-					ui.Text(u.invitationMemberLine(invitation)).FontSize(textSize(10.5)).Muted().MaxLines(2)
-				}
-			})
-		})
-		ui.Row().Height(28).Justify(ui.End).Gap(8).Children(func() {
-			reject := u.inviteRejectIDs[invitation.ID]
-			accept := u.inviteAcceptIDs[invitation.ID]
-			rejectLabel := i18n.T("拒绝")
-			acceptLabel := i18n.T("加入")
-			if ownership {
-				rejectLabel = i18n.T("拒绝转让")
-				acceptLabel = i18n.T("接受转让")
-			}
-			if namedButton(reject, rejectLabel).XSmall().Outline().Clicked() {
-				u.submit(domain.Command{Kind: domain.RejectInvite, InvitationID: invitation.ID})
-			}
-			if namedButton(accept, acceptLabel).XSmall().Clicked() {
-				u.submit(domain.Command{Kind: domain.AcceptInvite, InvitationID: invitation.ID})
-			}
-		})
-	})
 }
 
 func invitationKind(invitation domain.Invitation) string {
@@ -2594,7 +2510,6 @@ func (u *UI) drawGroupChats() {
 		icon = u.iconChevronRight
 	}
 	label := i18n.T("我的群聊")
-	ui.Row().Height(6)
 	header := ui.Row().Height(u.textExtent(32, 10)).Items(ui.Center).Gap(6).Radius(radiusControl).
 		Hover(ui.Look{}.Background(u.palette.hover)).
 		HitWith(u.ids.groupChatsHead, label, gfx.HitOptions{Role: gfx.RoleButton, Expanded: !collapsed}).
@@ -2612,7 +2527,6 @@ func (u *UI) drawGroupChats() {
 			u.contactGroupRow(conversation)
 		}
 	}
-	ui.Row().Height(8)
 }
 
 func (u *UI) drawConversationFilters() {
@@ -2682,7 +2596,6 @@ func (u *UI) drawConversationFilters() {
 }
 
 func (u *UI) drawConversationList() {
-	u.drawInvitations()
 	query := strings.TrimSpace(u.sidebarSearch.Text())
 	shown := 0
 	for _, conversation := range u.conversations {

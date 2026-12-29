@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/vivaui/viva/components"
@@ -28,7 +29,70 @@ func contactClientLabel(peer domain.Peer) string {
 }
 
 func (u *UI) showContact(id string) {
-	u.contactPeer, u.contactGroup = id, ""
+	u.contactPeer, u.contactGroup, u.contactPendingInvites = id, "", false
+}
+
+func (u *UI) showPendingInvitations() {
+	u.contactPendingInvites, u.contactPeer, u.contactGroup = true, "", ""
+}
+
+func (u *UI) invitationSenderName(invitation domain.Invitation) string {
+	if peer := u.state.Peer(invitation.FromID); peer.DisplayName() != "" {
+		return peer.DisplayName()
+	}
+	return invitation.FromName
+}
+
+func (u *UI) pendingInvitesMatches(query string) bool {
+	if query == "" {
+		return true
+	}
+	if containsFold(i18n.T("我的待确认"), query) ||
+		containsFold(i18n.T("群聊邀请"), query) ||
+		containsFold(i18n.T("群主转让"), query) {
+		return true
+	}
+	for _, inv := range u.invitations {
+		if containsFold(inv.GroupName, query) ||
+			containsFold(inv.FromName, query) ||
+			containsFold(u.invitationSenderName(inv), query) {
+			return true
+		}
+	}
+	return false
+}
+
+func (u *UI) pendingInvitesContactRow() {
+	query := strings.TrimSpace(u.sidebarSearch.Text())
+	if !u.pendingInvitesMatches(query) {
+		return
+	}
+	title := i18n.T("我的待确认")
+	count := len(u.invitations)
+	subtitle := i18n.T("暂无待确认的邀请")
+	if count > 0 {
+		subtitle = intString(count) + i18n.T(" 条待处理邀请")
+	}
+	selected := u.contactPendingInvites
+	row := u.sidebarRow(selected).Height(u.textExtent(sidebarGroupHeight, 30)).PadSides(8, 7, 8, 7).Items(ui.Center).
+		HitWith(u.ids.pendingInvitesRow, title, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
+		Children(func() {
+			ui.Row().Size(34, 34).Radius(17).Background(u.theme.Primary.WithAlpha(0.12)).Center().Shrink(0).Children(func() {
+				ui.Icon(u.iconUserPlus).Size(17, 17).Color(u.theme.Primary)
+			})
+			ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(2).Justify(ui.Center).Children(func() {
+				ui.Text(title).FontSize(textSize(14)).Weight(gfx.WeightMedium).Ellipsis()
+				ui.Text(subtitle).FontSize(textSize(11)).Muted().Ellipsis()
+			})
+			if count > 0 {
+				u.badgeText(compactCount(count), true)
+			}
+			ui.Icon(u.iconChevronRight).Size(14, 14).Color(u.palette.secondaryText)
+		})
+	if row.Clicked() {
+		u.showPendingInvitations()
+	}
+	u.drawSidebarDivider()
 }
 
 func (u *UI) contactGroupRow(c domain.Conversation) {
@@ -47,7 +111,7 @@ func (u *UI) contactGroupRow(c domain.Conversation) {
 			})
 		})
 	if row.Clicked() {
-		u.contactGroup, u.contactPeer = group.ID, ""
+		u.contactGroup, u.contactPeer, u.contactPendingInvites = group.ID, "", false
 	}
 	u.drawSidebarDivider()
 }
@@ -63,6 +127,10 @@ func (u *UI) drawContactDetails(canvas *gfx.Canvas, bounds ui.Rect) {
 		surface = u.palette.sidebar
 	}
 	u.chatPage.Draw(canvas, bounds, func() {
+		if u.contactPendingInvites {
+			u.drawPendingInvitationsDetail(bounds, surface, compact)
+			return
+		}
 		if peer.ID == "" && !isGroup {
 			u.drawContactEmpty()
 			return
@@ -110,6 +178,111 @@ func (u *UI) drawContactEmpty() {
 		ui.Text(i18n.T("选择联系人或群聊")).FontSize(textSize(16)).Weight(gfx.WeightMedium)
 		ui.Paragraph(i18n.T("从左侧选择一项，查看资料或开始聊天。"), 2).
 			MaxWidth(340).FontSize(textSize(13)).Muted().TextCenter().LineHeight(textSize(20))
+	})
+}
+
+func (u *UI) drawPendingInvitationsDetail(bounds ui.Rect, surface ui.Color, compact bool) {
+	ui.Part("contact-pending-invites")
+	if len(u.invitations) == 0 {
+		ui.Column().Fill().Pad(24).Items(ui.Center).Justify(ui.Center).Gap(12).Children(func() {
+			ui.Row().Size(62, 62).Radius(18).Background(u.palette.mutedAvatar).Center().Children(func() {
+				ui.Icon(u.iconUserPlus).Size(28, 28).Color(u.palette.secondaryText)
+			})
+			ui.Text(i18n.T("暂无待确认事项")).FontSize(textSize(16)).Weight(gfx.WeightMedium)
+			ui.Paragraph(i18n.T("收到的群聊邀请和群主转让会集中显示在这里。"), 2).
+				MaxWidth(340).FontSize(textSize(13)).Muted().TextCenter().LineHeight(textSize(20))
+		})
+		return
+	}
+	joinCount, transferCount := 0, 0
+	for _, invitation := range u.invitations {
+		if invitationKind(invitation) == "ownership" {
+			transferCount++
+		} else {
+			joinCount++
+		}
+	}
+	stackActions := compact || bounds.Width < u.textExtent(540, 220) || u.theme.Metrics.ScaledText(1) > 1.2
+	ui.Scroll().Fill().Scrollbars().Children(func() {
+		ui.Row().FillWidth().Justify(ui.Center).PadSides(28, 24, 28, 24).Children(func() {
+			ui.Column().FillWidth().MaxWidth(620).Gap(16).Children(func() {
+				ui.Column().FillWidth().Gap(4).Children(func() {
+					ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
+						ui.Text(i18n.T("我的待确认")).FontSize(textSize(16)).Weight(gfx.WeightSemibold)
+						u.badgeText(intString(len(u.invitations)), true)
+					})
+					ui.Text(i18n.T("收到的群聊邀请与群主转让")).FontSize(textSize(12.5)).Muted()
+				})
+				if joinCount > 0 {
+					u.drawPendingInviteSection(i18n.T("群聊邀请"), joinCount, false, surface, stackActions)
+				}
+				if transferCount > 0 {
+					u.drawPendingInviteSection(i18n.T("群主转让"), transferCount, true, surface, stackActions)
+				}
+			})
+		})
+	})
+}
+
+func (u *UI) drawPendingInviteSection(heading string, count int, ownership bool, surface ui.Color, stackActions bool) {
+	ui.Column().FillWidth().Gap(10).Children(func() {
+		ui.Row().FillWidth().Items(ui.Center).Gap(6).Children(func() {
+			ui.Text(heading).FontSize(textSize(13)).Weight(gfx.WeightSemibold).Muted()
+			u.badgeText(intString(count), false)
+		})
+		for _, invitation := range u.invitations {
+			if (invitationKind(invitation) == "ownership") != ownership {
+				continue
+			}
+			u.drawPendingInviteCard(invitation, ownership, surface, stackActions)
+		}
+	})
+}
+
+func (u *UI) drawPendingInviteCard(invitation domain.Invitation, ownership bool, surface ui.Color, stackActions bool) {
+	name := invitation.GroupName
+	if name == "" {
+		name = i18n.T("群聊")
+	}
+	from := u.invitationSenderName(invitation)
+	description := from + i18n.T(" 邀请你加入")
+	if ownership {
+		description = from + i18n.T(" 提议将群主转让给你")
+	}
+	reject := u.inviteRejectIDs[invitation.ID]
+	accept := u.inviteAcceptIDs[invitation.ID]
+	rejectLabel := i18n.T("拒绝")
+	acceptLabel := i18n.T("加入")
+	if ownership {
+		rejectLabel = i18n.T("拒绝转让")
+		acceptLabel = i18n.T("接受转让")
+	}
+	drawButtons := func() {
+		if namedButton(reject, rejectLabel).Small().Outline().Clicked() {
+			u.submit(domain.Command{Kind: domain.RejectInvite, InvitationID: invitation.ID})
+		}
+		if namedButton(accept, acceptLabel).Small().Primary().Clicked() {
+			u.submit(domain.Command{Kind: domain.AcceptInvite, InvitationID: invitation.ID})
+		}
+	}
+	ui.Column().FillWidth().Pad(16).Radius(radiusCard).Background(surface).
+		Border(1, u.palette.border).Gap(12).Children(func() {
+		ui.Row().FillWidth().Items(ui.Center).Gap(12).Children(func() {
+			u.initialsAvatar(name, 40)
+			ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(3).Children(func() {
+				ui.Text(name).FontSize(textSize(14.5)).Weight(gfx.WeightSemibold).Ellipsis()
+				ui.Text(description).FontSize(textSize(12.5)).Muted().Ellipsis()
+				if !ownership {
+					ui.Text(u.invitationMemberLine(invitation)).FontSize(textSize(11.5)).Muted().MaxLines(2)
+				}
+			})
+			if !stackActions {
+				ui.Row().Items(ui.Center).Gap(8).Shrink(0).Children(drawButtons)
+			}
+		})
+		if stackActions {
+			ui.Flow().FillWidth().Justify(ui.End).Gap(8).Children(drawButtons)
+		}
 	})
 }
 

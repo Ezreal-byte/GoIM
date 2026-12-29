@@ -99,3 +99,65 @@ func TestContactProfileScreenshots(t *testing.T) {
 	shell.invalidator.Invalidate()
 	shot("contacts-empty-dark", "选择联系人或群聊")
 }
+
+func TestContactsRefreshAndPendingInvitesQA(t *testing.T) {
+	dir := os.Getenv("GOIM_CONTACTS_PENDING_QA")
+	if dir == "" {
+		t.Skip("set GOIM_CONTACTS_PENDING_QA to save contacts refresh and pending invitation screenshots")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state := shellTestState(t)
+	state.Settings.ColorScheme = "cobalt"
+	state.Settings.Theme = "light"
+	state.Peers[0].ContactGroup = "分组1"
+	state.Peers[1].ContactGroup = "研发部"
+	state.Invitations = append(state.Invitations, domain.Invitation{
+		ID: "ownership-demo", GroupID: "group-1", GroupName: "产品讨论组",
+		FromID: "peer-a", FromName: "Alice", ToID: "self", Kind: "ownership",
+		Status: "pending", CreatedAt: time.Now(),
+	})
+
+	shell, session := openShellQA(t, state, 1280, 780)
+	// 1. Clean Messages sidebar (no bulky inline invitation cards) + Contacts rail badge.
+	if err := session.Expect("layout", "clean"); err != nil {
+		t.Fatal(err)
+	}
+	shellQAShot(t, session, dir, "01-messages-clean-sidebar.png")
+
+	// 2. Contacts sidebar with inline refresh button inside search box + "我的待确认" centered view.
+	shellQAClick(t, session, shell.ids.navContacts)
+	shellQAClick(t, session, shell.ids.pendingInvitesRow)
+	if err := session.Expect("layout", "clean"); err != nil {
+		t.Fatal(err)
+	}
+	shellQAShot(t, session, dir, "02-contacts-pending-invites.png")
+
+	// 3. Collapsed groups spacing check ("我的群聊" -> "分组1" -> "研发部").
+	shellQAClick(t, session, shell.ids.groupChatsHead)
+	if err := session.Expect("layout", "clean"); err != nil {
+		t.Fatal(err)
+	}
+	shellQAShot(t, session, dir, "03-contacts-groups-collapsed.png")
+
+	// 4. Centered empty state when no pending invitations remain.
+	state.Invitations = nil
+	state.Revision++
+	shell.backend.(*shellTestBackend).setState(state)
+	shell.invalidator.Invalidate()
+	if err := session.WaitFor(func(snap app.Snapshot) bool {
+		for _, txt := range snap.Texts {
+			if txt.Value == "暂无待确认事项" {
+				return true
+			}
+		}
+		return false
+	}, 2*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Expect("layout", "clean"); err != nil {
+		t.Fatal(err)
+	}
+	shellQAShot(t, session, dir, "04-contacts-pending-empty.png")
+}

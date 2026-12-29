@@ -555,9 +555,18 @@ func TestInvitationFilteringWithdrawPendingAndReinviteRejected(t *testing.T) {
 	)
 	harness := newShellTestHarness(t, state)
 
+	// Messages sidebar stays clean without bulky inline invitation cards.
+	if harness.hasHit(harness.ui.inviteAcceptIDs["invite-1"]) {
+		t.Fatal("messages sidebar should not show bulky inline invitation cards")
+	}
+	harness.clickID(harness.ui.ids.navContacts)
+	harness.settle()
+	harness.clickID(harness.ui.ids.pendingInvitesRow)
+	harness.settle()
+
 	if !harness.hasHit(harness.ui.inviteAcceptIDs["invite-1"]) ||
 		!harness.hasHit(harness.ui.inviteAcceptIDs["invite-self"]) {
-		t.Fatal("received pending invitations addressed to self were not shown")
+		t.Fatal("received pending invitations addressed to self were not shown in pending requests view")
 	}
 	for _, hidden := range []string{"invite-other", "invite-pending", "invite-rejected"} {
 		if harness.hasHit(harness.ui.inviteAcceptIDs[hidden]) {
@@ -565,6 +574,8 @@ func TestInvitationFilteringWithdrawPendingAndReinviteRejected(t *testing.T) {
 		}
 	}
 
+	harness.clickID(harness.ui.ids.navMessages)
+	harness.settle()
 	harness.clickID(harness.ui.ids.chatHeaderMembers)
 	harness.settle()
 	withdrawID := harness.ui.inviteWithdrawIDs[groupInviteKey("group-1", "peer-c")]
@@ -605,6 +616,10 @@ func TestOwnershipInvitationsUseExplicitConsentAndStayOutOfMemberInvites(t *test
 				Members: []string{"self", "peer-a", "peer-b"},
 			})
 			harness := newShellTestHarness(t, state)
+			harness.clickID(harness.ui.ids.navContacts)
+			harness.settle()
+			harness.clickID(harness.ui.ids.pendingInvitesRow)
+			harness.settle()
 			if !harness.hasText("提议将群主转让给你") || !harness.hasText("接受转让") {
 				t.Fatal("ownership invitation did not explain the ownership transfer")
 			}
@@ -675,9 +690,83 @@ func TestJoinInvitationListsCurrentMembers(t *testing.T) {
 		Status: "pending", CreatedAt: time.Now(),
 	}}
 	harness := newShellTestHarness(t, state)
+	harness.clickID(harness.ui.ids.navContacts)
+	harness.settle()
+	harness.clickID(harness.ui.ids.pendingInvitesRow)
+	harness.settle()
 	if !harness.hasText("当前成员（2）：Alice、Bob") {
 		t.Fatal("join invitation did not expose the group's current members")
 	}
+}
+
+func TestContactsPendingInvitesEdgeCasesAndRefreshSlot(t *testing.T) {
+	state := shellTestState(t)
+	state.Peers[1].Remark = "老鲍勃"
+	state.Peers = append(state.Peers, domain.Peer{
+		ID: "peer-hidden", Name: "隐藏同事", ContactHidden: true,
+	})
+	state.Invitations = append(state.Invitations, domain.Invitation{
+		ID: "ownership-edge", GroupID: "group-1", GroupName: "产品讨论组",
+		FromID: "peer-b", FromName: "Bob", ToID: "self", Kind: "ownership",
+		Status: "pending", CreatedAt: time.Now(),
+	})
+	h := newShellTestHarnessAtSize(t, state, 1000, 680)
+	h.clickID(h.ui.ids.navContacts)
+	h.settle()
+
+	// Refresh addon carries a tooltip hint and reflects pending state via Disabled.
+	refreshHit, ok := h.findHit(h.ui.ids.sidebarRefresh)
+	if !ok || refreshHit.Hint == "" || refreshHit.Disabled {
+		t.Fatalf("unexpected idle refresh hit: ok=%v hint=%q disabled=%v", ok, refreshHit.Hint, refreshHit.Disabled)
+	}
+	state.ContactRefresh = domain.ContactRefresh{Pending: true, Sequence: 1}
+	state.Revision++
+	h.publish(state)
+	h.settle()
+	refreshHit, ok = h.findHit(h.ui.ids.sidebarRefresh)
+	if !ok || !refreshHit.Disabled {
+		t.Fatalf("refresh button should be disabled while pending: ok=%v disabled=%v", ok, refreshHit.Disabled)
+	}
+	state.ContactRefresh = domain.ContactRefresh{Pending: false, Sequence: 2}
+	state.Revision++
+	h.publish(state)
+	h.settle()
+
+	// Searching by pending entry title or inviter remark must not show the empty-search message.
+	for _, query := range []string{"待确认", "工程同步", "老鲍勃"} {
+		h.ui.sidebarSearch.SetText(query)
+		h.wake()
+		if !h.hasHit(h.ui.ids.pendingInvitesRow) {
+			t.Fatalf("query %q hid pending invites row", query)
+		}
+		if h.hasText("没有匹配的联系人") {
+			t.Fatalf("query %q showed contradictory empty-contacts message alongside pending invites row", query)
+		}
+	}
+	h.ui.sidebarSearch.SetText("")
+	h.wake()
+
+	// Switching to hidden contacts clears contactPendingInvites selection.
+	h.clickID(h.ui.ids.pendingInvitesRow)
+	h.settle()
+	if !h.ui.contactPendingInvites {
+		t.Fatal("expected pending invites view active")
+	}
+	h.clickID(h.ui.ids.filterHidden)
+	h.settle()
+	if h.ui.contactPendingInvites {
+		t.Fatal("switching to hidden contacts filter should clear pending invites selection")
+	}
+
+	// Narrow viewport + maximum English font size with ownership invitation must lay out cleanly.
+	state.Settings.Language = "en"
+	state.Settings.InterfaceFontSize = domain.InterfaceFontSizeMaximum
+	state.Revision++
+	h.publish(state)
+	h.clickID(h.ui.ids.filterAll)
+	h.clickID(h.ui.ids.pendingInvitesRow)
+	h.settle()
+	requireShellLayout(t, h.snapshot())
 }
 
 func TestFailedInvitationsOfferRetryOnlineAndOffline(t *testing.T) {

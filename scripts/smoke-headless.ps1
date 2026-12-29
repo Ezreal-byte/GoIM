@@ -285,7 +285,7 @@ try {
     Send-Command $taskAlice 'click "checkbox:选择 林晓"'
     Send-Command $taskAlice 'click "checkbox:选择 陈序"'
     Send-Command $taskAlice 'click "创建并邀请（2）"'
-    foreach($taskGuest in @($taskBob,$taskCharlie)){Send-Command $taskGuest 'waitfor "加入" 10000';Send-Command $taskGuest 'click "加入"'}
+    foreach($taskGuest in @($taskBob,$taskCharlie)){Send-Command $taskGuest 'click id:goim/navigation/contacts';Send-Command $taskGuest 'waitfor "我的待确认" 10000';Send-Command $taskGuest 'click "我的待确认"';Send-Command $taskGuest 'waitfor "加入" 10000';Send-Command $taskGuest 'click "加入"'}
     Send-Command $taskAlice 'waitfor "三端验证群" 10000'
     Send-Command $taskAlice 'waitfor "3 人在线" 15000'
     foreach($taskMemberPass in 1..2){

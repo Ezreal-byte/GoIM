@@ -23,7 +23,7 @@ func TestChatNavigationFocusesComposer(t *testing.T) {
 				h.clickID(h.ui.ids.sidebarSearch)
 				h.clickLabel("Alice")
 			case "contact":
-				h.clickLabel("联系人")
+				h.clickID(h.ui.ids.navContacts)
 				h.clickLabel("Alice")
 				h.clickID(h.ui.ids.contactTalk)
 			case "tray":
@@ -34,7 +34,7 @@ func TestChatNavigationFocusesComposer(t *testing.T) {
 				h.wake()
 			case "return to messages":
 				h.clickLabel("Alice")
-				h.clickLabel("联系人")
+				h.clickID(h.ui.ids.navContacts)
 				h.clickID(h.ui.ids.navMessages)
 			}
 			h.settle()
@@ -54,7 +54,7 @@ func TestChatNavigationFocusesComposer(t *testing.T) {
 func TestNewChatFocusesAfterConversationArrives(t *testing.T) {
 	state := shellTestState(t)
 	h := newShellTestHarness(t, state)
-	h.clickLabel("联系人")
+	h.clickID(h.ui.ids.navContacts)
 	h.clickLabel("Bob")
 	h.clickID(h.ui.ids.contactTalk)
 	if h.ui.pendingPeer != "peer-b" {

@@ -1154,4 +1154,11 @@ var en = map[string]string{
 	"点击播放或暂停视频": "Click to play or pause video",
 	"静音":        "Mute",
 	"取消静音":      "Unmute",
+	"我的待确认":     "Pending Requests",
+	"暂无待确认的邀请":  "No pending invitations",
+	" 条待处理邀请":   " pending",
+	" 条待确认邀请":   " pending invitations",
+	"暂无待确认事项":   "No pending requests",
+	"收到的群聊邀请和群主转让会集中显示在这里。": "Group invitations and ownership transfers you receive will appear here.",
+	"收到的群聊邀请与群主转让":          "Group invitations and ownership transfers",
 }

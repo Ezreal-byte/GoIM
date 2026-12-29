@@ -38,24 +38,24 @@ func TestSidebarPinsSearchAndActionsAroundScrollingList(t *testing.T) {
 			if search.Bottom() > list.Y || search.X != list.X || search.Width != list.Width {
 				t.Fatalf("search %v must span the list %v above the results", search, list)
 			}
-			var actions []gfx.ID
 			first := h.ui.convRowIDs["conv-group"]
 			if section == sectionContacts {
-				actions = append(actions, ids.sidebarRefresh)
 				first = ids.selfRow
-			} else if list.Bottom() < height-16 {
-				t.Fatalf("the conversation list %v must reach the window bottom without a footer", list)
 			}
-			checkFooter := func() {
+			checkRefresh := func() {
 				t.Helper()
-				for _, id := range actions {
-					button := bounds(id)
-					if button.Y < list.Bottom() || button.Bottom() < height-16 || button.Bottom() > height {
-						t.Fatalf("action %v must stay below list %v at the window bottom", button, list)
-					}
+				if section != sectionContacts {
+					return
+				}
+				refresh := bounds(ids.sidebarRefresh)
+				if refresh.Y < search.Y || refresh.Bottom() > search.Bottom() || refresh.X < search.X || refresh.Right() > search.Right() {
+					t.Fatalf("contacts refresh %v must sit inside search %v", refresh, search)
 				}
 			}
-			checkFooter()
+			checkRefresh()
+			if list.Bottom() < height-16 {
+				t.Fatalf("the %s list %v must reach the window bottom without a footer", section, list)
+			}
 			before := bounds(first)
 			if err := h.driver.Scroll(gfx.ScrollEvent{X: list.X + list.Width/2, Y: list.Y + list.Height/2, DeltaY: 900, Precise: true}); err != nil {
 				t.Fatal(err)
@@ -66,9 +66,9 @@ func TestSidebarPinsSearchAndActionsAroundScrollingList(t *testing.T) {
 			if bounds(ids.sidebarSearch) != search {
 				t.Fatal("the search field moved with the results")
 			}
-			checkFooter()
+			checkRefresh()
 			h.typeInto(ids.sidebarSearch, "no matching sidebar entry")
-			checkFooter()
+			checkRefresh()
 		})
 	}
 }

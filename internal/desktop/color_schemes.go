@@ -400,7 +400,6 @@ func (v themeVariant) toPalette() palette {
 		bubbleBorder: v.bubbleBorder,
 		fileCard:     v.fileCard,
 		fileBorder:   v.fileBorder,
-		invite:       v.surface,
 		success:      v.success,
 		danger:       v.danger,
 	}
