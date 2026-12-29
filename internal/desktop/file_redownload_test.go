@@ -187,7 +187,7 @@ func TestFileDetailDrawerActionButtonAlignment(t *testing.T) {
 	state.Transfers[0].Status = "cancelled"
 	state.Transfers[0].Path = localFile
 
-	h := newShellTestHarnessAtSize(t, state, 1280, 760)
+	h := newShellTestHarnessAtSize(t, state, 1280, 1040)
 	h.settle()
 	h.clickID(h.ui.fileButtonIDs["file"])
 	h.settle()

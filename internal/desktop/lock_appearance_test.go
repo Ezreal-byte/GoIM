@@ -13,6 +13,7 @@ import (
 	vivaheadless "github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
 	"goim/internal/domain"
+	"goim/internal/i18n"
 )
 
 func TestLockScreenTracksThemeAndSharesTitlebar(t *testing.T) {
@@ -101,9 +102,10 @@ func TestLockSystemUnlockButtonUsesPrimaryFillAcrossAllThemes(t *testing.T) {
 			}
 			hit := shellQAHit(t, session, shell.lockUI.systemButton)
 			snap := session.Snapshot()
+			wantLabel := i18n.T("使用 Windows Hello 解锁")
 			foundLabel := false
 			for _, txt := range snap.Texts {
-				if txt.Value == "使用 Windows Hello 解锁" && txt.Bounds.X >= hit.Bounds.X && txt.Bounds.Right() <= hit.Bounds.Right() {
+				if txt.Value == wantLabel && txt.Bounds.X >= hit.Bounds.X && txt.Bounds.Right() <= hit.Bounds.Right() {
 					if txt.Style.Color != want.PrimaryForeground {
 						t.Fatalf("%s system unlock label color = %+v, want PrimaryForeground %+v", scheme, txt.Style.Color, want.PrimaryForeground)
 					}
