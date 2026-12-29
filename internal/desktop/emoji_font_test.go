@@ -26,7 +26,7 @@ func TestBundledEmojiFallbackRendersColorAndOverridesSystem(t *testing.T) {
 	cleanup := registerEmojiFallback()
 	defer cleanup()
 
-	for _, sample := range []string{"测试 🥳 emoji", "A 🥶 B", "收到 🫡", "🌹 ❤️"} {
+	for _, sample := range []string{"测试 🥳 emoji", "A 🥶 B", "收到 🫡", "🌹 ❤️", "bare ❤ heart"} {
 		bitmap, err := engine.RasterizeText(sample, style, 1, 280, 40)
 		if err != nil {
 			t.Fatal(err)
@@ -71,8 +71,44 @@ func TestEmojiFallbackFontTableMetrics(t *testing.T) {
 		tables[string(record[:4])] = font[offset : offset+length]
 	}
 	if runtime.GOOS == "darwin" {
-		if _, found := tables["sbix"]; !found {
-			t.Fatal("macOS emoji fallback has no sbix table")
+		sbix, found := tables["sbix"]
+		if !found || len(sbix) < 12 {
+			t.Fatal("macOS emoji fallback has no valid sbix table")
+		}
+		numStrikes := binary.BigEndian.Uint32(sbix[4:8])
+		if numStrikes != 1 {
+			t.Fatalf("sbix numStrikes = %d, want 1", numStrikes)
+		}
+		strikeOff := binary.BigEndian.Uint32(sbix[8:12])
+		if int(strikeOff)+4 > len(sbix) {
+			t.Fatalf("sbix strike offset %d out of range", strikeOff)
+		}
+		if ppem := binary.BigEndian.Uint16(sbix[strikeOff : strikeOff+2]); ppem != 80 {
+			t.Fatalf("sbix ppem = %d, want 80", ppem)
+		}
+		numGlyphs := len(emojiChoices) + 1
+		offTableEnd := int(strikeOff) + 4 + (numGlyphs+1)*4
+		if offTableEnd > len(sbix) {
+			t.Fatalf("sbix glyph offset table truncated")
+		}
+		pictures := 0
+		for gid := 1; gid < numGlyphs; gid++ {
+			gStart := binary.BigEndian.Uint32(sbix[int(strikeOff)+4+gid*4:])
+			gEnd := binary.BigEndian.Uint32(sbix[int(strikeOff)+4+(gid+1)*4:])
+			if gEnd <= gStart+8 {
+				t.Errorf("sbix glyph %d has no PNG payload", gid)
+				continue
+			}
+			pos := int(strikeOff) + int(gStart)
+			originY := int16(binary.BigEndian.Uint16(sbix[pos+2 : pos+4]))
+			graphicType := string(sbix[pos+4 : pos+8])
+			if originY != -12 || graphicType != "png " {
+				t.Errorf("sbix glyph %d: originY=%d type=%q, want -12 and \"png \"", gid, originY, graphicType)
+			}
+			pictures++
+		}
+		if pictures != len(emojiChoices) {
+			t.Fatalf("sbix pictures = %d, want %d", pictures, len(emojiChoices))
 		}
 		return
 	}
