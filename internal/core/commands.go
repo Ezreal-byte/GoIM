@@ -922,7 +922,7 @@ func (n *Node) setting(c domain.Command) error {
 		if c.Setting == "auto_department_group" {
 			reconcileAutoDepartmentGroups(data)
 		}
-		if c.Setting == "theme" || c.Setting == "color_scheme" || c.Setting == "last_section" {
+		if c.Setting == "theme" || c.Setting == "color_scheme" || c.Setting == "last_section" || c.Setting == "titlebar_action_order" {
 			s.Notice = ""
 		} else {
 			s.Notice = "已保存"

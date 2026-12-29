@@ -13,6 +13,7 @@ import (
 type unreadTrayChat struct {
 	id, title, sender, avatar string
 	count, label              string
+	online                    bool
 }
 
 func (u *UI) unreadTrayChats() []unreadTrayChat {
@@ -66,8 +67,9 @@ func (u *UI) unreadTrayChats() []unreadTrayChat {
 		if private {
 			title, menuTitle, sender, avatar = i18n.T("新消息"), i18n.T("新消息"), "", ""
 		}
+		online := c.Kind == "direct" && !private && u.state.Peer(c.PeerID).VisibleOnline()
 		entries = append(entries, unreadTrayChat{id: c.ID, title: title, sender: sender, avatar: avatar,
-			count: intString(c.Unread), label: fmt.Sprintf(i18n.T("%s（%d 条未读）"), menuTitle, c.Unread)})
+			count: intString(c.Unread), label: fmt.Sprintf(i18n.T("%s（%d 条未读）"), menuTitle, c.Unread), online: online})
 	}
 	return entries
 }

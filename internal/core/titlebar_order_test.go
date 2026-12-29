@@ -20,6 +20,12 @@ func TestTitlebarActionOrderPersistsAcrossRestart(t *testing.T) {
 	if err := n.execute(domain.Command{Kind: domain.SetSetting, Setting: "titlebar_action_order", IDs: custom}); err != nil {
 		t.Fatalf("set titlebar_action_order failed: %v", err)
 	}
+	if got := n.Snapshot().Notice; got != "" {
+		t.Fatalf("titlebar_action_order should not pop a saved toast notice, got %q", got)
+	}
+	if err := n.execute(domain.Command{Kind: domain.SetSetting, Setting: "titlebar_action_order", Value: " settings , theme , connect "}); err != nil {
+		t.Fatalf("set titlebar_action_order via CSV failed: %v", err)
+	}
 	want := []string{
 		domain.TitlebarActionSettings,
 		domain.TitlebarActionTheme,

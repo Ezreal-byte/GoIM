@@ -37,12 +37,14 @@ type titlebarActionDragState struct {
 	at            gfx.Point
 	drop          titlebarActionDrop
 	orderOverride []string
+	orderSeq      uint64
+	orderPending  int
 }
 
 func (u *UI) effectiveTitlebarActionOrder() []string {
 	saved := domain.NormalizeTitlebarActionOrder(u.state.Settings.TitlebarActionOrder)
 	if len(u.titlebarDrag.orderOverride) > 0 {
-		if slices.Equal(saved, u.titlebarDrag.orderOverride) {
+		if u.titlebarDrag.orderPending == 0 && slices.Equal(saved, u.titlebarDrag.orderOverride) {
 			u.titlebarDrag.orderOverride = nil
 			return saved
 		}
@@ -234,11 +236,24 @@ func (u *UI) commitTitlebarActionReorder(dragged, before string) {
 	if slices.Equal(current, next) {
 		return
 	}
+	u.titlebarDrag.orderSeq++
+	seq := u.titlebarDrag.orderSeq
+	u.titlebarDrag.orderPending++
 	u.titlebarDrag.orderOverride = slices.Clone(next)
 	u.submit(domain.Command{
 		Kind:    domain.SetSetting,
 		Setting: "titlebar_action_order",
 		IDs:     slices.Clone(next),
+		OnResult: func(err error) {
+			u.postUI(func() {
+				if u.titlebarDrag.orderPending > 0 {
+					u.titlebarDrag.orderPending--
+				}
+				if err != nil && u.titlebarDrag.orderSeq == seq {
+					u.titlebarDrag.orderOverride = nil
+				}
+			})
+		},
 	})
 }
 
@@ -268,18 +283,36 @@ func moveTitlebarActionAfter(order []string, dragged, after string) []string {
 	return out
 }
 
+func (u *UI) resetTitlebarActionDrag() bool {
+	d := &u.titlebarDrag
+	if !d.pressed && !d.active && !d.cancelled {
+		return false
+	}
+	d.pressed, d.active, d.cancelled = false, false, false
+	d.drop = titlebarActionDrop{}
+	d.dragged = titlebarActionHit{}
+	return true
+}
+
 func (u *UI) titlebarActionPointer(event gfx.PointerEvent) (gfx.EventResult, bool) {
 	d := &u.titlebarDrag
 	if u.detachedWindow || u.lockConcealsShell() || u.modalOpen() || u.voiceVisible() {
-		if d.pressed || d.active {
-			d.pressed, d.active, d.cancelled, d.drop = false, false, false, titlebarActionDrop{}
-		}
+		u.resetTitlebarActionDrag()
 		return gfx.EventResult{}, false
 	}
 	switch event.Kind {
 	case gfx.PointerDown:
-		d.pressed, d.active, d.cancelled, d.drop = false, false, false, titlebarActionDrop{}
-		if event.Button != gfx.PointerButtonPrimary || d.count < 2 {
+		if event.Button != gfx.PointerButtonPrimary {
+			if d.pressed && d.active {
+				d.active = false
+				d.cancelled = true
+				d.drop = titlebarActionDrop{}
+				return gfx.EventResult{Handled: true, Repaint: true}, true
+			}
+			return gfx.EventResult{}, false
+		}
+		u.resetTitlebarActionDrag()
+		if d.count < 2 {
 			return gfx.EventResult{}, false
 		}
 		for _, hit := range d.hits[:d.count] {
@@ -310,21 +343,18 @@ func (u *UI) titlebarActionPointer(event gfx.PointerEvent) (gfx.EventResult, boo
 		d.drop = u.titlebarDropAt(d.at)
 		return gfx.EventResult{Handled: true, Repaint: true}, true
 	case gfx.PointerExit:
-		if d.pressed {
-			d.cancelled = true
-			d.active = false
-			d.drop = titlebarActionDrop{}
+		if u.resetTitlebarActionDrag() {
 			return gfx.EventResult{Handled: true, Repaint: true}, true
 		}
 		return gfx.EventResult{}, false
 	case gfx.PointerUp:
-		if !d.pressed {
+		if !d.pressed || event.Button != gfx.PointerButtonPrimary {
 			return gfx.EventResult{}, false
 		}
 		wasActive := d.active
 		wasCancelled := d.cancelled
 		dragged := d.dragged
-		d.pressed, d.active, d.cancelled, d.drop = false, false, false, titlebarActionDrop{}
+		u.resetTitlebarActionDrag()
 		if wasCancelled {
 			return gfx.EventResult{Handled: true, Repaint: true}, true
 		}
@@ -343,7 +373,7 @@ func (u *UI) titlebarActionPointer(event gfx.PointerEvent) (gfx.EventResult, boo
 }
 
 func (u *UI) cancelTitlebarActionDrag() bool {
-	if !u.titlebarDrag.pressed {
+	if !u.titlebarDrag.pressed || u.titlebarDrag.cancelled {
 		return false
 	}
 	u.titlebarDrag.active = false

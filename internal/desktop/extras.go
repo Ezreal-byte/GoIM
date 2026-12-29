@@ -162,7 +162,7 @@ func (u *UI) drawProfileDialog(canvas *gfx.Canvas, viewport ui.Rect) {
 						})
 					avatar.Children(func() {
 						u.withAnimatedAvatar(func() {
-							u.avatarStatus(avatarName, u.profile.avatar, 64, true)
+							u.avatarPresence(avatarName, u.profile.avatar, 64, u.profile.presence, true, u.palette.chat)
 						})
 					})
 					if avatar.Clicked() {
@@ -805,7 +805,7 @@ func (u *UI) avatarPresence(name, path string, size float32, status domain.Prese
 	if name == "" {
 		name = "?"
 	}
-	online := status != domain.PresenceOffline
+	online := status != domain.PresenceOffline && status != domain.PresenceInvisible
 	ui.Stack().Size(size, size).Shrink(0).Children(func() {
 		bitmap := u.liveAvatarBitmap(ui.Canvas(), path)
 		if path != "" && path == u.profile.avatar {

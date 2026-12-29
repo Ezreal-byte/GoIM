@@ -176,5 +176,46 @@ func TestTitlebarActionDragReorderAndPersistence(t *testing.T) {
 	if !slices.Equal(h.ui.effectiveTitlebarActionOrder(), wantHidden) {
 		t.Fatalf("order with hidden github = %v, want %v", h.ui.effectiveTitlebarActionOrder(), wantHidden)
 	}
+
+	// 6. PointerExit / Cancel mid-drag fully resets state (never hijacks Move, Escape, or subsequent clicks).
+	createR := bounds(h.ui.ids.titleCreate)
+	lockR := bounds(h.ui.ids.navLock)
+	sx, sy = center(createR)
+	if err := h.driver.Press(sx, sy, gfx.PointerButtonPrimary); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.driver.Move(lockR.X+2, lockR.Y+lockR.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	if !h.ui.titlebarDrag.active {
+		t.Fatal("expected drag active before Cancel")
+	}
+	// Non-primary release while primary drag is active must not terminate the drag.
+	if err := h.driver.Release(lockR.X+2, lockR.Y+lockR.Height/2, gfx.PointerButtonSecondary); err != nil {
+		t.Fatal(err)
+	}
+	if !h.ui.titlebarDrag.active {
+		t.Fatal("secondary button release should not end primary titlebar drag")
+	}
+	if err := h.driver.Cancel(); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	if h.ui.titlebarDrag.pressed || h.ui.titlebarDrag.active || h.ui.titlebarDrag.cancelled {
+		t.Fatalf("PointerCancel did not fully reset drag state: %+v", h.ui.titlebarDrag)
+	}
+	// After cancel, window deactivation also keeps state clean and clicking theme works immediately.
+	h.clickID(h.ui.ids.titleTheme)
+	h.settle()
+	if !h.ui.themePopoverOpen {
+		t.Fatal("clicking theme button after PointerCancel did not open popover")
+	}
+	if err := h.driver.Key(gfx.KeyEscape, 0); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	if h.ui.themePopoverOpen {
+		t.Fatal("Escape after PointerCancel was hijacked instead of closing theme popover")
+	}
 	requireShellLayout(t, h.snapshot())
 }

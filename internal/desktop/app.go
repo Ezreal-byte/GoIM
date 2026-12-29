@@ -1154,7 +1154,11 @@ func (u *UI) windowActivated() {
 
 func (u *UI) windowDeactivated() gfx.EventResult {
 	u.windowFocusKnown, u.windowActive = true, false
-	return gfx.EventResult{Repaint: u.lockUI.hidePassword()}
+	repaint := u.lockUI.hidePassword()
+	if u.resetTitlebarActionDrag() {
+		repaint = true
+	}
+	return gfx.EventResult{Repaint: repaint}
 }
 
 func (u *UI) foreground(window windowGeometry) bool {
@@ -3693,10 +3697,12 @@ func (u *UI) onPointer(event gfx.PointerEvent) gfx.EventResult {
 		u.textSelection.clear()
 	}
 	if u.lockConcealsShell() {
+		u.resetTitlebarActionDrag()
 		// Use Viva's normal hit handling for the lock form and shared titlebar.
 		return gfx.EventResult{Handled: u.detachedWindow}
 	}
 	if u.voiceVisible() {
+		u.resetTitlebarActionDrag()
 		return gfx.EventResult{}
 	}
 	if result, handled := u.titlebarActionPointer(event); handled {

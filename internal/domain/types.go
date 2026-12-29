@@ -699,7 +699,8 @@ func DefaultTitlebarActionOrder() []string {
 func NormalizeTitlebarActionOrder(order []string) []string {
 	out := make([]string, 0, len(defaultTitlebarActionOrder))
 	seen := make(map[string]bool, len(defaultTitlebarActionOrder))
-	for _, key := range order {
+	for _, raw := range order {
+		key := strings.TrimSpace(raw)
 		if !isKnownTitlebarAction(key) || seen[key] {
 			continue
 		}

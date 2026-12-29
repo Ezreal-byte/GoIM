@@ -210,14 +210,20 @@ func (v *unreadTrayPanel) avatar(entry unreadTrayChat) {
 	u := v.shell
 	badgeWidth := max(14, float32(len(entry.count))*5+6)
 	ui.Stack().Size(size+badgeWidth-5, size+4).Shrink(0).Children(func() {
-		ui.Stack().Size(size, size).Absolute().Left(0).Bottom(0).Radius(6).Clip().Background(u.palette.mutedAvatar).
+		bitmap := u.avatarBitmap(entry.avatar)
+		hasCustom := bitmapReady(bitmap)
+		bg, fg := u.palette.mutedAvatar, u.palette.avatarText
+		if !hasCustom {
+			bg, fg = u.initialsAvatarColors(entry.online)
+		}
+		ui.Stack().Size(size, size).Absolute().Left(0).Bottom(0).Radius(6).Clip().Background(bg).
 			Children(func() {
-				if bitmap := u.avatarBitmap(entry.avatar); bitmapReady(bitmap) {
+				if hasCustom {
 					ui.Image(bitmap).Fill()
 					return
 				}
 				ui.Row().Fill().Items(ui.Center).Justify(ui.Center).Children(func() {
-					u.avatarInitial(entry.title, size)
+					u.avatarInitialColor(entry.title, size, fg)
 				})
 			})
 		ui.Stack().Size(badgeWidth, 14).Absolute().Right(0).Top(0).Radius(7).
