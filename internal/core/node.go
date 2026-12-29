@@ -542,6 +542,7 @@ func cloneSnapshotState(state domain.State) domain.State {
 	snapshot.Settings.PinnedPrinters = slices.Clone(state.Settings.PinnedPrinters)
 	snapshot.Settings.RecentEmoji = slices.Clone(state.Settings.RecentEmoji)
 	snapshot.Settings.Shortcuts = slices.Clone(state.Settings.Shortcuts)
+	snapshot.Settings.TitlebarActionOrder = slices.Clone(state.Settings.TitlebarActionOrder)
 	snapshot.Settings.SubnetScan.Ranges = slices.Clone(state.Settings.SubnetScan.Ranges)
 	if !domain.ValidColorScheme(snapshot.Settings.ColorScheme) {
 		if snapshot.Settings.Theme == "dark" {

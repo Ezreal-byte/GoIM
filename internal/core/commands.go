@@ -819,6 +819,12 @@ func (n *Node) setting(c domain.Command) error {
 		settings.DisableNativeDirectReceive = !c.Bool
 	case "show_title_github":
 		settings.HideTitleGitHub = !c.Bool
+	case "titlebar_action_order":
+		order := c.IDs
+		if len(order) == 0 && strings.TrimSpace(c.Value) != "" {
+			order = strings.Split(c.Value, ",")
+		}
+		settings.TitlebarActionOrder = domain.NormalizeTitlebarActionOrder(order)
 	case "close_to_tray":
 		settings.CloseToTray = c.Bool
 	case "hardware_acceleration":

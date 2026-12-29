@@ -651,12 +651,98 @@ type Settings struct {
 	DisableNativeDirectReceive  bool `json:",omitempty"`
 	Network                     string
 	PendingNetwork              string
-	HideTitleGitHub             bool `json:",omitempty"`
+	HideTitleGitHub             bool     `json:",omitempty"`
+	TitlebarActionOrder         []string `json:",omitempty"`
 	CloseToTray                 bool
 	DisableHardwareAcceleration bool `json:",omitempty"` // zero value keeps GPU hardware acceleration enabled
 	KeepWindowOnScreenshot      bool `json:",omitempty"`
 	SendKey                     string
 	Shortcuts                   []Shortcut
+}
+
+const (
+	TitlebarActionConnect  = "connect"
+	TitlebarActionCreate   = "create"
+	TitlebarActionTheme    = "theme"
+	TitlebarActionLock     = "lock"
+	TitlebarActionSettings = "settings"
+	TitlebarActionPin      = "pin"
+	TitlebarActionGitHub   = "github"
+)
+
+var defaultTitlebarActionOrder = [...]string{
+	TitlebarActionConnect,
+	TitlebarActionCreate,
+	TitlebarActionTheme,
+	TitlebarActionLock,
+	TitlebarActionSettings,
+	TitlebarActionPin,
+	TitlebarActionGitHub,
+}
+
+func isKnownTitlebarAction(key string) bool {
+	for _, candidate := range defaultTitlebarActionOrder {
+		if candidate == key {
+			return true
+		}
+	}
+	return false
+}
+
+// DefaultTitlebarActionOrder returns a fresh copy of the default top-right titlebar icon order.
+func DefaultTitlebarActionOrder() []string {
+	return append([]string(nil), defaultTitlebarActionOrder[:]...)
+}
+
+// NormalizeTitlebarActionOrder deduplicates known keys, drops unknown entries,
+// and appends any missing default titlebar actions in their canonical order.
+func NormalizeTitlebarActionOrder(order []string) []string {
+	out := make([]string, 0, len(defaultTitlebarActionOrder))
+	seen := make(map[string]bool, len(defaultTitlebarActionOrder))
+	for _, key := range order {
+		if !isKnownTitlebarAction(key) || seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, key)
+	}
+	for _, key := range defaultTitlebarActionOrder {
+		if !seen[key] {
+			out = append(out, key)
+		}
+	}
+	return out
+}
+
+// MoveTitlebarAction returns a normalized order with dragged placed before
+// before (or at the end when before is empty).
+func MoveTitlebarAction(order []string, dragged, before string) []string {
+	normalized := NormalizeTitlebarActionOrder(order)
+	if !isKnownTitlebarAction(dragged) || dragged == before {
+		return normalized
+	}
+	without := make([]string, 0, len(normalized))
+	for _, key := range normalized {
+		if key != dragged {
+			without = append(without, key)
+		}
+	}
+	if before == "" {
+		return append(without, dragged)
+	}
+	out := make([]string, 0, len(normalized))
+	inserted := false
+	for _, key := range without {
+		if key == before {
+			out = append(out, dragged)
+			inserted = true
+		}
+		out = append(out, key)
+	}
+	if !inserted {
+		out = append(out, dragged)
+	}
+	return out
 }
 
 // VoiceCallStatus is the lifecycle state of the one direct voice call this

@@ -515,6 +515,7 @@ type UI struct {
 	themePopoverOpen      bool
 	themeAnchor           ui.Rect
 	themePopoverRect      ui.Rect
+	titlebarDrag          titlebarActionDragState
 	connectionSequence    uint64
 	connectField          ui.Field
 	connectRoute          connectionRoute
@@ -1821,6 +1822,7 @@ func (u *UI) paint(canvas *gfx.Canvas, size ui.Size) {
 	u.focusChatComposer(canvas)
 	u.drawConversationDragGhost(canvas, body)
 	u.drawContactDragGhost(canvas, body)
+	u.drawTitlebarDragOverlay(canvas, bounds)
 
 	if u.chatFind.focus && u.chatFind.open {
 		canvas.RequestFocus(u.ids.chatSearchField)
@@ -1861,8 +1863,11 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 	}
 	canvas.Fill(bounds, u.palette.rail)
 	locked := u.lockConcealsShell()
-	var status, themeBtn, pin ui.Box
-	var githubClicked, searchClicked, connectClicked, createClicked, lockClicked, settingsClicked bool
+	var status ui.Box
+	var searchClicked bool
+	var actionSlots [7]titlebarActionSlot
+	var actionCount int
+	var actions titlebarActionResult
 
 	// Compute visually centered search box coordinates around bounds.Width/2,
 	// degrading smoothly into the available free span on narrow windows.
@@ -1906,20 +1911,8 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 				ui.Spacer()
 				if !locked {
 					u.drawUpdateTitlebar(bounds.Width >= 650)
-					connectClicked = u.titleIconButton(u.ids.titleConnect, u.iconUserPlus, i18n.T("手动连接"), false).Clicked()
-					createClicked = u.titleIconButton(u.ids.titleCreate, u.iconPlus, i18n.T("创建群聊"), false).Clicked()
-					themeBtn = u.titleIconButton(u.ids.titleTheme, paletteIcon, i18n.T("切换主题"), u.themePopoverOpen)
-					lockClicked = u.titleIconButton(u.ids.navLock, u.iconLock, i18n.T("锁定应用"), false).Clicked()
-					settingsClicked = u.titleIconButton(u.ids.navSettings, u.iconSettings, i18n.T("设置"), u.section == sectionSettings).Clicked()
 				}
-				pinLabel := i18n.T("窗口置顶")
-				if u.mainPinned {
-					pinLabel = i18n.T("取消窗口置顶")
-				}
-				pin = u.titleIconButton(u.ids.mainPin, u.iconPin, pinLabel, u.mainPinned)
-				if !u.state.Settings.HideTitleGitHub {
-					githubClicked = u.titleIconButton(u.ids.titleGitHub, AboutGithub, i18n.T("GoIM 项目主页"), false).Clicked()
-				}
+				actionCount, actions = u.drawTitlebarActions(locked, &actionSlots)
 			})
 			if !locked && searchWidth >= 160 {
 				ui.Row().Absolute().Left(searchX).Top(max(0, (bounds.Height-30)/2)).Width(searchWidth).Height(30).Children(func() {
@@ -1928,41 +1921,42 @@ func (u *UI) drawTitlebar(canvas *gfx.Canvas, bounds ui.Rect) {
 			}
 		})
 	})
+	u.recordTitlebarActionSlots(actionSlots[:actionCount])
 	if status.Valid() {
 		u.lanAnchor = status.Rect()
 	}
-	if themeBtn.Valid() {
-		u.themeAnchor = themeBtn.Rect()
-		if themeBtn.Clicked() {
+	if actions.themeBox.Valid() {
+		u.themeAnchor = actions.themeBox.Rect()
+		if actions.themeClicked {
 			u.closeShellMenu()
 			u.closeChatPickers()
 			u.moreOpen = false
 			u.themePopoverOpen = !u.themePopoverOpen
 		}
 	}
-	if githubClicked {
+	if actions.githubClicked {
 		u.themePopoverOpen = false
 		openLink(canvas, buildinfo.RepositoryURL, func(report func()) { u.postUI(report) }, func(err error) {
 			u.showToast(i18n.T("无法打开链接"), err.Error(), components.ToastError)
 		})
 	}
-	if pin.Clicked() {
+	if actions.pinClicked {
 		u.toggleMainPinned()
 	}
 	switch {
 	case searchClicked:
 		u.themePopoverOpen = false
 		canvas.AfterPaint(u.openQuickSwitch)
-	case connectClicked:
+	case actions.connectClicked:
 		u.themePopoverOpen = false
 		u.openConnect()
-	case createClicked:
+	case actions.createClicked:
 		u.themePopoverOpen = false
 		u.openCompose("create", "")
-	case lockClicked:
+	case actions.lockClicked:
 		u.themePopoverOpen = false
 		u.requestLock()
-	case settingsClicked:
+	case actions.settingsClicked:
 		u.themePopoverOpen = false
 		u.setSection(sectionSettings)
 	}
@@ -3692,6 +3686,9 @@ func (u *UI) onPointer(event gfx.PointerEvent) gfx.EventResult {
 	if u.voiceVisible() {
 		return gfx.EventResult{}
 	}
+	if result, handled := u.titlebarActionPointer(event); handled {
+		return result
+	}
 	if result, handled := u.dragConversationPointer(event); handled {
 		return result
 	}
@@ -3735,6 +3732,9 @@ func (u *UI) onKey(event gfx.KeyEvent) gfx.EventResult {
 	}
 	if result, handled := u.chatOverlayKey(event); handled {
 		return result
+	}
+	if event.Key == gfx.KeyEscape && !event.Release && u.cancelTitlebarActionDrag() {
+		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if u.contactDrag.Dragging() && event.Key == gfx.KeyEscape {
 		return u.sidebarPage.Key(event)

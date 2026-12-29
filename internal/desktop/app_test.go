@@ -52,6 +52,7 @@ func cloneShellState(state domain.State) domain.State {
 	clone.PrintJobs = slices.Clone(state.PrintJobs)
 	clone.GroupNicknames = slices.Clone(state.GroupNicknames)
 	clone.Settings.Shortcuts = slices.Clone(state.Settings.Shortcuts)
+	clone.Settings.TitlebarActionOrder = slices.Clone(state.Settings.TitlebarActionOrder)
 	for index := range clone.Groups {
 		clone.Groups[index].Members = slices.Clone(clone.Groups[index].Members)
 		clone.Groups[index].Pending = slices.Clone(clone.Groups[index].Pending)
