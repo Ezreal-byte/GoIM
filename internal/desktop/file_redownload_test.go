@@ -188,6 +188,7 @@ func TestFileDetailDrawerActionButtonAlignment(t *testing.T) {
 	state.Transfers[0].Path = localFile
 
 	h := newShellTestHarnessAtSize(t, state, 1280, 1040)
+	h.waitFor(func() bool { return h.ui.fileAvailable["file"] })
 	h.settle()
 	h.clickID(h.ui.fileButtonIDs["file"])
 	h.settle()
