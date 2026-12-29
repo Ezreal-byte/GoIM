@@ -1,8 +1,8 @@
 package desktop
 
 import (
+	"errors"
 	"image/color"
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +10,7 @@ import (
 	"github.com/vivaui/viva/app/systemauth"
 	"github.com/vivaui/viva/components"
 	"github.com/vivaui/viva/gfx"
+	vivaheadless "github.com/vivaui/viva/headless"
 	"github.com/vivaui/viva/ui"
 	"goim/internal/domain"
 )
@@ -99,21 +100,32 @@ func TestLockSystemUnlockButtonUsesPrimaryFillAcrossAllThemes(t *testing.T) {
 				t.Fatal(err)
 			}
 			hit := shellQAHit(t, session, shell.lockUI.systemButton)
-			pngPath := filepath.Join(t.TempDir(), "lock-"+scheme+".png")
+			snap := session.Snapshot()
+			foundLabel := false
+			for _, txt := range snap.Texts {
+				if txt.Value == "使用 Windows Hello 解锁" && txt.Bounds.X >= hit.Bounds.X && txt.Bounds.Right() <= hit.Bounds.Right() {
+					if txt.Style.Color != want.PrimaryForeground {
+						t.Fatalf("%s system unlock label color = %+v, want PrimaryForeground %+v", scheme, txt.Style.Color, want.PrimaryForeground)
+					}
+					foundLabel = true
+					break
+				}
+			}
+			if !foundLabel {
+				t.Fatalf("%s missing system unlock label inside button bounds %+v", scheme, hit.Bounds)
+			}
+
+			img, err := session.Image()
+			if errors.Is(err, vivaheadless.ErrNoRenderer) {
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
 			if shotDir != "" {
-				pngPath = filepath.Join(shotDir, "lock-"+scheme+".png")
-			}
-			if err := session.Screenshot(pngPath); err != nil {
-				t.Fatal(err)
-			}
-			f, err := os.Open(pngPath)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			img, err := png.Decode(f)
-			if err != nil {
-				t.Fatal(err)
+				if err := session.Screenshot(filepath.Join(shotDir, "lock-"+scheme+".png")); err != nil {
+					t.Fatal(err)
+				}
 			}
 			wantFill := color.RGBA{
 				R: uint8(want.Primary.Red*255 + 0.5),

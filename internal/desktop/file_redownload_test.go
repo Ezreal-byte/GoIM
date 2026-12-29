@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -166,6 +167,69 @@ func TestRepeatDownloadsCountEachRecipientOnce(t *testing.T) {
 	h.settle()
 	if !h.hasText("1 人已接收") || h.hasText("2 人已接收") {
 		t.Fatal("repeat download was counted as another person")
+	}
+}
+
+func TestFileDetailDrawerActionButtonAlignment(t *testing.T) {
+	dir := t.TempDir()
+	localFile := filepath.Join(dir, "nx-soar-doc.zip")
+	if err := os.WriteFile(localFile, []byte("archive-content"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	state := redownloadUIState(dir, "")
+	state.Settings.ColorScheme = "cobalt"
+	state.Files[0].Name = "nx-soar-doc.zip"
+	state.Files[0].SenderID = "self"
+	state.Files[0].SourcePath = localFile
+	state.Messages[0].SenderID = "self"
+	state.Messages[0].Text = "nx-soar-doc.zip"
+	state.Transfers[0].Direction = "send"
+	state.Transfers[0].Status = "cancelled"
+	state.Transfers[0].Path = localFile
+
+	h := newShellTestHarnessAtSize(t, state, 1280, 760)
+	h.settle()
+	h.clickID(h.ui.fileButtonIDs["file"])
+	h.settle()
+
+	retryHit, ok := h.findHit(h.ui.fileRetryIDs["received"])
+	if !ok {
+		t.Fatal("missing retry button in file detail drawer")
+	}
+	openHit, ok := h.findHit(h.ui.ids.fileOpen)
+	if !ok {
+		t.Fatal("missing open button in file detail drawer")
+	}
+	revealHit, ok := h.findHit(h.ui.ids.fileReveal)
+	if !ok {
+		t.Fatal("missing reveal button in file detail drawer")
+	}
+	stopHit, ok := h.findHit(h.ui.ids.fileStop)
+	if !ok {
+		t.Fatal("missing stop-download button in file detail drawer")
+	}
+	if diff := openHit.Bounds.Width - revealHit.Bounds.Width; diff < -1 || diff > 1 {
+		t.Fatalf("open/reveal widths not equal: open=%.1f reveal=%.1f", openHit.Bounds.Width, revealHit.Bounds.Width)
+	}
+	if diff := openHit.Bounds.X - stopHit.Bounds.X; diff < -1 || diff > 1 {
+		t.Fatalf("open/stop left edges misaligned: open=%.1f stop=%.1f", openHit.Bounds.X, stopHit.Bounds.X)
+	}
+	if diff := revealHit.Bounds.Right() - stopHit.Bounds.Right(); diff < -1 || diff > 1 {
+		t.Fatalf("reveal/stop right edges misaligned: revealRight=%.1f stopRight=%.1f", revealHit.Bounds.Right(), stopHit.Bounds.Right())
+	}
+	// Retry button inside transfer card must span the card's inner width (stopHit width minus card padding 28px).
+	if retryHit.Bounds.Width < stopHit.Bounds.Width-36 {
+		t.Fatalf("retry button should span transfer card width: retry=%.1f stop=%.1f", retryHit.Bounds.Width, stopHit.Bounds.Width)
+	}
+	requireShellLayout(t, h.snapshot())
+
+	if shotDir := os.Getenv("GOIM_FILE_DETAIL_QA_SCREENSHOTS"); shotDir != "" {
+		if err := os.MkdirAll(shotDir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		shell, session := openShellQA(t, state, 1280, 760)
+		shellQAClick(t, session, shell.fileButtonIDs["file"])
+		shellQAShot(t, session, shotDir, "file-detail-cancelled.png")
 	}
 }
 

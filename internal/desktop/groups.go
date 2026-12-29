@@ -968,57 +968,161 @@ func (u *UI) drawTransferRow(transfer domain.Transfer) {
 			ui.Progress(transferFraction(transfer)).FillWidth().Height(5)
 			ui.Text(u.transferProgressLabel(transfer)).FontSize(textSize(11)).Muted().Ellipsis()
 		}
-		ui.Flow().FillWidth().Gap(8).Items(ui.Center).Children(func() { u.drawTransferRowActions(transfer) })
+		if u.transferHasRowActions(transfer) {
+			u.drawTransferRowActions(transfer)
+		}
 	})
+}
+
+func (u *UI) transferHasRowActions(transfer domain.Transfer) bool {
+	if transfer.Revoked {
+		return false
+	}
+	return transfer.CanRedownload(u.state.File(transfer.FileID)) ||
+		(transfer.Direction == "receive" && (transfer.Status == "offered" || transfer.Status == "waiting")) ||
+		transferNeedsAttention(transfer) ||
+		transfer.Status == "failed" || transfer.Status == "cancelled" || transfer.Status == "rejected"
+}
+
+func (u *UI) drawerButtonsFitPair(availWidth, fontSize float32, leftLabel, rightLabel string) bool {
+	const gap = float32(8)
+	const padX = float32(28)
+	colWidth := (availWidth - gap) / 2
+	if colWidth < 96 {
+		return false
+	}
+	c := ui.Canvas()
+	lw := c.TextWidthWeight(leftLabel, fontSize, gfx.WeightMedium) + padX
+	rw := c.TextWidthWeight(rightLabel, fontSize, gfx.WeightMedium) + padX
+	return lw <= colWidth && rw <= colWidth
+}
+
+func (u *UI) drawerActionPair(availWidth, fontSize float32, leftLabel, rightLabel string, drawLeft, drawRight func(paired bool)) {
+	if u.drawerButtonsFitPair(availWidth, fontSize, leftLabel, rightLabel) {
+		ui.Row().FillWidth().Gap(8).Items(ui.Center).Children(func() {
+			drawLeft(true)
+			drawRight(true)
+		})
+		return
+	}
+	ui.Column().FillWidth().Gap(8).Children(func() {
+		drawLeft(false)
+		drawRight(false)
+	})
+}
+
+func drawerSizedButton(b ui.Box, paired bool) ui.Box {
+	if paired {
+		return b.Grow(1).Basis(0).MinWidth(0)
+	}
+	return b.FillWidth()
 }
 
 func (u *UI) drawTransferRowActions(transfer domain.Transfer) {
 	if transfer.Revoked {
 		return
 	}
-	switch {
-	case transfer.CanRedownload(u.state.File(transfer.FileID)):
-		if namedButton(u.fileRetryIDs[transfer.ID], i18n.T("重新下载")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
-			u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: transfer.ID})
+	// Drawer width minus outer Pad(16)*2 and transfer card Pad(14)*2.
+	cardWidth := max(float32(180), u.surface.filesPane.Width-60)
+	height := u.textExtent(36, 16)
+	fontSize := textSize(13)
+	ui.Column().FillWidth().Gap(8).Children(func() {
+		switch {
+		case transfer.CanRedownload(u.state.File(transfer.FileID)):
+			if namedButton(u.fileRetryIDs[transfer.ID], i18n.T("重新下载")).FillWidth().Height(height).FontSize(fontSize).Primary().Clicked() {
+				u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: transfer.ID})
+			}
+		case transfer.Direction == "receive" && (transfer.Status == "offered" || transfer.Status == "waiting"):
+			acceptHeight := u.textExtent(38, 16)
+			if namedButton(u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).FillWidth().Height(acceptHeight).FontSize(fontSize).Primary().Clicked() {
+				u.submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: transfer.ID})
+			}
+			saveLabel, rejectLabel := i18n.T("另存为"), i18n.T("拒绝")
+			u.drawerActionPair(cardWidth, fontSize, saveLabel, rejectLabel,
+				func(paired bool) {
+					if drawerSizedButton(namedButton(u.fileSaveIDs[transfer.ID], saveLabel), paired).Height(height).FontSize(fontSize).Outline().Clicked() {
+						u.chooseTransferDestination(ui.Canvas(), transfer)
+					}
+				},
+				func(paired bool) {
+					if drawerSizedButton(namedButton(u.fileRejectIDs[transfer.ID], rejectLabel), paired).Height(height).FontSize(fontSize).DangerOutline().Clicked() {
+						u.submit(domain.Command{Kind: domain.RejectTransfer, TransferID: transfer.ID})
+					}
+				},
+			)
+		case transfer.Direction == "receive" && transferNeedsAttention(transfer):
+			if namedButton(u.fileCancelIDs[transfer.ID], i18n.T("取消接收")).FillWidth().Height(height).FontSize(fontSize).Outline().Clicked() {
+				u.submit(domain.Command{Kind: domain.CancelTransfer, TransferID: transfer.ID})
+			}
+		case transfer.Direction != "receive" && transferNeedsAttention(transfer):
+			file := u.state.File(transfer.FileID)
+			if u.state.CanRequestDirectSend(transfer, file) {
+				directLabel, cancelLabel := i18n.T("主动发送"), i18n.T("取消发送")
+				u.drawerActionPair(cardWidth, fontSize, directLabel, cancelLabel,
+					func(paired bool) {
+						ui.Key(transfer.ID)
+						if drawerSizedButton(ui.Button(directLabel), paired).Height(height).FontSize(fontSize).Primary().Clicked() {
+							u.submit(domain.Command{Kind: domain.RequestDirectSend, TransferID: transfer.ID})
+						}
+					},
+					func(paired bool) {
+						if drawerSizedButton(namedButton(u.fileCancelIDs[transfer.ID], cancelLabel), paired).Height(height).FontSize(fontSize).Outline().Clicked() {
+							u.submit(domain.Command{Kind: domain.CancelTransfer, TransferID: transfer.ID})
+						}
+					},
+				)
+			} else if namedButton(u.fileCancelIDs[transfer.ID], i18n.T("取消发送")).FillWidth().Height(height).FontSize(fontSize).Outline().Clicked() {
+				u.submit(domain.Command{Kind: domain.CancelTransfer, TransferID: transfer.ID})
+			}
+		case transfer.Status == "failed" || transfer.Status == "cancelled" || transfer.Status == "rejected":
+			label := i18n.T("重试发送")
+			if transfer.Direction == "receive" {
+				label = i18n.T("重试接收")
+			}
+			if transfer.CanRelocateFailedReceive() {
+				saveLabel := i18n.T("另存为")
+				u.drawerActionPair(cardWidth, fontSize, label, saveLabel,
+					func(paired bool) {
+						if drawerSizedButton(namedButton(u.fileRetryIDs[transfer.ID], label), paired).Height(height).FontSize(fontSize).Primary().Clicked() {
+							u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: transfer.ID})
+						}
+					},
+					func(paired bool) {
+						if drawerSizedButton(namedButton(u.fileSaveIDs[transfer.ID], saveLabel), paired).Height(height).FontSize(fontSize).Outline().Clicked() {
+							u.chooseTransferDestination(ui.Canvas(), transfer)
+						}
+					},
+				)
+			} else if namedButton(u.fileRetryIDs[transfer.ID], label).FillWidth().Height(height).FontSize(fontSize).Primary().Clicked() {
+				u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: transfer.ID})
+			}
 		}
-	case transfer.Direction == "receive" && (transfer.Status == "offered" || transfer.Status == "waiting"):
-		if namedButton(u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Height(u.textExtent(40, 18)).FontSize(textSize(14)).Clicked() {
-			u.submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: transfer.ID})
-		}
-		if namedButton(u.fileSaveIDs[transfer.ID], i18n.T("另存为")).Height(u.textExtent(40, 18)).FontSize(textSize(14)).Outline().Clicked() {
-			u.chooseTransferDestination(ui.Canvas(), transfer)
-		}
-		if namedButton(u.fileRejectIDs[transfer.ID], i18n.T("拒绝")).Height(u.textExtent(40, 18)).FontSize(textSize(14)).Ghost().Clicked() {
-			u.submit(domain.Command{Kind: domain.RejectTransfer, TransferID: transfer.ID})
-		}
-	case transfer.Direction == "receive" && transferNeedsAttention(transfer):
-		if namedButton(u.fileCancelIDs[transfer.ID], i18n.T("取消接收")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
-			u.submit(domain.Command{Kind: domain.CancelTransfer, TransferID: transfer.ID})
-		}
-	case transfer.Direction != "receive" && transferNeedsAttention(transfer):
-		u.drawDirectSend(transfer, u.state.File(transfer.FileID))
-		if namedButton(u.fileCancelIDs[transfer.ID], i18n.T("取消发送")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
-			u.submit(domain.Command{Kind: domain.CancelTransfer, TransferID: transfer.ID})
-		}
-	case transfer.Status == "failed" || transfer.Status == "cancelled" || transfer.Status == "rejected":
-		label := i18n.T("重试发送")
-		if transfer.Direction == "receive" {
-			label = i18n.T("重试接收")
-		}
-		if namedButton(u.fileRetryIDs[transfer.ID], label).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Clicked() {
-			u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: transfer.ID})
-		}
-		if transfer.CanRelocateFailedReceive() && namedButton(u.fileSaveIDs[transfer.ID], i18n.T("另存为")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
-			u.chooseTransferDestination(ui.Canvas(), transfer)
-		}
-	}
+	})
 }
 
 func (u *UI) drawFileActions(file domain.File) {
 	localPath := u.fileLocalPath[file.ID]
 	localAvailable := u.fileAvailable[file.ID]
-	ui.Flow().MinHeight(u.textExtent(36, 16)).Gap(8).Items(ui.Center).Children(func() {
-		if localPath != "" && localAvailable {
+	hasLocal := localPath != "" && localAvailable
+	cancellable := u.fileCancelCount(file.ID)
+	canStop := false
+	if file.SenderID == u.state.Self.ID && !file.Shared && !file.Folder && !file.InlineImage {
+		for _, t := range u.transfersFor[file.ID] {
+			if t.Direction == "send" && t.LegacyTransport == "" && !t.Revoked && t.PrintJobID == "" {
+				canStop = true
+				break
+			}
+		}
+	}
+	if !hasLocal && cancellable <= 1 && !canStop {
+		return
+	}
+	// Drawer width minus outer Pad(16)*2.
+	availWidth := max(float32(200), u.surface.filesPane.Width-32)
+	height := u.textExtent(36, 16)
+	fontSize := textSize(13)
+	ui.Column().FillWidth().Gap(8).Children(func() {
+		if hasLocal {
 			directory := file.Folder || file.ShareFolder
 			openLabel := i18n.T("打开文件")
 			revealLabel := i18n.T("打开文件夹")
@@ -1026,31 +1130,32 @@ func (u *UI) drawFileActions(file domain.File) {
 				openLabel = i18n.T("打开文件夹")
 				revealLabel = i18n.T("所在位置")
 			}
-			if namedButton(u.ids.fileOpen, openLabel).Height(u.textExtent(36, 16)).FontSize(textSize(13)).
-				Disabled(u.panels.localActionPending(localPath, false)).Clicked() {
-				ui.
-					Canvas().AfterPaint(func() { u.openChatFile(localPath, false, directory) })
-			}
-			if namedButton(u.ids.fileReveal, revealLabel).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().
-				Disabled(u.panels.localActionPending(localPath, true)).Clicked() {
-				ui.
-					Canvas().AfterPaint(func() { u.openChatFile(localPath, true, directory) })
-			}
+			u.drawerActionPair(availWidth, fontSize, openLabel, revealLabel,
+				func(paired bool) {
+					if drawerSizedButton(namedButton(u.ids.fileOpen, openLabel), paired).Height(height).FontSize(fontSize).Primary().
+						Disabled(u.panels.localActionPending(localPath, false)).Clicked() {
+						ui.
+							Canvas().AfterPaint(func() { u.openChatFile(localPath, false, directory) })
+					}
+				},
+				func(paired bool) {
+					if drawerSizedButton(namedButton(u.ids.fileReveal, revealLabel), paired).Height(height).FontSize(fontSize).Outline().
+						Disabled(u.panels.localActionPending(localPath, true)).Clicked() {
+						ui.
+							Canvas().AfterPaint(func() { u.openChatFile(localPath, true, directory) })
+					}
+				},
+			)
 		}
-		if cancellable := u.fileCancelCount(file.ID); cancellable > 1 {
+		if cancellable > 1 {
 			label := i18n.T("取消全部（") + intString(cancellable) + "）…"
-			if namedButton(u.ids.fileBatchCancel, label).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
+			if namedButton(u.ids.fileBatchCancel, label).FillWidth().Height(height).FontSize(fontSize).Outline().Clicked() {
 				u.requestBatchCancel(file)
 			}
 		}
-		if file.SenderID == u.state.Self.ID && !file.Shared && !file.Folder && !file.InlineImage {
-			for _, t := range u.transfersFor[file.ID] {
-				if t.Direction == "send" && t.LegacyTransport == "" && !t.Revoked && t.PrintJobID == "" {
-					if namedButton(u.ids.fileStop, i18n.T("停止提供下载")).Height(u.textExtent(36, 16)).FontSize(textSize(13)).Outline().Clicked() {
-						u.submit(domain.Command{Kind: domain.StopFileDownload, FileID: file.ID})
-					}
-					break
-				}
+		if canStop {
+			if namedButton(u.ids.fileStop, i18n.T("停止提供下载")).FillWidth().Height(height).FontSize(fontSize).DangerOutline().Clicked() {
+				u.submit(domain.Command{Kind: domain.StopFileDownload, FileID: file.ID})
 			}
 		}
 	})
