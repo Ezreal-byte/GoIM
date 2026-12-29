@@ -1,0 +1,65 @@
+{
+  "version": "0.4.2",
+  "badge": "正式发布",
+  "date_iso": "2026-12-29",
+  "date_display": "2026.12.29",
+  "tagline": "局域网即时通讯与文件传输",
+  "release_url": "https://github.com/Ezreal-byte/GoIM/releases/tag/v0.4.2",
+  "footer_hint": "打开「设置 → 更新与关于」即可检查更新",
+  "primary": {
+    "title_html": "三端表情与桌面细节<em>「全面统一」</em>",
+    "columns": [
+      {
+        "from": "表情统一",
+        "to": "内置 Noto Emoji",
+        "body_html": "79 个常用表情切换为 Google Noto Color Emoji，Win、macOS、Linux 输入框与气泡画风一致，告别旧系统方框。"
+      },
+      {
+        "from": "顶栏图标",
+        "to": "拖拽排序与记忆",
+        "body_html": "右上角 7 个功能图标支持自由拖拽调整顺序并自动持久化记忆，附插入指示线与浮动预览。"
+      }
+    ],
+    "aside": "按平台分包内嵌 CBDT / sbix 彩色字体，兼顾 Windows 10 与信创 Linux，同时保留系统字体兜底。"
+  },
+  "little": [
+    {
+      "title": "「我的待确认」集中归类",
+      "body_html": "移除侧栏占位大卡片，在联系人顶部固定「我的待确认」入口，左侧导航同步展示待确认角标。",
+      "icon_svg": "<svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"11\" r=\"4.5\"/><path d=\"M8 25c0-4.2 3.6-7 8-7s8 2.8 8 7\"/></svg>"
+    },
+    {
+      "title": "在线 / 离线文字头像区分",
+      "body_html": "用户名文字头像在线蓝底白字、离线灰底灰字；自定义与内置图片头像保持原色不置灰。",
+      "icon_svg": "<svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"10.5\"/><circle cx=\"23\" cy=\"23\" r=\"3.5\"/></svg>"
+    }
+  ],
+  "upgrades": [
+    {
+      "label": "联系人搜索栏",
+      "desc_html": "刷新按钮内嵌进顶部搜索框右侧并移除底栏，收紧「我的群聊」间距。"
+    },
+    {
+      "label": "全局字体回退",
+      "desc_html": "升级 Viva 支持三端统一界面回退链，输入框光标、选区与输入法原生无损。"
+    },
+    {
+      "label": "跨平台桌面",
+      "desc_html": "Windows、macOS、Linux，支持 amd64 与 arm64。"
+    }
+  ],
+  "fixes": [
+    {
+      "label": "右键选中反馈",
+      "desc_html": "修复联系人列表右键未选中目标行的问题，同步高亮分组与会话右键项（#89）。"
+    },
+    {
+      "label": "裸字符 ❤ 渲染",
+      "desc_html": "修复无变体符的 ❤ 在 ClearType 与次像素抗锯齿下的空白与偏色问题。"
+    },
+    {
+      "label": "拖拽与状态同步",
+      "desc_html": "加固失焦、锁屏与通话打断时的拖拽复位，统一隐身态与未读托盘头像配色。"
+    }
+  ]
+}
