@@ -514,6 +514,7 @@ type UI struct {
 	connectPending     bool
 	themePopoverOpen   bool
 	themeAnchor        ui.Rect
+	themePopoverRect   ui.Rect
 	connectionSequence uint64
 	connectField       ui.Field
 	connectRoute       connectionRoute

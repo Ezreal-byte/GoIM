@@ -420,6 +420,7 @@ var en = map[string]string{
 	"暖玉纸":                                "Warm",
 	"主题":                                 "Theme",
 	"切换主题":                               "Switch theme",
+	"关闭主题面板":                             "Close theme panel",
 	"外观主题":                               "Theme",
 	"切换明暗时保留当前配色":                        "Keep the color scheme when switching modes",
 	"选择界面配色方案，支持从顶栏右上角快速切换":              "Choose an interface color scheme; also available from the top-right palette button",

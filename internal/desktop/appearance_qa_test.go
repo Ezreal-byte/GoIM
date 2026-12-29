@@ -35,16 +35,55 @@ func TestTitlebarThemePopoverSwitchesModesAndSchemes(t *testing.T) {
 	h.clickID(h.ui.ids.navMessages)
 	h.settle()
 
-	for i, scheme := range domain.ColorSchemes() {
-		h.clickID(h.ui.ids.titleTheme)
-		h.settle()
-		if !h.ui.themePopoverOpen {
-			t.Fatalf("theme popover did not open for %s", scheme)
+	h.clickID(h.ui.ids.titleTheme)
+	h.settle()
+	if !h.ui.themePopoverOpen {
+		t.Fatal("theme popover did not open")
+	}
+	if h.hasText("主题风格") {
+		t.Fatal("theme popover should not render 主题风格 heading")
+	}
+
+	// Verify all four popover paddings around the 3x2 tile grid match.
+	popRect := h.ui.themePopoverRect
+	if popRect.Width <= 0 || popRect.Height <= 0 {
+		t.Fatalf("theme popover rect not recorded: %+v", popRect)
+	}
+	var gridLeft, gridTop, gridRight, gridBottom float32
+	for i, id := range h.ui.ids.themeTiles {
+		hit, ok := h.findHit(id)
+		if !ok {
+			t.Fatalf("missing theme tile hit %d", i)
 		}
+		if i == 0 {
+			gridLeft, gridTop, gridRight, gridBottom = hit.Bounds.X, hit.Bounds.Y, hit.Bounds.Right(), hit.Bounds.Bottom()
+		} else {
+			gridLeft = min(gridLeft, hit.Bounds.X)
+			gridTop = min(gridTop, hit.Bounds.Y)
+			gridRight = max(gridRight, hit.Bounds.Right())
+			gridBottom = max(gridBottom, hit.Bounds.Bottom())
+		}
+	}
+	padLeft := gridLeft - popRect.X
+	padRight := popRect.Right() - gridRight
+	padTop := gridTop - popRect.Y
+	padBottom := popRect.Bottom() - gridBottom
+	for name, diff := range map[string]float32{
+		"right-left": padRight - padLeft,
+		"top-left":   padTop - padLeft,
+		"bottom-top": padBottom - padTop,
+	} {
+		if diff < -1 || diff > 1 {
+			t.Fatalf("unequal theme popover padding (%s): top=%.2f right=%.2f bottom=%.2f left=%.2f (rect=%+v)", name, padTop, padRight, padBottom, padLeft, popRect)
+		}
+	}
+
+	// Switching themes keeps the popover open until the user clicks elsewhere.
+	for i, scheme := range domain.ColorSchemes() {
 		h.clickID(h.ui.ids.themeTiles[i])
 		h.settle()
-		if h.ui.themePopoverOpen {
-			t.Fatalf("theme popover did not close after picking %s", scheme)
+		if !h.ui.themePopoverOpen {
+			t.Fatalf("theme popover should stay open after picking %s", scheme)
 		}
 		wantMode := "light"
 		if scheme == "dark" {
@@ -54,6 +93,38 @@ func TestTitlebarThemePopoverSwitchesModesAndSchemes(t *testing.T) {
 			t.Fatalf("got %s/%s, want %s/%s", h.ui.state.Settings.Theme, h.ui.state.Settings.ColorScheme, wantMode, scheme)
 		}
 		requireShellLayout(t, h.snapshot())
+	}
+
+	// Clicking inside the popover's padding must keep it open.
+	if err := h.driver.Click(popRect.X+4, popRect.Y+4); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	if !h.ui.themePopoverOpen {
+		t.Fatal("clicking inside theme popover padding should not close it")
+	}
+
+	// Clicking outside the popover closes it.
+	if err := h.driver.Click(popRect.X-24, popRect.Y+24); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	if h.ui.themePopoverOpen {
+		t.Fatal("clicking outside theme popover did not close it")
+	}
+
+	// Clicking the theme button again while open closes it without reopening.
+	h.clickID(h.ui.ids.titleTheme)
+	h.settle()
+	if !h.ui.themePopoverOpen {
+		t.Fatal("expected theme popover to reopen")
+	}
+	if err := h.driver.Click(h.ui.themeAnchor.X+h.ui.themeAnchor.Width/2, h.ui.themeAnchor.Y+h.ui.themeAnchor.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	if h.ui.themePopoverOpen {
+		t.Fatal("clicking theme anchor button while open did not close popover")
 	}
 
 	// Escape must dismiss the theme popover before touching an underlying drawer.

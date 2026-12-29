@@ -483,13 +483,12 @@ func (u *UI) applyThemeScheme(scheme string) {
 
 func (u *UI) drawThemePopover(canvas *gfx.Canvas, viewport ui.Rect) {
 	if !u.themePopoverOpen || u.lockConcealsShell() {
+		u.themePopoverRect = ui.Rect{}
 		return
 	}
 	// Synergy IM style: compact 3x2 standalone theme grid, one-click switch, no separate light/dark toggle.
+	const popoverPad = float32(11)
 	width := min(viewport.Width-20, max(float32(276), u.theme.Metrics.ScaledText(276)))
-	titleHeight := max(float32(18), u.theme.Metrics.ScaledText(12)+6)
-	tileHeight := max(float32(66), 44+u.theme.Metrics.ScaledText(15))
-	height := 22 + titleHeight + 8 + tileHeight*2 + 6
 	x := u.themeAnchor.Right() - width
 	if u.themeAnchor.Width <= 0 {
 		x = viewport.Right() - width - 16
@@ -499,36 +498,48 @@ func (u *UI) drawThemePopover(canvas *gfx.Canvas, viewport ui.Rect) {
 	if u.themeAnchor.Bottom() > 0 {
 		y = u.themeAnchor.Bottom() + 6
 	}
-	if y+height > viewport.Bottom()-10 {
-		height = max(140, viewport.Bottom()-10-y)
-	}
-	rect := ui.Rect{X: x, Y: y, Width: width, Height: height}
+	maxHeight := max(float32(120), viewport.Bottom()-10-y)
+
 	canvas.PushLayer(70)
 	defer canvas.PopLayer()
-	canvas.Hit(u.ids.themePopoverDismiss, viewport)
-	canvas.Rounded(ui.Rect{X: rect.X, Y: rect.Y + 4, Width: rect.Width, Height: rect.Height}, 11, gfx.RGBA(0, 0, 0, 0.16))
-	canvas.Rounded(rect, 10, u.theme.Popover)
-	canvas.RoundedOutline(rect, 10, 1, u.palette.border)
+	canvas.HitWithOptions(u.ids.themePopoverDismiss, viewport, i18n.T("关闭主题面板"), gfx.HitOptions{
+		Role: gfx.RoleButton, SkipFocus: true, Backdrop: true, PassPrimary: true, PassSecondary: true,
+	})
+	if u.themeAnchor.Width > 0 && u.themeAnchor.Height > 0 {
+		canvas.HitWithOptions(u.ids.themePopoverDismiss, u.themeAnchor, i18n.T("关闭主题面板"), gfx.HitOptions{
+			Role: gfx.RoleButton, SkipFocus: true, Backdrop: true, PassSecondary: true,
+		})
+	}
 
 	activeScheme := effectiveThemeScheme(u.state.Settings)
 	var pickedScheme string
-	u.dialogPage.Draw(canvas, rect, func() {
-		ui.Column().Fill().Pad(11).Gap(8).Children(func() {
-			ui.Row().FillWidth().Height(titleHeight).PadX(2).Items(ui.Center).Children(func() {
-				ui.Text(i18n.T("主题风格")).FontSize(textSize(11.5)).Weight(gfx.WeightSemibold).Muted()
-			})
-			drawThemePresetGrid(activeScheme, 3, u.palette, u.theme, u.ids.themeTiles[:], func(id string) {
-				pickedScheme = id
-			})
+	var card ui.Box
+	u.dialogPage.Draw(canvas, viewport, func() {
+		ui.Stack().Fill().Children(func() {
+			card = ui.Column().Absolute().Left(x - viewport.X).Top(y - viewport.Y).
+				Width(width).MaxHeight(maxHeight).Pad(popoverPad).Radius(10).
+				Background(u.theme.Popover).Border(1, u.palette.border).Shadow(gfx.ShadowMD).
+				Draw(func(d *ui.DrawContext) {
+					d.Canvas.Block(d.Rect)
+				}).
+				Children(func() {
+					drawThemePresetGrid(activeScheme, 3, u.palette, u.theme, u.ids.themeTiles[:], func(id string) {
+						pickedScheme = id
+					})
+				})
 		})
 	})
+	if card.Valid() {
+		u.themePopoverRect = card.Rect()
+	}
 	if pickedScheme != "" {
-		u.themePopoverOpen = false
 		u.applyThemeScheme(pickedScheme)
+		canvas.RequestFrame()
 		return
 	}
 	if canvas.Clicked(u.ids.themePopoverDismiss) {
 		u.themePopoverOpen = false
+		u.themePopoverRect = ui.Rect{}
 	}
 }
 
