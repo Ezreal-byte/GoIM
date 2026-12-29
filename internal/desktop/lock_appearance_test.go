@@ -1,8 +1,16 @@
 package desktop
 
 import (
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/vivaui/viva/app/systemauth"
+	"github.com/vivaui/viva/components"
+	"github.com/vivaui/viva/gfx"
+	"github.com/vivaui/viva/ui"
 	"goim/internal/domain"
 )
 
@@ -54,4 +62,90 @@ func TestLockScreenTracksThemeAndSharesTitlebar(t *testing.T) {
 		}
 		requireShellLayout(t, snapshot)
 	}
+}
+
+func TestLockSystemUnlockButtonUsesPrimaryFillAcrossAllThemes(t *testing.T) {
+	shotDir := os.Getenv("GOIM_LOCK_QA_SCREENSHOTS")
+	if shotDir != "" {
+		if err := os.MkdirAll(shotDir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, scheme := range domain.ColorSchemes() {
+		t.Run(scheme, func(t *testing.T) {
+			state := shellMinimalState(t)
+			state.Locked = true
+			state.Settings.HasLockPassword = true
+			state.Settings.SystemUnlock = true
+			state.Settings.ColorScheme = scheme
+			if scheme == "dark" {
+				state.Settings.Theme = "dark"
+			} else {
+				state.Settings.Theme = "light"
+			}
+			want := themeForSettings(state.Settings)
+			look := lockButtonLook(want, components.ButtonDefault, gfx.State{})
+			if !look.Filled || look.Background != want.Primary || look.Foreground != want.PrimaryForeground {
+				t.Fatalf("%s lockButtonLook = %+v, want filled Primary (%+v) / PrimaryForeground (%+v)", scheme, look, want.Primary, want.PrimaryForeground)
+			}
+			cancelLook := remoteDesktopCancelLook(want, components.ButtonDefault, gfx.State{})
+			if !cancelLook.Filled || cancelLook.Background != ui.RGB(201, 47, 56) || cancelLook.Foreground != ui.RGB(255, 255, 255) {
+				t.Fatalf("%s remoteDesktopCancelLook = %+v, want filled red/white", scheme, cancelLook)
+			}
+
+			shell, session := openShellQA(t, state, 1200, 760)
+			shell.lockUI.method = systemauth.VerificationWindowsHello
+			if err := session.Driver().Paint(); err != nil {
+				t.Fatal(err)
+			}
+			hit := shellQAHit(t, session, shell.lockUI.systemButton)
+			pngPath := filepath.Join(t.TempDir(), "lock-"+scheme+".png")
+			if shotDir != "" {
+				pngPath = filepath.Join(shotDir, "lock-"+scheme+".png")
+			}
+			if err := session.Screenshot(pngPath); err != nil {
+				t.Fatal(err)
+			}
+			f, err := os.Open(pngPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			img, err := png.Decode(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantFill := color.RGBA{
+				R: uint8(want.Primary.Red*255 + 0.5),
+				G: uint8(want.Primary.Green*255 + 0.5),
+				B: uint8(want.Primary.Blue*255 + 0.5),
+				A: 255,
+			}
+			// Corner inset inside the button must be filled with theme.Primary, not white background.
+			sample := color.RGBAModel.Convert(img.At(int(hit.Bounds.X+16), int(hit.Bounds.Y+hit.Bounds.Height/2))).(color.RGBA)
+			if absDiffU8(sample.R, wantFill.R) > 3 || absDiffU8(sample.G, wantFill.G) > 3 || absDiffU8(sample.B, wantFill.B) > 3 {
+				t.Fatalf("%s system unlock button fill = %v, want Primary %v", scheme, sample, wantFill)
+			}
+			// Center band of the button must contain contrasting foreground pixels for icon/label.
+			contrastPixels := 0
+			for y := int(hit.Bounds.Y + 8); y < int(hit.Bounds.Bottom()-8); y++ {
+				for x := int(hit.Bounds.X + 24); x < int(hit.Bounds.Right()-24); x++ {
+					px := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
+					if absDiffU8(px.R, wantFill.R)+absDiffU8(px.G, wantFill.G)+absDiffU8(px.B, wantFill.B) > 120 {
+						contrastPixels++
+					}
+				}
+			}
+			if contrastPixels < 80 {
+				t.Fatalf("%s system unlock button rendered only %d high-contrast foreground pixels", scheme, contrastPixels)
+			}
+		})
+	}
+}
+
+func absDiffU8(a, b uint8) int {
+	if a > b {
+		return int(a - b)
+	}
+	return int(b - a)
 }

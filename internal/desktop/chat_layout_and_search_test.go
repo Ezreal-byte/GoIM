@@ -77,7 +77,31 @@ func TestQuickSwitchSearchesChatHistoryAndJumpsToMessage(t *testing.T) {
 			if len(q.messages) != 1 || q.messages[0].messageID != "msg-search-direct" {
 				t.Fatalf("[%s] expected 1 non-recalled message hit, got %+v", lang, q.messages)
 			}
-			requireShellLayout(t, h.snapshot())
+			snap := h.snapshot()
+			requireShellLayout(t, snap)
+			if h.hasText("定位消息") || h.hasText("Jump") {
+				t.Fatalf("[%s] quickSwitch message row should not render jump button label", lang)
+			}
+			rowHit, ok := h.findHit(q.messageRows.At(0))
+			if !ok {
+				t.Fatalf("[%s] missing quickSwitch message row hit", lang)
+			}
+			foundWhen := false
+			for _, txt := range snap.Texts {
+				if txt.Value == q.messages[0].when && txt.Bounds.Y >= rowHit.Bounds.Y && txt.Bounds.Bottom() <= rowHit.Bounds.Bottom() {
+					rowMid := rowHit.Bounds.Y + rowHit.Bounds.Height/2
+					txtMid := txt.Bounds.Y + txt.Bounds.Height/2
+					if diff := txtMid - rowMid; diff < -3 || diff > 3 {
+						t.Fatalf("[%s] quickSwitch message date not vertically centered: txtMid=%.2f rowMid=%.2f (txt=%+v row=%+v)",
+							lang, txtMid, rowMid, txt.Bounds, rowHit.Bounds)
+					}
+					foundWhen = true
+					break
+				}
+			}
+			if !foundWhen {
+				t.Fatalf("[%s] missing date %q inside quickSwitch message row", lang, q.messages[0].when)
+			}
 
 			// Press Enter to jump straight to conv-alice and highlight msg-search-direct.
 			if err := h.driver.Key(gfx.KeyEnter, 0); err != nil {

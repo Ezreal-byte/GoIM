@@ -46,7 +46,7 @@ func (v *remoteDesktopView) paintWaiting(canvas *gfx.Canvas, size gfx.Size) {
 					FontSize(textSize(18)).LineHeight(textSize(24)).Weight(gfx.WeightSemibold)
 				ui.Text(v.peerName).FillWidth().FontSize(textSize(13)).Muted().TextCenter().Ellipsis()
 			})
-			if namedButton(v.stopID, i18n.T("取消")).ButtonRecipe(remoteDesktopCancelLook).
+			if namedButton(v.stopID, i18n.T("取消")).Primary().ButtonRecipe(remoteDesktopCancelLook).
 				Width(236).Height(max(42, textSize(14)*2.5)).Clicked() {
 				ui.
 					After(v.stop)
@@ -56,8 +56,8 @@ func (v *remoteDesktopView) paintWaiting(canvas *gfx.Canvas, size gfx.Size) {
 	})
 }
 
-func remoteDesktopCancelLook(theme gfx.Theme, variant style.Variant, state gfx.State) style.ButtonLook {
+func remoteDesktopCancelLook(theme gfx.Theme, _ style.Variant, state gfx.State) style.ButtonLook {
 	theme.Primary = ui.RGB(201, 47, 56)
 	theme.PrimaryForeground = ui.RGB(255, 255, 255)
-	return components.ButtonRecipe(theme, variant, state)
+	return components.ButtonRecipe(theme, components.ButtonPrimary, state)
 }

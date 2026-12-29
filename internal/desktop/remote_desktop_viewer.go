@@ -351,7 +351,7 @@ func (v *remoteDesktopViewer) drawTitlebarActions(compact bool) {
 	}
 	end := i18n.T("结束协助")
 	if remoteDesktopToolButton(end, remoteDesktopStopIcon, compact).
-		Hit(v.view.stopID, end).Variant(style.VariantDefault).ButtonRecipe(remoteDesktopCancelLook).Clicked() {
+		Hit(v.view.stopID, end).Variant(style.VariantPrimary).ButtonRecipe(remoteDesktopCancelLook).Clicked() {
 		ui.
 			After(v.view.stop)
 	}

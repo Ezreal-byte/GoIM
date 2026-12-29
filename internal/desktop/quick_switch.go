@@ -646,19 +646,16 @@ func (u *UI) quickSwitchMessageRow(index int, hit *quickSwitchMessageHit, select
 			u.peerAvatarStatus(hit.peer.Name, hit.peer.Avatar, 28, hit.peer, u.theme.Popover)
 		}
 		ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(1).Children(func() {
-			ui.Row().FillWidth().Items(ui.Center).Gap(6).Children(func() {
-				ui.Text(hit.title).FontSize(textSize(12.5)).Weight(gfx.WeightSemibold).Ellipsis().Grow(1).Basis(0)
-				if hit.when != "" {
-					ui.Text(hit.when).FontSize(textSize(10.5)).Muted().Shrink(0)
-				}
-			})
+			ui.Text(hit.title).FontSize(textSize(12.5)).Weight(gfx.WeightSemibold).Ellipsis()
 			detail := hit.snippet
 			if hit.sender != "" {
 				detail = hit.sender + ": " + hit.snippet
 			}
 			ui.Text(detail).FontSize(textSize(11)).Muted().Ellipsis()
 		})
-		ui.Text(i18n.T("定位消息")).FontSize(textSize(11)).Color(u.palette.selectedText).Shrink(0)
+		if hit.when != "" {
+			ui.Text(hit.when).FontSize(textSize(10.5)).Muted().Shrink(0)
+		}
 	})
 	return row.Clicked()
 }

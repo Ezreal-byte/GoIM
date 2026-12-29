@@ -261,7 +261,7 @@ func (u *UI) drawLockForm(scale, zoom float32, busy bool) {
 		if hasSystem {
 			button = button.Outline().ButtonRecipe(lockOutlineButtonLook)
 		} else {
-			button = button.ButtonRecipe(lockButtonLook)
+			button = button.Primary().ButtonRecipe(lockButtonLook)
 		}
 		if !busy && (button.Clicked() || submitted) {
 			u.submitLock()
@@ -305,7 +305,7 @@ func (u *UI) drawLockSystemAction(scale, zoom float32, busy bool) {
 		action = i18n.T("正在等待系统验证…")
 	}
 	button := namedButton(s.systemButton, action).FillWidth().Height(75 * scale).Radius(14 * scale).
-		ButtonRecipe(lockButtonLook).Disabled(busy)
+		Primary().ButtonRecipe(lockButtonLook).Disabled(busy)
 	button.Center().Children(func() {
 		ui.Row().Gap(23 * scale).Center().Children(func() {
 			ink := s.theme.PrimaryForeground
@@ -321,8 +321,8 @@ func (u *UI) drawLockSystemAction(scale, zoom float32, busy bool) {
 	}
 }
 
-func lockButtonLook(theme gfx.Theme, variant components.ButtonVariant, state gfx.State) components.ButtonLook {
-	look := components.ButtonRecipe(theme, variant, state)
+func lockButtonLook(theme gfx.Theme, _ components.ButtonVariant, state gfx.State) components.ButtonLook {
+	look := components.ButtonRecipe(theme, components.ButtonPrimary, state)
 	look.Shadow = gfx.ShadowNone
 	return look
 }
