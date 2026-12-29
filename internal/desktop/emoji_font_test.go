@@ -1,25 +1,33 @@
+//go:build linux || windows || darwin
+
 package desktop
 
 import (
+	"bytes"
 	"encoding/binary"
+	"runtime"
 	"testing"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 )
 
-func TestLinuxEmojiFallbackRendersColor(t *testing.T) {
+func TestBundledEmojiFallbackRendersColorAndOverridesSystem(t *testing.T) {
 	engine, ok := app.PlatformTextEngine().(gfx.TextRasterizer)
 	if !ok {
 		t.Skip("native text rasterizer unavailable")
 	}
-	_, unregister, err := app.RegisterFont(emojiFallbackFont)
+	style := gfx.TextStyle{Size: 26, Color: gfx.RGB(0, 0, 0)}
+	beforeSalute, err := engine.RasterizeText("🫡", style, 1, 48, 40)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer unregister()
-	for _, sample := range []string{"测试 🥳 emoji", "A 🥶 B", "🌹 ❤️"} {
-		bitmap, err := engine.RasterizeText(sample, gfx.TextStyle{Size: 26, Color: gfx.RGB(0, 0, 0)}, 1, 280, 40)
+
+	cleanup := registerEmojiFallback()
+	defer cleanup()
+
+	for _, sample := range []string{"测试 🥳 emoji", "A 🥶 B", "收到 🫡", "🌹 ❤️"} {
+		bitmap, err := engine.RasterizeText(sample, style, 1, 280, 40)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -34,13 +42,26 @@ func TestLinuxEmojiFallbackRendersColor(t *testing.T) {
 			t.Errorf("%q rendered without color", sample)
 		}
 	}
+
+	// Verify the bundled Noto glyph actually took precedence over the OS emoji font
+	// (or replaced missing tofu boxes on older Windows 10 systems).
+	afterSalute, err := engine.RasterizeText("🫡", style, 1, 48, 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		if bytes.Equal(beforeSalute.Pix, afterSalute.Pix) {
+			t.Fatalf("bundled emoji fallback did not override system rendering for 🫡 on %s", runtime.GOOS)
+		}
+	}
 }
 
-// The fallback keeps its pictures in a CBDT strike whose metrics put the top of
-// each picture at the font's ascent. An sbix strike gives an origin offset that
-// FreeType before 2.12 applies with the opposite sign, which drew the emoji high
-// in their line on Kylin V10 and Ubuntu 20.04.
-func TestEmojiFallbackPlacesPicturesOnTheAscent(t *testing.T) {
+// On Windows and Linux the bundled fallback keeps its pictures in a CBDT strike
+// whose metrics put the top of each picture at the font's ascent. An sbix strike
+// gives an origin offset that FreeType before 2.12 applies with the opposite
+// sign, which drew the emoji high in their line on Kylin V10 and Ubuntu 20.04.
+// On macOS, CoreText renders color bitmaps from the sbix strike.
+func TestEmojiFallbackFontTableMetrics(t *testing.T) {
 	font := emojiFallbackFont
 	tables := map[string][]byte{}
 	count := int(binary.BigEndian.Uint16(font[4:]))
@@ -49,8 +70,14 @@ func TestEmojiFallbackPlacesPicturesOnTheAscent(t *testing.T) {
 		offset, length := binary.BigEndian.Uint32(record[8:]), binary.BigEndian.Uint32(record[12:])
 		tables[string(record[:4])] = font[offset : offset+length]
 	}
+	if runtime.GOOS == "darwin" {
+		if _, found := tables["sbix"]; !found {
+			t.Fatal("macOS emoji fallback has no sbix table")
+		}
+		return
+	}
 	if _, found := tables["sbix"]; found {
-		t.Fatal("the fallback has an sbix strike")
+		t.Fatal("Windows/Linux emoji fallback must not carry an sbix strike")
 	}
 	data, locator, head := tables["CBDT"], tables["CBLC"], tables["head"]
 	if data == nil || locator == nil || head == nil {

@@ -31,13 +31,13 @@ func TestEmojiScreenshotQA(t *testing.T) {
 	defer registerEmojiFallback()()
 	state := shellTestState(t)
 	state.Settings.Theme = "light"
-	state.Settings.RecentEmoji = []string{"🥳", "🌹", "👍", "😂"}
-	state.Messages[0].Text = "🥳🌹👍"
-	state.Messages[1].Text = "收到🥳，马上核对 👍😂"
+	state.Settings.RecentEmoji = []string{"🫡", "🥳", "🌹", "👍", "😂"}
+	state.Messages[0].Text = "🫡🥳🌹👍"
+	state.Messages[1].Text = "收到🫡🥳，马上核对 👍😂"
 	u := New(newShellTestBackend(state))
 	defer u.Close()
 	u.selectConversation("conv-group")
-	u.insertChatText("好的😂👍🌹")
+	u.insertChatText("好的🫡😂👍🌹")
 	config := chatSurfaceConfig(u)
 	config.Width, config.Height = 1000, 680
 	scale := float32(1)
