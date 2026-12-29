@@ -53,7 +53,7 @@ func (u *UI) drawVoiceInvitation(canvas *gfx.Canvas, card ui.Rect, id string) {
 			row.MovesWindow()
 		}
 		row.Children(func() {
-			u.avatarWithPresence(name, path, 48, false, false, u.theme.Background)
+			u.avatarWithPresence(name, path, 48, true, false, u.theme.Background)
 			ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
 				ui.Text(name).FillWidth().Weight(gfx.WeightSemibold).FontSize(textSize(16)).Ellipsis()
 				ui.Text(body).FillWidth().Muted().FontSize(textSize(13)).Ellipsis()

@@ -71,12 +71,18 @@ func (u *UI) openContactMenu(peer domain.Peer, x, y float32) {
 		u.openSelfMenu(x, y)
 		return
 	}
+	if u.section == sectionContacts {
+		u.showContact(peer.ID)
+	}
 	u.openShellMenu(shellMenuContact, peer.ID, x, y)
 }
 
 func (u *UI) openSelfMenu(x, y float32) {
 	if u.state.Self.ID == "" {
 		return
+	}
+	if u.section == sectionContacts {
+		u.showContact(u.state.Self.ID)
 	}
 	u.openShellMenu(shellMenuSelf, u.state.Self.ID, x, y)
 }

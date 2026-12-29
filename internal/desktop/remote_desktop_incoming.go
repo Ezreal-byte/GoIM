@@ -62,7 +62,7 @@ func (v *remoteDesktopView) paintNotification(canvas *gfx.Canvas, size gfx.Size,
 		canvas.Block(bounds)
 		ui.Row().Fill().Pad(16).Gap(12).Items(ui.Center).MovesWindow().Children(func() {
 			if v.avatarShell != nil {
-				v.avatarShell.avatarWithPresence(v.peerName, v.peerAvatar, 48, false, false, v.theme.Background)
+				v.avatarShell.avatarWithPresence(v.peerName, v.peerAvatar, 48, true, false, v.theme.Background)
 			}
 			ui.Column().Grow(1).MinWidth(0).Gap(3).Children(func() {
 				ui.Text(v.peerName).FillWidth().Weight(gfx.WeightSemibold).FontSize(textSize(16)).Ellipsis()

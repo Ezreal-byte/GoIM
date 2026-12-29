@@ -263,7 +263,7 @@ func (v *remoteDesktopViewer) drawTitlebar(leading, trailing, available float32,
 	ui.Row().FillWidth().Height(v.titlebarHeight).MovesWindow().
 		PadSides(0, trailing+12, 0, leading+12).Gap(10).Items(ui.Center).Children(func() {
 		if shell := v.view.avatarShell; shell != nil {
-			shell.avatarWithPresence(v.view.peerName, v.view.peerAvatar, 30, false, false, theme.Card)
+			shell.avatarWithPresence(v.view.peerName, v.view.peerAvatar, 30, true, false, theme.Card)
 		}
 		ui.Row().Grow(1).MinWidth(0).Gap(12).Items(ui.Center).Children(func() {
 			// The native caption's height is fixed for this viewer, even if the font setting changes.

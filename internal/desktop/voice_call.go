@@ -82,7 +82,7 @@ func (u *UI) drawVoiceCall(canvas *gfx.Canvas, viewport ui.Rect) {
 					ui.Row().FillWidth().Justify(ui.Center).Children(func() {
 						ui.Stack().Size(avatarSize, avatarSize).Pad(8).Radius(avatarSize / 2).Background(subtle).
 							Children(func() {
-								u.avatarWithPresence(name, path, avatarSize-16, false, false, surface)
+								u.avatarWithPresence(name, path, avatarSize-16, true, false, surface)
 							})
 					})
 					ui.Slot().Height(20)

@@ -381,16 +381,22 @@ func (u *UI) drawMemberProfile(canvas *gfx.Canvas, viewport ui.Rect) {
 								})
 						}
 						avatarFrame.Children(func() {
-							ui.Stack().Size(54, 54).Radius(27).Clip().Background(u.palette.mutedAvatar).Children(func() {
-								u.withAnimatedAvatar(func() {
-									bm := u.liveAvatarBitmap(ui.Canvas(), peer.Avatar)
-									if bitmapReady(bm) {
-										ui.Image(bm).Fill().Radius(27)
-										return
-									}
-									ui.Row().Fill().Center().Children(func() {
-										u.avatarInitial(displayName, 54)
-									})
+							var bm gfx.Bitmap
+							u.withAnimatedAvatar(func() {
+								bm = u.liveAvatarBitmap(ui.Canvas(), peer.Avatar)
+							})
+							hasCustom := bitmapReady(bm)
+							bg, fg := u.palette.mutedAvatar, u.palette.avatarText
+							if !hasCustom {
+								bg, fg = u.initialsAvatarColors(peer.VisibleOnline())
+							}
+							ui.Stack().Size(54, 54).Radius(27).Clip().Background(bg).Children(func() {
+								if hasCustom {
+									ui.Image(bm).Fill().Radius(27)
+									return
+								}
+								ui.Row().Fill().Center().Children(func() {
+									u.avatarInitialColor(displayName, 54, fg)
 								})
 							})
 							ui.Stack().Size(14, 14).Absolute().Right(0).Bottom(0).Radius(7).

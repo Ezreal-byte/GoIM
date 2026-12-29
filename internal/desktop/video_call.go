@@ -210,7 +210,7 @@ func (u *UI) drawVideoCall(canvas *gfx.Canvas, viewport ui.Rect) {
 				if !showMainVideo {
 					avatarSize := min(float32(116), max(float32(72), viewport.Height*0.24))
 					ui.Stack().Size(avatarSize, avatarSize).Pad(6).Radius(avatarSize / 2).Background(ui.RGBA(255, 255, 255, 0.10)).Children(func() {
-						u.avatarWithPresence(name, path, avatarSize-12, false, false, stageBg)
+						u.avatarWithPresence(name, path, avatarSize-12, true, false, stageBg)
 					})
 					ui.Text(name).FontSize(textSize(22)).Weight(gfx.WeightSemibold).Color(lightText).TextCenter().Ellipsis()
 					placeholderStatus := u.videoCallStatus(call)

@@ -2325,7 +2325,8 @@ func (u *UI) selfContactRow() {
 		!containsFold(i18n.T("个人资料"), query) {
 		return
 	}
-	selected := u.contactPeer == self.ID
+	selected := u.contactPeer == self.ID ||
+		(u.shellMenu.open && u.shellMenu.kind == shellMenuSelf && u.shellMenu.target == self.ID)
 	row := u.sidebarRow(selected).Height(u.textExtent(sidebarSelfHeight, 30)).PadSides(8, 7, 8, 7).
 		HitWith(u.ids.selfRow, name+i18n.T("，个人资料"),
 			gfx.HitOptions{Role: gfx.RoleButton, Selected: selected, Hint: i18n.T("编辑个人资料")}).
@@ -2395,9 +2396,14 @@ func (u *UI) contactGroupHeader(group contactGroupView, collapsed bool) {
 	if collapsed {
 		icon = u.iconChevronRight
 	}
+	contextSelected := !hidden && u.shellMenu.open && u.shellMenu.kind == shellMenuContactGroup && u.shellMenu.target == group.Name
+	headerBg := ui.Color{}
+	if contextSelected {
+		headerBg = u.palette.selected
+	}
 	header := ui.Row().Height(u.textExtent(32, 10)).Items(ui.Center).Gap(6).Radius(radiusControl).
-		Hover(ui.Look{}.Background(u.palette.hover)).
-		HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Expanded: !collapsed}).
+		Background(headerBg).Hover(ui.Look{}.Background(u.palette.hover)).
+		HitWith(id, label, gfx.HitOptions{Role: gfx.RoleButton, Expanded: !collapsed, Selected: contextSelected}).
 		Children(func() {
 			ui.Icon(icon).Size(15, 15).Color(u.palette.secondaryText)
 			ui.Text(label).FontSize(textSize(13)).Weight(gfx.WeightSemibold).Ellipsis()
@@ -2433,7 +2439,8 @@ func (u *UI) sidebarRow(selected bool) ui.Box {
 
 func (u *UI) contactRow(peer domain.Peer) {
 	id := u.peerRowIDs[peer.ID]
-	selected := u.contactPeer == peer.ID
+	selected := u.contactPeer == peer.ID ||
+		(u.shellMenu.open && u.shellMenu.kind == shellMenuContact && u.shellMenu.target == peer.ID)
 	row := u.sidebarRow(selected).Height(u.textExtent(sidebarContactHeight, 30)).PadSides(8, 7, 8, 7).
 		HitWith(id, peer.DisplayName(), gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
 		Children(func() {
@@ -2627,7 +2634,8 @@ func (u *UI) drawConversationList() {
 
 func (u *UI) conversationRow(conversation domain.Conversation) {
 	id := u.convRowIDs[conversation.ID]
-	selected := conversation.ID == u.selected
+	selected := conversation.ID == u.selected ||
+		(u.shellMenu.open && u.shellMenu.kind == shellMenuConversation && u.shellMenu.target == conversation.ID)
 	card := u.conversationCard(conversation)
 	row := u.sidebarRow(selected).Height(u.textExtent(sidebarConversationHeight, 30)).PadSides(8, 9, 8, 9).
 		HitWith(id, card.title, gfx.HitOptions{Role: gfx.RoleButton, Selected: selected}).
@@ -2740,10 +2748,14 @@ func (u *UI) initialsAvatar(name string, size float32) {
 }
 
 func (u *UI) avatarInitial(name string, size float32) {
+	u.avatarInitialColor(name, size, u.palette.avatarText)
+}
+
+func (u *UI) avatarInitialColor(name string, size float32, color ui.Color) {
 	ui.Text(initialOf(name)).
 		FontSize(min(u.theme.Metrics.ScaledText(max(11, size*0.36)), size*0.42)).
 		Weight(gfx.WeightSemibold).
-		Color(u.palette.avatarText).
+		Color(color).
 		TextCenter()
 }
 
@@ -2996,10 +3008,11 @@ func (u *UI) rebuildPresentation(oldError string) {
 }
 
 func (u *UI) initialsAvatarStatus(name string, size float32, online bool) {
-	ui.Row().Size(size, size).Radius(size / 2).Background(u.palette.mutedAvatar).
+	bg, fg := u.initialsAvatarColors(online)
+	ui.Row().Size(size, size).Radius(size / 2).Background(bg).
 		Items(ui.Center).Justify(ui.Center).
 		Children(func() {
-			u.avatarInitial(name, size)
+			u.avatarInitialColor(name, size, fg)
 			dot := max(8, size*0.22)
 			color := u.palette.secondaryText
 			if online {

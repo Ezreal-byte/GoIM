@@ -791,6 +791,13 @@ var presenceOffline = viewerLineIcon(
 	gfx.MoveTo(8, 12), gfx.LineTo(16, 12),
 )
 
+func (u *UI) initialsAvatarColors(online bool) (bg, fg ui.Color) {
+	if online {
+		return ui.RGB(37, 99, 235), ui.RGB(255, 255, 255)
+	}
+	return u.palette.mutedAvatar, u.palette.secondaryText
+}
+
 func (u *UI) avatarPresence(name, path string, size float32, status domain.Presence, presence bool, ring ui.Color) {
 	if status == "" {
 		status = domain.PresenceOnline
@@ -798,30 +805,36 @@ func (u *UI) avatarPresence(name, path string, size float32, status domain.Prese
 	if name == "" {
 		name = "?"
 	}
+	online := status != domain.PresenceOffline
 	ui.Stack().Size(size, size).Shrink(0).Children(func() {
-		avatar := ui.Stack().Size(size, size).Radius(size / 2).Clip().
-			Background(u.palette.mutedAvatar)
-		avatar.Children(func() {
-			bitmap := u.liveAvatarBitmap(ui.Canvas(), path)
-			if path != "" && path == u.profile.avatar {
-				if len(u.profile.avatarPreviewGIF.frames) > 1 {
-					frame, delay := u.profile.avatarPreviewGIF.frameAt(time.Now())
-					if bitmapReady(frame) {
-						if c := ui.Canvas(); c != nil && delay > 0 && !u.avatarTimelineMode {
-							c.RequestFrameIn(delay)
-						}
-						bitmap = frame
+		bitmap := u.liveAvatarBitmap(ui.Canvas(), path)
+		if path != "" && path == u.profile.avatar {
+			if len(u.profile.avatarPreviewGIF.frames) > 1 {
+				frame, delay := u.profile.avatarPreviewGIF.frameAt(time.Now())
+				if bitmapReady(frame) {
+					if c := ui.Canvas(); c != nil && delay > 0 && !u.avatarTimelineMode {
+						c.RequestFrameIn(delay)
 					}
-				} else if bitmapReady(u.profile.avatarPreviewRound) {
-					bitmap = u.profile.avatarPreviewRound
+					bitmap = frame
 				}
+			} else if bitmapReady(u.profile.avatarPreviewRound) {
+				bitmap = u.profile.avatarPreviewRound
 			}
-			if bitmapReady(bitmap) {
+		}
+		hasCustom := bitmapReady(bitmap)
+		bg, fg := u.palette.mutedAvatar, u.palette.avatarText
+		if !hasCustom {
+			bg, fg = u.initialsAvatarColors(online)
+		}
+		avatar := ui.Stack().Size(size, size).Radius(size / 2).Clip().
+			Background(bg)
+		avatar.Children(func() {
+			if hasCustom {
 				ui.Image(bitmap).Fill().Radius(size / 2)
 				return
 			}
 			ui.Row().Fill().Items(ui.Center).Justify(ui.Center).Children(func() {
-				u.avatarInitial(name, size)
+				u.avatarInitialColor(name, size, fg)
 			})
 		})
 		if !presence {

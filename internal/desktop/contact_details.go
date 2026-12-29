@@ -346,7 +346,7 @@ func (u *UI) contactIdentity(peer domain.Peer, name string, avatarSize float32, 
 	}
 	ui.Row().FillWidth().Items(ui.Center).Gap(13).Children(func() {
 		u.withAnimatedAvatar(func() {
-			u.avatarWithPresence(name, peer.Avatar, avatarSize, false, false, u.theme.Background)
+			u.avatarWithPresence(name, peer.Avatar, avatarSize, peer.VisibleOnline(), false, u.theme.Background)
 		})
 		ui.Column().Grow(1).Basis(0).MinWidth(0).Gap(5).Children(func() {
 			if peer.Remark != "" {
