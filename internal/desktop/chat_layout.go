@@ -29,21 +29,21 @@ const (
 )
 
 type chatSurfaceIDs struct {
-	viewerScope                                             gfx.ID
-	viewerStage                                             gfx.ID
-	videoPlay, videoBack, videoForward                      gfx.ID
+	viewerScope                                                              gfx.ID
+	viewerStage                                                              gfx.ID
+	videoPlay, videoBack, videoForward                                       gfx.ID
 	videoProgress, videoMute, videoSpeed, videoSpeedScope, videoSpeedDismiss gfx.ID
-	videoSpeedRates                                         [6]gfx.ID
-	viewerClose                                             gfx.ID
-	viewerPrevious                                          gfx.ID
-	viewerNext                                              gfx.ID
-	viewerFit                                               gfx.ID
-	viewerActual                                            gfx.ID
-	viewerZoomOut                                           gfx.ID
-	viewerZoomIn                                            gfx.ID
-	viewerRotate                                            gfx.ID
-	viewerPin, viewerFullscreen, viewerSave                 gfx.ID
-	viewerMenu                                              viewerMenuIDs
+	videoSpeedRates                                                          [6]gfx.ID
+	viewerClose                                                              gfx.ID
+	viewerPrevious                                                           gfx.ID
+	viewerNext                                                               gfx.ID
+	viewerFit                                                                gfx.ID
+	viewerActual                                                             gfx.ID
+	viewerZoomOut                                                            gfx.ID
+	viewerZoomIn                                                             gfx.ID
+	viewerRotate                                                             gfx.ID
+	viewerPin, viewerFullscreen, viewerSave                                  gfx.ID
+	viewerMenu                                                               viewerMenuIDs
 }
 
 type chatSurface struct {

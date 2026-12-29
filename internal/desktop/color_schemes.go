@@ -516,7 +516,7 @@ func (u *UI) drawThemePopover(canvas *gfx.Canvas, viewport ui.Rect) {
 	var card ui.Box
 	u.dialogPage.Draw(canvas, viewport, func() {
 		ui.Stack().Fill().Children(func() {
-			card = ui.Column().Absolute().Left(x - viewport.X).Top(y - viewport.Y).
+			card = ui.Column().Absolute().Left(x-viewport.X).Top(y-viewport.Y).
 				Width(width).MaxHeight(maxHeight).Pad(popoverPad).Radius(10).
 				Background(u.theme.Popover).Border(1, u.palette.border).Shadow(gfx.ShadowMD).
 				Draw(func(d *ui.DrawContext) {

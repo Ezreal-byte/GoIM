@@ -1,4 +1,4 @@
-#Requires -Version 7.2
+﻿#Requires -Version 7.2
 param([string]$OutputDir = 'artifacts/headless', [switch]$BrowserScreenshots, [switch]$AvatarSample)
 $ErrorActionPreference='Stop'
 $taskProjectRoot=Split-Path -Parent $PSScriptRoot
@@ -229,6 +229,7 @@ try {
     Send-Command $taskBob 'click "切换主题"'
     Wait-Control $taskBob '深色'
     Send-Command $taskBob 'click "深色"'
+    Send-Command $taskBob 'key esc'
     Send-Command $taskBob ('window '+$taskViewer.Groups[1].Value)
     Send-Command $taskBob 'expect layout clean'
     Save-Screenshot $taskBob 'image-viewer-window-dark.png'
