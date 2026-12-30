@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -90,6 +90,7 @@ test("website-build generates all 22 bilingual in-site pages with relative in-si
     const dlZh = await readFile(join(dir, "website/download/index.html"), "utf8");
     assert.match(dlZh, /GoIM_0\.9\.9_windows_amd64-Setup\.exe/);
     assert.match(dlZh, /href="\.\.\/changelog\/"/);
+    assert.match(await readFile(join(dir, "website/index.html"), "utf8"), /GoIM v0\.9\.9/);
 
     const robotsZh = await readFile(join(dir, "website/docs/robots/index.html"), "utf8");
     assert.match(robotsZh, /\/api\/v1\/robot\/send/);
@@ -105,5 +106,65 @@ test("website-build generates all 22 bilingual in-site pages with relative in-si
     assert.match(robotsEn, /\.\.\/\.\.\/\.\.\/assets\/screenshots\/robot-cards\.png/);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("clean builds retain product tours, community sources and subpath references", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "goim-website-pages-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const root = pathToFileURL(dir + "/");
+  const output = new URL("website/", root);
+  await cp(new URL("docs/releases/", REPO_ROOT), new URL("docs/releases/", root), { recursive: true });
+  const { written } = await buildWebsite(root);
+  const pages = new Map();
+  for (const file of written) {
+    const html = await readFile(new URL(file, output), "utf8");
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
+    assert.equal(ids.length, new Set(ids).size, `Duplicate id in ${file}`);
+    assert.equal(html.match(/data-keywords=/g)?.length, 10, file);
+    assert.equal(html.match(/<h1\b/g)?.length, 1, file);
+    assert.match(html, /rel="alternate" hreflang="zh-CN"/);
+    assert.match(html, /rel="alternate" hreflang="en"/);
+    pages.set(file.slice(0, -"index.html".length), html);
+  }
+
+  const base = new URL("https://example.org/apps/goim/");
+  const files = new Set();
+  const assets = new URL("website/", REPO_ROOT);
+  const icons = await readFile(new URL("assets/icons.svg", assets), "utf8");
+  let checked = 0;
+  for (const [route, html] of pages) {
+    for (const [, ref] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
+      if (/^(https?:|mailto:)/.test(ref)) continue;
+      const url = new URL(ref, new URL(route, base));
+      const hint = `${route} → ${ref}`;
+      assert.ok(url.href.startsWith(base.href), hint);
+      const path = url.pathname.slice(base.pathname.length);
+      if (!pages.has(path)) files.add(path);
+      if (url.hash) {
+        const source = path === "assets/icons.svg" ? icons : pages.get(path);
+        assert.ok(source?.includes(`id="${url.hash.slice(1)}"`), hint);
+      }
+      checked++;
+    }
+  }
+  for (const file of files) assert.ok((await stat(new URL(file, assets))).isFile(), file);
+  t.diagnostic(`${checked} local references across ${pages.size} pages`);
+
+  for (const lang of ["", "en/"]) {
+    const home = pages.get(lang);
+    assert.equal(home.match(/data-caption=/g)?.length, 6);
+    assert.equal(home.match(/aria-describedby="detail-/g)?.length, 6);
+    assert.equal(home.match(/<details id=/g)?.length, 8);
+    for (const name of ["chat-dark", "robot-cards", "lan-share-directory", "print-sharing", "localsend"]) {
+      assert.ok(home.includes(`id="screen-${name}"`) && home.includes(`screenshots/${name}.png`), name);
+    }
+    const quotes = [...home.matchAll(/<blockquote cite="([^"]+)">[^<]+<\/blockquote>\s*<figcaption><a href="([^"]+)"/g)];
+    assert.equal(quotes.length, 9);
+    assert.equal(new Set(quotes.map(([, url]) => url)).size, quotes.length);
+    for (const [, source, link] of quotes) {
+      assert.match(source, /^https:\/\/linux\.do\/t\/topic\/3224616\/\d+$/);
+      assert.equal(link, source);
+    }
   }
 });

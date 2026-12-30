@@ -5,64 +5,64 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>更新日志 · GoIM</title>
   <meta name="description" content="GoIM 全部正式稳定版本的更新日志与变更记录。">
-  <meta name="theme-color" content="#1a1a1a">
+  <meta name="theme-color" content="#08090c">
   <meta property="og:type" content="website">
   <meta property="og:title" content="更新日志 · GoIM">
   <meta property="og:description" content="GoIM 全部正式稳定版本的更新日志与变更记录。">
-  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.4.1">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png">
   <meta property="og:url" content="https://ytltt.cn/goim/changelog/">
   <link rel="canonical" href="https://ytltt.cn/goim/changelog/">
   <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/changelog/">
   <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/changelog/">
   <link rel="icon" href="../assets/goim.png">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/inter-latin.woff2">
-  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="../style.css?v=7">
-  <script defer src="../site.js?v=7"></script>
+
+  <script>try { if(localStorage.getItem('goim-theme') === 'light') document.documentElement.dataset.theme = 'light' } catch {}</script>
+  <link rel="stylesheet" href="../style.css?v=11">
+  <link rel="stylesheet" href="../pages.css?v=11">
+  <script src="../site.js?v=11" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">跳到正文</a>
-  <header>
-    <div class="nav-inner">
-      <a class="brand" href="../" aria-label="GoIM 首页"><img src="../assets/goim.png" width="26" height="26" alt="">GoIM</a>
-      <nav class="nav-links" aria-label="主导航">
-        <a href="../docs/">文档</a>
-        <a href="../download/">下载</a>
-        <a href="../changelog/" aria-current="page">更新日志</a>
-        <a href="../compatibility/">兼容性</a>
-      </nav>
-      <div class="tools">
-        <button class="search-open js-only" type="button" aria-label="搜索网站"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"></use></svg><span>搜索</span><kbd>Ctrl K</kbd></button>
-        <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"></use></svg></button>
-        <details class="language"><summary aria-label="选择语言"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#languages"></use></svg></summary>
-          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../changelog/" aria-current="page">简体中文</a><a hreflang="en" lang="en" href="../en/changelog/">English</a></div>
-        </details>
-        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub 仓库"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#github"></use></svg></a>
-        <details class="mobile-menu"><summary aria-label="菜单"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"></use></svg></summary>
-          <nav class="popover">
-            <a href="../docs/">文档</a>
-            <a href="../download/">下载</a>
-            <a href="../changelog/" aria-current="page">更新日志</a>
-            <a href="../compatibility/">兼容性</a>
-            <a href="../en/changelog/" lang="en">English</a>
-            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
-            <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"></use></svg></button>
-          </nav>
-        </details>
-      </div>
+<a class="skip" href="#main">跳到正文</a>
+<header class="mast">
+  <div class="wrap bar">
+    <a class="brand" href="../" aria-label="GoIM 首页">
+    <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M14 5h10l5-4a1 1 0 0 1 1.6.8V16a4 4 0 0 1-4 4h-4L11 12V8a3 3 0 0 1 3-3ZM5.4 12H9l12 8.3V24a3 3 0 0 1-3 3H8l-5 4a1 1 0 0 1-1.6-.8V16a4 4 0 0 1 4-4Z"/></svg>GoIM</a>
+    <div class="nav-group">
+      <details><summary>产品<svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><div class="popover"><a href="../#interface">界面预览</a><a href="../#features">产品功能</a><a href="../#interop">客户端互通</a><a href="../#start">快速开始</a><a href="../#community">社区反馈</a><a href="../#compatibility">常见问题</a></div></details>
+      <nav class="nav-links" aria-label="主导航"><a href="../docs/">文档</a><a href="../download/">下载</a><a href="../changelog/" aria-current="page">更新日志</a><a href="../compatibility/">兼容性</a></nav>
     </div>
-  </header>
-  <main id="main">
-    <div class="page-wide">
+    <div class="tools">
+      <button class="search-open scripted" aria-label="搜索网站" title="搜索网站 (Ctrl K)"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"/></svg></button>
+      <details class="language">
+        <summary aria-label="选择语言"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18"/></svg></summary>
+        <div class="popover">
+          <a lang="zh-CN" hreflang="zh-CN" href="../changelog/" aria-current="page">简体中文</a>
+          <a lang="en" hreflang="en" href="../en/changelog/">English</a>
+        </div>
+      </details>
+      <button class="theme scripted" aria-label="切换外观" title="切换外观"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"/></svg><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"/></svg></button>
+      <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub"><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.71-3.92-1.38-3.92-1.38-.53-1.35-1.29-1.71-1.29-1.71-1.06-.73.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.57-2.6-.3-5.32-1.3-5.32-5.76a4.5 4.5 0 0 1 1.2-3.13c-.12-.3-.52-1.48.12-3.09 0 0 .98-.32 3.2 1.19a11 11 0 0 1 5.83 0c2.22-1.51 3.2-1.19 3.2-1.19.64 1.61.24 2.79.12 3.09a4.5 4.5 0 0 1 1.2 3.13c0 4.48-2.73 5.46-5.33 5.75.42.36.79 1.07.79 2.16v3.22c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg><span>GitHub</span></a>
+      <details class="mobile-menu">
+        <summary aria-label="菜单"><svg aria-hidden="true" class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M3 16h18"/></svg></summary>
+        <nav class="popover"><a href="../docs/">文档</a><a href="../download/">下载</a><a href="../changelog/" aria-current="page">更新日志</a><a href="../compatibility/">兼容性</a><a href="../#interface">界面预览</a><a href="../#features">产品功能</a><a href="../#interop">客户端互通</a><a href="../#start">快速开始</a><a href="../#community">社区反馈</a><a href="../#compatibility">常见问题</a><a href="https://github.com/Ezreal-byte/GoIM">GitHub <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></nav>
+      </details>
+    </div>
+  </div>
+</header>
+<main id="main">    <div class="page-wide">
       <div class="page-hero">
         <h1>更新日志</h1>
         <p>记录 GoIM 每一个正式稳定版本的新功能、改进与问题修复，自动同步自仓库发布说明。</p>
       </div>
       <div class="changelog-shell">
         <aside class="changelog-sidebar changelog-sidebar-left" aria-label="版本列表">
-          <div class="changelog-sidebar-title"><span>全部版本 (46)</span></div>
+          <div class="changelog-sidebar-title"><span>全部版本 (49)</span></div>
           <nav class="changelog-version-list">
-            <a class="changelog-version-link is-active" href="#v0-3-8" aria-current="true"><span>v0.3.8</span><small>最新</small></a>
+            <a class="changelog-version-link is-active" href="#v0-4-2" aria-current="true"><span>v0.4.2</span><small>最新</small></a>
+            <a class="changelog-version-link" href="#v0-4-1"><span>v0.4.1</span></a>
+            <a class="changelog-version-link" href="#v0-4-0"><span>v0.4.0</span></a>
+            <a class="changelog-version-link" href="#v0-3-8"><span>v0.3.8</span></a>
             <a class="changelog-version-link" href="#v0-3-7"><span>v0.3.7</span></a>
             <a class="changelog-version-link" href="#v0-3-6"><span>v0.3.6</span></a>
             <a class="changelog-version-link" href="#v0-3-5"><span>v0.3.5</span></a>
@@ -111,14 +111,71 @@
           </nav>
         </aside>
         <div class="changelog-content">
-          
+
+          <article class="changelog-release" id="v0-4-2" data-changelog-release="v0-4-2">
+            <div class="changelog-release-head">
+              <div class="changelog-release-meta">
+                <span class="changelog-version-pill"><span class="dot"></span>v0.4.2</span>
+                <span class="changelog-release-date">当前最新稳定版</span>
+              </div>
+              <a class="changelog-download" href="../download/">下载最新版</a>
+            </div>
+            <div class="changelog-body"><section><h3 id="v0-4-2-s0">新功能</h3><ul><li>全平台内置 Google Noto Color Emoji。将 79 个内置表情替换为 Google Noto Color Emoji，并通过 Viva 全局界面回退字体链在 Windows、macOS、Linux 三端统一渲染，表情面板、聊天输入框、大表情与图文气泡画风完全一致，彻底解决 Windows 10 等旧系统输入 🫡（敬礼）显示方框的问题。</li><li>顶栏右上角功能图标支持拖拽排序与持久化记忆。可自由拖动调整手动连接、创建群聊、切换主题、锁定应用、设置、窗口置顶与 GitHub 图标顺序，带插入位置指示线与浮动预览，支持 Esc 取消，重启后自动保留自定义顺序。</li><li>联系人新增「我的待确认」固定入口。将原本占用消息与联系人列表空间的群聊邀请和群主转让卡片集中归类到独立数据页，左侧「联系人」导航图标同步显示待确认数量角标。</li></ul></section><section><h3 id="v0-4-2-s1">改进</h3><ul><li>优化在线与离线文字头像视觉区分（#90）。根据用户名自动生成的文字头像在线显示蓝底白字、离线显示灰底灰字，覆盖联系人列表、会话列表、资料卡片与未读托盘面板；用户自定义图片、动图及内置头像保持原色不置灰。</li><li>优化联系人页布局：将刷新按钮移入顶部搜索框右侧内嵌槽位并移除底部刷新栏，收紧「我的群聊」分组间距，为列表腾出更多可视空间。</li></ul></section><section><h3 id="v0-4-2-s2">修复</h3><ul><li>修复在联系人列表右键点击联系人或本机资料行时未同步呈现选中态的问题（#89），并同步为右键操作中的联系人分组标题和消息会话行提供菜单展开期高亮（消息会话不误切换当前聊天）。</li><li>修复裸字符 ❤（不带变体选择符的 <code>U+2764</code>）在 Windows ClearType 与 Linux 次像素渲染下的显示异常，以及隐身状态在资料页、资料卡片与侧栏中头像配色不一致的问题。</li><li>加固顶栏图标拖拽在窗口失焦、锁屏、通话打断及快速连续拖拽时的状态回收与持久化同步。</li></ul></section><section><h3 id="v0-4-2-s3">感谢贡献者</h3><p>感谢提交反馈与体验建议的用户，尤其感谢 @mengxiaoling 对 #89、#90 的反馈，以及社区对表情跨平台显示问题的协助排查。</p></section><p class="changelog-compare"><a href="https://github.com/Ezreal-byte/GoIM/compare/v0.4.1...v0.4.2" target="_blank" rel="noopener noreferrer">查看 0.4.1 到 0.4.2 的全部改动 →</a></p><section class="changelog-downloads" aria-label="下载 v0.4.2">
+      <div class="changelog-downloads-head">
+        <h3 id="v0-4-2-downloads">下载 v0.4.2</h3>
+        <div class="changelog-downloads-meta">
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/SHA256SUMS" target="_blank" rel="noopener noreferrer">SHA256SUMS</a>
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/tag/v0.4.2" target="_blank" rel="noopener noreferrer">GitHub Release</a>
+        </div>
+      </div>
+      <div class="changelog-dl-grid"><div class="changelog-dl-row"><span class="changelog-dl-os">Windows</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_windows_amd64-Setup.exe" target="_blank" rel="noopener noreferrer"><span>x64 安装包</span><code>.exe</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_windows_amd64.zip" target="_blank" rel="noopener noreferrer"><span>x64 便携版</span><code>.zip</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_windows_arm64-Setup.exe" target="_blank" rel="noopener noreferrer"><span>ARM64 安装包</span><code>.exe</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_windows_arm64.zip" target="_blank" rel="noopener noreferrer"><span>ARM64 便携版</span><code>.zip</code></a></div></div><div class="changelog-dl-row"><span class="changelog-dl-os">macOS</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_darwin_arm64.dmg" target="_blank" rel="noopener noreferrer"><span>Apple 芯片</span><code>.dmg</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_darwin_arm64.zip" target="_blank" rel="noopener noreferrer"><span>Apple 芯片</span><code>.zip</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_darwin_amd64.dmg" target="_blank" rel="noopener noreferrer"><span>Intel</span><code>.dmg</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_darwin_amd64.zip" target="_blank" rel="noopener noreferrer"><span>Intel</span><code>.zip</code></a></div></div><div class="changelog-dl-row"><span class="changelog-dl-os">Linux</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_linux_amd64.deb" target="_blank" rel="noopener noreferrer"><span>x64</span><code>.deb</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_linux_amd64.tar.gz" target="_blank" rel="noopener noreferrer"><span>x64</span><code>.tar.gz</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_linux_arm64.deb" target="_blank" rel="noopener noreferrer"><span>ARM64</span><code>.deb</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_linux_arm64.tar.gz" target="_blank" rel="noopener noreferrer"><span>ARM64</span><code>.tar.gz</code></a></div></div></div>
+    </section></div>
+          </article>
+          <article class="changelog-release" id="v0-4-1" data-changelog-release="v0-4-1">
+            <div class="changelog-release-head">
+              <div class="changelog-release-meta">
+                <span class="changelog-version-pill"><span class="dot"></span>v0.4.1</span>
+
+              </div>
+              <a class="changelog-download" href="#v0-4-1-downloads">下载该版本</a>
+            </div>
+            <div class="changelog-body"><section><h3 id="v0-4-1-s0">新功能</h3><ul><li>WebP 图片内联预览与表情包支持（#87）。支持静态 WebP 图片在聊天内直接预览及导入表情包；向 0.4.0 及更早客户端、内网通和飞秋发送时自动降级为普通文件传输。</li><li>视频预览进度条与倍速播放（#87）。聊天视频预览新增可拖动进度条及 <code>0.75x</code>–<code>3.0x</code> 播放倍速切换，支持键盘焦点导航。</li><li>网页文件分享搜索与排序（#88）。局域网分享页支持实时按文件名筛选，并可按名称、大小、修改时间升降序排列，桌面端与移动端同步适配。</li></ul></section><section><h3 id="v0-4-1-s1">改进</h3><ul><li>扩充文件类型图标（#87），新增 Word、SVG、Android、Apple、CAD、Dart、光盘映像、电子书、字体、Kotlin、Protobuf 等常见格式图标。</li><li>优化顶栏主题切换弹窗：去掉冗余标题并统一四边内边距，切换主题后保持弹窗打开以便连续预览，点击外部或按 Esc 再关闭。</li><li>优化 Ctrl+K 快速查找聊天记录行：去掉多余的“定位消息”标签（点击或回车默认定位），并将右侧日期纵向居中。</li><li>优化文件详情抽屉操作按钮布局：传输卡片与底部操作改为全宽或 50/50 等宽排布并区分主次样式，窄屏或大字号自动单行堆叠。</li></ul></section><section><h3 id="v0-4-1-s2">修复</h3><ul><li>修复消息悬停操作栏、表情回应、右键菜单及设置/分享面板同时弹出重复提示框的问题（#86），并为已分享文件夹的截断文件名保留溢出提示。</li><li>修复浅色、企业蓝、青松绿、中国红、暖玉纸等浅色系主题下锁屏主按钮（Windows Hello / 密码提交）白底白字不可见的问题，同步恢复远程协助取消与结束按钮的红色主样式。</li><li>修复动态 GIF 头像在聊天、列表与资料卡片中未按圆形裁切的问题。</li><li>修复 VP8X 静态 WebP 宽高为 512 倍数时的尺寸解析偏差、浅色主题下内嵌暗色视频控制栏与倍速菜单配色错位、网页分享搜索框在 Chrome/Edge 下显示双清除按钮，以及筛选隐藏已勾选项时阻滞页面自动刷新的问题。</li></ul></section><section><h3 id="v0-4-1-s3">感谢贡献者</h3><p>感谢提交问题反馈与改进建议的用户，尤其感谢 #86、#87、#88 的反馈与贡献。</p></section><p class="changelog-compare"><a href="https://github.com/Ezreal-byte/GoIM/compare/v0.4.0...v0.4.1" target="_blank" rel="noopener noreferrer">查看 0.4.0 到 0.4.1 的全部改动 →</a></p><section class="changelog-downloads" aria-label="下载 v0.4.1">
+      <div class="changelog-downloads-head">
+        <h3 id="v0-4-1-downloads">下载 v0.4.1</h3>
+        <div class="changelog-downloads-meta">
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/SHA256SUMS" target="_blank" rel="noopener noreferrer">SHA256SUMS</a>
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/tag/v0.4.1" target="_blank" rel="noopener noreferrer">GitHub Release</a>
+        </div>
+      </div>
+      <div class="changelog-dl-grid"><div class="changelog-dl-row"><span class="changelog-dl-os">Windows</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_windows_amd64-Setup.exe" target="_blank" rel="noopener noreferrer"><span>x64 安装包</span><code>.exe</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_windows_amd64.zip" target="_blank" rel="noopener noreferrer"><span>x64 便携版</span><code>.zip</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_windows_arm64-Setup.exe" target="_blank" rel="noopener noreferrer"><span>ARM64 安装包</span><code>.exe</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_windows_arm64.zip" target="_blank" rel="noopener noreferrer"><span>ARM64 便携版</span><code>.zip</code></a></div></div><div class="changelog-dl-row"><span class="changelog-dl-os">macOS</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_darwin_arm64.dmg" target="_blank" rel="noopener noreferrer"><span>Apple 芯片</span><code>.dmg</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_darwin_arm64.zip" target="_blank" rel="noopener noreferrer"><span>Apple 芯片</span><code>.zip</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_darwin_amd64.dmg" target="_blank" rel="noopener noreferrer"><span>Intel</span><code>.dmg</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_darwin_amd64.zip" target="_blank" rel="noopener noreferrer"><span>Intel</span><code>.zip</code></a></div></div><div class="changelog-dl-row"><span class="changelog-dl-os">Linux</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_linux_amd64.deb" target="_blank" rel="noopener noreferrer"><span>x64</span><code>.deb</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_linux_amd64.tar.gz" target="_blank" rel="noopener noreferrer"><span>x64</span><code>.tar.gz</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_linux_arm64.deb" target="_blank" rel="noopener noreferrer"><span>ARM64</span><code>.deb</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.1/GoIM_0.4.1_linux_arm64.tar.gz" target="_blank" rel="noopener noreferrer"><span>ARM64</span><code>.tar.gz</code></a></div></div></div>
+    </section></div>
+          </article>
+          <article class="changelog-release" id="v0-4-0" data-changelog-release="v0-4-0">
+            <div class="changelog-release-head">
+              <div class="changelog-release-meta">
+                <span class="changelog-version-pill"><span class="dot"></span>v0.4.0</span>
+
+              </div>
+              <a class="changelog-download" href="#v0-4-0-downloads">下载该版本</a>
+            </div>
+            <div class="changelog-body"><section><h3 id="v0-4-0-s0">新功能</h3><ul><li>群机器人 Webhook。群主可创建和管理机器人，支持文本、Markdown、链接与卡片消息、@ 提及，以及请求签名和重复请求处理。官网提供接入说明与示例。</li><li>群公告与消息置顶。支持群公告编辑、聊天通知及消息置顶，GoIM 群协作状态可在群主交接后继续同步。内网通群支持公告互通及本机置顶。</li><li>消息表情回应、正在输入提示和 @ 提及补全，提升日常群聊反馈效率。</li><li>六套配色主题、消息左对齐布局、快捷搜索和消息定位。Ctrl+K 支持按联系人、群聊及聊天内容搜索，大量聊天记录使用后台索引。</li></ul></section><section><h3 id="v0-4-0-s1">改进</h3><ul><li>点击群成员头像查看资料并发起私聊或远程桌面，联系人详情新增语音、视频与远程桌面入口（#83）。</li><li>后台未读托盘提示持续保留，Linux 桌面通知支持点击唤起对应会话；改善通知与未读状态联动（#81）。系统通知展示方式仍取决于桌面环境。</li><li>通话与远程桌面记录以消息气泡呈现，优化消息悬停操作、引用、撤回重新编辑和独立聊天记录窗口。</li><li>改善大字号、窄窗口、群头像和主题切换体验，更新官网产品截图。</li></ul></section><section><h3 id="v0-4-0-s2">修复</h3><ul><li>降低大通讯录与内网通在线状态更新的 CPU 开销，提供网络诊断导出。</li><li>修复内网通孤立换行符、自定义内网域名分片及显式超链接边界，保留正确消息内容。</li><li>修复拒绝邀请或被移出群后旧邀请重建会话的问题，保留待确认邀请期间收到的公告，正确区分公告缺失与明确清空。</li><li>保留离群成员已记录的历史表情回应，修复重启数据丢失和隐藏会话乱序回应丢失。</li><li>统一视频通话的音频、视频能力检查，改善旧客户端协作消息投递和升级后的补同步。</li></ul></section><section><h3 id="v0-4-0-s3">感谢贡献者</h3><p>感谢提交功能建议、互通反馈与测试报告的用户，尤其感谢 #81、#82、#83、#85 的反馈与贡献。</p></section><p class="changelog-compare"><a href="https://github.com/Ezreal-byte/GoIM/compare/v0.3.8...v0.4.0" target="_blank" rel="noopener noreferrer">查看 0.3.8 到 0.4.0 的全部改动 →</a></p><section class="changelog-downloads" aria-label="下载 v0.4.0">
+      <div class="changelog-downloads-head">
+        <h3 id="v0-4-0-downloads">下载 v0.4.0</h3>
+        <div class="changelog-downloads-meta">
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/SHA256SUMS" target="_blank" rel="noopener noreferrer">SHA256SUMS</a>
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">GitHub Release</a>
+        </div>
+      </div>
+      <div class="changelog-dl-grid"><div class="changelog-dl-row"><span class="changelog-dl-os">Windows</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_windows_amd64-Setup.exe" target="_blank" rel="noopener noreferrer"><span>x64 安装包</span><code>.exe</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_windows_amd64.zip" target="_blank" rel="noopener noreferrer"><span>x64 便携版</span><code>.zip</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_windows_arm64-Setup.exe" target="_blank" rel="noopener noreferrer"><span>ARM64 安装包</span><code>.exe</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_windows_arm64.zip" target="_blank" rel="noopener noreferrer"><span>ARM64 便携版</span><code>.zip</code></a></div></div><div class="changelog-dl-row"><span class="changelog-dl-os">macOS</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_darwin_arm64.dmg" target="_blank" rel="noopener noreferrer"><span>Apple 芯片</span><code>.dmg</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_darwin_arm64.zip" target="_blank" rel="noopener noreferrer"><span>Apple 芯片</span><code>.zip</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_darwin_amd64.dmg" target="_blank" rel="noopener noreferrer"><span>Intel</span><code>.dmg</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_darwin_amd64.zip" target="_blank" rel="noopener noreferrer"><span>Intel</span><code>.zip</code></a></div></div><div class="changelog-dl-row"><span class="changelog-dl-os">Linux</span><div class="changelog-dl-links"><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_linux_amd64.deb" target="_blank" rel="noopener noreferrer"><span>x64</span><code>.deb</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_linux_amd64.tar.gz" target="_blank" rel="noopener noreferrer"><span>x64</span><code>.tar.gz</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_linux_arm64.deb" target="_blank" rel="noopener noreferrer"><span>ARM64</span><code>.deb</code></a><a class="changelog-dl-pill" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.0/GoIM_0.4.0_linux_arm64.tar.gz" target="_blank" rel="noopener noreferrer"><span>ARM64</span><code>.tar.gz</code></a></div></div></div>
+    </section></div>
+          </article>
           <article class="changelog-release" id="v0-3-8" data-changelog-release="v0-3-8">
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.3.8</span>
-                <span class="changelog-release-date">当前最新稳定版</span>
+
               </div>
-              <a class="changelog-download" href="../download/">下载最新版</a>
+              <a class="changelog-download" href="#v0-3-8-downloads">下载该版本</a>
             </div>
             <div class="changelog-body"><section><h3 id="v0-3-8-s0">新功能</h3><ul><li><strong>文件接收目录自动归类（#76）</strong>。在「设置 → 文件与共享 → 接收目录与规则」新增「文件归类方式」选项，支持：</li><li><strong>默认（直接平铺）</strong>：保持原有接收目录直接平铺保存；</li><li><strong>按用户（备注／名称）</strong>：按发送者备注名（未备注时用昵称）自动创建子文件夹保存，自动清洗跨平台非法文件名字符；</li><li><strong>按时间（按天）</strong>：按接收日期（<code>YYYY-MM-DD</code>）自动创建子文件夹保存。</li><li><strong>GIF 动态个人头像（#74）</strong>。个人资料现已支持上传 GIF 动图作为头像，裁切弹窗内支持实时动态预览与自由缩放定位，保存后自动按裁切区域多帧合成并同步给已连接的 GoIM 联系人；头像在侧边栏本人图标、会话标题栏、聊天消息可视区、个人资料弹窗及联系人详情卡片均支持动图播放，与旧版 GoIM 及内网通互通时自动兼容显示首帧静态头像。</li><li><strong>个人在线时长统计（#74）</strong>。在「个人资料」弹窗及「联系人 → 本人详情」新增「在线时长」统计，展示本次在线时长与跨重启累计在线时长，数据仅保存在本机并标注「仅自己可见」，绝不向任何联系人广播。</li></ul><p>支持 GoIM 单聊／群聊文件与文件夹、内网通与飞秋／飞鸽接收文件以及共享文件下载，网页传入与 LocalSend 保持各自独立目录不受影响。</p></section><section><h3 id="v0-3-8-s1">改进与修复</h3><ul><li><strong>群聊与建群场景统一优先显示好友备注（#80）</strong>。为联系人设置备注后，在创建／邀请群聊选择器（支持按备注搜索）、群聊消息气泡、群成员列表、待确认邀请／群主转让、群详情与群主信息、群消息引用、聊天记录窗口、文件详情及系统桌面通知中均统一优先显示备注名；<code>@</code> 提及列表按备注展示与搜索，同时写入消息正文时自动使用群昵称／原名以防私密备注外泄。</li><li><strong>主界面按 <code>Esc</code> 自动收起到系统托盘（#80）</strong>。在无弹窗、右键菜单、下拉框、抽屉、搜索栏、引用条、拖拽预览、来电提醒或输入法组合态时，在主窗口按 <code>Esc</code> 键可直接将 GoIM 隐藏至系统托盘，符合常用桌面 IM 交互习惯。</li></ul></section><p class="changelog-compare"><a href="https://github.com/Ezreal-byte/GoIM/compare/v0.3.7...v0.3.8" target="_blank" rel="noopener noreferrer">查看 0.3.7 到 0.3.8 的全部改动 →</a></p><section class="changelog-downloads" aria-label="下载 v0.3.8">
       <div class="changelog-downloads-head">
@@ -135,7 +192,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.3.7</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-3-7-downloads">下载该版本</a>
             </div>
@@ -154,7 +211,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.3.6</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-3-6-downloads">下载该版本</a>
             </div>
@@ -173,7 +230,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.3.5</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-3-5-downloads">下载该版本</a>
             </div>
@@ -192,7 +249,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.3.4</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-3-4-downloads">下载该版本</a>
             </div>
@@ -211,7 +268,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.3.3</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-3-3-downloads">下载该版本</a>
             </div>
@@ -230,7 +287,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.3.2</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-3-2-downloads">下载该版本</a>
             </div>
@@ -249,7 +306,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.3.1</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-3-1-downloads">下载该版本</a>
             </div>
@@ -268,7 +325,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.3.0</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-3-0-downloads">下载该版本</a>
             </div>
@@ -287,7 +344,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.22</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-22-downloads">下载该版本</a>
             </div>
@@ -306,7 +363,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.14</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-14-downloads">下载该版本</a>
             </div>
@@ -325,7 +382,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.13</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-13-downloads">下载该版本</a>
             </div>
@@ -344,7 +401,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.12</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-12-downloads">下载该版本</a>
             </div>
@@ -363,7 +420,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.11</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-11-downloads">下载该版本</a>
             </div>
@@ -382,7 +439,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.10</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-10-downloads">下载该版本</a>
             </div>
@@ -401,7 +458,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.9</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-9-downloads">下载该版本</a>
             </div>
@@ -420,7 +477,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.8</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-8-downloads">下载该版本</a>
             </div>
@@ -439,7 +496,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.7</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-7-downloads">下载该版本</a>
             </div>
@@ -458,7 +515,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.6</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-6-downloads">下载该版本</a>
             </div>
@@ -477,7 +534,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.5</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-5-downloads">下载该版本</a>
             </div>
@@ -496,7 +553,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.4</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-4-downloads">下载该版本</a>
             </div>
@@ -515,7 +572,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.3</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-3-downloads">下载该版本</a>
             </div>
@@ -534,7 +591,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.2</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-2-downloads">下载该版本</a>
             </div>
@@ -553,7 +610,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.1</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-1-downloads">下载该版本</a>
             </div>
@@ -572,7 +629,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.2.0</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-2-0-downloads">下载该版本</a>
             </div>
@@ -591,7 +648,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.23</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-23-downloads">下载该版本</a>
             </div>
@@ -610,7 +667,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.21</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-21-downloads">下载该版本</a>
             </div>
@@ -629,7 +686,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.20</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-20-downloads">下载该版本</a>
             </div>
@@ -648,7 +705,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.19</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-19-downloads">下载该版本</a>
             </div>
@@ -667,7 +724,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.18</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-18-downloads">下载该版本</a>
             </div>
@@ -686,7 +743,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.17</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-17-downloads">下载该版本</a>
             </div>
@@ -705,7 +762,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.16</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-16-downloads">下载该版本</a>
             </div>
@@ -724,7 +781,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.15</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-15-downloads">下载该版本</a>
             </div>
@@ -743,7 +800,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.14</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-14-downloads">下载该版本</a>
             </div>
@@ -762,7 +819,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.13</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-13-downloads">下载该版本</a>
             </div>
@@ -781,7 +838,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.12</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-12-downloads">下载该版本</a>
             </div>
@@ -800,7 +857,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.11</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-11-downloads">下载该版本</a>
             </div>
@@ -819,7 +876,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.10</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-10-downloads">下载该版本</a>
             </div>
@@ -838,7 +895,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.9</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-9-downloads">下载该版本</a>
             </div>
@@ -857,7 +914,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.8</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-8-downloads">下载该版本</a>
             </div>
@@ -876,7 +933,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.7</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-7-downloads">下载该版本</a>
             </div>
@@ -895,7 +952,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.6</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-6-downloads">下载该版本</a>
             </div>
@@ -914,7 +971,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.5</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-5-downloads">下载该版本</a>
             </div>
@@ -933,7 +990,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.4</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-4-downloads">下载该版本</a>
             </div>
@@ -952,7 +1009,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.3</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-3-downloads">下载该版本</a>
             </div>
@@ -971,7 +1028,7 @@
             <div class="changelog-release-head">
               <div class="changelog-release-meta">
                 <span class="changelog-version-pill"><span class="dot"></span>v0.1.0</span>
-                
+
               </div>
               <a class="changelog-download" href="#v0-1-0-downloads">下载该版本</a>
             </div>
@@ -988,7 +1045,22 @@
           </article>
         </div>
         <aside class="changelog-sidebar changelog-sidebar-right" aria-label="当前版本目录">
-          <div data-changelog-toc="v0-3-8">
+          <div data-changelog-toc="v0-4-2">
+            <p class="changelog-toc-title">v0.4.2</p>
+            <p class="changelog-toc-subtitle">本版本包含</p>
+            <nav class="changelog-toc-list"><a href="#v0-4-2-s0">新功能</a><a href="#v0-4-2-s1">改进</a><a href="#v0-4-2-s2">修复</a><a href="#v0-4-2-s3">感谢贡献者</a><a href="#v0-4-2-downloads">下载安装包</a></nav>
+          </div>
+          <div data-changelog-toc="v0-4-1" hidden>
+            <p class="changelog-toc-title">v0.4.1</p>
+            <p class="changelog-toc-subtitle">本版本包含</p>
+            <nav class="changelog-toc-list"><a href="#v0-4-1-s0">新功能</a><a href="#v0-4-1-s1">改进</a><a href="#v0-4-1-s2">修复</a><a href="#v0-4-1-s3">感谢贡献者</a><a href="#v0-4-1-downloads">下载安装包</a></nav>
+          </div>
+          <div data-changelog-toc="v0-4-0" hidden>
+            <p class="changelog-toc-title">v0.4.0</p>
+            <p class="changelog-toc-subtitle">本版本包含</p>
+            <nav class="changelog-toc-list"><a href="#v0-4-0-s0">新功能</a><a href="#v0-4-0-s1">改进</a><a href="#v0-4-0-s2">修复</a><a href="#v0-4-0-s3">感谢贡献者</a><a href="#v0-4-0-downloads">下载安装包</a></nav>
+          </div>
+          <div data-changelog-toc="v0-3-8" hidden>
             <p class="changelog-toc-title">v0.3.8</p>
             <p class="changelog-toc-subtitle">本版本包含</p>
             <nav class="changelog-toc-list"><a href="#v0-3-8-s0">新功能</a><a href="#v0-3-8-s1">改进与修复</a><a href="#v0-3-8-downloads">下载安装包</a></nav>
@@ -1220,24 +1292,37 @@
           </div>
         </aside>
       </div>
-    </div>
-  </main>
-  <footer class="narrow"><div><span>GoIM · Windows、macOS 与 Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache 许可证 2.0</a></div></footer>
-  <dialog id="search-dialog" aria-label="搜索网站">
-    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"></use></svg><input type="search" aria-label="搜索网站" placeholder="搜索网站" autocomplete="off"><button type="button" aria-label="关闭搜索"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"></use></svg></button></div>
-    <ul class="results">
-      <li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="../download/">下载 GoIM</a></li>
-      <li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="../docs/">文档 · 快速开始与核心功能</a></li>
-      <li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="../docs/install/">文档 · 安装与系统运行条件</a></li>
-      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 47843 9011 2425 53317"><a href="../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
-      <li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="../docs/updates/">文档 · 在线更新与局域网更新源</a></li>
-      <li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="../docs/security/">文档 · 隐私安全与应用锁</a></li>
-      <li data-keywords="群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等"><a href="../docs/robots/">文档 · 群机器人 Webhook 接口</a></li>
-      <li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="../docs/building/">文档 · 从源码构建与开源许可</a></li>
-      <li data-keywords="更新日志 版本历史 发布说明 0.3.6 0.3.5"><a href="../changelog/">更新日志 · 全部稳定版本</a></li>
-      <li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="../compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li>
-    </ul>
-    <p class="empty" role="status" hidden>没有找到结果。可试试「麒麟」「内网通」「端口」或「下载」。</p>
-  </dialog>
+    </div></main>
+<footer>
+  <div class="wrap foot">
+    <div><a class="brand" href="../" aria-label="GoIM 首页">
+    <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M14 5h10l5-4a1 1 0 0 1 1.6.8V16a4 4 0 0 1-4 4h-4L11 12V8a3 3 0 0 1 3-3ZM5.4 12H9l12 8.3V24a3 3 0 0 1-3 3H8l-5 4a1 1 0 0 1-1.6-.8V16a4 4 0 0 1 4-4Z"/></svg>GoIM</a><p>开源的原生局域网通讯工具</p></div>
+    <nav><a href="../docs/">文档</a><a href="../download/">下载</a><a href="../changelog/" aria-current="page">更新日志</a><a href="../compatibility/">兼容性</a></nav>
+    <nav><a href="../docs/install/">安装说明</a><a href="../docs/networking/">网络配置</a>
+    <a href="../docs/security/">隐私与安全</a><a href="../docs/robots/">群机器人</a></nav>
+    <nav><a href="https://github.com/Ezreal-byte/GoIM">GitHub <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a><a href="https://linux.do/t/topic/3224616">LINUX DO <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    <a href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE" rel="license">Apache 2.0 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></nav>
+  </div>
+</footer>
+<dialog id="search-dialog" aria-label="搜索网站">
+  <div class="search-field"><svg aria-hidden="true" class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"/></svg><input type="search" aria-label="搜索网站" placeholder="搜索文档、版本或下载…" autocomplete="off">
+  <button aria-label="关闭搜索"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"/></svg></button></div>
+  <ul class="results"><li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="../download/">下载 GoIM</a></li>
+<li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="../docs/">文档 · 快速开始与核心功能</a></li>
+<li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="../docs/install/">文档 · 安装与系统运行条件</a></li>
+<li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 47843 9011 2425 53317"><a href="../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
+<li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="../docs/updates/">文档 · 在线更新与局域网更新源</a></li>
+<li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="../docs/security/">文档 · 隐私安全与应用锁</a></li>
+<li data-keywords="群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等"><a href="../docs/robots/">文档 · 群机器人 Webhook 接口</a></li>
+<li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="../docs/building/">文档 · 从源码构建与开源许可</a></li>
+<li data-keywords="更新日志 版本历史 发布说明 0.4.2 0.4.1 0.4.0 emoji 表情"><a href="../changelog/">更新日志 · 全部稳定版本</a></li>
+<li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="../compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li></ul>
+  <p class="empty" hidden role="status">没有匹配结果，试试「端口」或「下载」。</p>
+  <div class="hints"><kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>↵</kbd> 打开 <kbd>Esc</kbd> 关闭</div>
+</dialog>
+<dialog id="lightbox-dialog" aria-label="截图预览">
+  <div class="lightbox-head"><span></span><button aria-label="关闭预览"><svg aria-hidden="true" class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"/></svg></button></div>
+  <div class="zoom-frame"><img alt=""></div>
+</dialog>
 </body>
 </html>

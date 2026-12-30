@@ -5,55 +5,52 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>快速开始与核心功能 · GoIM 文档</title>
   <meta name="description" content="两台电脑接入同一局域网即可开始聊天、语音、传文件、网页分享和共享打印机，无需中心服务器。">
-  <meta name="theme-color" content="#1a1a1a">
+  <meta name="theme-color" content="#08090c">
   <meta property="og:type" content="website">
   <meta property="og:title" content="快速开始与核心功能 · GoIM 文档">
   <meta property="og:description" content="两台电脑接入同一局域网即可开始聊天、语音、传文件、网页分享和共享打印机，无需中心服务器。">
-  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.4.1">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png">
   <meta property="og:url" content="https://ytltt.cn/goim/docs/">
   <link rel="canonical" href="https://ytltt.cn/goim/docs/">
   <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/docs/">
   <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/docs/">
   <link rel="icon" href="../assets/goim.png">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/inter-latin.woff2">
-  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="../style.css?v=7">
-  <script defer src="../site.js?v=7"></script>
+
+  <script>try { if(localStorage.getItem('goim-theme') === 'light') document.documentElement.dataset.theme = 'light' } catch {}</script>
+  <link rel="stylesheet" href="../style.css?v=11">
+  <link rel="stylesheet" href="../pages.css?v=11">
+  <script src="../site.js?v=11" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">跳到正文</a>
-  <header>
-    <div class="nav-inner">
-      <a class="brand" href="../" aria-label="GoIM 首页"><img src="../assets/goim.png" width="26" height="26" alt="">GoIM</a>
-      <nav class="nav-links" aria-label="主导航">
-        <a href="../docs/" aria-current="page">文档</a>
-        <a href="../download/">下载</a>
-        <a href="../changelog/">更新日志</a>
-        <a href="../compatibility/">兼容性</a>
-      </nav>
-      <div class="tools">
-        <button class="search-open js-only" type="button" aria-label="搜索网站"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"></use></svg><span>搜索</span><kbd>Ctrl K</kbd></button>
-        <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"></use></svg></button>
-        <details class="language"><summary aria-label="选择语言"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#languages"></use></svg></summary>
-          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../docs/" aria-current="page">简体中文</a><a hreflang="en" lang="en" href="../en/docs/">English</a></div>
-        </details>
-        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub 仓库"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#github"></use></svg></a>
-        <details class="mobile-menu"><summary aria-label="菜单"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"></use></svg></summary>
-          <nav class="popover">
-            <a href="../docs/" aria-current="page">文档</a>
-            <a href="../download/">下载</a>
-            <a href="../changelog/">更新日志</a>
-            <a href="../compatibility/">兼容性</a>
-            <a href="../en/docs/" lang="en">English</a>
-            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
-            <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"></use></svg></button>
-          </nav>
-        </details>
-      </div>
+<a class="skip" href="#main">跳到正文</a>
+<header class="mast">
+  <div class="wrap bar">
+    <a class="brand" href="../" aria-label="GoIM 首页">
+    <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M14 5h10l5-4a1 1 0 0 1 1.6.8V16a4 4 0 0 1-4 4h-4L11 12V8a3 3 0 0 1 3-3ZM5.4 12H9l12 8.3V24a3 3 0 0 1-3 3H8l-5 4a1 1 0 0 1-1.6-.8V16a4 4 0 0 1 4-4Z"/></svg>GoIM</a>
+    <div class="nav-group">
+      <details><summary>产品<svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><div class="popover"><a href="../#interface">界面预览</a><a href="../#features">产品功能</a><a href="../#interop">客户端互通</a><a href="../#start">快速开始</a><a href="../#community">社区反馈</a><a href="../#compatibility">常见问题</a></div></details>
+      <nav class="nav-links" aria-label="主导航"><a href="../docs/" aria-current="page">文档</a><a href="../download/">下载</a><a href="../changelog/">更新日志</a><a href="../compatibility/">兼容性</a></nav>
     </div>
-  </header>
-  <main id="main">
-    <div class="page-wide">
+    <div class="tools">
+      <button class="search-open scripted" aria-label="搜索网站" title="搜索网站 (Ctrl K)"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"/></svg></button>
+      <details class="language">
+        <summary aria-label="选择语言"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18"/></svg></summary>
+        <div class="popover">
+          <a lang="zh-CN" hreflang="zh-CN" href="../docs/" aria-current="page">简体中文</a>
+          <a lang="en" hreflang="en" href="../en/docs/">English</a>
+        </div>
+      </details>
+      <button class="theme scripted" aria-label="切换外观" title="切换外观"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"/></svg><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"/></svg></button>
+      <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub"><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.71-3.92-1.38-3.92-1.38-.53-1.35-1.29-1.71-1.29-1.71-1.06-.73.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.57-2.6-.3-5.32-1.3-5.32-5.76a4.5 4.5 0 0 1 1.2-3.13c-.12-.3-.52-1.48.12-3.09 0 0 .98-.32 3.2 1.19a11 11 0 0 1 5.83 0c2.22-1.51 3.2-1.19 3.2-1.19.64 1.61.24 2.79.12 3.09a4.5 4.5 0 0 1 1.2 3.13c0 4.48-2.73 5.46-5.33 5.75.42.36.79 1.07.79 2.16v3.22c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg><span>GitHub</span></a>
+      <details class="mobile-menu">
+        <summary aria-label="菜单"><svg aria-hidden="true" class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M3 16h18"/></svg></summary>
+        <nav class="popover"><a href="../docs/" aria-current="page">文档</a><a href="../download/">下载</a><a href="../changelog/">更新日志</a><a href="../compatibility/">兼容性</a><a href="../#interface">界面预览</a><a href="../#features">产品功能</a><a href="../#interop">客户端互通</a><a href="../#start">快速开始</a><a href="../#community">社区反馈</a><a href="../#compatibility">常见问题</a><a href="https://github.com/Ezreal-byte/GoIM">GitHub <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></nav>
+      </details>
+    </div>
+  </div>
+</header>
+<main id="main">    <div class="page-wide">
       <div class="docs-shell">
         <aside class="docs-sidebar" aria-label="文档导航"><div class="docs-nav-group"><div class="docs-nav-heading">快速入门</div><ul class="docs-nav-list"><li><a href="../docs/" aria-current="page">快速开始与核心功能</a></li><li><a href="../docs/install/">安装与系统运行条件</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">网络与部署</div><ul class="docs-nav-list"><li><a href="../docs/networking/">跨网段发现与防火墙端口</a></li><li><a href="../docs/updates/">在线更新与局域网更新源</a></li></ul></div><div class="docs-nav-group"><div class="docs-nav-heading">安全与开发</div><ul class="docs-nav-list"><li><a href="../docs/security/">隐私安全与应用锁</a></li><li><a href="../docs/robots/">群机器人 Webhook 接口</a></li><li><a href="../docs/building/">从源码构建与开源许可</a></li></ul></div></aside>
         <article class="docs-article">
@@ -91,7 +88,7 @@
         </ul>
       </div>
           <nav class="docs-pager" aria-label="上下篇">
-    
+
     <a class="next" href="../docs/install/"><small>下一篇</small><strong>安装与系统运行条件 →</strong></a>
   </nav>
         </article>
@@ -100,24 +97,37 @@
           <nav class="docs-toc-list"><a href="#quick-start" class="is-active">三步快速开始</a><a href="#chat-and-calls">聊天、主题与音视频</a><a href="#file-sharing">浏览器文件共享与 LocalSend</a><a href="#print-sharing">打印机共享与截图标注</a></nav>
         </aside>
       </div>
-    </div>
-  </main>
-  <footer class="narrow"><div><span>GoIM · Windows、macOS 与 Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache 许可证 2.0</a></div></footer>
-  <dialog id="search-dialog" aria-label="搜索网站">
-    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"></use></svg><input type="search" aria-label="搜索网站" placeholder="搜索网站" autocomplete="off"><button type="button" aria-label="关闭搜索"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"></use></svg></button></div>
-    <ul class="results">
-      <li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="../download/">下载 GoIM</a></li>
-      <li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="../docs/">文档 · 快速开始与核心功能</a></li>
-      <li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="../docs/install/">文档 · 安装与系统运行条件</a></li>
-      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 47843 9011 2425 53317"><a href="../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
-      <li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="../docs/updates/">文档 · 在线更新与局域网更新源</a></li>
-      <li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="../docs/security/">文档 · 隐私安全与应用锁</a></li>
-      <li data-keywords="群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等"><a href="../docs/robots/">文档 · 群机器人 Webhook 接口</a></li>
-      <li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="../docs/building/">文档 · 从源码构建与开源许可</a></li>
-      <li data-keywords="更新日志 版本历史 发布说明 0.3.6 0.3.5"><a href="../changelog/">更新日志 · 全部稳定版本</a></li>
-      <li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="../compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li>
-    </ul>
-    <p class="empty" role="status" hidden>没有找到结果。可试试「麒麟」「内网通」「端口」或「下载」。</p>
-  </dialog>
+    </div></main>
+<footer>
+  <div class="wrap foot">
+    <div><a class="brand" href="../" aria-label="GoIM 首页">
+    <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M14 5h10l5-4a1 1 0 0 1 1.6.8V16a4 4 0 0 1-4 4h-4L11 12V8a3 3 0 0 1 3-3ZM5.4 12H9l12 8.3V24a3 3 0 0 1-3 3H8l-5 4a1 1 0 0 1-1.6-.8V16a4 4 0 0 1 4-4Z"/></svg>GoIM</a><p>开源的原生局域网通讯工具</p></div>
+    <nav><a href="../docs/" aria-current="page">文档</a><a href="../download/">下载</a><a href="../changelog/">更新日志</a><a href="../compatibility/">兼容性</a></nav>
+    <nav><a href="../docs/install/">安装说明</a><a href="../docs/networking/">网络配置</a>
+    <a href="../docs/security/">隐私与安全</a><a href="../docs/robots/">群机器人</a></nav>
+    <nav><a href="https://github.com/Ezreal-byte/GoIM">GitHub <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a><a href="https://linux.do/t/topic/3224616">LINUX DO <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    <a href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE" rel="license">Apache 2.0 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></nav>
+  </div>
+</footer>
+<dialog id="search-dialog" aria-label="搜索网站">
+  <div class="search-field"><svg aria-hidden="true" class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"/></svg><input type="search" aria-label="搜索网站" placeholder="搜索文档、版本或下载…" autocomplete="off">
+  <button aria-label="关闭搜索"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"/></svg></button></div>
+  <ul class="results"><li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="../download/">下载 GoIM</a></li>
+<li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="../docs/">文档 · 快速开始与核心功能</a></li>
+<li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="../docs/install/">文档 · 安装与系统运行条件</a></li>
+<li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 47843 9011 2425 53317"><a href="../docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
+<li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="../docs/updates/">文档 · 在线更新与局域网更新源</a></li>
+<li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="../docs/security/">文档 · 隐私安全与应用锁</a></li>
+<li data-keywords="群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等"><a href="../docs/robots/">文档 · 群机器人 Webhook 接口</a></li>
+<li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="../docs/building/">文档 · 从源码构建与开源许可</a></li>
+<li data-keywords="更新日志 版本历史 发布说明 0.4.2 0.4.1 0.4.0 emoji 表情"><a href="../changelog/">更新日志 · 全部稳定版本</a></li>
+<li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="../compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li></ul>
+  <p class="empty" hidden role="status">没有匹配结果，试试「端口」或「下载」。</p>
+  <div class="hints"><kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>↵</kbd> 打开 <kbd>Esc</kbd> 关闭</div>
+</dialog>
+<dialog id="lightbox-dialog" aria-label="截图预览">
+  <div class="lightbox-head"><span></span><button aria-label="关闭预览"><svg aria-hidden="true" class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"/></svg></button></div>
+  <div class="zoom-frame"><img alt=""></div>
+</dialog>
 </body>
 </html>

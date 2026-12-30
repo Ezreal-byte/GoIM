@@ -1,281 +1,506 @@
-const page = document.documentElement;
-const themeButtons = document.querySelectorAll(".theme");
+const root = document.documentElement
+const en = root.lang === 'en'
+const find = (selector, scope = document) => scope.querySelector(selector)
+const all = (selector, scope = document) => Array.from(scope.querySelectorAll(selector))
+root.classList.add('js')
 
-function showTheme() {
-  const dark = page.dataset.theme !== "light";
-  for (const button of themeButtons) button.setAttribute("aria-pressed", String(dark));
-  document.querySelector('meta[name="theme-color"]').content = dark ? "#1a1a1a" : "#ffffff";
-}
-showTheme();
-for (const button of themeButtons) {
-  button.addEventListener("click", () => {
-    page.dataset.theme = page.dataset.theme === "light" ? "dark" : "light";
-    try { localStorage.setItem("goim-theme", page.dataset.theme); } catch {}
-    showTheme();
-  });
-}
+const clamp = value => Math.max(0, Math.min(1, value))
+const smooth = value => value * value * (3 - 2 * value)
+const motion = matchMedia('(prefers-reduced-motion: no-preference)')
 
-const menus = document.querySelectorAll(".tools details");
-document.addEventListener("click", (event) => {
-  for (const menu of menus) {
-    if (menu.open && (!menu.contains(event.target) || event.target.closest("a"))) menu.open = false;
-  }
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  for (const menu of menus) {
-    if (!menu.open) continue;
-    menu.open = false;
-    menu.querySelector("summary").focus();
-  }
-});
-
-const search = document.querySelector("#search-dialog");
-const input = search.querySelector("input");
-const results = [...search.querySelectorAll("li")];
-function filterResults() {
-  const words = input.value.trim().toLocaleLowerCase().split(/\s+/);
-  let matches = 0;
-  for (const item of results) {
-    const text = (item.textContent + " " + item.dataset.keywords).toLocaleLowerCase();
-    item.hidden = !words.every((word) => text.includes(word));
-    if (!item.hidden) matches++;
-  }
-  search.querySelector(".empty").hidden = matches > 0;
-}
-function openSearch() {
-  if (!search.open) search.showModal();
-  input.value = "";
-  filterResults();
-  input.focus();
-}
-document.querySelector(".search-open").addEventListener("click", openSearch);
-input.addEventListener("input", filterResults);
-search.querySelector("button").addEventListener("click", () => search.close());
-search.addEventListener("click", (event) => {
-  if (event.target.closest("a")) search.close();
-  if (event.target !== search) return;
-  const rect = search.getBoundingClientRect();
-  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) search.close();
-});
-document.addEventListener("keydown", (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-    event.preventDefault();
-    if (search.open) search.close();
-    else openSearch();
-  }
-});
-search.addEventListener("keydown", (event) => {
-  const links = results.filter((item) => !item.hidden).map((item) => item.firstElementChild);
-  const index = links.indexOf(document.activeElement);
-  if (event.key === "ArrowDown" && links.length) {
-    event.preventDefault();
-    links[Math.min(index + 1, links.length - 1)].focus();
-  } else if (event.key === "ArrowUp" && index >= 0) {
-    event.preventDefault();
-    (links[index - 1] || input).focus();
-  } else if (event.key === "Enter" && document.activeElement === input && links.length) {
-    event.preventDefault();
-    links[0].click();
-  }
-});
-
-function enableTour(tour) {
-  const slides = [...tour.querySelectorAll(".slide")];
-  const stage = tour.querySelector(".stage");
-  const caption = tour.querySelector(".tour-caption");
-  const motion = matchMedia("(prefers-reduced-motion: reduce)");
-  const clamp = (value) => Math.max(0, Math.min(1, value));
-  let active = -1;
-  let frame = 0;
-
-  function render() {
-    frame = 0;
-    const navHeight = document.querySelector("header").offsetHeight;
-    const top = tour.getBoundingClientRect().top - navHeight;
-    const enter = clamp(1 - top / Math.max(1, top + scrollY));
-    const progress = clamp(-top / Math.max(1, tour.offsetHeight - stage.offsetHeight)) * (slides.length - 1);
-    tour.style.setProperty("--enter", enter.toFixed(4));
-    let current = 0;
-    for (let i = 1; i < slides.length; i++) {
-      const amount = clamp((progress - (i - 1) - .2) / .6);
-      const smooth = amount * amount * (3 - 2 * amount);
-      slides[i].style.setProperty("--reveal", (smooth * 100).toFixed(2) + "%");
-      if (i === 1) slides[i].style.setProperty("--circle", (smooth * 145).toFixed(2) + "%");
-      if (amount >= .5) current = i;
+// Both tours use document scrolling. The sticky stage only lasts for the
+// extra height below it. No wheel cancellation, forced stops or scroll locks.
+function pinTour(track, stage, count, update, prepare) {
+  const gallery = track.id === 'interface'
+  let pin, travel, distance, current, target, lastTime
+  let frame = 0
+  function tick(time) {
+    frame = 0
+    const offset = pin - track.getBoundingClientRect().top
+    const next = Math.max(0, Math.min(travel, offset))
+    if (gallery) stage.style.setProperty('--enter', smooth(clamp(-offset / 400)))
+    if (distance === undefined || Math.abs(distance - next) > 1) {
+      distance = next
+      target = (count - 1) * distance / travel
     }
-    if (current !== active) {
-      const slide = slides[current];
-      caption.querySelector("strong").textContent = slide.dataset.title;
-      caption.querySelector("p").textContent = slide.dataset.caption;
-      slides.forEach((item, index) => {
-        item.setAttribute("aria-hidden", String(index !== current));
-        item.tabIndex = index === current ? 0 : -1;
-      });
-      active = current;
+    if (target === current) return
+    // Smooth stepped mouse wheels while keeping the resting radius tied to
+    // the actual scroll position. Large navigation jumps go straight there.
+    const delta = target - current
+    if (gallery && Math.abs(delta) < 1.25 && Math.abs(delta) > .001) {
+      const dt = Math.max(1, Math.min(40, time - lastTime))
+      current += delta * (1 - Math.exp(-dt / 55))
+      frame = requestAnimationFrame(tick)
+    } else {
+      current = target
     }
-    caption.style.opacity = String(enter);
+    lastTime = time
+    stage.style.setProperty('--progress', current / (count - 1))
+    update(current)
   }
   function schedule() {
-    if (!frame) frame = requestAnimationFrame(render);
-  }
-  function setMotion() {
-    cancelAnimationFrame(frame);
-    frame = 0;
-    active = -1;
-    tour.classList.toggle("live", !motion.matches);
-    if (motion.matches) {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      slides[0].removeAttribute("aria-hidden");
-      slides[0].tabIndex = 0;
-      return;
-    }
-    tour.style.setProperty("--travel", (slides.length - 1) * 60 + "svh");
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    render();
-  }
-  motion.addEventListener("change", setMotion);
-  setMotion();
-}
-const tour = document.querySelector(".tour");
-if (tour) {
-  enableTour(tour);
-  const followDownloadBookmark = () => {
-    if (location.hash === "#download") location.replace(document.getElementById("download").href);
-  };
-  followDownloadBookmark();
-  window.addEventListener("hashchange", followDownloadBookmark);
-}
-
-const downloadPage = document.querySelector(".platforms");
-let releaseRefresh;
-let lastLiveCheck = 0;
-if (downloadPage) {
-  const platform = navigator.userAgentData?.platform || navigator.platform || "";
-  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-    || (/Mac/i.test(platform) && navigator.maxTouchPoints > 1);
-  if (!mobile) {
-    const os = /Win/i.test(platform) ? "windows" : /Mac/i.test(platform) ? "macos" : /Linux/i.test(platform) ? "linux" : "";
-    if (os) document.querySelector("#" + os + " h2 small").hidden = false;
-  }
-  refreshPackages();
-  window.addEventListener("focus", refreshPackages);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) refreshPackages();
-  });
-  // The same-origin release snapshot has no GitHub API quota or connectivity requirement.
-  window.setInterval(() => {
-    if (!document.hidden) refreshPackages();
-  }, 60000);
-}
-
-function refreshPackages() {
-  if (releaseRefresh) return releaseRefresh;
-  releaseRefresh = updatePackages().catch(() => {}).finally(() => { releaseRefresh = undefined; });
-  return releaseRefresh;
-}
-
-async function updatePackages() {
-  const { fetchLatestRelease, parseRelease, releaseForPage, snapshotURL } = await import("./release.mjs?v=1");
-  const snapshot = fetch(snapshotURL, { cache: "no-store", signal: AbortSignal.timeout(5000) })
-    .then((response) => {
-      if (!response.ok) throw new Error("Release snapshot unavailable");
-      return response.json();
-    }).then(parseRelease);
-  const checkLive = Date.now() - lastLiveCheck >= 300000;
-  if (checkLive) lastLiveCheck = Date.now();
-  // Check GitHub on arrival and periodically, without consuming its public quota every minute.
-  const [live, saved] = await Promise.allSettled([checkLive ? fetchLatestRelease() : Promise.reject(), snapshot]);
-  const versionLink = document.querySelector(".release-version");
-  const release = releaseForPage(live.status === "fulfilled" ? live.value : null,
-    saved.status === "fulfilled" ? saved.value : null, versionLink.querySelector("span").textContent);
-  if (!release) return;
-  const version = release.tag_name.slice(1);
-  const links = [...downloadPage.querySelectorAll(".package-link")];
-  const assets = links.map((link) => release.assets.find((asset) => asset.name === `GoIM_${version}_${link.dataset.package}`));
-  if (!assets.every(Boolean)) return;
-  links.forEach((link, index) => { link.href = assets[index].browser_download_url; });
-  versionLink.href = release.html_url;
-  versionLink.querySelector("span").textContent = release.tag_name;
-}
-
-const changelogReleases = [...document.querySelectorAll("[data-changelog-release]")];
-if (changelogReleases.length) {
-  const versionLinks = [...document.querySelectorAll(".changelog-version-link")];
-  const tocPanels = [...document.querySelectorAll("[data-changelog-toc]")];
-  let activeId = changelogReleases[0].dataset.changelogRelease;
-  let frame = 0;
-
-  function applyChangelogActive(id) {
-    if (!id || id === activeId) return;
-    activeId = id;
-    for (const link of versionLinks) {
-      const match = link.getAttribute("href") === "#" + id;
-      link.classList.toggle("is-active", match);
-      if (match) link.setAttribute("aria-current", "true");
-      else link.removeAttribute("aria-current");
-    }
-    for (const panel of tocPanels) {
-      panel.hidden = panel.dataset.changelogToc !== id;
+    if (!frame) {
+      lastTime = performance.now() - 16
+      frame = requestAnimationFrame(tick)
     }
   }
-
-  function measureChangelog() {
-    frame = 0;
-    let current = changelogReleases[0];
-    for (const rel of changelogReleases) {
-      if (rel.getBoundingClientRect().top <= 128) current = rel;
+  function layout() {
+    cancelAnimationFrame(frame)
+    frame = 0
+    window.removeEventListener('scroll', schedule)
+    const bar = find('.mast').offsetHeight
+    const room = window.innerHeight - bar
+    const enabled = motion.matches && room >= 470
+    track.classList.toggle('follow-scroll', enabled)
+    travel = 0
+    prepare(room)
+    if (!enabled || stage.offsetHeight > room - 8) {
+      track.classList.remove('follow-scroll')
+      if (current !== undefined) update(Math.round(current))
+      return
     }
-    applyChangelogActive(current.dataset.changelogRelease);
+    const mobile = stage.clientWidth < 700
+    const interval = gallery ? (mobile ? .43 : .60) : (mobile ? .33 : .40)
+    travel = Math.round(Math.min(610, Math.max(225, window.innerHeight * interval))) * (count - 1)
+    pin = bar + (room - stage.offsetHeight) / 2
+    track.style.setProperty('--travel', travel + 'px')
+    track.style.setProperty('--pin', pin + 'px')
+    current = distance = undefined
+    tick(performance.now())
+    window.addEventListener('scroll', schedule, { passive: true })
   }
+  window.addEventListener('resize', layout)
+  motion.addEventListener('change', layout)
+  document.fonts.ready.then(layout)
+  layout()
 
-  window.addEventListener("scroll", () => {
-    if (!frame) frame = requestAnimationFrame(measureChangelog);
-  }, { passive: true });
-  measureChangelog();
+  // While pinned, align the scroll position with a clicked tab without
+  // moving the visible stage. The next wheel input continues from that tab.
+  return (index, bookmark = false) => {
+    if (!travel) {
+      if (bookmark) track.scrollIntoView({ block: 'center' })
+      return
+    }
+    const offset = pin - track.getBoundingClientRect().top
+    current = target = index
+    const destination = travel * index / (count - 1)
+    stage.style.setProperty('--progress', index / (count - 1))
+    if (bookmark || (offset >= -1 && offset <= travel + 1)) {
+      distance = destination
+      window.scrollBy({ top: destination - offset, behavior: 'instant' })
+    }
+  }
 }
 
-const docsTocLinks = [...document.querySelectorAll(".docs-toc-list a")];
-if (docsTocLinks.length) {
-  const targets = docsTocLinks
-    .map((link) => ({ link, el: document.getElementById(link.getAttribute("href").slice(1)) }))
-    .filter((item) => item.el);
-  if (targets.length) {
-    let frame = 0;
-    function measureDocsToc() {
-      frame = 0;
-      let current = targets[0];
-      for (const item of targets) {
-        if (item.el.getBoundingClientRect().top <= 124) current = item;
+function workflowTour(track, buttons, select) {
+  const stage = find('.workflows', track)
+  const descriptions = buttons.map(button => find('span', button))
+  const seek = pinTour(track, stage, buttons.length, value => select(Math.round(value)), () => {
+    // Give every expanded item the same space to avoid moving the screenshot.
+    stage.style.removeProperty('--detail')
+    const height = Math.max(...descriptions.map(text => text.scrollHeight))
+    stage.style.setProperty('--detail', height + 'px')
+  })
+  return (index, bookmark) => {
+    select(index)
+    seek(index, bookmark)
+  }
+}
+
+function galleryTour(track, panels, select, active) {
+  const stage = find('.showcase', track)
+  const screen = find('.screen', stage)
+  const controls = find('.tour-controls', stage)
+  const order = panels.map((_, i) => i)
+  if (root.dataset.theme === 'light') order.splice(0, 2, 1, 0)
+  let base, cover, animation
+
+  function clearLayers() {
+    base?.classList.remove('underlay')
+    cover?.classList.remove('wipe')
+    base = cover = null
+  }
+  function layers(bottom, top) {
+    if (base !== panels[bottom] || cover !== panels[top]) {
+      clearLayers()
+      base = panels[bottom]
+      cover = panels[top]
+      base.classList.add('underlay')
+      cover.classList.add('wipe')
+    }
+  }
+  function stop() {
+    animation?.cancel()
+    animation = null
+    clearLayers()
+  }
+  function render(value) {
+    if (animation) stop()
+    const i = Math.floor(value)
+    const amount = clamp((value - i - .2) / .6)
+    select(order[amount >= .5 ? i + 1 : i])
+    if (amount === 0 || amount === 1) return clearLayers()
+    layers(order[i], order[i + 1])
+    cover.style.setProperty('--radius', (145 * smooth(amount)).toFixed(3) + '%')
+  }
+  const seek = pinTour(track, stage, panels.length, render, room => {
+    const width = stage.clientWidth
+    const rest = Math.min(width, Math.max(300, (room - controls.offsetHeight - 58) * 1.5))
+    stage.style.setProperty('--rest', rest + 'px')
+    stage.style.setProperty('--growth', width / rest - 1)
+    stage.style.setProperty('--height', screen.offsetHeight + 'px')
+  })
+  function choose(index, bookmark = false) {
+    const previous = active()
+    stop()
+    select(index)
+    seek(order.indexOf(index), bookmark)
+    if (previous === index || bookmark || !motion.matches || !screen.animate) return
+    const reverse = order.indexOf(index) < order.indexOf(previous)
+    layers(reverse ? index : previous, reverse ? previous : index)
+    const circle = radius => `circle(${radius}% at 95% 2%)`
+    cover.style.setProperty('--radius', reverse ? '0%' : '145%')
+    animation = cover.animate(
+      [{ clipPath: circle(0) }, { clipPath: circle(145) }],
+      { duration: 610, easing: 'ease-in-out', direction: reverse ? 'reverse' : 'normal' }
+    )
+    animation.onfinish = stop
+  }
+  screen.addEventListener('click', event => {
+    // The visible circle may still cover less than the active link.
+    if (event.target === screen) find('a', panels[active()]).click()
+  })
+  let start
+  screen.addEventListener('touchstart', event => {
+    start = event.touches.length === 1 ? event.touches[0] : null
+  }, { passive: true })
+  screen.addEventListener('touchend', event => {
+    if (!start) return
+    const dx = event.changedTouches[0].clientX - start.clientX
+    const dy = event.changedTouches[0].clientY - start.clientY
+    if (Math.abs(dx) > 55 && Math.abs(dx) > 2 * Math.abs(dy)) {
+      choose((active() - Math.sign(dx) + panels.length) % panels.length)
+    }
+    start = null
+  })
+  function theme(light) {
+    const first = Number(light)
+    if (order[0] !== first) {
+      order.splice(0, 2, first, 1 - first)
+      if (active() <= 1) choose(first)
+    }
+    for (const img of all('img', screen).slice(2)) {
+      const source = img.getAttribute('src').replace(/-(dark|light)\.png/, light ? '-light.png' : '-dark.png')
+      if (source !== img.getAttribute('src')) {
+        img.src = source
+        img.closest('a').href = source
       }
-      for (const item of targets) {
-        item.link.classList.toggle("is-active", item === current);
-      }
     }
-    window.addEventListener("scroll", () => {
-      if (!frame) frame = requestAnimationFrame(measureDocsToc);
-    }, { passive: true });
-    measureDocsToc();
   }
+  return { choose, theme }
 }
 
-for (const btn of document.querySelectorAll(".code-copy")) {
-  btn.addEventListener("click", async () => {
-    const code = btn.closest(".code-block")?.querySelector("pre code");
-    if (!code) return;
-    const orig = btn.dataset.label || btn.textContent;
-    btn.dataset.label = orig;
-    const done = btn.dataset.copied || (document.documentElement.lang === "en" ? "Copied" : "已复制");
+// The controls work independently of scrolling and support keyboard access.
+function createTabs(group) {
+  const list = find('.switches', group)
+  const buttons = all('button', list)
+  const panels = all('[data-panel]', group)
+  const caption = find('.caption', group)
+  const vertical = group.id === 'workflows'
+  list.setAttribute('role', 'tablist')
+  if (vertical) list.setAttribute('aria-orientation', 'vertical')
+  let selected = -1
+  function select(index) {
+    if (selected === index) return
+    selected = index
+    buttons.forEach((button, i) => {
+      const active = i === selected
+      button.tabIndex = active ? 0 : -1
+      button.setAttribute('aria-selected', String(active))
+      panels[i].hidden = !active
+      panels[i].inert = !active
+    })
+    if (caption) caption.textContent = buttons[selected].dataset.caption
+  }
+  let choose = select
+  buttons.forEach((button, i) => {
+    const panel = panels[i]
+    button.id = `${group.id}-tab-${i}`
+    panel.id ||= `${group.id}-panel-${i}`
+    button.setAttribute('role', 'tab')
+    button.setAttribute('aria-controls', panel.id)
+    panel.setAttribute('role', 'tabpanel')
+    panel.setAttribute('aria-labelledby', button.id)
+    button.addEventListener('click', () => choose(i))
+  })
+  list.addEventListener('keydown', event => {
+    const shortcuts = { ArrowLeft: selected - 1, ArrowRight: selected + 1, Home: 0, End: buttons.length - 1 }
+    if (vertical) Object.assign(shortcuts, { ArrowUp: selected - 1, ArrowDown: selected + 1 })
+    if (!Object.hasOwn(shortcuts, event.key)) return
+    event.preventDefault()
+    const index = (shortcuts[event.key] + buttons.length) % buttons.length
+    choose(index)
+    buttons[index].focus({ preventScroll: true })
+  })
+  select(Number(group.id === 'interface' && root.dataset.theme === 'light'))
+  if (group.id === 'interface') {
+    const gallery = galleryTour(group, panels, select, () => selected)
+    choose = gallery.choose
+    return gallery
+  }
+  if (vertical) choose = workflowTour(group, buttons, select)
+  return { choose }
+}
+const tabs = new Map(all('[data-tabs]').map(group => [group.id, createTabs(group)]))
+const theme = find('.theme')
+function applyTheme() {
+  const light = root.dataset.theme === 'light'
+  theme.setAttribute('aria-pressed', String(light))
+  find('meta[name="theme-color"]').content = light ? '#ffffff' : '#08090c'
+  tabs.get('interface')?.theme(light)
+}
+applyTheme()
+theme.addEventListener('click', () => {
+  root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'
+  try { localStorage.setItem('goim-theme', root.dataset.theme) } catch {}
+  applyTheme()
+})
+
+const menus = all('.mast details')
+document.addEventListener('click', event => {
+  for (const menu of menus) {
+    if (!menu.contains(event.target) || event.target.closest('a')) menu.open = false
+  }
+})
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return
+  for (const menu of menus) {
+    if (!menu.open) continue
+    menu.open = false
+    find('summary', menu).focus()
+  }
+})
+
+const search = find('#search-dialog')
+const viewer = find('#lightbox-dialog')
+for (const dialog of [search, viewer]) {
+  find('button', dialog).addEventListener('click', () => dialog.close())
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog || event.target.closest('a')) dialog.close()
+  })
+}
+const input = find('input', search)
+const results = all('li', search).map(item => ({
+  item, link: find('a', item),
+  text: (item.textContent + ' ' + item.dataset.keywords).toLowerCase()
+}))
+function filterResults() {
+  const words = input.value.trim().toLowerCase().split(/\s+/)
+  for (const { item, text } of results) item.hidden = !words.every(word => text.includes(word))
+  find('.empty', search).hidden = results.some(({ item }) => !item.hidden)
+  find('.results', search).scrollTop = 0
+}
+function openSearch() {
+  if (search.open) return search.close()
+  if (viewer.open) viewer.close()
+  input.value = ''
+  search.showModal()
+  filterResults()
+  input.focus()
+}
+find('.search-open').addEventListener('click', openSearch)
+input.addEventListener('input', filterResults)
+document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    openSearch()
+  }
+})
+search.addEventListener('keydown', event => {
+  if (event.isComposing) return
+  const links = results.filter(({ item }) => !item.hidden).map(({ link }) => link)
+  const index = links.indexOf(document.activeElement)
+  if (event.key === 'Enter' && document.activeElement === input) links[0]?.click()
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    const next = event.key === 'ArrowDown' ? Math.min(index + 1, links.length - 1) : index - 1
+    const target = links[next] || input
+    target.focus()
+  }
+})
+
+const frame = find('.zoom-frame')
+const largeImage = find('img', viewer)
+for (const shot of all('[data-zoom], .doc-figure img')) {
+  const img = shot.matches('img') ? shot : find('img', shot)
+  if (img === shot && !img.closest('a')) {
+    const link = document.createElement('a')
+    link.href = img.src
+    img.replaceWith(link)
+    link.append(img)
+  }
+  img.closest('a').addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    largeImage.src = img.src
+    largeImage.alt = img.alt
+    find('.lightbox-head span').textContent = img.alt
+    frame.classList.remove('zoomed')
+    viewer.showModal()
+  })
+}
+frame.addEventListener('click', event => {
+  const bounds = largeImage.getBoundingClientRect()
+  const x = (event.clientX - bounds.left) / bounds.width
+  const y = (event.clientY - bounds.top) / bounds.height
+  if (frame.classList.toggle('zoomed')) {
+    frame.scrollLeft = largeImage.width * x - frame.clientWidth / 2
+    frame.scrollTop = largeImage.height * y - frame.clientHeight / 2
+  }
+})
+
+function desktopOS() {
+  const platform = navigator.userAgentData?.platform || navigator.platform || ''
+  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || (/Mac/i.test(platform) && navigator.maxTouchPoints > 1)) return ''
+  if (/Win/i.test(platform)) return 'windows'
+  if (/Mac/i.test(platform)) return 'macos'
+  if (/Linux/i.test(platform)) return 'linux'
+  return ''
+}
+const os = desktopOS()
+const download = find('#download')
+if (download && os) {
+  const label = { windows: 'Windows', macos: 'macOS', linux: 'Linux' }[os]
+  find('span', download).textContent = en ? 'Download for ' + label : '下载 ' + label + ' 版'
+  download.hash = os
+}
+function followAnchor() {
+  if (location.hash === '#download' && download) return location.replace(download.href)
+  const target = document.getElementById(location.hash.slice(1))
+  if (target?.matches('.faq details')) target.open = true
+  // Previous versions linked directly to individual screenshots.
+  if (target?.matches('[data-panel][id^="screen-"]')) {
+    const group = target.closest('[data-tabs]')
+    tabs.get(group.id).choose(all('[data-panel]', group).indexOf(target), true)
+  }
+  for (const link of all('.language a')) link.hash = location.hash
+}
+followAnchor()
+window.addEventListener('hashchange', followAnchor)
+// On initial navigation the browser aligns a fragment to the top, even
+// when its screenshot sits in the second row of a pinned mobile layout.
+if (location.hash.startsWith('#screen-')) {
+  window.addEventListener('pageshow', () => {
+    document.fonts.ready.then(() => requestAnimationFrame(followAnchor))
+  }, { once: true })
+}
+
+if (find('.platforms')) {
+  if (os) {
+    const platform = document.getElementById(os)
+    platform.classList.add('is-current')
+    find('h2 small', platform).hidden = false
+  }
+  let refreshing = false
+  let lastLive = 0
+  async function refresh() {
+    if (refreshing || document.hidden) return
+    refreshing = true
     try {
-      await navigator.clipboard.writeText(code.textContent);
-      btn.textContent = done;
-      btn.classList.add("is-copied");
-      setTimeout(() => {
-        btn.textContent = orig;
-        btn.classList.remove("is-copied");
-      }, 1600);
-    } catch {}
-  });
+      const { fetchLatestRelease, parseRelease, releaseForPage, snapshotURL } = await import('./release.mjs')
+      const snapshot = fetch(snapshotURL, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+        .then(response => response.ok ? response.json() : null).then(parseRelease)
+      const checkLive = Date.now() - lastLive >= 300000
+      if (checkLive) lastLive = Date.now()
+      const [live, saved] = await Promise.allSettled([checkLive ? fetchLatestRelease() : null, snapshot])
+      const badge = find('.release-version')
+      const tag = find('span', badge)
+      const release = releaseForPage(live.value, saved.value, tag.textContent)
+      if (!release) return
+      const links = all('.package-link')
+      const files = links.map(link => release.assets.find(
+        asset => asset.name === `GoIM_${release.tag_name.slice(1)}_${link.dataset.package}`))
+      if (!files.every(Boolean)) return
+      links.forEach((link, i) => { link.href = files[i].browser_download_url })
+      badge.href = release.html_url
+      tag.textContent = release.tag_name
+    } catch {
+      // Network or module unavailable. The pre-rendered links remain usable.
+    } finally {
+      refreshing = false
+    }
+  }
+  refresh()
+  window.addEventListener('focus', refresh)
+  document.addEventListener('visibilitychange', refresh)
+  window.setInterval(refresh, 60000)
+}
+
+for (const button of all('.code-copy')) {
+  const label = button.textContent
+  let timer
+  button.addEventListener('click', async () => {
+    const code = find('pre code', button.closest('.code-block'))
+    try {
+      await navigator.clipboard.writeText(code.textContent)
+      button.textContent = en ? 'Copied' : '已复制'
+    } catch {
+      const range = document.createRange()
+      range.selectNodeContents(code)
+      window.getSelection().removeAllRanges()
+      window.getSelection().addRange(range)
+      button.textContent = en ? 'Selected · Copy manually' : '已选中，请手动复制'
+    }
+    clearTimeout(timer)
+    timer = setTimeout(() => { button.textContent = label }, 1800)
+  })
+}
+
+// Keep the same table data on small screens, with column headings next to each value.
+for (const table of all('.compat-section table')) {
+  const headings = all('thead th', table)
+  for (const cell of all('tbody td', table)) {
+    cell.dataset.label = headings[cell.cellIndex].textContent
+  }
+}
+
+// Update the table of contents only when the active section changes.
+const navigation = all('.docs-toc-list a, .changelog-version-link')
+  .map(link => ({ link, target: document.getElementById(link.hash.slice(1)) }))
+  .filter(entry => entry.target)
+if (navigation.length) {
+  const sections = all('[data-changelog-toc]')
+  let active
+  let pending = false
+  function measure() {
+    pending = false
+    const top = find('.mast').getBoundingClientRect().bottom + 38
+    let current = navigation[0]
+    for (const entry of navigation) {
+      if (entry.target.getBoundingClientRect().top > top) break
+      current = entry
+    }
+    if (window.scrollY + window.innerHeight >= root.scrollHeight - 2) current = navigation.at(-1)
+    if (active === current) return
+    active = current
+    for (const { link } of navigation) {
+      link.classList.toggle('is-active', link === current.link)
+      if (link === current.link) link.setAttribute('aria-current','location')
+      else link.removeAttribute('aria-current')
+    }
+    for (const section of sections) section.hidden = section.dataset.changelogToc !== current.target.id
+    const menu = current.link.closest('aside')
+    if (menu.scrollHeight > menu.clientHeight) {
+      menu.scrollTop += current.link.getBoundingClientRect().top - menu.getBoundingClientRect().top - menu.clientHeight / 2
+    }
+  }
+  function schedule() {
+    if (!pending) requestAnimationFrame(measure)
+    pending = true
+  }
+  window.addEventListener('scroll', schedule, { passive: true })
+  window.addEventListener('resize', schedule)
+  window.addEventListener('load', schedule)
+  schedule()
 }

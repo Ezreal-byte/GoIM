@@ -76,12 +76,16 @@ test("deployment embeds the current release into both languages, including witho
   const temporary = await mkdtemp(join(tmpdir(), "goim-website-release-"));
   t.after(() => rm(temporary, { recursive: true, force: true }));
   const root = pathToFileURL(temporary + "/");
-  for (const route of ["download", "en/download"]) {
+  for (const route of [".", "en", "download", "en/download"]) {
     await mkdir(new URL(route + "/", root), { recursive: true });
     await writeFile(new URL(route + "/index.html", root),
       await readFile(new URL(`../website/${route}/index.html`, import.meta.url)));
   }
   await syncWebsiteRelease(root, fixture("v0.3.0"));
+  for (const route of ["index.html", "en/index.html"]) {
+    const html = await readFile(new URL(route, root), "utf8");
+    assert.match(html, /<span data-release-tag>GoIM v0\.3\.0<\/span>/);
+  }
   for (const route of ["download", "en/download"]) {
     const html = await readFile(new URL(route + "/index.html", root), "utf8");
     assert.match(html, /<span>v0\.3\.0<\/span>/);

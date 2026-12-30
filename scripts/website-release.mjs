@@ -24,6 +24,13 @@ export async function syncWebsiteRelease(root, release) {
     if (versionCount !== 1 || found.size !== packageFiles.length) throw new Error(`Incomplete download page: ${route}`);
     await writeFile(path, html, "utf8");
   }
+  for (const route of ["index.html", "en/index.html"]) {
+    const path = new URL(route, root);
+    const html = await readFile(path, "utf8");
+    const marker = /<span data-release-tag>GoIM v\d+\.\d+\.\d+<\/span>/;
+    if (!marker.test(html)) throw new Error(`Missing release announcement: ${route}`);
+    await writeFile(path, html.replace(marker, `<span data-release-tag>GoIM ${release.tag_name}</span>`), "utf8");
+  }
   await writeFile(new URL("release.json", root), JSON.stringify(release, null, 2) + "\n", "utf8");
 }
 

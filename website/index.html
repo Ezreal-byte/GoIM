@@ -3,155 +3,311 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GoIM · 局域网聊天与文件共享</title>
-  <meta name="description" content="打开 GoIM，找到同一网络里的同事。聊天、语音通话、传文件，或共用一台打印机，聊天记录保存在各自的电脑上。">
-  <meta name="theme-color" content="#1a1a1a">
+  <title>GoIM — 无需服务器的局域网即时通讯</title>
+  <meta name="description" content="跨 Windows、macOS、Linux 与银河麒麟、统信 UOS 的原生局域网聊天、大文件直传、网页共享、打印共享、群机器人与跨客户端互通工具。">
+  <meta name="theme-color" content="#08090c">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="GoIM · 局域网聊天与文件共享">
-  <meta property="og:description" content="打开 GoIM，找到同一网络里的同事。聊天、语音通话、传文件，或共用一台打印机，聊天记录保存在各自的电脑上。">
-  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.4.1">
+  <meta property="og:title" content="GoIM — 无需服务器的局域网即时通讯">
+  <meta property="og:description" content="跨 Windows、macOS、Linux 与银河麒麟、统信 UOS 的原生局域网聊天、大文件直传、网页共享、打印共享、群机器人与跨客户端互通工具。">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png">
   <meta property="og:url" content="https://ytltt.cn/goim/">
   <link rel="canonical" href="https://ytltt.cn/goim/">
   <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/">
   <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/">
   <link rel="icon" href="assets/goim.png">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/inter-latin.woff2">
-  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="style.css?v=7">
-  <script defer src="site.js?v=7"></script>
+  <link rel="preload" as="image" href="horizon.webp">
+  <script>try { if(localStorage.getItem('goim-theme') === 'light') document.documentElement.dataset.theme = 'light' } catch {}</script>
+  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="home.css?v=11">
+  <script src="site.js?v=11" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">跳到正文</a>
-  <header>
-    <div class="nav-inner">
-      <a class="brand" href="./" aria-label="GoIM 首页"><img src="assets/goim.png" width="26" height="26" alt="">GoIM</a>
-      <nav class="nav-links" aria-label="主导航">
-          <a href="docs/">文档</a>
-          <a href="download/">下载</a>
-          <a href="changelog/">更新日志</a>
-          <a href="compatibility/">兼容性</a>
-      </nav>
-      <div class="tools">
-        <button class="search-open js-only" type="button" aria-label="搜索网站"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#search"></use></svg><span>搜索</span><kbd>Ctrl K</kbd></button>
-        <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#moon"></use></svg></button>
-        <details class="language"><summary aria-label="选择语言"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#languages"></use></svg></summary>
-          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="./" aria-current="page">简体中文</a><a hreflang="en" lang="en" href="en/">English</a></div>
-        </details>
-        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub 仓库"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#github"></use></svg></a>
-        <details class="mobile-menu"><summary aria-label="菜单"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#chevron-down"></use></svg></summary>
-          <nav class="popover"><a href="docs/">文档</a>
-          <a href="download/">下载</a>
-          <a href="changelog/">更新日志</a>
-          <a href="compatibility/">兼容性</a>
-            <a href="en/" lang="en">English</a>
-            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
-            <button class="theme js-only" type="button" aria-label="切换主题" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#moon"></use></svg></button>
-          </nav>
-        </details>
+<a class="skip" href="#main">跳到正文</a>
+<header class="mast">
+  <div class="wrap bar">
+    <a class="brand" href="./" aria-label="GoIM 首页">
+    <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M14 5h10l5-4a1 1 0 0 1 1.6.8V16a4 4 0 0 1-4 4h-4L11 12V8a3 3 0 0 1 3-3ZM5.4 12H9l12 8.3V24a3 3 0 0 1-3 3H8l-5 4a1 1 0 0 1-1.6-.8V16a4 4 0 0 1 4-4Z"/></svg>GoIM</a>
+    <div class="nav-group">
+      <details><summary>产品<svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#chevron-down"/></svg></summary><div class="popover"><a href="#interface">界面预览</a><a href="#features">产品功能</a><a href="#interop">客户端互通</a><a href="#start">快速开始</a><a href="#community">社区反馈</a><a href="#compatibility">常见问题</a></div></details>
+      <nav class="nav-links" aria-label="主导航"><a href="docs/">文档</a><a href="download/">下载</a><a href="changelog/">更新日志</a><a href="compatibility/">兼容性</a></nav>
+    </div>
+    <div class="tools">
+      <button class="search-open scripted" aria-label="搜索网站" title="搜索网站 (Ctrl K)"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#search"/></svg></button>
+      <details class="language">
+        <summary aria-label="选择语言"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18"/></svg></summary>
+        <div class="popover">
+          <a lang="zh-CN" hreflang="zh-CN" href="./" aria-current="page">简体中文</a>
+          <a lang="en" hreflang="en" href="en/">English</a>
+        </div>
+      </details>
+      <button class="theme scripted" aria-label="切换外观" title="切换外观"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#sun"/></svg><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#moon"/></svg></button>
+      <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub"><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.71-3.92-1.38-3.92-1.38-.53-1.35-1.29-1.71-1.29-1.71-1.06-.73.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.57-2.6-.3-5.32-1.3-5.32-5.76a4.5 4.5 0 0 1 1.2-3.13c-.12-.3-.52-1.48.12-3.09 0 0 .98-.32 3.2 1.19a11 11 0 0 1 5.83 0c2.22-1.51 3.2-1.19 3.2-1.19.64 1.61.24 2.79.12 3.09a4.5 4.5 0 0 1 1.2 3.13c0 4.48-2.73 5.46-5.33 5.75.42.36.79 1.07.79 2.16v3.22c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg><span>GitHub</span></a>
+      <details class="mobile-menu">
+        <summary aria-label="菜单"><svg aria-hidden="true" class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M3 16h18"/></svg></summary>
+        <nav class="popover"><a href="docs/">文档</a><a href="download/">下载</a><a href="changelog/">更新日志</a><a href="compatibility/">兼容性</a><a href="#interface">界面预览</a><a href="#features">产品功能</a><a href="#interop">客户端互通</a><a href="#start">快速开始</a><a href="#community">社区反馈</a><a href="#compatibility">常见问题</a><a href="https://github.com/Ezreal-byte/GoIM">GitHub <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></nav>
+      </details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-heading">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap pitch">
+      <a class="announcement" href="changelog/"><i></i><span data-release-tag>GoIM v0.4.2</span> 已发布 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></a>
+      <h1 id="hero-heading">无需服务器的<br><span>局域网即时通讯</span></h1>
+      <p>打开 GoIM 即可发现同事，无需注册账号。<br>支持加密聊天、音视频通话和大文件直传。</p>
+      <div class="actions">
+        <a class="btn primary" id="download" href="download/"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#download"/></svg><span>免费下载 GoIM</span></a>
+        <a class="btn" href="docs/"><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>阅读文档</a>
       </div>
     </div>
-  </header>
-  <main id="main">
-    <section class="hero" aria-labelledby="hero-heading">
-      <span class="badge">原生局域网通讯 · Windows · macOS · Linux</span>
-      <h1 id="hero-heading"><span>局域网里，</span><wbr><span>聊天与共享。</span></h1>
-      <p>打开 GoIM，找到同一网络里的同事。聊天、语音通话、传文件，或共用一台打印机，聊天记录保存在各自的电脑上。</p>
-      <div class="actions"><a class="button" href="#start">快速开始</a><a class="button primary" id="download" href="download/">下载</a></div>
-    </section>
-
-    <section class="tour" id="interface" aria-label="界面预览">
-      <div class="stage">
-        <div class="window">
-          <div class="viewport">
-            <a class="slide" href="assets/screenshots/chat-dark.png?v=0.4.1" data-title="深色群聊" data-caption="在会话旁查看聊天文件，图片和附件都能从原消息打开。"><img src="assets/screenshots/chat-dark.png?v=0.4.1" alt="深色群聊" width="2340" height="1560" fetchpriority="high"></a>
-            <a class="slide" href="assets/screenshots/chat-light.png?v=0.4.1" data-title="浅色群聊" data-caption="同一个群聊、同一份文件列表，也可以切换到浅色外观。" aria-hidden="true" tabindex="-1"><img src="assets/screenshots/chat-light.png?v=0.4.1" alt="浅色群聊" width="2340" height="1560" loading="lazy"></a>
-            <a class="slide" href="assets/screenshots/contacts-light.png?v=0.4.1" data-title="联系人与分组" data-caption="按分组找同事，在资料页即可一键发起会话、语音通话、视频通话或远程桌面。" aria-hidden="true" tabindex="-1"><img src="assets/screenshots/contacts-light.png?v=0.4.1" alt="联系人与分组" width="2340" height="1560" loading="lazy"></a>
-            <a class="slide" href="assets/screenshots/transfers-dark.png?v=0.4.1" data-title="传输队列" data-caption="统一查看聊天、文件分享和网页接收的传输进度与状态。" aria-hidden="true" tabindex="-1"><img src="assets/screenshots/transfers-dark.png?v=0.4.1" alt="传输队列" width="2340" height="1560" loading="lazy"></a>
-            <a class="slide" href="assets/screenshots/shares-light.png?v=0.4.1" data-title="桌面文件共享" data-caption="浏览成员共享的文件夹，勾选多个项目或下载整个目录。" aria-hidden="true" tabindex="-1"><img src="assets/screenshots/shares-light.png?v=0.4.1" alt="桌面文件共享" width="2340" height="1560" loading="lazy"></a>
-          </div>
+    <div id="interface" data-tabs>
+      <div class="showcase">
+        <div class="screen">
+          <div data-panel id="screen-chat-dark"><a class="shot" href="assets/screenshots/chat-dark.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/chat-dark.png?v=0.4.2" alt="GoIM · 深色聊天" width="2340" height="1560" fetchpriority="high">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div><div data-panel><a class="shot" href="assets/screenshots/chat-light.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/chat-light.png?v=0.4.2" alt="GoIM · 浅色聊天" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div><div data-panel><a class="shot" href="assets/screenshots/contacts-dark.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/contacts-dark.png?v=0.4.2" alt="GoIM · 联系人" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div><div data-panel><a class="shot" href="assets/screenshots/transfers-dark.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/transfers-dark.png?v=0.4.2" alt="GoIM · 传输中心" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div><div data-panel><a class="shot" href="assets/screenshots/shares-dark.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/shares-dark.png?v=0.4.2" alt="GoIM · 文件共享" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div><div data-panel><a class="shot" href="assets/screenshots/robot-cards.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/robot-cards.png?v=0.4.2" alt="GoIM · 群机器人" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div>
         </div>
-        <div class="tour-caption js-only"><strong></strong><p></p></div>
-        <nav class="static-slides" aria-label="界面截图"><a href="assets/screenshots/chat-dark.png?v=0.4.1">深色群聊</a> · <a href="assets/screenshots/chat-light.png?v=0.4.1">浅色群聊</a> · <a href="assets/screenshots/contacts-light.png?v=0.4.1">联系人与分组</a> · <a href="assets/screenshots/transfers-dark.png?v=0.4.1">传输队列</a> · <a href="assets/screenshots/shares-light.png?v=0.4.1">桌面文件共享</a></nav>
+        <div class="tour-controls">
+          <div class="switches" aria-label="切换产品截图">
+            <button data-caption="从会话里直接查找群文件，按类型筛选图片和附件。"><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#moon"/></svg>深色聊天</button><button data-caption="六套配色，两种消息布局。用 Ctrl + K 查找联系人、群和聊天记录。"><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#sun"/></svg>浅色聊天</button><button data-caption="自动发现同事，查看在线状态、通讯协议和待确认的群邀请。"><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#users"/></svg>联系人</button><button data-caption="跟踪文件与文件夹的收发进度，中断后可以续传。"><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#arrow-down-up"/></svg>传输中心</button><button data-caption="把文件夹变成局域网链接，手机扫码就能打开。"><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#folder-open"/></svg>文件共享</button><button data-caption="通过 Webhook 将构建结果和监控告警送到团队群聊。"><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M9 3h3M2 12v4m20-4v4M9 12v3m6-3v3"/><rect x="4" y="7" width="16" height="13" rx="4"/></svg>群机器人</button>
+          </div>
+          <p class="caption" aria-live="polite">从会话里直接查找群文件，按类型筛选图片和附件。</p>
+        </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="narrow block capabilities" id="features">
-      <h2>局域网里能做什么</h2>
-      <div class="feature-grid">
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#messages-square"></use></svg></span><h3>单聊与群聊</h3><p>发送文字、表情和图片，发起语音通话。会话和聊天记录保存在本机。</p></article>
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#users"></use></svg></span><h3>联系人发现</h3><p>同一局域网内自动发现设备。也可以输入 IP 手动连接，并按分组管理联系人。</p></article>
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#arrow-down-up"></use></svg></span><h3>文件传输</h3><p>对方确认后再接收文件。聊天和传输队列都能查看进度、另存或重试。</p></article>
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#folder-open"></use></svg></span><h3>浏览器共享</h3><p>把文件或文件夹发成链接或二维码，按需设置密码。对方用浏览器就能下载。</p></article>
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#printer"></use></svg></span><h3>打印机共享</h3><p>查看同事共享的打印机，按纸张、彩色和双面能力选择设备，提交后跟踪任务。</p></article>
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#network"></use></svg></span><h3>旧客户端互通</h3><p>GoIM 自动识别内网通、飞鸽和飞秋。已验证的版本和功能可在常见问题中查看。</p></article>
+  <div class="wrap systems">
+    <span>原生支持</span>
+    <a href="download/#windows"><svg aria-hidden="true" class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M2 2h9.4v9.4H2zm10.6 0H22v9.4h-9.4zM2 12.6h9.4V22H2zm10.6 0H22V22h-9.4z"/></svg> Windows</a>
+    <a href="download/#macos"><svg aria-hidden="true" class="icon" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M16.9 1c.2 2.8-2.1 5.1-4.5 5.1C12.2 3.7 14.4 1.3 16.9 1ZM21 16.4c-.6 1.9-2.8 6-5 6-1.5 0-2.3-1-4-1s-2.7 1-4 1C5 22.4.6 14.1 3.7 9.1 5.4 6.4 8 6 10 6.8l2.1.7c1 0 2.2-1.1 4.2-1.1 1.8 0 3.3.8 4.2 2.1-3.7 2.3-3 6.4.5 7.9Z"/></svg> macOS</a>
+    <a href="download/#linux"><svg aria-hidden="true" class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#terminal"/></svg> Linux</a>
+    <a href="docs/install/#linux">银河麒麟</a>
+    <a href="docs/install/#linux">统信 UOS</a>
+  </div>
+
+  <section class="wrap block" id="features">
+    <div class="eyebrow">产品功能</div>
+    <h2>在同一个网络，就能一起工作</h2>
+    <div class="columns">
+      <a href="docs/#chat-and-calls"><svg aria-hidden="true" class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#messages-square"/></svg><h3>消息与通话 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>单聊、群聊、引用回复和草稿提醒，配有 79 枚 Noto 彩色表情。需要当面讨论时，直接发起语音或视频通话。</p></a><a href="docs/#quick-start"><svg aria-hidden="true" class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#arrow-down-up"/></svg><h3>大文件直传 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>文件和嵌套目录直接送到对方电脑，支持断点续传、自定义接收目录和 SHA-256 完整性校验。</p></a><a href="docs/security/"><svg aria-hidden="true" class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 4v3"/></svg><h3>本地存储与应用锁 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>GoIM 设备间使用双向 TLS 加密。密钥和历史记录留在本机，支持 Windows Hello、Touch ID 和清除本机数据。</p></a>
+    </div>
+    <div class="workflow-track" id="workflows" data-tabs>
+      <div class="workflows">
+        <div class="switches" aria-label="更多办公功能">
+          <button aria-label="用浏览器共享文件" aria-describedby="detail-lan-share-directory"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18"/></svg><strong>用浏览器共享文件</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-lan-share-directory">共享一个文件夹，同事打开链接或扫码就能按目录浏览和下载。启用设备分享主页后，也可以从浏览器拖入文件上传。</span></button><button aria-label="用 LocalSend 和手机互传" aria-describedby="detail-localsend"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#arrow-down-up"/></svg><strong>用 LocalSend 和手机互传</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-localsend">在「设置 → 网络与互通」里开启 LocalSend，即可与同一网络下的手机、平板和电脑互传文件、文件夹和文字。</span></button><button aria-label="群机器人与通知" aria-describedby="detail-robot-cards"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M9 3h3M2 12v4m20-4v4M9 12v3m6-3v3"/><rect x="4" y="7" width="16" height="13" rx="4"/></svg><strong>群机器人与通知</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-robot-cards">每个群可接入 20 个机器人。通过本地 Webhook 发送文本、Markdown、链接和卡片，支持 HMAC-SHA256 签名与请求去重。</span></button><button aria-label="共享打印与截图" aria-describedby="detail-print-sharing"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#printer"/></svg><strong>共享打印与截图</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-print-sharing">共享本机打印机，远端同事可以选择纸张、色彩和双面设置。按 Alt + A 截图，集成 Shotlet 的平台还可标注、滚动截图、OCR 和录屏。</span></button><button aria-label="跨网段与远程协助" aria-describedby="detail-settings-network"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#network"/></svg><strong>跨网段与远程协助</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-settings-network">跨网段时通过私有 IP 范围、内网 DNS-SD 或指定地址发现同事。经对方授权后，发起点对点远程桌面协助。</span></button><button aria-label="内网离线更新" aria-describedby="detail-update-mirror"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 0-15-5L3 9m0-6v6h6m-6 4a9 9 0 0 0 15 5l3-3m0 6v-6h-6"/></svg><strong>内网离线更新</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-update-mirror">管理员导入官方离线包，其他设备自动发现更新源，分批下载并校验 Ed25519 签名和 SHA-256 摘要。</span></button>
+        </div>
+        <div data-panel id="screen-lan-share-directory">
+          <noscript><h3>用浏览器共享文件</h3><p>共享一个文件夹，同事打开链接或扫码就能按目录浏览和下载。启用设备分享主页后，也可以从浏览器拖入文件上传。</p></noscript>
+          <a class="shot" href="assets/screenshots/lan-share-directory.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/lan-share-directory.png?v=0.4.2" alt="用浏览器共享文件" width="1440" height="900" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/#file-sharing">查看使用说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div><div data-panel id="screen-localsend">
+          <noscript><h3>用 LocalSend 和手机互传</h3><p>在「设置 → 网络与互通」里开启 LocalSend，即可与同一网络下的手机、平板和电脑互传文件、文件夹和文字。</p></noscript>
+          <a class="shot" href="assets/screenshots/localsend.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/localsend.png?v=0.4.2" alt="用 LocalSend 和手机互传" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/#file-sharing">查看使用说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div><div data-panel id="screen-robot-cards">
+          <noscript><h3>群机器人与通知</h3><p>每个群可接入 20 个机器人。通过本地 Webhook 发送文本、Markdown、链接和卡片，支持 HMAC-SHA256 签名与请求去重。</p></noscript>
+          <a class="shot" href="assets/screenshots/robot-cards.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/robot-cards.png?v=0.4.2" alt="群机器人与通知" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/robots/">查看使用说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div><div data-panel id="screen-print-sharing">
+          <noscript><h3>共享打印与截图</h3><p>共享本机打印机，远端同事可以选择纸张、色彩和双面设置。按 Alt + A 截图，集成 Shotlet 的平台还可标注、滚动截图、OCR 和录屏。</p></noscript>
+          <a class="shot" href="assets/screenshots/print-sharing.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/print-sharing.png?v=0.4.2" alt="共享打印与截图" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/#print-sharing">查看使用说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div><div data-panel id="screen-settings-network">
+          <noscript><h3>跨网段与远程协助</h3><p>跨网段时通过私有 IP 范围、内网 DNS-SD 或指定地址发现同事。经对方授权后，发起点对点远程桌面协助。</p></noscript>
+          <a class="shot" href="assets/screenshots/settings-network.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/settings-network.png?v=0.4.2" alt="跨网段与远程协助" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/networking/">查看使用说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div><div data-panel id="screen-update-mirror">
+          <noscript><h3>内网离线更新</h3><p>管理员导入官方离线包，其他设备自动发现更新源，分批下载并校验 Ed25519 签名和 SHA-256 摘要。</p></noscript>
+          <a class="shot" href="assets/screenshots/update-mirror.png?v=0.4.2" data-zoom>
+      <img src="assets/screenshots/update-mirror.png?v=0.4.2" alt="内网离线更新" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/updates/">查看使用说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div>
       </div>
-    </section>
-
-    <section class="wide block screens">
-      <h2>看看实际界面</h2>
-      <article class="screen-row" id="screen-chat-dark">
-        <a class="shot" href="assets/screenshots/chat-dark.png?v=0.4.1" aria-label="群协作与聊天文件就在会话旁边 · 查看原图"><img src="assets/screenshots/chat-dark.png?v=0.4.1" alt="群协作与聊天文件就在会话旁边" width="2340" height="1560" loading="lazy"></a>
-        <div><h3>群协作与聊天文件就在会话旁边</h3><p>支持群公告、置顶消息、表情回应、<code>@</code> 提醒与 2×2 宫格群头像，右侧聊天文件栏与会话同步呈现，也可切换为飞书风全左侧消息布局。</p></div>
-      </article>
-      <article class="screen-row" id="screen-robot-cards">
-        <a class="shot" href="assets/screenshots/robot-cards.png?v=0.4.1" aria-label="群机器人 Webhook 与富文本通知卡片 · 查看原图"><img src="assets/screenshots/robot-cards.png?v=0.4.1" alt="群机器人 Webhook 与富文本通知卡片" width="2340" height="1560" loading="lazy"></a>
-        <div><h3>无需服务器的群机器人通知</h3><p>群主在客户端本地开启 Webhook（默认端口 47843），内网 CI/CD 与监控脚本即可通过 HMAC-SHA256 加签推送 Markdown、交互卡片与图文外链。<a href="docs/robots/">查看接口文档 →</a></p></div>
-      </article>
-      <article class="screen-row" id="screen-lan-share-directory">
-        <a class="shot" href="assets/screenshots/lan-share-directory.png?v=0.4.1" aria-label="把一个文件夹发成链接 · 查看原图"><img src="assets/screenshots/lan-share-directory.png?v=0.4.1" alt="把一个文件夹发成链接" width="1440" height="900" loading="lazy"></a>
-        <div><h3>把一个文件夹发成链接</h3><p>收件人在浏览器中按目录浏览和下载。启用设备分享主页后，也可以点「上传文件」或直接把文件拖进页面。</p></div>
-      </article>
-      <article class="screen-row" id="screen-print-sharing">
-        <a class="shot" href="assets/screenshots/print-sharing.png?v=0.4.1" aria-label="用上同事桌边的打印机 · 查看原图"><img src="assets/screenshots/print-sharing.png?v=0.4.1" alt="用上同事桌边的打印机" width="2340" height="1560" loading="lazy"></a>
-        <div><h3>用上同事桌边的打印机</h3><p>先看设备是否在线、支持哪种纸张，再提交文件。在「最近打印」里就能找到刚刚的任务。</p></div>
-      </article>
-      <article class="screen-row" id="screen-localsend">
-        <a class="shot" href="assets/screenshots/localsend.png?v=0.4.1" aria-label="和手机互传文件 · 查看原图"><img src="assets/screenshots/localsend.png?v=0.4.1" alt="和手机互传文件" width="2340" height="1560" loading="lazy"></a>
-        <div><h3>和手机互传文件</h3><p>在「设置 → 网络」开启 LocalSend 后，可以和同一局域网里装了 LocalSend 的手机、平板和电脑互传文件、文件夹和文字。</p></div>
-      </article>
-    </section>
-
-    <section class="narrow block" id="start">
-      <h2>两台电脑，开始聊天</h2>
-      <ol class="steps">
-        <li><h3>接入同一网络</h3><p>在两台电脑上安装并打开 GoIM，确认两台设备可以互访。</p></li>
-        <li><h3>找到对方</h3><p>打开「联系人」。自动发现受限时，选择「手动连接」并输入对方的 IP。</p></li>
-        <li><h3>发送第一条消息</h3><p>进入会话发送文字或添加附件，对方可以在聊天里接收。</p></li>
-      </ol>
-    </section>
-
-    <section class="about block"><h2>GoIM 是什么？</h2><p>GoIM 是用 Go 和 Viva 构建的开源桌面通讯工具。它让同一局域网里的设备直接交换消息与文件，适合办公室、机房和没有外网连接的工作环境。</p></section>
-
-    <section class="narrow block" id="compatibility">
-      <h2>常见问题</h2>
-      <div class="faq-grid">
-        <article class="card" id="nwt"><h3>GoIM 和内网通能互通到什么程度？</h3><p>GoIM 0.1.17 已与原版内网通 3.4.3055 验证自动发现，以及单聊、群聊双向收发文字、图片、文件和文件夹。超过 4 GiB 的普通文件已验证该版本单聊双向传输，群聊的单文件仍须小于 4 GiB。</p><a href="compatibility/#clients">内网通适配进度</a></article>
-        <article class="card" id="kylin"><h3>支持银河麒麟和统信 UOS 吗？</h3><p>银河麒麟和统信 UOS 桌面可使用 GoIM 的 Linux 兼容包。先用 <code>uname -m</code> 查看架构：<code>x86_64</code> 选 amd64，<code>aarch64</code> 选 arm64。使用 DEB 包管理器的系统选 .deb，也可完整解压 .tar.gz。</p><a href="download/#linux">选择 Linux 安装包</a></article>
-        <article class="card" id="linux-requirements"><h3>信创电脑需要哪些运行条件？</h3><p>桌面会话需要 X11 或 XWayland，并提供 X11、XKB、Vulkan 和 ALSA 运行库。目前发布 x64 和 ARM64 两种架构。Linux 修复在 Ubuntu/Xvfb 环境验证，麒麟和 UOS 的输入法、多屏及具体系统版本仍需按实际环境核对。</p><a href="docs/install/#linux">Linux 验证说明</a></article>
-        <article class="card" id="ipmsg"><h3>飞鸽、飞秋可以一起用吗？</h3><p>IP Messenger 5.9.1 已验证自动发现、双向中文消息和文件传输。Windows 飞秋 2013（3.0.0.2）已验证指定回环地址发现、双向中文消息和中文名文件。飞秋跨机器广播发现仍待验证。</p><a href="compatibility/#clients">飞鸽与飞秋适配进度</a></article>
-        <article class="card" id="discovery"><h3>不同网段能找到对方吗？</h3><p>两个网段可以互访时，可手动输入对方 IP。支持 DNS 发现的版本也可由管理员配置内网 DNS 和常在线的发现入口。此功能默认关闭。</p><a href="docs/networking/">跨网段配置说明</a></article>
-        <article class="card" id="browser"><h3>对方只用浏览器，能收发文件吗？</h3><p>可以。在「文件共享」里添加项目，再把链接发给对方。同一局域网内可用浏览器下载；启用设备分享主页后，访问者也可以上传。已安装 GoIM 的成员可以直接在客户端打开共享目录、输入访问密码并下载文件。</p><a href="docs/#file-sharing">文件分享指南</a></article>
-        <article class="card" id="offline"><h3>没有互联网，还能用吗？</h3><p>可以。两台设备能在局域网内互访，就能发现对方、聊天和传文件。聊天记录留在各自电脑上，日常使用无需注册账号。</p></article>
-        <article class="card" id="history"><h3>到哪里查聊天记录和传输进度？</h3><p>在会话中查找历史消息，用聊天文件栏找附件。「传输」页集中显示待接收、进行中和已完成的文件。</p></article>
+    </div>
+  </section>
+  <section class="band" id="interop" data-tabs>
+    <div class="wrap block">
+      <div class="eyebrow">兼容与迁移</div>
+      <h2>同事用旧客户端，也能联系上</h2>
+      <div class="switches" aria-label="选择客户端或平台">
+        <button>内网通</button><button>飞秋 2013</button><button>IP Messenger</button><button>LocalSend</button><button>麒麟与统信</button>
       </div>
-    </section>
-  </main>
-  <footer class="narrow"><div><span>GoIM · Windows、macOS 与 Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache 许可证 2.0</a></div></footer>
-  <dialog id="search-dialog" aria-label="搜索网站">
-    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#search"></use></svg><input type="search" aria-label="搜索网站" placeholder="搜索网站" autocomplete="off"><button type="button" aria-label="关闭搜索"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#x"></use></svg></button></div>
-    <ul class="results">
-      <li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="download/">下载 GoIM</a></li>
-      <li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="docs/">文档 · 快速开始与核心功能</a></li>
-      <li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="docs/install/">文档 · 安装与系统运行条件</a></li>
-      <li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 47843 9011 2425 53317"><a href="docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
-      <li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="docs/updates/">文档 · 在线更新与局域网更新源</a></li>
-      <li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="docs/security/">文档 · 隐私安全与应用锁</a></li>
-      <li data-keywords="群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等"><a href="docs/robots/">文档 · 群机器人 Webhook 接口</a></li>
-      <li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="docs/building/">文档 · 从源码构建与开源许可</a></li>
-      <li data-keywords="更新日志 版本历史 发布说明 0.3.6 0.3.5"><a href="changelog/">更新日志 · 全部稳定版本</a></li>
-      <li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li>
-    </ul>
-    <p class="empty" role="status" hidden>没有找到结果。可试试「麒麟」「内网通」或「下载」。</p>
-  </dialog>
+      <div data-panel>
+        <div><h3>内网通</h3><p>与 Windows 原版双向互通，支持单聊与群聊、84 个内置表情映射、图片、撤回、离线补投和头像同步。单聊普通文件已实测超过 4 GiB，群聊单文件仍需小于 4 GiB。</p><a class="more" href="compatibility/#clients">查看兼容说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+        <dl><div><dt>版本</dt><dd>3.4.3055</dd></div>
+        <div><dt>默认端口</dt><dd>UDP 9011–9012 / TCP 9013</dd></div>
+        <div><dt>支持</dt><dd>分批传输目录，保留修改时间</dd></div></dl>
+      </div><div data-panel>
+        <div><h3>飞秋 2013</h3><p>支持双向中文消息、80 多种表情、窗口抖动、内联图片和基础群消息。可传输嵌套文件夹、同步拒收状态，并支持跨网段单播保活。</p><a class="more" href="compatibility/#clients">查看兼容说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+        <dl><div><dt>版本</dt><dd>3.0.0.2</dd></div>
+        <div><dt>默认端口</dt><dd>UDP / TCP 2425</dd></div>
+        <div><dt>支持</dt><dd>扩展头协商与 LZW 图片</dd></div></dl>
+      </div><div data-panel>
+        <div><h3>IP Messenger</h3><p>飞鸽已通过 12 项原版自动验收，覆盖自动发现、双向中文聊天、普通文件收发、中断恢复与离线文字补投。</p><a class="more" href="compatibility/#clients">查看兼容说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+        <dl><div><dt>版本</dt><dd>5.9.1</dd></div>
+        <div><dt>默认端口</dt><dd>UDP / TCP 2425</dd></div>
+        <div><dt>支持</dt><dd>引用回复转为文本前缀</dd></div></dl>
+      </div><div data-panel>
+        <div><h3>LocalSend</h3><p>在「设置 → 网络与互通」中开启 LocalSend，即可与 Android、iOS、macOS、Windows 和 Linux 设备双向传送文件、文件夹与文本。</p><a class="more" href="docs/#file-sharing">查看兼容说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+        <dl><div><dt>版本</dt><dd>v2.2</dd></div>
+        <div><dt>默认端口</dt><dd>UDP / TCP 53317</dd></div>
+        <div><dt>支持</dt><dd>按文件选择接收，支持 PIN</dd></div></dl>
+      </div><div data-panel>
+        <div><h3>麒麟与统信</h3><p>提供 xz 压缩的 DEB 安装包和免安装 tar.gz，兼容 Debian 10 / GLIBC 2.28 基线，离线环境可用内置文件选择器。</p><a class="more" href="docs/install/#linux">查看兼容说明 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+        <dl><div><dt>版本</dt><dd>Kylin V10 / UOS V20</dd></div>
+        <div><dt>架构</dt><dd>x64 / ARM64</dd></div>
+        <div><dt>支持</dt><dd>X11 / XWayland · GStreamer</dd></div></dl>
+      </div>
+    </div>
+  </section>
+  <section class="wrap block" id="start">
+    <div class="eyebrow">快速开始</div>
+    <h2>三步发出第一条消息</h2>
+    <div class="columns steps">
+      <a href="download/"><b>01</b><h3>下载并打开 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>在两台电脑上启动 GoIM，首次运行会在本地生成身份，无需注册。</p></a><a href="docs/networking/"><b>02</b><h3>找到同事 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>同网段设备会自动出现在联系人里。跨网段时，可以手动输入对方 IP。</p></a><a href="docs/#quick-start"><b>03</b><h3>开始协作 <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>选中联系人发一条消息，或把要传的文件直接拖进聊天窗口。</p></a>
+    </div>
+  </section>
+  <section class="wrap" id="community" data-tabs>
+    <a class="eyebrow" href="https://linux.do/t/topic/3224616" target="_blank" rel="noopener noreferrer">LINUX DO <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    <div class="community-head">
+      <h2>来自社区的声音</h2>
+      <div class="switches" aria-label="切换社区反馈">
+        <button>使用体验</button><button>社区短评</button><button>功能建议</button>
+      </div>
+    </div>
+    <div class="comments" data-panel>
+      <h3>使用体验</h3>
+      <figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/30">好用的，我们公司用的不知道什么远古版本的feiQ，这下总算不用老界面了</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/30" target="_blank" rel="noopener noreferrer">
+          <b>真要早睡了</b><span>LINUX DO · #30 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/24">谢谢佬分享，一直在蹲支持麒麟系统的工具，解决了不少麻烦</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/24" target="_blank" rel="noopener noreferrer">
+          <b>ZgDaniel</b><span>LINUX DO · #24 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/43">GoIM 0.2.5 在 macOS 上可以正常启动了，修复很快</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/43" target="_blank" rel="noopener noreferrer">
+          <b>GPLer</b><span>LINUX DO · #43 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure>
+    </div><div class="comments" data-panel>
+      <h3>社区短评</h3>
+      <figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/20">反手一个star，感觉平时工作会用得上</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/20" target="_blank" rel="noopener noreferrer">
+          <b>liansishen</b><span>LINUX DO · #20 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/2">真是太好用了，不用到处去找这种替代工具了，直接mark。</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/2" target="_blank" rel="noopener noreferrer">
+          <b>jenkinsj</b><span>LINUX DO · #2 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/11">佬，非常不错私有化市场还是很大的。</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/11" target="_blank" rel="noopener noreferrer">
+          <b>WXY2025</b><span>LINUX DO · #11 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure>
+    </div><div class="comments" data-panel>
+      <h3>功能建议</h3>
+      <figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/9">考虑集成远程协助功能么，就是懒，不想动</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/9" target="_blank" rel="noopener noreferrer">
+          <b>Deepsea123</b><span>LINUX DO · #9 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/4">急需和内网通交互，调用 api 用来做通知机器人</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/4" target="_blank" rel="noopener noreferrer">
+          <b>shen1e</b><span>LINUX DO · #4 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/44">期待导入聊天记录功能，数据是存量用户迁移的重大障碍</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/44" target="_blank" rel="noopener noreferrer">
+          <b>mozilla</b><span>LINUX DO · #44 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure>
+    </div>
+    <p>节选自 GoIM 开源讨论帖 · <a href="https://linux.do/t/topic/3224616" target="_blank" rel="noopener noreferrer">查看全部回复 <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+  </section>
+  <section class="wrap block faq" id="compatibility">
+    <h2>常见问题</h2>
+    <div><details id="nwt">
+      <summary>能和内网通、飞秋、飞鸽一起用吗？<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#chevron-down"/></svg></summary><p>可以。GoIM 按对方客户端选择协议，支持内网通 3.4.3055、飞秋 2013 和飞鸽 5.9.1。要只使用原生协议，可在设置中关闭兼容，或用 <code>--no-compatibility</code> 启动。 <a href="compatibility/#clients">查看详情 <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="kylin">
+      <summary>支持银河麒麟和统信 UOS 吗？<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#chevron-down"/></svg></summary><p>两个系统都可以使用 Linux 兼容包。用 <code>uname -m</code> 查看架构，x86_64 选 x64，aarch64 选 ARM64。 <a href="docs/install/#linux">查看详情 <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="linux-requirements">
+      <summary>Linux 桌面和视频播放需要哪些依赖？<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#chevron-down"/></svg></summary><p>桌面需要 X11 或 XWayland 会话以及 XKB、Vulkan 和 ALSA 等运行库。聊天视频播放依赖系统 GStreamer 1.10+ 插件。 <a href="docs/install/#linux">查看详情 <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="discovery">
+      <summary>跨网段或组播受限时，怎么找到同事？<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#chevron-down"/></svg></summary><p>确保双方网络可达，在「设置 → 网络与互通」里添加私有 IP 范围或 CIDR，也可以配置内网 DNS 的 <code>_goim._tcp</code> SRV 记录，或手动按 IP 连接。 <a href="docs/networking/">查看详情 <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="ipmsg">
+      <summary>飞鸽和飞秋能收发哪些内容？<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#chevron-down"/></svg></summary><p>与飞鸽 5.9.1、飞秋 2013 均可双向收发中文消息和文件。引用回复发给旧客户端时，正文前会附上引用人和原文摘要。 <a href="compatibility/#notes">查看详情 <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="browser">
+      <summary>手机或没装客户端的电脑怎么收发文件？<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#chevron-down"/></svg></summary><p>在「文件共享」生成短链接或二维码。对方可用浏览器下载，启用设备分享主页后也能上传。手机还可以使用 LocalSend。 <a href="docs/#file-sharing">查看详情 <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="offline">
+      <summary>没有互联网，还能聊天和更新吗？<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#chevron-down"/></svg></summary><p>可以。设备只需在内网互通。管理员可导入官方离线包，将自己的电脑设为局域网更新源，供其他设备验证签名后升级。 <a href="docs/updates/">查看详情 <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="history">
+      <summary>聊天记录和身份密钥存在哪里？<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#chevron-down"/></svg></summary><p>记录和密钥保存在各自电脑的用户数据目录。在会话里搜索历史消息，在「传输」里查看进度，也可在设置里锁定或清除本机数据。 <a href="docs/security/">查看详情 <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details></div>
+  </section>
+  <section class="outro">
+    <div class="wrap">
+      <h2>让沟通留在内网</h2>
+      <p>GoIM 是用 Go 和 Viva 构建的开源桌面通讯工具。</p>
+      <div class="actions"><a class="btn primary" href="download/"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#download"/></svg>下载 GoIM</a>
+      <a class="btn" href="https://github.com/Ezreal-byte/GoIM"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.71-3.92-1.38-3.92-1.38-.53-1.35-1.29-1.71-1.29-1.71-1.06-.73.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.57-2.6-.3-5.32-1.3-5.32-5.76a4.5 4.5 0 0 1 1.2-3.13c-.12-.3-.52-1.48.12-3.09 0 0 .98-.32 3.2 1.19a11 11 0 0 1 5.83 0c2.22-1.51 3.2-1.19 3.2-1.19.64 1.61.24 2.79.12 3.09a4.5 4.5 0 0 1 1.2 3.13c0 4.48-2.73 5.46-5.33 5.75.42.36.79 1.07.79 2.16v3.22c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg> GitHub <svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div>
+    </div>
+  </section></main>
+<footer>
+  <div class="wrap foot">
+    <div><a class="brand" href="./" aria-label="GoIM 首页">
+    <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M14 5h10l5-4a1 1 0 0 1 1.6.8V16a4 4 0 0 1-4 4h-4L11 12V8a3 3 0 0 1 3-3ZM5.4 12H9l12 8.3V24a3 3 0 0 1-3 3H8l-5 4a1 1 0 0 1-1.6-.8V16a4 4 0 0 1 4-4Z"/></svg>GoIM</a><p>开源的原生局域网通讯工具</p></div>
+    <nav><a href="docs/">文档</a><a href="download/">下载</a><a href="changelog/">更新日志</a><a href="compatibility/">兼容性</a></nav>
+    <nav><a href="docs/install/">安装说明</a><a href="docs/networking/">网络配置</a>
+    <a href="docs/security/">隐私与安全</a><a href="docs/robots/">群机器人</a></nav>
+    <nav><a href="https://github.com/Ezreal-byte/GoIM">GitHub <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a><a href="https://linux.do/t/topic/3224616">LINUX DO <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    <a href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE" rel="license">Apache 2.0 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></nav>
+  </div>
+</footer>
+<dialog id="search-dialog" aria-label="搜索网站">
+  <div class="search-field"><svg aria-hidden="true" class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#search"/></svg><input type="search" aria-label="搜索网站" placeholder="搜索文档、版本或下载…" autocomplete="off">
+  <button aria-label="关闭搜索"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#x"/></svg></button></div>
+  <ul class="results"><li data-keywords="下载 安装 Windows macOS Linux x64 ARM64 deb dmg exe zip 便携版"><a href="download/">下载 GoIM</a></li>
+<li data-keywords="文档 快速开始 入门 聊天 语音 文件共享 打印机共享 截图 主题 动物头像"><a href="docs/">文档 · 快速开始与核心功能</a></li>
+<li data-keywords="安装 运行条件 银河麒麟 统信 UOS Linux GLIBC GStreamer 便携包"><a href="docs/install/">文档 · 安装与系统运行条件</a></li>
+<li data-keywords="跨网段 IP 扫描 DNS SRV 防火墙 放行端口 47842 47841 47843 9011 2425 53317"><a href="docs/networking/">文档 · 跨网段发现与防火墙端口</a></li>
+<li data-keywords="在线更新 自动更新 局域网更新源 内网升级 离线导入 Ed25519"><a href="docs/updates/">文档 · 在线更新与局域网更新源</a></li>
+<li data-keywords="安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据"><a href="docs/security/">文档 · 隐私安全与应用锁</a></li>
+<li data-keywords="群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等"><a href="docs/robots/">文档 · 群机器人 Webhook 接口</a></li>
+<li data-keywords="源码 构建 编译 Go Viva Shotlet 开源协议 Apache"><a href="docs/building/">文档 · 从源码构建与开源许可</a></li>
+<li data-keywords="更新日志 版本历史 发布说明 0.4.2 0.4.1 0.4.0 emoji 表情"><a href="changelog/">更新日志 · 全部稳定版本</a></li>
+<li data-keywords="兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信"><a href="compatibility/">兼容性 · 跨客户端互通与系统矩阵</a></li></ul>
+  <p class="empty" hidden role="status">没有匹配结果，试试「端口」或「下载」。</p>
+  <div class="hints"><kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>↵</kbd> 打开 <kbd>Esc</kbd> 关闭</div>
+</dialog>
+<dialog id="lightbox-dialog" aria-label="截图预览">
+  <div class="lightbox-head"><span></span><button aria-label="关闭预览"><svg aria-hidden="true" class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#x"/></svg></button></div>
+  <div class="zoom-frame"><img alt=""></div>
+</dialog>
 </body>
 </html>

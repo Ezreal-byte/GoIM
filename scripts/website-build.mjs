@@ -1,10 +1,10 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { packageFiles, parseRelease, releaseForPage, releasesURL } from "../website/release.mjs";
+import { renderPage } from "./website-layout.mjs";
+
 const REPO_URL = "https://github.com/Ezreal-byte/GoIM";
-const SITE_ORIGIN = "https://ytltt.cn/goim";
-const ASSET_VER = "7";
-const SCREENSHOT_VER = "0.4.1";
 const ROBOT_SHOT_VER = "0.4.0";
 const TAG_ONLY_VERSIONS = new Set(["0.2.22"]);
 const PORTABLE_ONLY_VERSIONS = new Set(["0.1.0"]);
@@ -140,7 +140,7 @@ function searchEntries(lang, route) {
       { kw: "security privacy tls sha256 app lock windows hello touch id clear data", title: "Docs · Privacy & security lock", href: link("docs/security/") },
       { kw: "robot webhook bot api 47843 access_token hmac sha256 sign timestamp nonce markdown actioncard link card idempotent alert ci", title: "Docs · Group Robot Webhook API", href: link("docs/robots/") },
       { kw: "build source go viva shotlet apache license", title: "Docs · Build from source & license", href: link("docs/building/") },
-      { kw: "changelog release notes history versions 0.3.6 0.3.5", title: "Changelog · All stable releases", href: link("changelog/") },
+      { kw: "changelog release notes history versions 0.4.2 0.4.1 0.4.0 emoji noto", title: "Changelog · All stable releases", href: link("changelog/") },
       { kw: "compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos", title: "Compatibility · Clients & OS matrix", href: link("compatibility/") },
     ];
   }
@@ -153,106 +153,9 @@ function searchEntries(lang, route) {
     { kw: "安全 隐私 TLS 加密 SHA-256 应用锁 Windows Hello Touch ID 清除本机数据", title: "文档 · 隐私安全与应用锁", href: link("docs/security/") },
     { kw: "群机器人 机器人 Webhook 开放接口 API 47843 access_token HMAC SHA256 加签 关键词 IP白名单 actionCard markdown link 卡片 告警 幂等", title: "文档 · 群机器人 Webhook 接口", href: link("docs/robots/") },
     { kw: "源码 构建 编译 Go Viva Shotlet 开源协议 Apache", title: "文档 · 从源码构建与开源许可", href: link("docs/building/") },
-    { kw: "更新日志 版本历史 发布说明 0.3.6 0.3.5", title: "更新日志 · 全部稳定版本", href: link("changelog/") },
+    { kw: "更新日志 版本历史 发布说明 0.4.2 0.4.1 0.4.0 emoji 表情", title: "更新日志 · 全部稳定版本", href: link("changelog/") },
     { kw: "兼容性 互通 内网通 3.4.3055 飞秋 飞鸽 IPMSG LocalSend 麒麟 统信", title: "兼容性 · 跨客户端互通与系统矩阵", href: link("compatibility/") },
   ];
-}
-
-function renderShell({ lang, route, altRoute, activeNav, title, description, mainHtml }) {
-  const isEn = lang === "en";
-  const prefix = prefixFor(route);
-  const base = isEn ? "en/" : "";
-  const homeHref = relHref(route, base);
-  const docsHref = relHref(route, base + "docs/");
-  const downloadHref = relHref(route, base + "download/");
-  const changelogHref = relHref(route, base + "changelog/");
-  const compatHref = relHref(route, base + "compatibility/");
-  const zhHref = relHref(route, isEn ? altRoute : route);
-  const enHref = relHref(route, isEn ? route : altRoute);
-  const canonical = `${SITE_ORIGIN}/${route}`;
-  const zhCanonical = `${SITE_ORIGIN}/${isEn ? altRoute : route}`;
-  const enCanonical = `${SITE_ORIGIN}/${isEn ? route : altRoute}`;
-  const icons = `${prefix}assets/icons.svg`;
-  const entries = searchEntries(lang, route);
-
-  const navLabels = isEn
-    ? { docs: "Documentation", download: "Download", changelog: "Changelog", compatibility: "Compatibility" }
-    : { docs: "文档", download: "下载", changelog: "更新日志", compatibility: "兼容性" };
-  const navLink = (key, href) =>
-    `<a href="${href}"${activeNav === key ? ' aria-current="page"' : ""}>${navLabels[key]}</a>`;
-
-  const searchItemsHtml = entries
-    .map((e) => `      <li data-keywords="${esc(e.kw)}"><a href="${e.href}">${esc(e.title)}</a></li>`)
-    .join("\n");
-
-  return `<!doctype html>
-<html lang="${isEn ? "en" : "zh-CN"}">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${esc(title)}</title>
-  <meta name="description" content="${esc(description)}">
-  <meta name="theme-color" content="#1a1a1a">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="${esc(title)}">
-  <meta property="og:description" content="${esc(description)}">
-  <meta property="og:image" content="${SITE_ORIGIN}/assets/screenshots/chat-dark.png?v=${SCREENSHOT_VER}">
-  <meta property="og:url" content="${canonical}">
-  <link rel="canonical" href="${canonical}">
-  <link rel="alternate" hreflang="zh-CN" href="${zhCanonical}">
-  <link rel="alternate" hreflang="en" href="${enCanonical}">
-  <link rel="icon" href="${prefix}assets/goim.png">
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="${prefix}assets/fonts/inter-latin.woff2">
-  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="${prefix}style.css?v=${ASSET_VER}">
-  <script defer src="${prefix}site.js?v=${ASSET_VER}"></script>
-</head>
-<body>
-  <a class="skip" href="#main">${isEn ? "Skip to content" : "跳到正文"}</a>
-  <header>
-    <div class="nav-inner">
-      <a class="brand" href="${homeHref}" aria-label="${isEn ? "GoIM Home" : "GoIM 首页"}"><img src="${prefix}assets/goim.png" width="26" height="26" alt="">GoIM</a>
-      <nav class="nav-links" aria-label="${isEn ? "Navigation" : "主导航"}">
-        ${navLink("docs", docsHref)}
-        ${navLink("download", downloadHref)}
-        ${navLink("changelog", changelogHref)}
-        ${navLink("compatibility", compatHref)}
-      </nav>
-      <div class="tools">
-        <button class="search-open js-only" type="button" aria-label="${isEn ? "Search the site" : "搜索网站"}"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${icons}#search"></use></svg><span>${isEn ? "Search" : "搜索"}</span><kbd>Ctrl K</kbd></button>
-        <button class="theme js-only" type="button" aria-label="${isEn ? "Toggle theme" : "切换主题"}" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${icons}#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${icons}#moon"></use></svg></button>
-        <details class="language"><summary aria-label="${isEn ? "Choose language" : "选择语言"}"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${icons}#languages"></use></svg></summary>
-          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="${zhHref}"${!isEn ? ' aria-current="page"' : ""}>简体中文</a><a hreflang="en" lang="en" href="${enHref}"${isEn ? ' aria-current="page"' : ""}>English</a></div>
-        </details>
-        <a class="github" href="${REPO_URL}" aria-label="${isEn ? "GitHub repository" : "GitHub 仓库"}"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${icons}#github"></use></svg></a>
-        <details class="mobile-menu"><summary aria-label="${isEn ? "Menu" : "菜单"}"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${icons}#chevron-down"></use></svg></summary>
-          <nav class="popover">
-            ${navLink("docs", docsHref)}
-            ${navLink("download", downloadHref)}
-            ${navLink("changelog", changelogHref)}
-            ${navLink("compatibility", compatHref)}
-            <a href="${isEn ? zhHref : enHref}" lang="${isEn ? "zh-CN" : "en"}">${isEn ? "简体中文" : "English"}</a>
-            <a href="${REPO_URL}">GitHub</a>
-            <button class="theme js-only" type="button" aria-label="${isEn ? "Toggle theme" : "切换主题"}" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${icons}#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${icons}#moon"></use></svg></button>
-          </nav>
-        </details>
-      </div>
-    </div>
-  </header>
-  <main id="main">
-${mainHtml}
-  </main>
-  <footer class="narrow"><div><span>${isEn ? "GoIM · Windows, macOS and Linux" : "GoIM · Windows、macOS 与 Linux"}</span><a rel="license" href="${REPO_URL}/blob/main/LICENSE">${isEn ? "Apache License 2.0" : "Apache 许可证 2.0"}</a></div></footer>
-  <dialog id="search-dialog" aria-label="${isEn ? "Search the site" : "搜索网站"}">
-    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${icons}#search"></use></svg><input type="search" aria-label="${isEn ? "Search the site" : "搜索网站"}" placeholder="${isEn ? "Search the site" : "搜索网站"}" autocomplete="off"><button type="button" aria-label="${isEn ? "Close search" : "关闭搜索"}"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${icons}#x"></use></svg></button></div>
-    <ul class="results">
-${searchItemsHtml}
-    </ul>
-    <p class="empty" role="status" hidden>${isEn ? "No results. Try “Kylin”, “Neiwangtong”, “ports” or “download”." : "没有找到结果。可试试「麒麟」「内网通」「端口」或「下载」。"}</p>
-  </dialog>
-</body>
-</html>
-`;
 }
 
 function getDocsSpec(lang) {
@@ -1480,7 +1383,6 @@ function renderDocsPage(lang, docs, index) {
   const doc = docs[index];
   const base = isEn ? "en/" : "";
   const route = base + "docs/" + (doc.slug ? doc.slug + "/" : "");
-  const altRoute = (isEn ? "" : "en/") + "docs/" + (doc.slug ? doc.slug + "/" : "");
 
   const groups = [];
   for (const item of docs) {
@@ -1539,15 +1441,9 @@ function renderDocsPage(lang, docs, index) {
 
   return {
     route,
-    html: renderShell({
-      lang,
-      route,
-      altRoute,
-      activeNav: "docs",
-      title: `${doc.title} · GoIM ${isEn ? "Docs" : "文档"}`,
-      description: doc.description,
-      mainHtml,
-    }),
+    title: `${doc.title} · GoIM ${isEn ? "Docs" : "文档"}`,
+    description: doc.description,
+    content: mainHtml,
   };
 }
 
@@ -1650,7 +1546,6 @@ function renderChangelogPage(lang, releases) {
   const isEn = lang === "en";
   const base = isEn ? "en/" : "";
   const route = base + "changelog/";
-  const altRoute = (isEn ? "" : "en/") + "changelog/";
   const downloadHref = relHref(route, base + "download/");
 
   const versionListHtml = releases
@@ -1731,15 +1626,9 @@ function renderChangelogPage(lang, releases) {
 
   return {
     route,
-    html: renderShell({
-      lang,
-      route,
-      altRoute,
-      activeNav: "changelog",
-      title: isEn ? "Changelog · GoIM" : "更新日志 · GoIM",
-      description: isEn ? "Stable release history and user-visible changes for GoIM." : "GoIM 全部正式稳定版本的更新日志与变更记录。",
-      mainHtml,
-    }),
+    title: isEn ? "Changelog · GoIM" : "更新日志 · GoIM",
+    description: isEn ? "Stable release history and user-visible changes for GoIM." : "GoIM 全部正式稳定版本的更新日志与变更记录。",
+    content: mainHtml,
   };
 }
 
@@ -1747,7 +1636,6 @@ function renderCompatibilityPage(lang) {
   const isEn = lang === "en";
   const base = isEn ? "en/" : "";
   const route = base + "compatibility/";
-  const altRoute = (isEn ? "" : "en/") + "compatibility/";
   const downloadHref = relHref(route, base + "download/");
   const netHref = relHref(route, base + "docs/networking/");
   const installHref = relHref(route, base + "docs/install/");
@@ -1880,121 +1768,73 @@ function renderCompatibilityPage(lang) {
 
   return {
     route,
-    html: renderShell({
-      lang,
-      route,
-      altRoute,
-      activeNav: "compatibility",
-      title: isEn ? "Compatibility · GoIM" : "兼容性 · GoIM",
-      description: isEn ? "Cross-client interoperability and OS compatibility matrix for GoIM." : "GoIM 与内网通、飞秋、飞鸽、LocalSend 互通进度及信创操作系统兼容性说明。",
-      mainHtml,
-    }),
+    title: isEn ? "Compatibility · GoIM" : "兼容性 · GoIM",
+    description: isEn ? "Cross-client interoperability and OS compatibility matrix for GoIM." : "GoIM 与内网通、飞秋、飞鸽、LocalSend 互通进度及信创操作系统兼容性说明。",
+    content: mainHtml,
   };
 }
 
-function updateHomePage(html, lang) {
-  const isEn = lang === "en";
-  html = html.replace(/style\.css\?v=\d+/g, `style.css?v=${ASSET_VER}`);
-  html = html.replace(/site\.js\?v=\d+/g, `site.js?v=${ASSET_VER}`);
-  html = html.replace(/(assets\/screenshots\/[a-z0-9-]+\.png)(?:\?v=[0-9.]+)?/g, `$1?v=${SCREENSHOT_VER}`);
-  if (isEn) {
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md"', 'href="docs/"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/releases"', 'href="changelog/"');
-    html = html.replaceAll('href="#compatibility">Compatibility</a>', 'href="compatibility/">Compatibility</a>');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/docs/neiwangtong-compatibility-progress.md"', 'href="compatibility/#clients"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/docs/releases/0.1.16.md"', 'href="docs/install/#linux"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/docs/ipmsg-compatibility-progress.md"', 'href="compatibility/#clients"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md#discover-goim-across-routed-subnets"', 'href="docs/networking/"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md#quick-start"', 'href="docs/#file-sharing"');
-  } else {
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/README.md"', 'href="docs/"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/releases"', 'href="changelog/"');
-    html = html.replaceAll('href="#compatibility">兼容性</a>', 'href="compatibility/">兼容性</a>');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/docs/neiwangtong-compatibility-progress.md"', 'href="compatibility/#clients"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/docs/releases/0.1.16.md"', 'href="docs/install/#linux"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/docs/ipmsg-compatibility-progress.md"', 'href="compatibility/#clients"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/README.md#通过内网-dns-跨网段发现-goim"', 'href="docs/networking/"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/README.md#快速开始"', 'href="docs/#file-sharing"');
+// An offline checkout can build from the newest stable notes. Prefer a synced
+// release snapshot when it is at least as recent as those notes.
+async function websiteRelease(siteRoot, tag) {
+  try {
+    const json = await readFile(new URL("release.json", siteRoot), "utf8");
+    const saved = releaseForPage(null, parseRelease(JSON.parse(json)), tag);
+    if (saved) return saved;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
   }
-  const route = isEn ? "en/" : "";
-  const items = searchEntries(lang, route)
-    .map((e) => `      <li data-keywords="${esc(e.kw)}"><a href="${e.href}">${esc(e.title)}</a></li>`)
-    .join("\n");
-  html = html.replace(/<ul class="results">[\s\S]*?<\/ul>/, `<ul class="results">\n${items}\n    </ul>`);
-  return html;
-}
-
-function updateDownloadPage(html, lang) {
-  const isEn = lang === "en";
-  html = html.replace(/style\.css\?v=\d+/g, `style.css?v=${ASSET_VER}`);
-  html = html.replace(/site\.js\?v=\d+/g, `site.js?v=${ASSET_VER}`);
-  if (isEn) {
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/README.en.md"', 'href="../docs/"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/releases"', 'href="../changelog/"');
-    html = html.replaceAll('href="../#compatibility">Compatibility</a>', 'href="../compatibility/">Compatibility</a>');
-    html = html.replaceAll('href="../#kylin">Kylin, UOS and Linux requirements</a>', 'href="../docs/install/#linux">Kylin, UOS and Linux requirements</a>');
-    html = html.replace(
-      /<p><a href="https:\/\/github\.com\/Ezreal-byte\/GoIM\/releases\/latest">All releases and SHA256 checksums<\/a><\/p>/,
-      `<p class="download-meta-links"><a href="../changelog/">View changelog</a> · <a href="../docs/install/">Installation guide</a> · <a href="../compatibility/">Compatibility matrix</a> · <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">GitHub Releases &amp; SHA256SUMS</a></p>`
-    );
-  } else {
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/blob/main/README.md"', 'href="../docs/"');
-    html = html.replaceAll('href="https://github.com/Ezreal-byte/GoIM/releases"', 'href="../changelog/"');
-    html = html.replaceAll('href="../#compatibility">兼容性</a>', 'href="../compatibility/">兼容性</a>');
-    html = html.replaceAll('href="../#kylin">麒麟、统信与 Linux 运行条件</a>', 'href="../docs/install/#linux">麒麟、统信与 Linux 运行条件</a>');
-    html = html.replace(
-      /<p><a href="https:\/\/github\.com\/Ezreal-byte\/GoIM\/releases\/latest">全部版本与 SHA256 校验值<\/a><\/p>/,
-      `<p class="download-meta-links"><a href="../changelog/">查看更新日志</a> · <a href="../docs/install/">安装与运行条件</a> · <a href="../compatibility/">兼容性矩阵</a> · <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">GitHub Releases 与 SHA256 校验值</a></p>`
-    );
-  }
-  const route = isEn ? "en/download/" : "download/";
-  const items = searchEntries(lang, route)
-    .map((e) => `      <li data-keywords="${esc(e.kw)}"><a href="${e.href}">${esc(e.title)}</a></li>`)
-    .join("\n");
-  html = html.replace(/<ul class="results">[\s\S]*?<\/ul>/, `<ul class="results">\n${items}\n    </ul>`);
-  return html;
+  return parseRelease({
+    tag_name: tag,
+    assets: packageFiles.map((file) => {
+      const name = "GoIM_" + tag.slice(1) + "_" + file;
+      return { name, browser_download_url: releasesURL + "/download/" + tag + "/" + name };
+    }),
+  });
 }
 
 export async function buildWebsite(repoRoot = new URL("../", import.meta.url)) {
   const siteRoot = new URL("website/", repoRoot);
   const releases = await loadStableReleases(repoRoot);
+  if (!releases.length) throw new Error("No stable GoIM release notes");
+  const release = await websiteRelease(siteRoot, releases[0].tag);
   const written = [];
 
-  async function writePage(route, html) {
+  async function writePage(lang, { route, title, description, content }) {
+    const results = searchEntries(lang, route)
+      .map((entry) => `<li data-keywords="${esc(entry.kw)}"><a href="${entry.href}">${esc(entry.title)}</a></li>`)
+      .join("\n");
+    const html = renderPage(route, { title: esc(title), description: esc(description), content, results }, release);
     const dir = new URL(route, siteRoot);
     await mkdir(dir, { recursive: true });
-    const file = new URL("index.html", dir);
-    await writeFile(file, html, "utf8");
+    await writeFile(new URL("index.html", dir), html.replace(/^[ \t]+$/gm, ""), "utf8");
     written.push(route + "index.html");
   }
 
   for (const lang of ["zh", "en"]) {
+    const en = lang === "en";
+    const base = en ? "en/" : "";
+    await writePage(lang, {
+      route: base,
+      title: en ? "GoIM — Serverless LAN messaging" : "GoIM — 无需服务器的局域网即时通讯",
+      description: en
+        ? "Serverless native LAN chat, direct file transfers, browser sharing, printer sharing and group webhooks for Windows, macOS, Linux, Kylin and UOS."
+        : "跨 Windows、macOS、Linux 与银河麒麟、统信 UOS 的原生局域网聊天、大文件直传、网页共享、打印共享、群机器人与跨客户端互通工具。",
+    });
+    await writePage(lang, {
+      route: base + "download/",
+      title: en ? "Download GoIM" : "下载 GoIM",
+      description: en
+        ? "Choose the stable GoIM installer or portable archive for Windows, macOS, Linux, Kylin and UnionTech UOS."
+        : "选择适合你操作系统与处理器架构的 GoIM 正式稳定版安装包或免安装便携包。",
+    });
     const docs = getDocsSpec(lang);
     for (let i = 0; i < docs.length; i++) {
-      const page = renderDocsPage(lang, docs, i);
-      await writePage(page.route, page.html);
+      await writePage(lang, renderDocsPage(lang, docs, i));
     }
-    const changelog = renderChangelogPage(lang, releases);
-    await writePage(changelog.route, changelog.html);
-
-    const compat = renderCompatibilityPage(lang);
-    await writePage(compat.route, compat.html);
+    await writePage(lang, renderChangelogPage(lang, releases));
+    await writePage(lang, renderCompatibilityPage(lang));
   }
-
-  for (const [lang, file] of [["zh", "index.html"], ["en", "en/index.html"]]) {
-    const target = new URL(file, siteRoot);
-    const updated = updateHomePage(await readFile(target, "utf8"), lang);
-    await writeFile(target, updated, "utf8");
-    written.push(file);
-  }
-
-  for (const [lang, file] of [["zh", "download/index.html"], ["en", "en/download/index.html"]]) {
-    const target = new URL(file, siteRoot);
-    const updated = updateDownloadPage(await readFile(target, "utf8"), lang);
-    await writeFile(target, updated, "utf8");
-    written.push(file);
-  }
-
   return { releases: releases.length, written };
 }
 

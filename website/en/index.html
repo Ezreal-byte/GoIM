@@ -3,155 +3,311 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GoIM · LAN chat and file sharing</title>
-  <meta name="description" content="Find nearby teammates, make voice calls, send files and use a shared printer. Chat history stays on each computer.">
-  <meta name="theme-color" content="#1a1a1a">
+  <title>GoIM — Serverless LAN messaging</title>
+  <meta name="description" content="Serverless native LAN chat, direct file transfers, browser sharing, printer sharing and group webhooks for Windows, macOS, Linux, Kylin and UOS.">
+  <meta name="theme-color" content="#08090c">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="GoIM · LAN chat and file sharing">
-  <meta property="og:description" content="Find nearby teammates, make voice calls, send files and use a shared printer. Chat history stays on each computer.">
-  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png?v=0.4.1">
+  <meta property="og:title" content="GoIM — Serverless LAN messaging">
+  <meta property="og:description" content="Serverless native LAN chat, direct file transfers, browser sharing, printer sharing and group webhooks for Windows, macOS, Linux, Kylin and UOS.">
+  <meta property="og:image" content="https://ytltt.cn/goim/assets/screenshots/chat-dark.png">
   <meta property="og:url" content="https://ytltt.cn/goim/en/">
   <link rel="canonical" href="https://ytltt.cn/goim/en/">
   <link rel="alternate" hreflang="zh-CN" href="https://ytltt.cn/goim/">
   <link rel="alternate" hreflang="en" href="https://ytltt.cn/goim/en/">
   <link rel="icon" href="../assets/goim.png">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/inter-latin.woff2">
-  <script>try { if (localStorage.getItem("goim-theme") === "light") document.documentElement.dataset.theme = "light" } catch {} document.documentElement.classList.add("js")</script>
-  <link rel="stylesheet" href="../style.css?v=7">
-  <script defer src="../site.js?v=7"></script>
+  <link rel="preload" as="image" href="../horizon.webp">
+  <script>try { if(localStorage.getItem('goim-theme') === 'light') document.documentElement.dataset.theme = 'light' } catch {}</script>
+  <link rel="stylesheet" href="../style.css?v=11">
+  <link rel="stylesheet" href="../home.css?v=11">
+  <script src="../site.js?v=11" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header>
-    <div class="nav-inner">
-      <a class="brand" href="./" aria-label="GoIM Home"><img src="../assets/goim.png" width="26" height="26" alt="">GoIM</a>
-      <nav class="nav-links" aria-label="Navigation">
-          <a href="docs/">Documentation</a>
-          <a href="download/">Download</a>
-          <a href="changelog/">Changelog</a>
-          <a href="compatibility/">Compatibility</a>
-      </nav>
-      <div class="tools">
-        <button class="search-open js-only" type="button" aria-label="Search the site"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"></use></svg><span>Search</span><kbd>Ctrl K</kbd></button>
-        <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"></use></svg></button>
-        <details class="language"><summary aria-label="Choose language"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#languages"></use></svg></summary>
-          <div class="popover"><a hreflang="zh-CN" lang="zh-CN" href="../">简体中文</a><a hreflang="en" lang="en" href="./" aria-current="page">English</a></div>
-        </details>
-        <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub repository"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#github"></use></svg></a>
-        <details class="mobile-menu"><summary aria-label="Menu"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"></use></svg></summary>
-          <nav class="popover"><a href="docs/">Documentation</a>
-          <a href="download/">Download</a>
-          <a href="changelog/">Changelog</a>
-          <a href="compatibility/">Compatibility</a>
-            <a href="../" lang="zh-CN">简体中文</a>
-            <a href="https://github.com/Ezreal-byte/GoIM">GitHub</a>
-            <button class="theme js-only" type="button" aria-label="Toggle theme" aria-pressed="true"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"></use></svg><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"></use></svg></button>
-          </nav>
-        </details>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="wrap bar">
+    <a class="brand" href="../en/" aria-label="GoIM Home">
+    <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M14 5h10l5-4a1 1 0 0 1 1.6.8V16a4 4 0 0 1-4 4h-4L11 12V8a3 3 0 0 1 3-3ZM5.4 12H9l12 8.3V24a3 3 0 0 1-3 3H8l-5 4a1 1 0 0 1-1.6-.8V16a4 4 0 0 1 4-4Z"/></svg>GoIM</a>
+    <div class="nav-group">
+      <details><summary>Product<svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><div class="popover"><a href="../en/#interface">Interface</a><a href="../en/#features">Features</a><a href="../en/#interop">Interoperability</a><a href="../en/#start">Quick start</a><a href="../en/#community">Community</a><a href="../en/#compatibility">FAQ</a></div></details>
+      <nav class="nav-links" aria-label="Main navigation"><a href="../en/docs/">Docs</a><a href="../en/download/">Download</a><a href="../en/changelog/">Changelog</a><a href="../en/compatibility/">Compatibility</a></nav>
+    </div>
+    <div class="tools">
+      <button class="search-open scripted" aria-label="Search site" title="Search site (Ctrl K)"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"/></svg></button>
+      <details class="language">
+        <summary aria-label="Language"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18"/></svg></summary>
+        <div class="popover">
+          <a lang="zh-CN" hreflang="zh-CN" href="../">简体中文</a>
+          <a lang="en" hreflang="en" href="../en/" aria-current="page">English</a>
+        </div>
+      </details>
+      <button class="theme scripted" aria-label="Toggle theme" title="Toggle theme"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"/></svg><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"/></svg></button>
+      <a class="github" href="https://github.com/Ezreal-byte/GoIM" aria-label="GitHub"><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.71-3.92-1.38-3.92-1.38-.53-1.35-1.29-1.71-1.29-1.71-1.06-.73.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.57-2.6-.3-5.32-1.3-5.32-5.76a4.5 4.5 0 0 1 1.2-3.13c-.12-.3-.52-1.48.12-3.09 0 0 .98-.32 3.2 1.19a11 11 0 0 1 5.83 0c2.22-1.51 3.2-1.19 3.2-1.19.64 1.61.24 2.79.12 3.09a4.5 4.5 0 0 1 1.2 3.13c0 4.48-2.73 5.46-5.33 5.75.42.36.79 1.07.79 2.16v3.22c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg><span>GitHub</span></a>
+      <details class="mobile-menu">
+        <summary aria-label="Menu"><svg aria-hidden="true" class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M3 16h18"/></svg></summary>
+        <nav class="popover"><a href="../en/docs/">Docs</a><a href="../en/download/">Download</a><a href="../en/changelog/">Changelog</a><a href="../en/compatibility/">Compatibility</a><a href="../en/#interface">Interface</a><a href="../en/#features">Features</a><a href="../en/#interop">Interoperability</a><a href="../en/#start">Quick start</a><a href="../en/#community">Community</a><a href="../en/#compatibility">FAQ</a><a href="https://github.com/Ezreal-byte/GoIM">GitHub <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></nav>
+      </details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-heading">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap pitch">
+      <a class="announcement" href="changelog/"><i></i><span data-release-tag>GoIM v0.4.2</span> is here <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></a>
+      <h1 id="hero-heading">LAN messaging,<br><span>without a server.</span></h1>
+      <p>Open GoIM to find nearby teammates. Chat securely, make calls and transfer large files on your own network.</p>
+      <div class="actions">
+        <a class="btn primary" id="download" href="download/"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#download"/></svg><span>Download GoIM</span></a>
+        <a class="btn" href="docs/"><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>Read the docs</a>
       </div>
     </div>
-  </header>
-  <main id="main">
-    <section class="hero" aria-labelledby="hero-heading">
-      <span class="badge">Native LAN messaging · Windows · macOS · Linux</span>
-      <h1 id="hero-heading">Chat and share on your LAN.</h1>
-      <p>Find nearby teammates, make voice calls, send files and use a shared printer. Chat history stays on each computer.</p>
-      <div class="actions"><a class="button" href="#start">Quick start</a><a class="button primary" id="download" href="download/">Download</a></div>
-    </section>
-
-    <section class="tour" id="interface" aria-label="Interface preview">
-      <div class="stage">
-        <div class="window">
-          <div class="viewport">
-            <a class="slide" href="../assets/screenshots/chat-dark.png?v=0.4.1" data-title="Group chat in dark mode" data-caption="Open shared images and attachments alongside the conversation."><img src="../assets/screenshots/chat-dark.png?v=0.4.1" alt="Group chat in dark mode" width="2340" height="1560" fetchpriority="high"></a>
-            <a class="slide" href="../assets/screenshots/chat-light.png?v=0.4.1" data-title="Group chat in light mode" data-caption="The same conversation and file panel in the light appearance." aria-hidden="true" tabindex="-1"><img src="../assets/screenshots/chat-light.png?v=0.4.1" alt="Group chat in light mode" width="2340" height="1560" loading="lazy"></a>
-            <a class="slide" href="../assets/screenshots/contacts-light.png?v=0.4.1" data-title="Contacts and groups" data-caption="Find teammates by group and start a chat, voice call, video call or remote desktop directly from their profile." aria-hidden="true" tabindex="-1"><img src="../assets/screenshots/contacts-light.png?v=0.4.1" alt="Contacts and groups" width="2340" height="1560" loading="lazy"></a>
-            <a class="slide" href="../assets/screenshots/transfers-dark.png?v=0.4.1" data-title="Transfer queue" data-caption="Track the progress and status of chat transfers, shared files, and web uploads in one place." aria-hidden="true" tabindex="-1"><img src="../assets/screenshots/transfers-dark.png?v=0.4.1" alt="Transfer queue" width="2340" height="1560" loading="lazy"></a>
-            <a class="slide" href="../assets/screenshots/shares-light.png?v=0.4.1" data-title="Desktop file shares" data-caption="Browse shared folders, select several items or download an entire directory." aria-hidden="true" tabindex="-1"><img src="../assets/screenshots/shares-light.png?v=0.4.1" alt="Desktop file shares" width="2340" height="1560" loading="lazy"></a>
-          </div>
+    <div id="interface" data-tabs>
+      <div class="showcase">
+        <div class="screen">
+          <div data-panel id="screen-chat-dark"><a class="shot" href="../assets/screenshots/chat-dark.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/chat-dark.png?v=0.4.2" alt="GoIM · Dark chat" width="2340" height="1560" fetchpriority="high">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div><div data-panel><a class="shot" href="../assets/screenshots/chat-light.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/chat-light.png?v=0.4.2" alt="GoIM · Light chat" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div><div data-panel><a class="shot" href="../assets/screenshots/contacts-dark.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/contacts-dark.png?v=0.4.2" alt="GoIM · Contacts" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div><div data-panel><a class="shot" href="../assets/screenshots/transfers-dark.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/transfers-dark.png?v=0.4.2" alt="GoIM · Transfers" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div><div data-panel><a class="shot" href="../assets/screenshots/shares-dark.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/shares-dark.png?v=0.4.2" alt="GoIM · Sharing" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div><div data-panel><a class="shot" href="../assets/screenshots/robot-cards.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/robot-cards.png?v=0.4.2" alt="GoIM · Group bots" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a></div>
         </div>
-        <div class="tour-caption js-only"><strong></strong><p></p></div>
-        <nav class="static-slides" aria-label="Screenshots"><a href="../assets/screenshots/chat-dark.png?v=0.4.1">Group chat in dark mode</a> · <a href="../assets/screenshots/chat-light.png?v=0.4.1">Group chat in light mode</a> · <a href="../assets/screenshots/contacts-light.png?v=0.4.1">Contacts and groups</a> · <a href="../assets/screenshots/transfers-dark.png?v=0.4.1">Transfer queue</a> · <a href="../assets/screenshots/shares-light.png?v=0.4.1">Desktop file shares</a></nav>
+        <div class="tour-controls">
+          <div class="switches" aria-label="Product screenshots">
+            <button data-caption="Find group files and filter images and attachments without leaving the conversation."><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#moon"/></svg>Dark chat</button><button data-caption="Choose from six themes and two layouts. Search people, groups and messages with Ctrl + K."><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#sun"/></svg>Light chat</button><button data-caption="See who is online, which protocol they use and who has invited you to a group."><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#users"/></svg>Contacts</button><button data-caption="Track files and folders in both directions and resume interrupted transfers."><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#arrow-down-up"/></svg>Transfers</button><button data-caption="Turn a folder into a LAN link that a phone can open with a scan."><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#folder-open"/></svg>Sharing</button><button data-caption="Bring build reports and monitoring alerts into a group over a webhook."><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M9 3h3M2 12v4m20-4v4M9 12v3m6-3v3"/><rect x="4" y="7" width="16" height="13" rx="4"/></svg>Group bots</button>
+          </div>
+          <p class="caption" aria-live="polite">Find group files and filter images and attachments without leaving the conversation.</p>
+        </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="narrow block capabilities" id="features">
-      <h2>What you can do on your LAN</h2>
-      <div class="feature-grid">
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#messages-square"></use></svg></span><h3>Direct and group chat</h3><p>Send messages, emoji and pictures, or make a voice call. Conversations are stored locally.</p></article>
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#users"></use></svg></span><h3>Contact discovery</h3><p>Find devices on the same LAN automatically, connect by IP and organize contacts into groups.</p></article>
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#arrow-down-up"></use></svg></span><h3>File transfers</h3><p>Recipients choose which files to accept. Track progress, save a copy or retry from chat or Transfers.</p></article>
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#folder-open"></use></svg></span><h3>Browser sharing</h3><p>Share a file or folder with a link or QR code. Add a password if needed. Recipients only need a browser.</p></article>
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#printer"></use></svg></span><h3>Shared printers</h3><p>Check paper sizes, color and duplex support, choose a device and follow your print job.</p></article>
-        <article class="card"><span class="tile-icon"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#network"></use></svg></span><h3>Legacy messengers</h3><p>GoIM recognizes Neiwangtong, IP Messenger and FeiQ. The FAQ lists tested versions and capabilities.</p></article>
+  <div class="wrap systems">
+    <span>Native on</span>
+    <a href="download/#windows"><svg aria-hidden="true" class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M2 2h9.4v9.4H2zm10.6 0H22v9.4h-9.4zM2 12.6h9.4V22H2zm10.6 0H22V22h-9.4z"/></svg> Windows</a>
+    <a href="download/#macos"><svg aria-hidden="true" class="icon" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M16.9 1c.2 2.8-2.1 5.1-4.5 5.1C12.2 3.7 14.4 1.3 16.9 1ZM21 16.4c-.6 1.9-2.8 6-5 6-1.5 0-2.3-1-4-1s-2.7 1-4 1C5 22.4.6 14.1 3.7 9.1 5.4 6.4 8 6 10 6.8l2.1.7c1 0 2.2-1.1 4.2-1.1 1.8 0 3.3.8 4.2 2.1-3.7 2.3-3 6.4.5 7.9Z"/></svg> macOS</a>
+    <a href="download/#linux"><svg aria-hidden="true" class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#terminal"/></svg> Linux</a>
+    <a href="docs/install/#linux">Kylin</a>
+    <a href="docs/install/#linux">UnionTech UOS</a>
+  </div>
+
+  <section class="wrap block" id="features">
+    <div class="eyebrow">Features</div>
+    <h2>One network for everyday work</h2>
+    <div class="columns">
+      <a href="docs/#chat-and-calls"><svg aria-hidden="true" class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#messages-square"/></svg><h3>Messaging and calls <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>Message people and groups, quote a reply, save drafts and use 79 Noto emoji. Switch to a voice or video call from the chat.</p></a><a href="docs/#quick-start"><svg aria-hidden="true" class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#arrow-down-up"/></svg><h3>Direct transfers <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>Send files and nested folders straight to a colleague. Resume after an interruption, set a destination folder and verify files with SHA-256.</p></a><a href="docs/security/"><svg aria-hidden="true" class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 4v3"/></svg><h3>Local storage and app lock <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>GoIM peers use mutual TLS. Keys and history stay on your device. Lock the app with Windows Hello or Touch ID, or erase local data.</p></a>
+    </div>
+    <div class="workflow-track" id="workflows" data-tabs>
+      <div class="workflows">
+        <div class="switches" aria-label="More tools">
+          <button aria-label="Browser sharing" aria-describedby="detail-lan-share-directory"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18"/></svg><strong>Browser sharing</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-lan-share-directory">Share a folder by link or QR code. Teammates can browse and download its contents. Enable the device page for drag-and-drop uploads.</span></button><button aria-label="LocalSend for phones" aria-describedby="detail-localsend"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#arrow-down-up"/></svg><strong>LocalSend for phones</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-localsend">Turn on LocalSend in network settings to exchange files, folders and text with phones, tablets and computers on the same network.</span></button><button aria-label="Group webhooks" aria-describedby="detail-robot-cards"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M9 3h3M2 12v4m20-4v4M9 12v3m6-3v3"/><rect x="4" y="7" width="16" height="13" rx="4"/></svg><strong>Group webhooks</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-robot-cards">Connect up to 20 bots per group. Send text, Markdown, links and cards over a local webhook with HMAC-SHA256 signing and deduplication.</span></button><button aria-label="Printing and capture" aria-describedby="detail-print-sharing"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#printer"/></svg><strong>Printing and capture</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-print-sharing">Share a printer and let teammates select paper, color and duplex options. Use Alt + A for screenshots. Shotlet adds annotation, scrolling capture, OCR and recording on supported platforms.</span></button><button aria-label="Routed networks and remote help" aria-describedby="detail-settings-network"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#network"/></svg><strong>Routed networks and remote help</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-settings-network">Find peers across subnets with private IP ranges, internal DNS-SD or a direct address. Start a remote desktop session with their permission.</span></button><button aria-label="Offline updates" aria-describedby="detail-update-mirror"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 0-15-5L3 9m0-6v6h6m-6 4a9 9 0 0 0 15 5l3-3m0 6v-6h-6"/></svg><strong>Offline updates</strong><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg><span id="detail-update-mirror">Import the official offline bundle on an admin machine. Peers discover the mirror, stagger downloads and check the Ed25519 signature and SHA-256 digest.</span></button>
+        </div>
+        <div data-panel id="screen-lan-share-directory">
+          <noscript><h3>Browser sharing</h3><p>Share a folder by link or QR code. Teammates can browse and download its contents. Enable the device page for drag-and-drop uploads.</p></noscript>
+          <a class="shot" href="../assets/screenshots/lan-share-directory.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/lan-share-directory.png?v=0.4.2" alt="Browser sharing" width="1440" height="900" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/#file-sharing">Read the guide <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div><div data-panel id="screen-localsend">
+          <noscript><h3>LocalSend for phones</h3><p>Turn on LocalSend in network settings to exchange files, folders and text with phones, tablets and computers on the same network.</p></noscript>
+          <a class="shot" href="../assets/screenshots/localsend.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/localsend.png?v=0.4.2" alt="LocalSend for phones" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/#file-sharing">Read the guide <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div><div data-panel id="screen-robot-cards">
+          <noscript><h3>Group webhooks</h3><p>Connect up to 20 bots per group. Send text, Markdown, links and cards over a local webhook with HMAC-SHA256 signing and deduplication.</p></noscript>
+          <a class="shot" href="../assets/screenshots/robot-cards.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/robot-cards.png?v=0.4.2" alt="Group webhooks" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/robots/">Read the guide <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div><div data-panel id="screen-print-sharing">
+          <noscript><h3>Printing and capture</h3><p>Share a printer and let teammates select paper, color and duplex options. Use Alt + A for screenshots. Shotlet adds annotation, scrolling capture, OCR and recording on supported platforms.</p></noscript>
+          <a class="shot" href="../assets/screenshots/print-sharing.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/print-sharing.png?v=0.4.2" alt="Printing and capture" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/#print-sharing">Read the guide <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div><div data-panel id="screen-settings-network">
+          <noscript><h3>Routed networks and remote help</h3><p>Find peers across subnets with private IP ranges, internal DNS-SD or a direct address. Start a remote desktop session with their permission.</p></noscript>
+          <a class="shot" href="../assets/screenshots/settings-network.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/settings-network.png?v=0.4.2" alt="Routed networks and remote help" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/networking/">Read the guide <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div><div data-panel id="screen-update-mirror">
+          <noscript><h3>Offline updates</h3><p>Import the official offline bundle on an admin machine. Peers discover the mirror, stagger downloads and check the Ed25519 signature and SHA-256 digest.</p></noscript>
+          <a class="shot" href="../assets/screenshots/update-mirror.png?v=0.4.2" data-zoom>
+      <img src="../assets/screenshots/update-mirror.png?v=0.4.2" alt="Offline updates" width="2340" height="1560" loading="lazy">
+      <span><svg aria-hidden="true" class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg></span></a><a class="more" href="docs/updates/">Read the guide <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div>
       </div>
-    </section>
-
-    <section class="wide block screens">
-      <h2>Inside GoIM</h2>
-      <article class="screen-row" id="screen-chat-dark">
-        <a class="shot" href="../assets/screenshots/chat-dark.png?v=0.4.1" aria-label="Group collaboration and files, next to the chat · View full image"><img src="../assets/screenshots/chat-dark.png?v=0.4.1" alt="Group collaboration and files, next to the chat" width="2340" height="1560" loading="lazy"></a>
-        <div><h3>Group collaboration &amp; files, side by side</h3><p>Announcements, pinned messages, emoji reactions, <code>@mention</code> alerts and 2×2 mosaic avatars stay alongside shared files, with split or left-aligned chat layouts.</p></div>
-      </article>
-      <article class="screen-row" id="screen-robot-cards">
-        <a class="shot" href="../assets/screenshots/robot-cards.png?v=0.4.1" aria-label="Serverless Group Robot Webhook notifications · View full image"><img src="../assets/screenshots/robot-cards.png?v=0.4.1" alt="Serverless Group Robot Webhook notifications" width="2340" height="1560" loading="lazy"></a>
-        <div><h3>Serverless Group Robot Webhooks</h3><p>Enable a local Webhook listener (default port 47843) on the group owner&rsquo;s client so LAN CI/CD pipelines and monitors push HMAC-signed Markdown, ActionCards and Link cards. <a href="docs/robots/">Read API docs →</a></p></div>
-      </article>
-      <article class="screen-row" id="screen-lan-share-directory">
-        <a class="shot" href="../assets/screenshots/lan-share-directory.png?v=0.4.1" aria-label="Send a folder as a link · View full image"><img src="../assets/screenshots/lan-share-directory.png?v=0.4.1" alt="Send a folder as a link" width="1440" height="900" loading="lazy"></a>
-        <div><h3>Send a folder as a link</h3><p>Recipients browse and download from a directory in their browser. Enable the device page to accept uploads by button or drag and drop.</p></div>
-      </article>
-      <article class="screen-row" id="screen-print-sharing">
-        <a class="shot" href="../assets/screenshots/print-sharing.png?v=0.4.1" aria-label="Use a teammate’s printer · View full image"><img src="../assets/screenshots/print-sharing.png?v=0.4.1" alt="Use a teammate’s printer" width="2340" height="1560" loading="lazy"></a>
-        <div><h3>Use a teammate’s printer</h3><p>Check availability and paper sizes before submitting a file. Recent prints keeps the job and its status in view.</p></div>
-      </article>
-      <article class="screen-row" id="screen-localsend">
-        <a class="shot" href="../assets/screenshots/localsend.png?v=0.4.1" aria-label="Send files to your phone · View full image"><img src="../assets/screenshots/localsend.png?v=0.4.1" alt="Send files to your phone" width="2340" height="1560" loading="lazy"></a>
-        <div><h3>Send files to your phone</h3><p>Turn on LocalSend in Settings → Network to exchange files, folders and text with phones, tablets and computers running LocalSend on the same LAN.</p></div>
-      </article>
-    </section>
-
-    <section class="narrow block" id="start">
-      <h2>Start a chat on two computers</h2>
-      <ol class="steps">
-        <li><h3>Join the same LAN</h3><p>Install and open GoIM on two computers that can reach each other.</p></li>
-        <li><h3>Find your teammate</h3><p>Open Contacts. If discovery is restricted, choose Connect by IP and enter the other computer’s address.</p></li>
-        <li><h3>Send your first message</h3><p>Open the conversation to send text or attach a file. The recipient can accept it directly in chat.</p></li>
-      </ol>
-    </section>
-
-    <section class="about block"><h2>What is GoIM?</h2><p>GoIM is an open-source desktop messenger built with Go and Viva. Devices exchange messages and files directly on a local network, including offices and labs that operate without internet access.</p></section>
-
-    <section class="narrow block" id="compatibility">
-      <h2>Frequently asked questions</h2>
-      <div class="faq-grid">
-        <article class="card" id="nwt"><h3>What works with Neiwangtong?</h3><p>GoIM 0.1.17 and the original Neiwangtong 3.4.3055 client have been tested for automatic discovery and two-way exchange of text, images, files and folders in direct and group chats. Direct file transfers over 4 GiB passed in both directions with this version. Individual group files must be smaller than 4 GiB.</p><a href="compatibility/#clients">Neiwangtong compatibility</a></article>
-        <article class="card" id="kylin"><h3>Does GoIM run on Kylin and UnionTech UOS?</h3><p>Kylin and UnionTech UOS desktops can use the Linux compatibility build. Run <code>uname -m</code>: choose amd64 for <code>x86_64</code> or arm64 for <code>aarch64</code>. On DEB-based systems use the .deb, or extract the full .tar.gz archive.</p><a href="download/#linux">Choose a Linux package</a></article>
-        <article class="card" id="linux-requirements"><h3>What does the Linux desktop need?</h3><p>Use X11 or XWayland with the X11, XKB, Vulkan and ALSA runtimes. Releases cover x64 and ARM64. Linux fixes were tested on Ubuntu with Xvfb. Input methods, multi-monitor setups and individual Kylin or UOS versions still need testing on the actual system.</p><a href="docs/install/#linux">Linux validation notes</a></article>
-        <article class="card" id="ipmsg"><h3>Can I use IP Messenger or FeiQ?</h3><p>IP Messenger 5.9.1 passed automatic discovery, two-way Chinese messaging and file transfers. Windows FeiQ 2013 (3.0.0.2) passed discovery via an explicit loopback address and two-way transfers of Chinese messages and files with Chinese names. Cross-machine FeiQ broadcast discovery still needs verification.</p><a href="compatibility/#clients">IP Messenger and FeiQ progress</a></article>
-        <article class="card" id="discovery"><h3>Can devices on different subnets find each other?</h3><p>On routed networks, connect by IP. Versions with DNS discovery can also use an internal DNS server and an always-on entry point configured by the administrator. This is off by default.</p><a href="docs/networking/">Cross-subnet setup</a></article>
-        <article class="card" id="browser"><h3>Can someone share files with just a browser?</h3><p>Yes. Add a file or folder under File sharing and send the link. Recipients on the LAN can download it. Enable your device sharing page to accept browser uploads as well. GoIM users can open the folder in their client, enter its password if prompted, and download individual files.</p><a href="docs/#file-sharing">File sharing guide</a></article>
-        <article class="card" id="offline"><h3>Does GoIM work without internet access?</h3><p>Yes. Devices that can reach each other on the local network can discover peers, chat and transfer files. Each computer keeps its own history. No account is required.</p></article>
-        <article class="card" id="history"><h3>Where can I find messages and transfer progress?</h3><p>Search history in the conversation and use the conversation files panel for attachments. The Transfers page lists incoming, active and completed files.</p></article>
+    </div>
+  </section>
+  <section class="band" id="interop" data-tabs>
+    <div class="wrap block">
+      <div class="eyebrow">Interoperability</div>
+      <h2>Keep in touch across clients</h2>
+      <div class="switches" aria-label="Client or platform">
+        <button>Neiwangtong</button><button>FeiQ 2013</button><button>IP Messenger</button><button>LocalSend</button><button>Kylin & UOS</button>
       </div>
-    </section>
-  </main>
-  <footer class="narrow"><div><span>GoIM · Windows, macOS and Linux</span><a rel="license" href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE">Apache License 2.0</a></div></footer>
-  <dialog id="search-dialog" aria-label="Search the site">
-    <div class="search-field"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"></use></svg><input type="search" aria-label="Search the site" placeholder="Search the site" autocomplete="off"><button type="button" aria-label="Close search"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"></use></svg></button></div>
-    <ul class="results">
-      <li data-keywords="download install windows macos linux x64 arm64 deb dmg exe zip"><a href="../en/download/">Download GoIM</a></li>
-      <li data-keywords="docs documentation quick start guide chat voice share"><a href="../en/docs/">Docs · Quick start &amp; overview</a></li>
-      <li data-keywords="install windows setup portable macos linux deb kylin uos glibc gstreamer"><a href="../en/docs/install/">Docs · Installation &amp; requirements</a></li>
-      <li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 47843 9011 2425 53317"><a href="../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
-      <li data-keywords="update online self-update lan mirror offline upgrade ed25519"><a href="../en/docs/updates/">Docs · Online updates &amp; LAN mirror</a></li>
-      <li data-keywords="security privacy tls sha256 app lock windows hello touch id clear data"><a href="../en/docs/security/">Docs · Privacy &amp; security lock</a></li>
-      <li data-keywords="robot webhook bot api 47843 access_token hmac sha256 sign timestamp nonce markdown actioncard link card idempotent alert ci"><a href="../en/docs/robots/">Docs · Group Robot Webhook API</a></li>
-      <li data-keywords="build source go viva shotlet apache license"><a href="../en/docs/building/">Docs · Build from source &amp; license</a></li>
-      <li data-keywords="changelog release notes history versions 0.3.6 0.3.5"><a href="../en/changelog/">Changelog · All stable releases</a></li>
-      <li data-keywords="compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos"><a href="../en/compatibility/">Compatibility · Clients &amp; OS matrix</a></li>
-    </ul>
-    <p class="empty" role="status" hidden>No results. Try “Kylin”, “Neiwangtong” or “download”.</p>
-  </dialog>
+      <div data-panel>
+        <div><h3>Neiwangtong</h3><p>Exchange messages, images, avatars and 84 mapped emoji with the original Windows client. Recall messages or deliver them offline. Direct transfers have been tested above 4 GiB. Group files must stay under 4 GiB.</p><a class="more" href="compatibility/#clients">View compatibility details <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+        <dl><div><dt>Version</dt><dd>3.4.3055</dd></div>
+        <div><dt>Default ports</dt><dd>UDP 9011–9012 / TCP 9013</dd></div>
+        <div><dt>Support</dt><dd>Batched folders with original timestamps</dd></div></dl>
+      </div><div data-panel>
+        <div><h3>FeiQ 2013</h3><p>Exchange Chinese text, 80+ emoji, nudges, inline images, basic group messages and nested folders. Declines are synchronized and unicast keeps peers connected across subnets.</p><a class="more" href="compatibility/#clients">View compatibility details <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+        <dl><div><dt>Version</dt><dd>3.0.0.2</dd></div>
+        <div><dt>Default ports</dt><dd>UDP / TCP 2425</dd></div>
+        <div><dt>Support</dt><dd>Extended headers and LZW images</dd></div></dl>
+      </div><div data-panel>
+        <div><h3>IP Messenger</h3><p>Twelve automated checks with the original client cover discovery, Chinese messages, files in both directions, interrupted transfers and offline messages.</p><a class="more" href="compatibility/#clients">View compatibility details <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+        <dl><div><dt>Version</dt><dd>5.9.1</dd></div>
+        <div><dt>Default ports</dt><dd>UDP / TCP 2425</dd></div>
+        <div><dt>Support</dt><dd>Plain-text quote prefixes</dd></div></dl>
+      </div><div data-panel>
+        <div><h3>LocalSend</h3><p>Enable LocalSend in network settings to exchange files, folders and text with Android, iOS, macOS, Windows and Linux devices.</p><a class="more" href="docs/#file-sharing">View compatibility details <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+        <dl><div><dt>Version</dt><dd>v2.2</dd></div>
+        <div><dt>Default ports</dt><dd>UDP / TCP 53317</dd></div>
+        <div><dt>Support</dt><dd>File selection and PIN protection</dd></div></dl>
+      </div><div data-panel>
+        <div><h3>Kylin & UOS</h3><p>Choose an xz-compressed DEB or a portable tar.gz. Packages target Debian 10 and GLIBC 2.28, with a built-in file picker for offline use.</p><a class="more" href="docs/install/#linux">View compatibility details <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+        <dl><div><dt>Version</dt><dd>Kylin V10 / UOS V20</dd></div>
+        <div><dt>CPU</dt><dd>x64 / ARM64</dd></div>
+        <div><dt>Support</dt><dd>X11 / XWayland · GStreamer</dd></div></dl>
+      </div>
+    </div>
+  </section>
+  <section class="wrap block" id="start">
+    <div class="eyebrow">Quick start</div>
+    <h2>Your first message in three steps</h2>
+    <div class="columns steps">
+      <a href="download/"><b>01</b><h3>Open GoIM <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>Start GoIM on two computers. Each creates its own local identity on first launch.</p></a><a href="docs/networking/"><b>02</b><h3>Find a teammate <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>Peers on the same subnet appear automatically. For another subnet, enter a reachable IP.</p></a><a href="docs/#quick-start"><b>03</b><h3>Start a conversation <svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></h3><p>Choose a contact and send a message or drag a file into the conversation.</p></a>
+    </div>
+  </section>
+  <section class="wrap" id="community" data-tabs>
+    <a class="eyebrow" href="https://linux.do/t/topic/3224616" target="_blank" rel="noopener noreferrer">LINUX DO <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    <div class="community-head">
+      <h2>From the community</h2>
+      <div class="switches" aria-label="Community comments">
+        <button>In use</button><button>First impressions</button><button>Requests</button>
+      </div>
+    </div>
+    <div class="comments" data-panel>
+      <h3>In use</h3>
+      <figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/30">Works great. Our company uses an ancient version of FeiQ and I can finally leave that old interface behind.</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/30" target="_blank" rel="noopener noreferrer">
+          <b>真要早睡了</b><span>LINUX DO · #30 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/24">Thanks for sharing. I’ve been waiting for a tool that supports Kylin. It’s solved a lot of headaches.</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/24" target="_blank" rel="noopener noreferrer">
+          <b>ZgDaniel</b><span>LINUX DO · #24 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/43">GoIM 0.2.5 starts normally on macOS now. That was a fast fix.</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/43" target="_blank" rel="noopener noreferrer">
+          <b>GPLer</b><span>LINUX DO · #43 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure>
+    </div><div class="comments" data-panel>
+      <h3>First impressions</h3>
+      <figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/20">Starred it right away. I think I’ll use this in my day-to-day work.</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/20" target="_blank" rel="noopener noreferrer">
+          <b>liansishen</b><span>LINUX DO · #20 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/2">So handy. I can stop hunting for a replacement. Bookmarked.</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/2" target="_blank" rel="noopener noreferrer">
+          <b>jenkinsj</b><span>LINUX DO · #2 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/11">Great work. There’s a big market for on-premises tools.</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/11" target="_blank" rel="noopener noreferrer">
+          <b>WXY2025</b><span>LINUX DO · #11 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure>
+    </div><div class="comments" data-panel>
+      <h3>Requests</h3>
+      <figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/9">Would you consider integrating remote assistance? I’m just too lazy to get up.</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/9" target="_blank" rel="noopener noreferrer">
+          <b>Deepsea123</b><span>LINUX DO · #9 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/4">I need to interact with Neiwangtong and call an API to build a notification bot.</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/4" target="_blank" rel="noopener noreferrer">
+          <b>shen1e</b><span>LINUX DO · #4 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure><figure>
+        <blockquote cite="https://linux.do/t/topic/3224616/44">Looking forward to chat history imports. Moving data is a major hurdle for existing users.</blockquote>
+        <figcaption><a href="https://linux.do/t/topic/3224616/44" target="_blank" rel="noopener noreferrer">
+          <b>mozilla</b><span>LINUX DO · #44 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></span>
+        </a></figcaption>
+      </figure>
+    </div>
+    <p>Translated excerpts from the GoIM discussion · <a href="https://linux.do/t/topic/3224616" target="_blank" rel="noopener noreferrer">Read all replies <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+  </section>
+  <section class="wrap block faq" id="compatibility">
+    <h2>FAQ</h2>
+    <div><details id="nwt">
+      <summary>Can I talk to people using older LAN clients?<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><p>Yes. GoIM selects the peer’s protocol for Neiwangtong 3.4.3055, FeiQ 2013 and IP Messenger 5.9.1. To use only native GoIM, turn compatibility off or start with <code>--no-compatibility</code>. <a href="compatibility/#clients">Details <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="kylin">
+      <summary>Does GoIM support Kylin and UOS?<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><p>Both use the Linux packages. Run <code>uname -m</code> and select x64 for x86_64 or ARM64 for aarch64. <a href="docs/install/#linux">Details <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="linux-requirements">
+      <summary>What does Linux need for desktop use and video?<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><p>Use X11 or XWayland with XKB, Vulkan and ALSA. Inline video playback uses GStreamer 1.10+ plugins. <a href="docs/install/#linux">Details <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="discovery">
+      <summary>What if multicast is blocked or peers are on another subnet?<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><p>Check that the networks can reach each other. Add a private IP range or CIDR, publish a <code>_goim._tcp</code> DNS SRV record or connect by IP. <a href="docs/networking/">Details <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="ipmsg">
+      <summary>What can I send to IP Messenger and FeiQ?<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><p>Exchange Chinese messages and files in both directions with IP Messenger 5.9.1 and FeiQ 2013. Replies to older clients include the quoted author and a plain-text excerpt. <a href="compatibility/#notes">Details <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="browser">
+      <summary>Can someone without GoIM send or receive files?<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><p>Share a link or QR code for browser downloads. The device page also supports uploads. Phones can use LocalSend directly. <a href="docs/#file-sharing">Details <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="offline">
+      <summary>Can we chat and update without internet access?<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><p>Yes. Devices only need to reach each other locally. An administrator can import official offline packages and serve signed updates on the LAN. <a href="docs/updates/">Details <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details><details id="history">
+      <summary>Where are chat history and identity keys stored?<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></summary><p>Each computer stores its keys and history locally. Search within conversations, see progress in Transfers and lock or clear local data in settings. <a href="docs/security/">Details <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></p>
+    </details></div>
+  </section>
+  <section class="outro">
+    <div class="wrap">
+      <h2>Keep conversations local</h2>
+      <p>GoIM is an open-source desktop messenger built with Go and Viva.</p>
+      <div class="actions"><a class="btn primary" href="download/"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#download"/></svg>Download GoIM</a>
+      <a class="btn" href="https://github.com/Ezreal-byte/GoIM"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.1.79-.25.79-.56v-2.17c-3.24.71-3.92-1.38-3.92-1.38-.53-1.35-1.29-1.71-1.29-1.71-1.06-.73.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.57-2.6-.3-5.32-1.3-5.32-5.76a4.5 4.5 0 0 1 1.2-3.13c-.12-.3-.52-1.48.12-3.09 0 0 .98-.32 3.2 1.19a11 11 0 0 1 5.83 0c2.22-1.51 3.2-1.19 3.2-1.19.64 1.61.24 2.79.12 3.09a4.5 4.5 0 0 1 1.2 3.13c0 4.48-2.73 5.46-5.33 5.75.42.36.79 1.07.79 2.16v3.22c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg> GitHub <svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div>
+    </div>
+  </section></main>
+<footer>
+  <div class="wrap foot">
+    <div><a class="brand" href="../en/" aria-label="GoIM Home">
+    <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M14 5h10l5-4a1 1 0 0 1 1.6.8V16a4 4 0 0 1-4 4h-4L11 12V8a3 3 0 0 1 3-3ZM5.4 12H9l12 8.3V24a3 3 0 0 1-3 3H8l-5 4a1 1 0 0 1-1.6-.8V16a4 4 0 0 1 4-4Z"/></svg>GoIM</a><p>Open source, native LAN messaging</p></div>
+    <nav><a href="../en/docs/">Docs</a><a href="../en/download/">Download</a><a href="../en/changelog/">Changelog</a><a href="../en/compatibility/">Compatibility</a></nav>
+    <nav><a href="../en/docs/install/">Installation</a><a href="../en/docs/networking/">Networking</a>
+    <a href="../en/docs/security/">Privacy & security</a><a href="../en/docs/robots/">Group bots</a></nav>
+    <nav><a href="https://github.com/Ezreal-byte/GoIM">GitHub <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a><a href="https://linux.do/t/topic/3224616">LINUX DO <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    <a href="https://github.com/Ezreal-byte/GoIM/blob/main/LICENSE" rel="license">Apache 2.0 <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></nav>
+  </div>
+</footer>
+<dialog id="search-dialog" aria-label="Search site">
+  <div class="search-field"><svg aria-hidden="true" class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"/></svg><input type="search" aria-label="Search site" placeholder="Search docs, releases and downloads…" autocomplete="off">
+  <button aria-label="Close search"><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"/></svg></button></div>
+  <ul class="results"><li data-keywords="download install windows macos linux x64 arm64 deb dmg exe zip"><a href="../en/download/">Download GoIM</a></li>
+<li data-keywords="docs documentation quick start guide chat voice share"><a href="../en/docs/">Docs · Quick start &amp; overview</a></li>
+<li data-keywords="install windows setup portable macos linux deb kylin uos glibc gstreamer"><a href="../en/docs/install/">Docs · Installation &amp; requirements</a></li>
+<li data-keywords="network subnet ip scan dns srv firewall ports 47842 47841 47843 9011 2425 53317"><a href="../en/docs/networking/">Docs · Cross-subnet &amp; firewall ports</a></li>
+<li data-keywords="update online self-update lan mirror offline upgrade ed25519"><a href="../en/docs/updates/">Docs · Online updates &amp; LAN mirror</a></li>
+<li data-keywords="security privacy tls sha256 app lock windows hello touch id clear data"><a href="../en/docs/security/">Docs · Privacy &amp; security lock</a></li>
+<li data-keywords="robot webhook bot api 47843 access_token hmac sha256 sign timestamp nonce markdown actioncard link card idempotent alert ci"><a href="../en/docs/robots/">Docs · Group Robot Webhook API</a></li>
+<li data-keywords="build source go viva shotlet apache license"><a href="../en/docs/building/">Docs · Build from source &amp; license</a></li>
+<li data-keywords="changelog release notes history versions 0.4.2 0.4.1 0.4.0 emoji noto"><a href="../en/changelog/">Changelog · All stable releases</a></li>
+<li data-keywords="compatibility interoperability neiwangtong feiq ipmsg localsend kylin uos"><a href="../en/compatibility/">Compatibility · Clients &amp; OS matrix</a></li></ul>
+  <p class="empty" hidden role="status">No results. Try “ports” or “download”.</p>
+  <div class="hints"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>↵</kbd> Open <kbd>Esc</kbd> Close</div>
+</dialog>
+<dialog id="lightbox-dialog" aria-label="Screenshot preview">
+  <div class="lightbox-head"><span></span><button aria-label="Close preview"><svg aria-hidden="true" class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#x"/></svg></button></div>
+  <div class="zoom-frame"><img alt=""></div>
+</dialog>
 </body>
 </html>

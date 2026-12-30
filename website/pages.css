@@ -1,0 +1,161 @@
+main {
+  overflow-wrap: anywhere;
+  background: radial-gradient(ellipse 760px 480px at 58% -110px, var(--wash), transparent);
+  padding-bottom: 100px;
+}
+.page-wide { width: min(1280px, 92%); margin-inline: auto }
+.page-hero, .compat-page { padding-top: clamp(50px, 6.5vw, 92px) }
+.page-hero p, .compat-intro, .docs-lead { font-size: 17px; margin-top: 18px; line-height: 1.8; max-width: 760px }
+:is(.download-notes,.prose,.compat-section,.changelog-body) a:not(.changelog-dl-pill) { color: var(--link) }
+:is(.download-notes,.prose,.compat-section,.changelog-body) a:hover { text-decoration: underline; text-underline-offset: 4px }
+:is(.prose, .compat-section, .changelog-body) :is(p,li) { color: var(--body); line-height: 1.95 }
+:is(.prose, .changelog-body) :is(ul,ol) { padding-left: 1.45em }
+:is(.prose, .changelog-body) li + li { margin-top: 10px }
+:is(.prose, .changelog-body) li::marker { color: var(--muted) }
+strong { color: var(--text); font-weight: 600 }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin-block: 23px; scrollbar-width: thin }
+.data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; color: var(--body); line-height: 1.8 }
+.data-table :is(td,th) { padding: 14px 17px; min-width: 105px; vertical-align: top }
+.data-table th { font-weight: 550; color: var(--text) }
+.data-table thead { background: var(--surface) }
+.data-table tbody tr { border-top: 1px solid var(--line) }
+.data-table tbody tr:hover { background: var(--wash) }
+
+/* Platform downloads */
+.release-version, .docs-kicker { color: var(--link); font-size: 14px; font-weight: 500; display: inline-flex; gap: 6px; align-items: center; margin-bottom: 17px }
+.release-version:hover { color: var(--text) }
+.platforms { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin: 52px 0 }
+.platform { padding: 28px 23px 13px; border-radius: 17px; border: 1px solid var(--edge); background: var(--surface); display: flex; flex-direction: column }
+.platform.is-current, .platform:target { border-color: color-mix(in srgb, var(--link), transparent 48%); background: linear-gradient(var(--wash),transparent),var(--surface) }
+.platform h2 { font-size: 23px; display: flex; align-items: center; gap: 11px }
+.platform h2 small { font: 500 12px/1.5 Inter, sans-serif; color: var(--link); background: var(--wash); padding: 3px 7px; border-radius: 6px; margin-left: auto; letter-spacing: 0 }
+.platform p { font-size: 14px; margin: 18px 0 25px }
+.platform ul { margin-top: auto; padding: 0; list-style: none }
+.package-link { display: grid; grid-template-columns: 1fr .9fr auto 18px; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding: 17px 0; font-weight: 550; font-size: 14px }
+.package-link small { font-size: 13px; color: var(--muted); font-weight: 400 }
+.package-link code { font-size: 12px }
+.package-link svg { color: var(--muted); margin-left: auto }
+.package-link:hover, .package-link:hover svg { color: var(--link) }
+.download-notes h2 { font-size: 22px }
+.download-notes p { margin-block: 16px; color: var(--body) }
+.download-notes nav { display: flex; gap: 7px 22px; font-size: 14px; flex-wrap: wrap }
+
+/* Docs and release navigation */
+.docs-shell, .changelog-shell { display: grid; grid-template-columns: 218px minmax(0,1fr) 200px; gap: clamp(26px, 4vw, 64px); align-items: start; padding-top: 54px }
+.docs-sidebar, .docs-toc, .changelog-sidebar {
+  position: sticky; top: calc(var(--bar) + 36px); max-height: calc(100dvh - var(--bar) - 65px);
+  scrollbar-width: thin; scrollbar-color: var(--edge) transparent; overflow: auto; padding: 4px 8px;
+}
+.docs-toc, .changelog-sidebar-right { border-left: 1px solid var(--line); padding-left: 20px }
+.docs-nav-group + .docs-nav-group { margin-top: 26px }
+.docs-nav-heading, .docs-toc-title, .changelog-sidebar-title, .changelog-toc-title { color: var(--text); font-weight: 600; font-size: 14px; margin-bottom: 12px }
+.docs-nav-heading, .changelog-sidebar-title { margin-left: 10px }
+.docs-nav-list { list-style: none; padding: 0 }
+.docs-nav-list a, .docs-toc-list a, .changelog-version-link, .changelog-toc-list a { display: block; color: var(--muted); font-size: 14px; padding: 8px 10px; border-radius: 7px; line-height: 1.55 }
+.docs-toc-list a, .changelog-toc-list a { font-size: 13px; padding: 6px 0 }
+.docs-nav-list [aria-current], .changelog-version-link.is-active { background: var(--wash); color: var(--link) }
+.docs-toc-list .is-active { color: var(--link) }
+.docs-nav-list a:hover, .changelog-version-link:hover { background: var(--hover); color: var(--text) }
+.docs-toc-list a:hover, .changelog-toc-list a:hover { color: var(--text) }
+.docs-mobile-nav { display: none }
+.docs-mobile-nav summary { justify-content: space-between; padding: 13px 17px; font-size: 14px }
+.docs-mobile-body { padding: 8px }
+.docs-article h1 { font-size: clamp(29px, 3.2vw, 42px) }
+.prose h2 { font-size: 25px; margin: 45px 0 18px; padding-top: 34px; border-top: 1px solid var(--line) }
+.prose h3 { margin: 31px 0 13px }
+.prose :is(p,ol,ul) + :is(p,ol,ul) { margin-top: 15px }
+.callout { padding: 18px 21px; margin: 25px 0; border-left: 3px solid var(--link); background: var(--wash); border-radius: 0 10px 10px 0; font-size: 14px }
+.docs-pager { display: flex; gap: 18px; border-top: 1px solid var(--line); margin-top: 48px; padding-top: 23px }
+.docs-pager a { flex: 1; font-size: 14px }
+.docs-pager a:hover strong { color: var(--link) }
+.docs-pager small { color: var(--muted); display: block; margin-bottom: 7px }
+.docs-pager .next { text-align: right }
+.doc-details, .docs-mobile-nav, .code-block, .doc-figure { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-block: 20px; overflow: hidden }
+.doc-details { padding: 0 18px }
+.doc-details summary { font-weight: 550; padding-block: 16px; gap: 10px }
+.doc-details summary::before { content: '+'; font: 17px var(--mono); color: var(--link) }
+.doc-details[open] summary::before { content: '−' }
+.doc-details .code-block { margin-top: 0 }
+.code-head, .doc-figure-bar { padding: 10px 16px; font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line) }
+.code-copy { white-space: nowrap; color: var(--body); border: 1px solid var(--edge); padding: 3px 10px; border-radius: 6px }
+.code-copy:hover { background: var(--hover) }
+pre { padding: 19px; background: var(--bg); color: var(--body); max-width: 100%; overflow: auto; line-height: 1.8; font-size: 14px }
+.doc-figure-bar { flex-wrap: wrap }
+.doc-figure-meta, figcaption { font-size: 13px; color: var(--muted) }
+figcaption { padding: 12px 16px; border-top: 1px solid var(--line) }
+.doc-figure img { cursor: zoom-in }
+
+/* Changelog */
+.changelog-shell { grid-template-columns: 171px minmax(0,1fr) 185px }
+.changelog-version-link, .changelog-release-head, .changelog-release-meta, .changelog-downloads-head, .changelog-downloads-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px }
+.changelog-version-link { font-variant-numeric: tabular-nums }
+.changelog-version-link small { font-size: 11px; color: var(--link) }
+.changelog-toc-subtitle, .changelog-release-date { color: var(--muted); font-size: 13px }
+.changelog-release + .changelog-release { border-top: 1px solid var(--edge); padding-top: 50px; margin-top: 60px }
+.changelog-version-pill { font-size: 32px; letter-spacing: -.045em; font-weight: 600 }
+.changelog-download { font-weight: 550; font-size: 13px; border: 1px solid var(--edge); color: var(--text); background: var(--surface); border-radius: 8px; padding: 7px 13px }
+.changelog-download:hover { background: var(--hover) }
+.changelog-body h3 { margin: 30px 0 15px; font-size: 20px }
+.changelog-body p { margin-top: 13px }
+.changelog-downloads { background: var(--surface); border: 1px solid var(--line); padding: 22px; border-radius: 14px; margin-top: 30px }
+.changelog-downloads-head h3 { margin: 0; font-size: 17px }
+.changelog-downloads-meta, .changelog-downloads-note { font-size: 13px }
+.changelog-dl-row { margin-top: 17px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 95px 1fr; gap: 10px; font-size: 14px }
+.changelog-dl-links { display: flex; gap: 9px; flex-wrap: wrap }
+.changelog-dl-pill { background: var(--bg); display: inline-flex; align-items: center; border: 1px solid var(--line); padding: 5px 9px; border-radius: 7px; gap: 6px; font-size: 12px; color: var(--body) }
+.changelog-dl-pill:hover { color: var(--link); border-color: var(--edge) }
+
+/* Compatibility */
+.compat-page { width: min(1040px, 100% - 2 * var(--gutter)); margin-inline: auto }
+.compat-section { margin-top: 62px }
+.compat-section h2 { font-size: clamp(23px, 2.7vw, 30px); margin-bottom: 17px }
+.compat-section .data-table :is(td,th):last-child { min-width: 310px }
+.status-pill { color: var(--positive); background: color-mix(in srgb,var(--positive) 8%,transparent); display: inline-block; border-radius: 7px; padding: 2px 8px; font-size: 12px }
+.faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px 42px }
+.faq-grid .card { padding-top: 24px; border-top: 1px solid var(--line) }
+.faq-grid h3 { margin-bottom: 10px; font-size: 17px }
+
+@media (max-width: 1160px) {
+  .docs-toc, .changelog-sidebar-right { display: none }
+  .docs-shell { grid-template-columns: 210px minmax(0,1fr) }
+  .changelog-shell { grid-template-columns: 161px minmax(0,1fr) }
+  .platform { padding-inline: 16px }
+}
+@media (max-width: 960px) {
+  .platforms { grid-template-columns: 1fr; gap: 24px }
+  .platform { padding: 23px 25px 8px }
+  .platform p { margin: 15px 0 20px }
+}
+@media (max-width: 780px) {
+  .page-wide { width: calc(100% - 2 * var(--gutter)) }
+  .docs-shell, .changelog-shell, .faq-grid { grid-template-columns: minmax(0,1fr); padding-top: 26px; gap: 24px }
+  .docs-sidebar { display: none }
+  .docs-mobile-nav { display: block; margin: 0 0 35px }
+  .changelog-sidebar-left { position: static; padding: 0 }
+  .changelog-sidebar-title { margin-left: 0 }
+  .changelog-version-list { display: flex; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin }
+  .changelog-version-link { flex: none }
+  .changelog-dl-row { grid-template-columns: minmax(0,1fr) }
+  .changelog-downloads { padding: 16px }
+  .changelog-release-meta { gap: 0 10px }
+  .changelog-version-pill { font-size: 27px }
+  .changelog-release-date { display: none }
+  .platforms { margin-block: 34px }
+  .platform { padding-inline: 17px }
+  .compat-section { margin-top: 42px }
+  .js .compat-section .table-wrap { border: 0 }
+  .js .compat-section :is(table,tbody,tr,td,th) { display: block }
+  .js .compat-section .data-table :is(td,th) { min-width: 0; padding: 0; overflow-wrap: break-word }
+  .js .compat-section thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .js .compat-section tbody tr { padding: 20px 0 }
+  .js .compat-section tbody th { font-size: 18px }
+  .js .compat-section tbody td { margin-top: 10px }
+  .js .compat-section tbody td::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px }
+  .js .compat-section tbody td:not(:last-child)::before { display: inline-block; min-width: 33%; padding-right: 10px }
+  .data-table :is(td,th) { padding: 12px; min-width: 108px }
+  .docs-lead, .compat-intro, .page-hero p { font-size: 16px }
+  .prose h2 { font-size: 22px }
+  .doc-details { padding: 0 12px }
+  .code-head { padding: 10px }
+  .download-notes nav { font-size: 13px }
+}
