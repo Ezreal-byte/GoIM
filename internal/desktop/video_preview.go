@@ -7,18 +7,33 @@ import (
 )
 
 // Each visible preview owns a paused Viva player. Keep a small fixed budget,
-// and close players as soon as their views leave the current frame.
-const videoPreviewLimit = 8
+// and close players as soon as their views leave the current frame. Decoded
+// pixel dimensions outlive the player slot in a bounded cache so offscreen
+// eviction cannot snap a non-16:9 video back to 320x180 and cause viewport
+// boundary oscillation.
+const (
+	videoPreviewLimit         = 8
+	videoPreviewSizeLimit     = 512
+	videoPreviewDefaultWidth  = 320
+	videoPreviewDefaultHeight = 180
+)
 
 type videoPreviewRequest struct{ key, path string }
 type videoPreview struct {
 	videoPreviewRequest
 	player *video.Player
 }
+type videoPreviewSize struct {
+	width, height int
+	lastUsed      uint64
+}
 type videoPreviewCache struct {
 	want           [videoPreviewLimit]videoPreviewRequest
 	count          int
 	entries        [videoPreviewLimit]videoPreview
+	sizes          map[string]videoPreviewSize
+	sizeSeq        uint64
+	open           func(string) (*video.Player, error)
 	queued, closed bool
 }
 
@@ -48,6 +63,53 @@ func (c *videoPreviewCache) find(key, path string) *video.Player {
 	}
 	return nil
 }
+func (c *videoPreviewCache) rememberSize(path string, w, h int) {
+	if c.closed || path == "" || w <= 0 || h <= 0 {
+		return
+	}
+	if c.sizes == nil {
+		c.sizes = make(map[string]videoPreviewSize)
+	}
+	if _, exists := c.sizes[path]; !exists && len(c.sizes) >= videoPreviewSizeLimit {
+		var victim string
+		var oldest uint64
+		first := true
+		for p, entry := range c.sizes {
+			if first || entry.lastUsed < oldest {
+				victim = p
+				oldest = entry.lastUsed
+				first = false
+			}
+		}
+		if victim != "" {
+			delete(c.sizes, victim)
+		}
+	}
+	c.sizeSeq++
+	c.sizes[path] = videoPreviewSize{width: w, height: h, lastUsed: c.sizeSeq}
+}
+func (c *videoPreviewCache) rememberPlayerSize(path string, p *video.Player) (int, int, bool) {
+	if p == nil {
+		return 0, 0, false
+	}
+	pw, ph := p.Size()
+	if pw <= 0 || ph <= 0 {
+		return 0, 0, false
+	}
+	c.rememberSize(path, pw, ph)
+	return pw, ph, true
+}
+func (c *videoPreviewCache) size(key, path string) (int, int) {
+	if pw, ph, ok := c.rememberPlayerSize(path, c.find(key, path)); ok {
+		return pw, ph
+	}
+	if path != "" {
+		if cached, ok := c.sizes[path]; ok && cached.width > 0 && cached.height > 0 {
+			return cached.width, cached.height
+		}
+	}
+	return videoPreviewDefaultWidth, videoPreviewDefaultHeight
+}
 func (c *videoPreviewCache) desired(request videoPreviewRequest) bool {
 	for i := 0; i < c.count; i++ {
 		if c.want[i] == request {
@@ -76,6 +138,8 @@ func (c *videoPreviewCache) close() {
 		}
 		c.entries[i] = videoPreview{}
 	}
+	c.sizes = nil
+	c.sizeSeq = 0
 }
 func (u *UI) finishVideoPreviews() {
 	c := &u.videoPreviews
@@ -92,6 +156,7 @@ func (u *UI) finishVideoPreviews() {
 			e := &c.entries[i]
 			if e.key != "" && !c.desired(e.videoPreviewRequest) {
 				if e.player != nil {
+					c.rememberPlayerSize(e.path, e.player)
 					_ = e.player.Close()
 				}
 				*e = videoPreview{}
@@ -113,10 +178,15 @@ func (u *UI) finishVideoPreviews() {
 				if c.entries[j].key != "" {
 					continue
 				}
-				p, err := video.Open(request.path)
-				if err == nil {
+				openFn := c.open
+				if openFn == nil {
+					openFn = video.Open
+				}
+				p, err := openFn(request.path)
+				if err == nil && p != nil {
 					p.SetMuted(true)
 					p.Fit(video.Cover)
+					c.rememberPlayerSize(request.path, p)
 				}
 				c.entries[j] = videoPreview{videoPreviewRequest: request, player: p}
 				break

@@ -12,12 +12,7 @@ import (
 func (u *UI) drawVideoMessage(conversation domain.Conversation, message domain.Message, file domain.File, own bool, maxWidth float32) {
 	path := u.fileLocalPath[file.ID]
 	key := "message/" + message.ID
-	w, h := 320, 180
-	if p := u.videoPreviews.find(key, path); p != nil {
-		if pw, ph := p.Size(); pw > 0 && ph > 0 {
-			w, h = pw, ph
-		}
-	}
+	w, h := u.videoPreviews.size(key, path)
 	width, height := chatImageThumbnail(gfx.Bitmap{Width: w, Height: h}, maxWidth)
 	right := u.messageOnRight(own)
 	justify, align := ui.Start, ui.Start
