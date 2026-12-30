@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/png"
+	"time"
 
 	"github.com/vivaui/viva/gfx"
 
@@ -28,6 +29,7 @@ func (u *UI) queueViewerOriginal() {
 	}
 	state.originalPath, state.originalTurn = path, state.rotation
 	state.original = gfx.Bitmap{}
+	state.originalAnim = animatedBitmap{}
 	u.mediaImageGen++
 	state.originalGen = u.mediaImageGen
 	if path != "" {
@@ -46,9 +48,27 @@ func (u *UI) applyViewerOriginal(result mediaImageResult) {
 	if !state.open || result.generation != state.originalGen || result.path != state.originalPath || !result.decoded {
 		return
 	}
-	u.nextImageID++
-	result.bitmap.ID, result.bitmap.Version = u.nextImageID, 1
-	state.original = result.bitmap
+	if len(result.frames) > 1 {
+		frames := make([]animatedBitmapFrame, len(result.frames))
+		var total time.Duration
+		for i, f := range result.frames {
+			u.nextImageID++
+			bm := f.bitmap
+			bm.ID, bm.Version = u.nextImageID, 1
+			frames[i] = animatedBitmapFrame{bitmap: bm, delay: f.delay}
+			total += f.delay
+		}
+		state.originalAnim = animatedBitmap{frames: frames, total: total}
+		state.original = frames[0].bitmap
+	} else {
+		u.nextImageID++
+		result.bitmap.ID, result.bitmap.Version = u.nextImageID, 1
+		state.original = result.bitmap
+		state.originalAnim = animatedBitmap{}
+	}
+	if u.wakeViewer != nil {
+		u.wakeViewer()
+	}
 }
 
 // The decoded bitmap is immutable, so copying captures the full image and its

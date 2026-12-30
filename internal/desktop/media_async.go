@@ -395,8 +395,13 @@ func processMediaImage(job mediaJob) mediaProcessingResult {
 	if err != nil || info == nil || info.IsDir() {
 		return result
 	}
-	if job.imageRotation == 0 && hasGIFHeader(job.path) {
+	if hasGIFHeader(job.path) {
 		if frames, gerr := decodeAnimatedGIFChecked(job.path, limit); gerr == nil && len(frames) > 1 {
+			if job.imageRotation != 0 {
+				for i := range frames {
+					frames[i].bitmap = rotateBitmapQuarter(frames[i].bitmap, job.imageRotation)
+				}
+			}
 			result.image.bitmap = frames[0].bitmap
 			result.image.frames = frames
 			result.image.decoded = true

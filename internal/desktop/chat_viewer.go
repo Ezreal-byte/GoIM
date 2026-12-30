@@ -50,6 +50,7 @@ type imageViewerState struct {
 	dragY             float32
 
 	original     gfx.Bitmap
+	originalAnim animatedBitmap
 	originalPath string
 	originalTurn int
 	originalGen  uint64
@@ -187,6 +188,7 @@ func (u *UI) closeImageViewer() {
 	surface.viewer.drag = false
 	surface.viewer.cached = gfx.Bitmap{}
 	surface.viewer.original = gfx.Bitmap{}
+	surface.viewer.originalAnim = animatedBitmap{}
 	surface.viewer.originalPath = ""
 	surface.viewer.originalGen = 0
 	surface.viewer.fileID = ""
@@ -270,6 +272,10 @@ func (u *UI) selectImageViewerFile(fileID string) {
 	state.panY = 0
 	state.drag = false
 	state.cached = gfx.Bitmap{}
+	state.original = gfx.Bitmap{}
+	state.originalAnim = animatedBitmap{}
+	state.originalPath = ""
+	state.originalGen = 0
 	if u.viewerFile().Video() {
 		u.startViewerVideo(0)
 		return
@@ -504,12 +510,26 @@ func (u *UI) drawImageViewer(canvas *gfx.Canvas, viewport ui.Rect, detached bool
 		Width: viewport.Width, Height: max(viewport.Height-top.Height-bottomHeight, 1),
 	}
 	path := u.viewerPath()
-	source := u.fileBitmap(path)
-	bitmap := source
+	var bitmap gfx.Bitmap
 	if detached && state.originalPath == path && state.originalTurn == state.rotation && bitmapReady(state.original) {
-		bitmap = state.original
-	} else if bitmapReady(source) {
-		bitmap = u.viewerRotatedBitmap(state, source)
+		if len(state.originalAnim.frames) > 1 {
+			frame, delay := state.originalAnim.frameAt(time.Now())
+			if bitmapReady(frame) {
+				bitmap = frame
+			} else {
+				bitmap = state.original
+			}
+			if delay > 0 {
+				canvas.RequestFrameIn(delay)
+			}
+		} else {
+			bitmap = state.original
+		}
+	} else {
+		source := u.liveBitmap(canvas, path)
+		if bitmapReady(source) {
+			bitmap = u.viewerRotatedBitmap(state, source)
+		}
 	}
 
 	if !detached {
