@@ -111,25 +111,48 @@ function Write-PrinterCatalog {
     }
 }
 
+function Test-MissingWinRtPdfRuntime($err) {
+    $current = $err
+    while ($null -ne $current) {
+        $msg = [string]$current.Message
+        if ($msg -match '未注册|not registered|REGDB_E_CLASSNOTREG|0x80040154|Windows\.Data\.Pdf|System\.Runtime\.WindowsRuntime') {
+            return $true
+        }
+        $current = $current.InnerException
+    }
+    return $false
+}
+
+function Throw-WinRtPdfUnavailable {
+    throw '当前 Windows 系统缺少内置 PDF 渲染组件（常见于 Windows Server 或精简版 LTSC 系统），暂不支持在此主机上打印 PDF，请使用完整版 Windows 10/11 共享打印机或改用图片/TXT 文件。'
+}
+
 function Initialize-PdfTypes {
-    Add-Type -AssemblyName System.Runtime.WindowsRuntime
-    $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
-    $null = [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime]
-    $null = [Windows.Data.Pdf.PdfPageRenderOptions, Windows.Data.Pdf, ContentType = WindowsRuntime]
-    $null = [Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
-    $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
-    $script:AsTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() |
-        Where-Object {
-            $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
-            $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
-        })[0]
-    $script:AsTaskAction = ([System.WindowsRuntimeSystemExtensions].GetMethods() |
-        Where-Object {
-            $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
-            $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction'
-        })[0]
+    try {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+        $null = [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime]
+        $null = [Windows.Data.Pdf.PdfPageRenderOptions, Windows.Data.Pdf, ContentType = WindowsRuntime]
+        $null = [Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+        $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
+        $script:AsTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() |
+            Where-Object {
+                $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
+                $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+            })[0]
+        $script:AsTaskAction = ([System.WindowsRuntimeSystemExtensions].GetMethods() |
+            Where-Object {
+                $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
+                $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction'
+            })[0]
+    } catch {
+        if (Test-MissingWinRtPdfRuntime $_.Exception) {
+            Throw-WinRtPdfUnavailable
+        }
+        throw
+    }
     if ($null -eq $script:AsTaskGeneric -or $null -eq $script:AsTaskAction) {
-        throw 'Windows PDF runtime is unavailable.'
+        Throw-WinRtPdfUnavailable
     }
 }
 
@@ -164,8 +187,15 @@ function Wait-WinRtAction($operation, [int]$timeoutMs = 60000) {
 }
 
 function Open-Pdf([string]$path) {
-    $file = Wait-WinRt ([Windows.Storage.StorageFile]::GetFileFromPathAsync($path)) ([Windows.Storage.StorageFile])
-    return Wait-WinRt ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($file)) ([Windows.Data.Pdf.PdfDocument])
+    try {
+        $file = Wait-WinRt ([Windows.Storage.StorageFile]::GetFileFromPathAsync($path)) ([Windows.Storage.StorageFile])
+        return Wait-WinRt ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($file)) ([Windows.Data.Pdf.PdfDocument])
+    } catch {
+        if (Test-MissingWinRtPdfRuntime $_.Exception) {
+            Throw-WinRtPdfUnavailable
+        }
+        throw
+    }
 }
 
 function Get-SelectedPages([string]$value, [int]$count) {
@@ -200,97 +230,146 @@ function Get-SelectedPages([string]$value, [int]$count) {
     return @($selected)
 }
 
-function Get-EdgePath {
-    $candidates = @(
-        (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
-        (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application\msedge.exe')
-    )
-    foreach ($candidate in $candidates) {
-        if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
-            return $candidate
+function Read-TextDocument([string]$source) {
+    $bytes = [System.IO.File]::ReadAllBytes($source)
+    if ($bytes.Length -eq 0) {
+        return ''
+    }
+    $text = $null
+    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+        $text = [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
+    } elseif ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) {
+        $text = [System.Text.Encoding]::Unicode.GetString($bytes, 2, $bytes.Length - 2)
+    } elseif ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF) {
+        $text = [System.Text.Encoding]::BigEndianUnicode.GetString($bytes, 2, $bytes.Length - 2)
+    } else {
+        $strictUtf8 = New-Object System.Text.UTF8Encoding($false, $true)
+        try {
+            $text = $strictUtf8.GetString($bytes)
+        } catch {
+            try {
+                $gb18030 = [System.Text.Encoding]::GetEncoding(54936)
+                $text = $gb18030.GetString($bytes)
+            } catch {
+                $text = [System.Text.Encoding]::Default.GetString($bytes)
+            }
         }
     }
-    return $null
+    $text = $text.Replace("`r`n", "`n").Replace("`r", "`n").Replace("`0", '').Replace("`t", '    ')
+    return $text
 }
 
-function Format-WindowsCommandArgument([string]$value) {
-    if ([string]::IsNullOrEmpty($value)) {
-        return '""'
+function Get-PaperPixelSize([string]$paper, [bool]$landscape) {
+    # 200 DPI pixel canvas matching Save-PdfPage resolution.
+    $dims = switch ($paper) {
+        'A3'     { @(2339, 3307) }
+        'Letter' { @(1700, 2200) }
+        'Legal'  { @(1700, 2800) }
+        default  { @(1654, 2339) }
     }
-    if ($value -notmatch '[\s"]') {
-        return $value
+    if ($landscape) {
+        return [pscustomobject]@{ Width = [int]$dims[1]; Height = [int]$dims[0] }
     }
-    $sb = New-Object System.Text.StringBuilder
-    [void]$sb.Append('"')
-    $backslashes = 0
-    for ($i = 0; $i -lt $value.Length; $i++) {
-        $ch = $value[$i]
-        if ($ch -eq '\') {
-            $backslashes++
-            continue
-        }
-        if ($ch -eq '"') {
-            [void]$sb.Append('\', $backslashes * 2 + 1)
-            [void]$sb.Append('"')
-            $backslashes = 0
-            continue
-        }
-        if ($backslashes -gt 0) {
-            [void]$sb.Append('\', $backslashes)
-            $backslashes = 0
-        }
-        [void]$sb.Append($ch)
-    }
-    if ($backslashes -gt 0) {
-        [void]$sb.Append('\', $backslashes * 2)
-    }
-    [void]$sb.Append('"')
-    return $sb.ToString()
+    return [pscustomobject]@{ Width = [int]$dims[0]; Height = [int]$dims[1] }
 }
 
-function Convert-DocumentToPdf([string]$source, [string]$destination, [string]$profile) {
-    $edge = Get-EdgePath
-    if ($null -eq $edge) {
-        throw '此文件需要 Microsoft Edge 转换为可打印页面，但系统未找到 Edge。'
+function New-TextPrintFont([float]$pixelSize) {
+    $candidates = @('Microsoft YaHei UI', 'Microsoft YaHei', 'SimSun', 'Consolas', 'Segoe UI')
+    foreach ($name in $candidates) {
+        try {
+            $family = New-Object System.Drawing.FontFamily($name)
+            try {
+                if ($family.IsStyleAvailable([System.Drawing.FontStyle]::Regular)) {
+                    return New-Object System.Drawing.Font($family, $pixelSize, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+                }
+            } finally {
+                $family.Dispose()
+            }
+        } catch {
+        }
     }
-    $url = ([System.Uri]::new($source)).AbsoluteUri
-    $arguments = @(
-        '--headless',
-        '--disable-gpu',
-        '--no-pdf-header-footer',
-        "--user-data-dir=$profile",
-        "--print-to-pdf=$destination",
-        $url
-    )
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $edge
-    $psi.Arguments = (($arguments | ForEach-Object { Format-WindowsCommandArgument $_ }) -join ' ')
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $proc = New-Object System.Diagnostics.Process
-    $proc.StartInfo = $psi
+    return New-Object System.Drawing.Font([System.Drawing.FontFamily]::GenericSansSerif, $pixelSize, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+}
+
+function Save-TextPages([string]$source, [string]$working, [string]$paper, [bool]$landscape, [string]$range) {
+    Add-Type -AssemblyName System.Drawing
+    $text = Read-TextDocument $source
+    if ([string]::IsNullOrEmpty($text)) {
+        throw '空文件无法打印。'
+    }
+    $canvas = Get-PaperPixelSize $paper $landscape
+    $marginX = 130.0
+    $marginY = 140.0
+    $layoutRect = New-Object System.Drawing.RectangleF($marginX, $marginY, [float]($canvas.Width - $marginX * 2), [float]($canvas.Height - $marginY * 2))
+    $layoutSize = New-Object System.Drawing.SizeF($layoutRect.Width, $layoutRect.Height)
+    $font = New-TextPrintFont 29.0
+    $sf = New-Object System.Drawing.StringFormat([System.Drawing.StringFormat]::GenericTypographic)
+    $sf.FormatFlags = $sf.FormatFlags -bor [System.Drawing.StringFormatFlags]::MeasureTrailingSpaces
+    $sf.Trimming = [System.Drawing.StringTrimming]::None
+    $measureBmp = New-Object System.Drawing.Bitmap(1, 1, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $measureGfx = [System.Drawing.Graphics]::FromImage($measureBmp)
+    $measureGfx.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $pageSlices = New-Object System.Collections.Generic.List[object]
     try {
-        if (-not $proc.Start()) {
-            throw '无法启动 Microsoft Edge 转换文档。'
+        $offset = 0
+        $totalLen = $text.Length
+        $maxPages = 500
+        while ($offset -lt $totalLen) {
+            if ($pageSlices.Count -ge $maxPages) {
+                throw "纯文本页数超过 $maxPages 页上限，请拆分后再打印。"
+            }
+            $window = [Math]::Min(16384, $totalLen - $offset)
+            $chunk = $text.Substring($offset, $window)
+            $charsFitted = 0
+            $linesFilled = 0
+            [void]$measureGfx.MeasureString($chunk, $font, $layoutSize, $sf, [ref]$charsFitted, [ref]$linesFilled)
+            if ($charsFitted -le 0) {
+                $charsFitted = 1
+            }
+            # Avoid splitting a UTF-16 surrogate pair across pages.
+            if ($charsFitted -lt $chunk.Length -and [char]::IsHighSurrogate($chunk[$charsFitted - 1])) {
+                if ($charsFitted -gt 1) {
+                    $charsFitted--
+                } else {
+                    $charsFitted++
+                }
+            }
+            [void]$pageSlices.Add([pscustomobject]@{ Offset = $offset; Length = $charsFitted })
+            $offset += $charsFitted
+            # Consume a single newline right at the page break so the next page does not start with an extra blank line.
+            if ($offset -lt $totalLen -and $text[$offset] -eq "`n" -and $text[$offset - 1] -ne "`n") {
+                $offset++
+            }
         }
-        $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
-        $stderrTask = $proc.StandardError.ReadToEndAsync()
-        if (-not $proc.WaitForExit(60000)) {
-            try { & taskkill.exe /T /F /PID $proc.Id 2>$null | Out-Null } catch {}
-            try { if (-not $proc.HasExited) { $proc.Kill() } } catch {}
-            try { $proc.WaitForExit(5000) | Out-Null } catch {}
-            throw 'Microsoft Edge 转换文档超时。'
+        $selected = @(Get-SelectedPages $range $pageSlices.Count)
+        $outputs = New-Object System.Collections.Generic.List[string]
+        $brush = [System.Drawing.Brushes]::Black
+        $number = 1
+        foreach ($pageNumber in $selected) {
+            $slice = $pageSlices[$pageNumber - 1]
+            $pageText = $text.Substring($slice.Offset, $slice.Length)
+            $output = Join-Path $working ('page-{0:D4}.png' -f $number)
+            $bmp = New-Object System.Drawing.Bitmap($canvas.Width, $canvas.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+            $gfx = $null
+            try {
+                $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+                $gfx.Clear([System.Drawing.Color]::White)
+                $gfx.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+                $gfx.DrawString($pageText, $font, $brush, $layoutRect, $sf)
+                $bmp.Save($output, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally {
+                if ($null -ne $gfx) { $gfx.Dispose() }
+                $bmp.Dispose()
+            }
+            [void]$outputs.Add($output)
+            $number++
         }
-        try { [void]$stdoutTask.Wait(2000) } catch {}
-        try { [void]$stderrTask.Wait(2000) } catch {}
-        if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $destination -PathType Leaf)) {
-            throw 'Microsoft Edge 无法将此文件转换为可打印页面。'
-        }
+        return @($outputs)
     } finally {
-        $proc.Dispose()
+        $measureGfx.Dispose()
+        $measureBmp.Dispose()
+        $sf.Dispose()
+        $font.Dispose()
     }
 }
 
@@ -632,17 +711,8 @@ function Submit-PrintJob {
                 }
             }
             '.txt' {
-                Initialize-PdfTypes
-                $pdf = Join-Path $working 'document.pdf'
-                Convert-DocumentToPdf $source $pdf (Join-Path $working 'edge-profile')
-                $document = Open-Pdf $pdf
-                $selected = @(Get-SelectedPages $range ([int]$document.PageCount))
-                $number = 1
-                foreach ($pageNumber in $selected) {
-                    $output = Join-Path $working ('page-{0:D4}.png' -f $number)
-                    Save-PdfPage $document ([uint32]($pageNumber - 1)) $output
+                foreach ($output in @(Save-TextPages $source $working $paper $landscape $range)) {
                     [void]$pages.Add($output)
-                    $number++
                 }
             }
             { $_ -in @('.png', '.jpg', '.jpeg', '.bmp', '.gif', '.tif', '.tiff') } {

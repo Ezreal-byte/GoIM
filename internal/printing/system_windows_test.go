@@ -71,8 +71,10 @@ func TestWindowsPrintScriptRunsViaRunPowerShellEnvWithoutDuplicateBOM(t *testing
 
 func TestWindowsPrintScriptHelpersAndEventResolution(t *testing.T) {
 	// Capture the exact GOIM_PRINT_DOC_PREFIX and GOIM_PRINT_SINCE produced by System.Status
-	// for a real 32-hex GoIM print job ID, then verify Format-WindowsCommandArgument,
-	// New-PrintDocumentName, and Resolve-PrintServiceEventRecord in one real PowerShell 5.1 run.
+	// for a real 32-hex GoIM print job ID, then verify New-PrintDocumentName,
+	// Resolve-PrintServiceEventRecord, native GDI+ TXT rendering (UTF-8 & GB18030,
+	// multi-page pagination, page-range filtering, landscape orientation), and
+	// missing-WinRT PDF runtime detection in one real PowerShell 5.1 run.
 	orig := runPowerShellEnv
 	t.Cleanup(func() { runPowerShellEnv = orig })
 
@@ -107,27 +109,46 @@ func TestWindowsPrintScriptHelpersAndEventResolution(t *testing.T) {
 		t.Fatal("missing mode switch in windows_print.ps1")
 	}
 	probe := body + `
-$samples = @(
-    '--headless',
-    '--user-data-dir=C:\Users\John Smith\AppData\Local\Temp\GoIM Print\edge-profile',
-    '--print-to-pdf=C:\Users\John Smith\AppData\Local\Temp\打印 预览\out.pdf',
-    'value "quoted" end\',
-    ''
-)
-$formattedArgs = @($samples | ForEach-Object { Format-WindowsCommandArgument $_ })
 $realSource = 'C:\Users\Alice\AppData\Local\GoIM\print-jobs\` + jobIDHex + `.pdf'
 $sensitiveSource = 'C:\Users\Alice\Documents\薪资表-secret-budget.pdf'
 $docReal = New-PrintDocumentName $realSource
 $docSensitive = New-PrintDocumentName $sensitiveSource
 $prefix = '` + capturedPrefix + `'
 $xml307 = [xml]"<Event><UserData><DocumentPrinted><Param1>42</Param1><Param2>$docReal</Param2><Param3>alice</Param3><Param4>PC</Param4><Param5>HP Laser</Param5></DocumentPrinted></UserData></Event>"
-$xml308 = [xml]"<Event><UserData><DocumentPaused><Param1>42</Param1><Param2>$docReal</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentPaused></UserData></Event>"
+$xml308 = [xml]"<Event><UserData><DocumentPaused><Param1>42</Param1><Param2>$docReal</Param2><Param3>alice</Param3><Param4>PC</Param4><Param5>HP Laser</Param5></DocumentPaused></UserData></Event>"
 $xml310 = [xml]"<Event><UserData><DocumentDeleted><Param1>42</Param1><Param2>$docReal</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentDeleted></UserData></Event>"
 $xml372 = [xml]"<Event><UserData><PrintDocumentFailed><Param1>$docReal</Param1><Param2>alice</Param2><Param3>HP Laser</Param3><Param4>NT EMF</Param4><Param5>12345</Param5></PrintDocumentFailed></UserData></Event>"
 $xml372WrongPrinter = [xml]"<Event><UserData><PrintDocumentFailed><Param1>$docReal</Param1><Param2>alice</Param2><Param3>Other Printer</Param3></PrintDocumentFailed></UserData></Event>"
 $xml310WrongJob = [xml]'<Event><UserData><DocumentDeleted><Param1>99</Param1><Param2>Other</Param2><Param3>alice</Param3><Param4>HP Laser</Param4></DocumentDeleted></UserData></Event>'
+
+$utf8Path = Join-Path $PSScriptRoot 'sample-utf8.txt'
+$gbkPath = Join-Path $PSScriptRoot 'sample-gbk.txt'
+$longLines = 1..120 | ForEach-Object { "第 $_ 行：GoIM 局域网无 Edge 原生纯文本打印测试 — ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789" }
+[System.IO.File]::WriteAllText($utf8Path, ($longLines -join "` + "`r`n" + `"), (New-Object System.Text.UTF8Encoding($false)))
+$gbBytes = [System.Text.Encoding]::GetEncoding(54936).GetBytes("中文GBK编码内容第一行` + "`r`n" + `第二行测试")
+[System.IO.File]::WriteAllBytes($gbkPath, $gbBytes)
+
+$outDirAll = Join-Path $PSScriptRoot 'out-all'
+$outDirRange = Join-Path $PSScriptRoot 'out-range'
+$outDirGbk = Join-Path $PSScriptRoot 'out-gbk'
+[System.IO.Directory]::CreateDirectory($outDirAll) | Out-Null
+[System.IO.Directory]::CreateDirectory($outDirRange) | Out-Null
+[System.IO.Directory]::CreateDirectory($outDirGbk) | Out-Null
+
+$allPages = @(Save-TextPages $utf8Path $outDirAll 'A4' $false '')
+$rangePages = @(Save-TextPages $utf8Path $outDirRange 'A4' $true '2')
+$gbkText = Read-TextDocument $gbkPath
+$gbkPages = @(Save-TextPages $gbkPath $outDirGbk 'Letter' $false '1')
+
+$imgLandscape = [System.Drawing.Image]::FromFile($rangePages[0])
+$landscapeW = $imgLandscape.Width
+$landscapeH = $imgLandscape.Height
+$imgLandscape.Dispose()
+
+$missingWinRtDetected = Test-MissingWinRtPdfRuntime (New-Object System.Exception('所请求的 Windows 运行时类型“Windows.Data.Pdf.PdfDocument”未注册。'))
+$otherErrDetected = Test-MissingWinRtPdfRuntime (New-Object System.Exception('Invalid PDF password'))
+
 $results = [ordered]@{
-    args = $formattedArgs
     sensitiveLeaked = ($docSensitive -like '*secret*' -or $docSensitive -like '*薪资*')
     e307 = Resolve-PrintServiceEventRecord 307 $xml307 'HP Laser' 42 $prefix
     e308 = Resolve-PrintServiceEventRecord 308 $xml308 'HP Laser' 42 $prefix
@@ -135,6 +156,14 @@ $results = [ordered]@{
     e372 = Resolve-PrintServiceEventRecord 372 $xml372 'HP Laser' 42 $prefix
     e372WrongPrinter = Resolve-PrintServiceEventRecord 372 $xml372WrongPrinter 'HP Laser' 42 $prefix
     e310WrongJob = Resolve-PrintServiceEventRecord 310 $xml310WrongJob 'HP Laser' 42 $prefix
+    allPageCount = $allPages.Count
+    rangePageCount = $rangePages.Count
+    landscapeWidth = $landscapeW
+    landscapeHeight = $landscapeH
+    gbkText = $gbkText
+    gbkPageCount = $gbkPages.Count
+    missingWinRtDetected = $missingWinRtDetected
+    otherErrDetected = $otherErrDetected
 }
 $results | ConvertTo-Json -Compress
 `
@@ -158,32 +187,42 @@ $results | ConvertTo-Json -Compress
 		t.Fatalf("unexpected PowerShell parse error: %s", raw)
 	}
 	var parsed struct {
-		Args             []string `json:"args"`
-		SensitiveLeaked  bool     `json:"sensitiveLeaked"`
-		E307             *string  `json:"e307"`
-		E308             *string  `json:"e308"`
-		E310             *string  `json:"e310"`
-		E372             *string  `json:"e372"`
-		E372WrongPrinter *string  `json:"e372WrongPrinter"`
-		E310WrongJob     *string  `json:"e310WrongJob"`
+		SensitiveLeaked      bool    `json:"sensitiveLeaked"`
+		E307                 *string `json:"e307"`
+		E308                 *string `json:"e308"`
+		E310                 *string `json:"e310"`
+		E372                 *string `json:"e372"`
+		E372WrongPrinter     *string `json:"e372WrongPrinter"`
+		E310WrongJob         *string `json:"e310WrongJob"`
+		AllPageCount         int     `json:"allPageCount"`
+		RangePageCount       int     `json:"rangePageCount"`
+		LandscapeWidth       int     `json:"landscapeWidth"`
+		LandscapeHeight      int     `json:"landscapeHeight"`
+		GBKText              string  `json:"gbkText"`
+		GBKPageCount         int     `json:"gbkPageCount"`
+		MissingWinRtDetected bool    `json:"missingWinRtDetected"`
+		OtherErrDetected     bool    `json:"otherErrDetected"`
 	}
 	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
 		t.Fatalf("probe output is not valid JSON: %v\nraw: %s", err, raw)
 	}
-	wantArgs := []string{
-		`--headless`,
-		`"--user-data-dir=C:\Users\John Smith\AppData\Local\Temp\GoIM Print\edge-profile"`,
-		`"--print-to-pdf=C:\Users\John Smith\AppData\Local\Temp\打印 预览\out.pdf"`,
-		`"value \"quoted\" end\\"`,
-		`""`,
+	if parsed.AllPageCount < 2 {
+		t.Fatalf("allPageCount = %d, want >= 2 for 120-line text", parsed.AllPageCount)
 	}
-	if len(parsed.Args) != len(wantArgs) {
-		t.Fatalf("formatted args count = %d, want %d: %#v", len(parsed.Args), len(wantArgs), parsed.Args)
+	if parsed.RangePageCount != 1 {
+		t.Fatalf("rangePageCount = %d, want 1", parsed.RangePageCount)
 	}
-	for i := range wantArgs {
-		if parsed.Args[i] != wantArgs[i] {
-			t.Fatalf("formatted arg[%d] = %q, want %q", i, parsed.Args[i], wantArgs[i])
-		}
+	if parsed.LandscapeWidth <= parsed.LandscapeHeight {
+		t.Fatalf("expected landscape dimensions (W > H), got %dx%d", parsed.LandscapeWidth, parsed.LandscapeHeight)
+	}
+	if parsed.GBKText != "中文GBK编码内容第一行\n第二行测试" {
+		t.Fatalf("gbkText = %q, want Chinese GB18030 decoded text", parsed.GBKText)
+	}
+	if parsed.GBKPageCount != 1 {
+		t.Fatalf("gbkPageCount = %d, want 1", parsed.GBKPageCount)
+	}
+	if !parsed.MissingWinRtDetected || parsed.OtherErrDetected {
+		t.Fatalf("WinRT missing detection unexpected: missing=%v other=%v", parsed.MissingWinRtDetected, parsed.OtherErrDetected)
 	}
 	if parsed.SensitiveLeaked {
 		t.Fatal("New-PrintDocumentName leaked sensitive user filename")
@@ -212,9 +251,10 @@ func TestWindowsPrintScriptGuardsAndHelpers(t *testing.T) {
 	for _, snippet := range []string{
 		"PORTPROMPT|FILE",
 		"StandardPrintController",
-		"Format-WindowsCommandArgument",
-		"System.Diagnostics.ProcessStartInfo",
-		"taskkill.exe /T /F /PID",
+		"Save-TextPages",
+		"Read-TextDocument",
+		"Test-MissingWinRtPdfRuntime",
+		"Throw-WinRtPdfUnavailable",
 		"New-PrintDocumentName",
 		"Resolve-PrintServiceEventRecord",
 		"Microsoft-Windows-PrintService/Admin",
@@ -226,5 +266,8 @@ func TestWindowsPrintScriptGuardsAndHelpers(t *testing.T) {
 		if !strings.Contains(windowsPrintHelper, snippet) {
 			t.Fatalf("windows_print.ps1 missing expected guard/helper %q", snippet)
 		}
+	}
+	if strings.Contains(windowsPrintHelper, "msedge.exe") {
+		t.Fatal("windows_print.ps1 should no longer depend on Microsoft Edge for printing")
 	}
 }
