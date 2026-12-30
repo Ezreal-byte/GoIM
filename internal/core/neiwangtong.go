@@ -279,7 +279,7 @@ func nativeLocalProfile(p domain.Peer, name string, settings domain.Settings) ne
 
 func (n *Node) receiveNeiwangtongPeer(peer neiwangtong.Peer) {
 	name := strings.TrimSpace(peer.Name)
-	if peer.ID == "" || name == "" || len(peer.Name) > 160 || !utf8.ValidString(peer.Name) || peer.GoIM {
+	if peer.ID == "" || name == "" || len(peer.Name) > 160 || !utf8.ValidString(peer.Name) {
 		return
 	}
 	presence := domain.PresenceOnline
@@ -289,13 +289,20 @@ func (n *Node) receiveNeiwangtongPeer(peer neiwangtong.Peer) {
 	case neiwangtong.StatusRightBack, neiwangtong.StatusAway:
 		presence = domain.PresenceAway
 	}
-	n.observeCompatibilityPeer(domain.Peer{
+	value := domain.Peer{
 		ID: peer.ID, Name: name, Address: peer.Address, Online: peer.Online,
 		Signature: peer.Sign, Presence: presence, Version: peer.Version,
 		NudgeSupported: peer.NudgeSupported, NativeDirectReceive: peer.DirectReceive,
 		Details:   domain.ProfileDetails{Gender: peer.Gender, Company: peer.Company, Department: peer.Department, Phone: peer.Phone, Mobile: peer.Mobile, Email: peer.Email},
 		Transport: transportNWT, ClientType: domain.ClientNeiwangtong,
-	})
+	}
+	if peer.GoIM {
+		// GoIM direct chats use TLS, while native Neiwangtong groups still use
+		// this wire route. Track route liveness without creating a duplicate contact.
+		n.observeGoIMCompatibilityRoute(value)
+		return
+	}
+	n.observeCompatibilityPeer(value)
 }
 
 func (n *Node) receiveNeiwangtongFile(peerID string, offer neiwangtong.XMLSendFile) {

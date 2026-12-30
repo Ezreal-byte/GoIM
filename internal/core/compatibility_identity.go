@@ -99,9 +99,18 @@ func wireCompatibilityID(data *persisted, id, transport string) string {
 		}
 		return bridge.IPMSGID
 	}
-	if i := peerIndex(&data.State, id); i >= 0 && data.State.Peers[i].Transport == transport &&
-		data.State.Peers[i].CompatibilityAliasOf == "" {
-		return id
+	if i := peerIndex(&data.State, id); i >= 0 {
+		peer := data.State.Peers[i]
+		if peer.Transport == transport && (peer.CompatibilityAliasOf == "" || transport == transportNWT) {
+			// A GoIM device's Neiwangtong alias keeps talking over its own wire
+			// identity for native groups and legacy transfers.
+			return id
+		}
+		if transport == transportNWT && peer.Transport == domain.TransportGoIM {
+			// Native Neiwangtong groups still exchange traffic on the GoIM
+			// device's derived wire identity even when direct chat uses TLS.
+			return keyIDFromNative(nativeIDForGoIM(peer.ID))
+		}
 	}
 	return ""
 }
@@ -127,10 +136,45 @@ func (n *Node) compatibilitySenderLocked(transport, id string) domain.Peer {
 		return domain.Peer{}
 	}
 	peer := n.data.State.Peer(canonical)
-	if peer.Transport == domain.TransportGoIM || peer.IsLegacyNeiwangtong() {
+	if peer.Transport == domain.TransportGoIM || peer.IsLegacyNeiwangtong() ||
+		(peer.CompatibilityAliasOf != "" && n.data.State.Peer(peer.CompatibilityAliasOf).Transport == domain.TransportGoIM) {
 		return domain.Peer{}
 	}
 	return peer
+}
+
+// observeGoIMCompatibilityRoute keeps the Neiwangtong wire route of a GoIM
+// device without adding a duplicate compatibility contact. GoIM direct chats
+// still use TLS, while native Neiwangtong groups use this route.
+func (n *Node) observeGoIMCompatibilityRoute(value domain.Peer) {
+	n.lockObserved()
+	if n.closing {
+		n.mu.Unlock()
+		return
+	}
+	key := compatibilityEndpoint{value.Transport, value.ID}
+	previous, known := n.compatPeers[key]
+	if known && previous.Online == value.Online && previous.Address == value.Address &&
+		previous.Name == value.Name && sameCompatibilityProfile(&previous, &value) {
+		n.mu.Unlock()
+		return
+	}
+	n.rememberCompatibilityRouteLocked(value)
+	cameOnline := value.Online && (!known || !previous.Online)
+	canonical := goIMPeerForNativeID(&n.data.State, value.ID)
+	n.mu.Unlock()
+	if cameOnline {
+		n.replayNativeGoIMRoute(canonical, value.ID)
+	}
+}
+
+func (n *Node) replayNativeGoIMRoute(canonical, wireID string) {
+	if canonical != "" {
+		n.async(func() { n.replay(canonical) })
+	}
+	if wireID != "" && wireID != canonical {
+		n.async(func() { n.replay(wireID) })
+	}
 }
 
 const (
@@ -214,11 +258,25 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 		}
 	}
 
-	if value.Transport == transportNWT && goIMPeerForNativeID(s, value.ID) != "" {
-		n.mu.Unlock()
-		return
+	if value.Transport == transportNWT {
+		if canonical := goIMPeerForNativeID(s, value.ID); canonical != "" {
+			// This device already uses GoIM TLS for direct chat; keep its
+			// native wire route for native groups without adding a duplicate contact.
+			key := compatibilityEndpoint{value.Transport, value.ID}
+			previousRoute, knownRoute := n.compatPeers[key]
+			n.rememberCompatibilityRouteLocked(value)
+			cameOnline := value.Online && (!knownRoute || !previousRoute.Online)
+			n.mu.Unlock()
+			if cameOnline {
+				n.replayNativeGoIMRoute(canonical, value.ID)
+			}
+			return
+		}
 	}
 	if i >= 0 && s.Peers[i].Transport == domain.TransportGoIM {
+		if value.Transport == transportNWT {
+			n.rememberCompatibilityRouteLocked(value)
+		}
 		n.mu.Unlock()
 		return
 	}

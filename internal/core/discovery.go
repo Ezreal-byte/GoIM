@@ -318,7 +318,12 @@ func (n *Node) discoveryLoop() {
 		}
 		if (n.discovery && !disableAuto) || force {
 			n.probePersistedCompatibility(force)
+			n.probeGoIMCompatibilityRoutes(force)
 		}
+		n.mu.Lock()
+		nwtService := n.neiwangtong
+		n.mu.Unlock()
+		n.syncNativeGroupRosters(nwtService)
 	}
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()

@@ -234,7 +234,7 @@ func (n *Node) receiveNeiwangtongGroupInvite(peerID string, info neiwangtong.Gro
 	var fetchPhotoOwner string
 	err := n.durableFromReader(func(p *persisted) []pending {
 		s := &p.State
-		owner := n.compatibilitySenderLocked(transportNWT, peerID)
+		owner := n.nativeGroupSenderLocked(peerID)
 		if owner.ID == "" {
 			return nil
 		}
@@ -276,7 +276,7 @@ func (n *Node) receiveNeiwangtongGroupInviteReply(peerID string, reply neiwangto
 	_ = n.durableFromReader(func(p *persisted) []pending {
 		s := &p.State
 		room, group := p.NativeGroups[id], s.Group(id)
-		sender := n.compatibilitySenderLocked(transportNWT, peerID).ID
+		sender := n.nativeGroupSenderLocked(peerID).ID
 		if room.WireID == "" || group.ID == "" || group.OwnerID != s.Self.ID || group.Dissolved || sender == "" {
 			return nil
 		}
@@ -481,7 +481,7 @@ func (n *Node) handleNativeGroupRoster(peerID string, roster neiwangtong.GroupRo
 	var shouldFetchAvatar bool
 	err := n.durableFromReader(func(p *persisted) []pending {
 		s := &p.State
-		owner := n.compatibilitySenderLocked(transportNWT, peerID)
+		owner := n.nativeGroupSenderLocked(peerID)
 		if owner.ID == "" {
 			return nil
 		}
@@ -546,7 +546,7 @@ func (n *Node) handleNativeGroupRoster(peerID string, roster neiwangtong.GroupRo
 
 func (n *Node) applyNativeGroupRosterLocked(p *persisted, peerID string, roster neiwangtong.GroupRoster, acceptSelf bool) []pending {
 	s := &p.State
-	owner := n.compatibilitySenderLocked(transportNWT, peerID)
+	owner := n.nativeGroupSenderLocked(peerID)
 	if owner.ID == "" {
 		return nil
 	}
@@ -572,7 +572,7 @@ func (n *Node) applyNativeGroupRosterLocked(p *persisted, peerID string, roster 
 			members = append(members, s.Self.ID)
 			continue
 		}
-		memberID := member.ID
+		memberID := canonicalNativeMember(s, member.ID)
 		if bridge, ok := bridgeFor(p, memberID); ok {
 			memberID = bridge.CanonicalID
 		}
@@ -635,7 +635,7 @@ func (n *Node) receiveNeiwangtongGroupInfo(peerID string, info neiwangtong.Group
 	}
 	id := nativeGroupID(info.ID)
 	_ = n.durableFromReader(func(p *persisted) []pending {
-		owner := n.compatibilitySenderLocked(transportNWT, peerID)
+		owner := n.nativeGroupSenderLocked(peerID)
 		if owner.ID == "" {
 			return nil
 		}
@@ -686,13 +686,16 @@ func (n *Node) receiveNeiwangtongGroupQuery(service *neiwangtong.Service, peerID
 	state := &n.data.State
 	room, known := n.data.NativeGroups[id]
 	group := state.Group(id)
-	sender := n.compatibilitySenderLocked(transportNWT, peerID).ID
+	sender := n.nativeGroupSenderLocked(peerID).ID
 	selfWire := keyIDFromNative(nativeIDForGoIM(state.Self.ID))
 	var reply neiwangtong.GroupQueryReply
 	var shouldReply bool
 	switch {
-	case !known || group.ID == "" || group.Dissolved:
-		if !known || room.Owner == selfWire {
+	case !known || group.ID == "":
+		// Not authoritative: only the group owner answers queries. Replying
+		// NOT_FOUND here would risk dissolving groups a peer has not synced yet.
+	case group.Dissolved:
+		if room.Owner == selfWire {
 			reply = neiwangtong.GroupQueryReply{Kind: replyKind, Ret: neiwangtong.GroupQueryNotFound, GroupID: wireGroupID}
 			shouldReply = true
 		}
@@ -796,6 +799,56 @@ func (n *Node) syncNativeGroupsWithOwner(service *neiwangtong.Service, peer, wir
 	}
 }
 
+// syncNativeGroupRosters gently polls the owner of each joined native group
+// for roster updates so members that missed a push catch up without hammering
+// stock Neiwangtong clients.
+func (n *Node) syncNativeGroupRosters(service *neiwangtong.Service) {
+	if service == nil {
+		return
+	}
+	now := time.Now()
+	type rosterQuery struct{ wire, groupWire string }
+	n.mu.Lock()
+	if n.closing || n.neiwangtong != service {
+		n.mu.Unlock()
+		return
+	}
+	if n.nativeGroupSyncAt == nil {
+		n.nativeGroupSyncAt = make(map[string]time.Time)
+	}
+	state := &n.data.State
+	var jobs []rosterQuery
+	for i := range state.Groups {
+		group := &state.Groups[i]
+		if group.Transport != transportNWT || group.Left || group.Dissolved || !contains(group.Members, state.Self.ID) {
+			continue
+		}
+		room := n.data.NativeGroups[group.ID]
+		if room.WireID == "" || room.Owner == "" || group.OwnerID == "" || group.OwnerID == state.Self.ID {
+			continue
+		}
+		wire := wireCompatibilityID(&n.data, group.OwnerID, transportNWT)
+		if wire == "" || wire != room.Owner {
+			continue
+		}
+		if route := n.compatPeers[compatibilityEndpoint{transportNWT, wire}]; !route.Online {
+			continue
+		}
+		if last := n.nativeGroupSyncAt[group.ID]; !last.IsZero() && now.Sub(last) < 60*time.Second {
+			continue
+		}
+		n.nativeGroupSyncAt[group.ID] = now
+		jobs = append(jobs, rosterQuery{wire: wire, groupWire: room.WireID})
+	}
+	n.mu.Unlock()
+	for _, job := range jobs {
+		query := job
+		n.async(func() {
+			_ = service.SendGroupQuery(query.wire, neiwangtong.CmdGroupReqUser, query.groupWire)
+		})
+	}
+}
+
 func (n *Node) departNativeGroup(groupID string, dismiss bool) error {
 	var rejected error
 	err := n.durable(func(p *persisted) []pending {
@@ -868,7 +921,7 @@ func (n *Node) receiveNeiwangtongGroupDeparture(peerID, wireGroupID string, kind
 	_ = n.durableFromReader(func(p *persisted) []pending {
 		s := &p.State
 		room, group := p.NativeGroups[id], s.Group(id)
-		sender := n.compatibilitySenderLocked(transportNWT, peerID).ID
+		sender := n.nativeGroupSenderLocked(peerID).ID
 		index := groupIndex(s, id)
 		if index < 0 || room.WireID == "" || group.Left || group.Dissolved || sender == "" || !contains(group.Members, sender) {
 			return nil
@@ -918,7 +971,7 @@ func (n *Node) receiveNeiwangtongGroupText(peerID string, event neiwangtong.Grou
 	err := n.durable(func(p *persisted) []pending {
 		s := &p.State
 		room := s.Group(id)
-		sender := n.compatibilitySenderLocked(transportNWT, peerID)
+		sender := n.nativeGroupSenderLocked(peerID)
 		if p.NativeGroups[id].WireID == "" || room.Left || room.Dissolved || !contains(room.Members, s.Self.ID) ||
 			sender.ID == "" || !contains(room.Members, sender.ID) && !contains(room.Members, peerID) {
 			return nil
@@ -959,7 +1012,7 @@ func (n *Node) canServeNativeGroupFile(wirePeer, wireGroup string) bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	id := nativeGroupID(wireGroup)
-	sender := n.compatibilitySenderLocked(transportNWT, wirePeer).ID
+	sender := n.nativeGroupSenderLocked(wirePeer).ID
 	group := n.data.State.Group(id)
 	return !n.closing && n.data.NativeGroups[id].WireID == wireGroup && !group.Left && !group.Dissolved &&
 		sender != "" && contains(group.Members, sender) && contains(group.Members, n.data.State.Self.ID)
@@ -974,7 +1027,8 @@ func (n *Node) restoreNeiwangtongFiles(peer string) {
 		return
 	}
 	state := n.snapshot(false)
-	if state.Peer(peer).Transport != transportNWT {
+	peerTransport := state.Peer(peer).Transport
+	if peerTransport != transportNWT && peerTransport != domain.TransportGoIM {
 		return
 	}
 	n.syncNativeGroupsWithOwner(service, peer, wire)

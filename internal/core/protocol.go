@@ -379,12 +379,15 @@ func (n *Node) establishWithResult(ctx context.Context, conn *tls.Conn, outbound
 			s.Peers[ni].CompatibilityAliasOf = peer.ID
 			migrateContactPreferences(data, s.Peers[ni].ID, peer.ID)
 			s.Peers[ni].Online = false
-			delete(n.compatPeers, compatibilityEndpoint{transportNWT, s.Peers[ni].ID})
 		}
+		migrateNativeGroupAliases(data)
 		applyAutoDepartmentGroup(data, &s.Peers[i])
 		data.restoreDeletedContact(peer.ID)
 		return nil
 	})
+	if err == nil {
+		n.async(func() { n.probeGoIMCompatibilityRoutes(false) })
+	}
 	defer func() {
 		conn.Close()
 		n.mu.Lock()
@@ -686,7 +689,7 @@ func (n *Node) deliverPeerOutbox(peer string, nativeSequence *uint64) {
 			}
 			return
 		}
-		first := current.WireTransport == ""
+		first := current.WireTransport == "" || current.WireTransport != transport || current.WirePeerID != wireID
 		if first {
 			prepared := false
 			err := n.durable(func(data *persisted) []pending {
@@ -766,8 +769,13 @@ func (n *Node) pendingRouteLocked(p pending) (transport, wireID string, online b
 	if transport == domain.TransportGoIM {
 		return transport, p.PeerID, n.connections[p.PeerID] != nil
 	}
+	resolved := wireCompatibilityID(&n.data, p.PeerID, transport)
 	if wireID == "" {
-		wireID = wireCompatibilityID(&n.data, p.PeerID, transport)
+		wireID = resolved
+	} else if resolved != "" && resolved != wireID &&
+		!n.compatPeers[compatibilityEndpoint{transport, wireID}].Online &&
+		n.compatPeers[compatibilityEndpoint{transport, resolved}].Online {
+		wireID = resolved
 	}
 	online = n.compatPeers[compatibilityEndpoint{transport, wireID}].Online
 	return

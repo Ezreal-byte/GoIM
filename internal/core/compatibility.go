@@ -627,6 +627,80 @@ func (n *Node) replayAvailableCompatibility() {
 	}
 }
 
+// probeGoIMCompatibilityRoutes wakes the native Neiwangtong route of GoIM
+// devices that are online over TLS and belong to an active native group, in
+// case their UDP discovery broadcast was missed or power-throttled.
+func (n *Node) probeGoIMCompatibilityRoutes(force bool) {
+	n.mu.Lock()
+	nwt := n.neiwangtong
+	if nwt == nil || n.closing || n.data.State.Self.Presence == domain.PresenceInvisible {
+		n.mu.Unlock()
+		return
+	}
+	nativeMembers := make(map[string]bool)
+	for _, group := range n.data.State.Groups {
+		if group.Dissolved || group.Left {
+			continue
+		}
+		if _, ok := n.data.NativeGroups[group.ID]; !ok && group.Transport != transportNWT {
+			continue
+		}
+		for _, member := range group.Members {
+			nativeMembers[member] = true
+		}
+	}
+	if len(nativeMembers) == 0 {
+		n.mu.Unlock()
+		return
+	}
+	nwtPort := n.data.State.Settings.Neiwangtong.Port
+	if nwtPort < 1 || nwtPort > 65535 {
+		nwtPort = domain.NeiwangtongDiscoveryPort
+	}
+	if n.compatProbeAt == nil {
+		n.compatProbeAt = make(map[string]time.Time)
+	}
+	now := time.Now()
+	var targets []netip.AddrPort
+	seen := make(map[netip.AddrPort]bool)
+	for _, peer := range n.data.State.Peers {
+		if peer.Transport != domain.TransportGoIM || !peer.Online || peer.Address == "" {
+			continue
+		}
+		wire := keyIDFromNative(nativeIDForGoIM(peer.ID))
+		if !nativeMembers[peer.ID] && !nativeMembers[wire] {
+			continue
+		}
+		if route, ok := n.compatPeers[compatibilityEndpoint{transportNWT, wire}]; ok && route.Online {
+			continue
+		}
+		endpoint, err := netip.ParseAddrPort(peer.Address)
+		if err != nil {
+			continue
+		}
+		ip := endpoint.Addr().Unmap()
+		if !ip.Is4() || ip.IsUnspecified() || ip.IsLoopback() {
+			continue
+		}
+		key := "goim-route:" + wire
+		if !force {
+			if last, ok := n.compatProbeAt[key]; ok && now.Sub(last) < 15*time.Second {
+				continue
+			}
+		}
+		n.compatProbeAt[key] = now
+		target := netip.AddrPortFrom(ip, uint16(nwtPort))
+		if !seen[target] {
+			seen[target] = true
+			targets = append(targets, target)
+		}
+	}
+	n.mu.Unlock()
+	for _, target := range targets {
+		nwt.ProbeDiscovery(target)
+	}
+}
+
 func (n *Node) compatNwtFailure(err error) error {
 	err = fmt.Errorf("内网通互通: %w", err)
 	n.mu.Lock()

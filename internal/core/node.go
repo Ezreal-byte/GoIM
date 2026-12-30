@@ -289,6 +289,7 @@ func newNode(opts Options, remoteEngine remotedesktop.Engine) (*Node, error) {
 	for _, peer := range n.data.State.Peers {
 		migrateContactPreferences(&n.data, peer.ID, peer.CompatibilityAliasOf)
 	}
+	migrateNativeGroupAliases(&n.data)
 	retireUnboundIPMSGDeliveries(&n.data)
 	n.ipmsgOverride, n.compatibilityDisabled, n.version = opts.DisableIPMSG, opts.DisableCompatibility, opts.Version
 	n.hideUnusedDirectConversations()
