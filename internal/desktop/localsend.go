@@ -196,7 +196,7 @@ func (p *Panels) drawLocalSendSend(theme ui.Theme, width float32, status domain.
 			for _, device := range status.Devices[index:min(index+columns, len(status.Devices))] {
 				picked := v.selected[device.ID]
 				ui.Key(device.ID)
-				card := ui.Row().Grow(1).MinWidth(0).MinHeight(76).Pad(12).Gap(11).Items(ui.Center).
+				card := ui.Row().Grow(1).Basis(0).MinWidth(0).MinHeight(76).Pad(12).Gap(11).Items(ui.Center).
 					Radius(radiusCard).Border(1, theme.Border).Background(theme.Background).Hover(ui.Look{}.Background(theme.Hover)).
 					HitWith(p.tree.ID(v.scope, "device:"+device.ID), device.Name, gfx.HitOptions{Role: gfx.RoleButton, Selected: picked, Disabled: device.Changed})
 				if picked {
@@ -241,7 +241,7 @@ func (p *Panels) drawLocalSendSend(theme ui.Theme, width float32, status domain.
 				}
 			}
 			if columns == 2 && index+1 == len(status.Devices) {
-				ui.Spacer()
+				ui.Row().Grow(1).Basis(0).MinWidth(0)
 			}
 		})
 	}

@@ -197,3 +197,46 @@ func TestLocalSendReceiveFolderSaveFailure(t *testing.T) {
 		t.Fatal("acceptance with the displayed directory should be available again")
 	}
 }
+
+func TestLocalSendDeviceGridAlignsEqualColumnsAcrossRows(t *testing.T) {
+	state := shellMinimalState(t)
+	state.Settings.LastSection = sectionLocalSend
+	state.Settings.LocalSend.Enabled = true
+	state.LocalSend = domain.LocalSendStatus{
+		Active: true,
+		Alias:  "GoIM QA",
+		Port:   53317,
+		Devices: []domain.LocalSendDevice{
+			{ID: "ios", Name: "林晚的 iPhone 16 Pro Max (办公室)", Model: "iOS", Type: "mobile", Address: "192.168.50.42:53317"},
+			{ID: "pad", Name: "平板", Model: "Android", Type: "tablet", Address: "192.168.50.63:53317"},
+			{ID: "mac", Name: "许知远的 MacBook Pro", Model: "macOS", Type: "desktop", Address: "192.168.50.22:53317"},
+		},
+	}
+	h := newShellTestHarnessAtSize(t, state, 1280, 760)
+	h.settle()
+
+	scope := h.ui.panels.localSend.scope
+	hit0, ok0 := h.findHit(h.ui.tree.ID(scope, "device:ios"))
+	hit1, ok1 := h.findHit(h.ui.tree.ID(scope, "device:pad"))
+	hit2, ok2 := h.findHit(h.ui.tree.ID(scope, "device:mac"))
+	if !ok0 || !ok1 || !ok2 {
+		t.Fatalf("missing device card hits: ios=%v pad=%v mac=%v", ok0, ok1, ok2)
+	}
+	// Row 1 cards must share the row equally regardless of differing name lengths.
+	if hit0.Bounds.Y != hit1.Bounds.Y {
+		t.Fatalf("first two cards should be on the same row: y0=%v y1=%v", hit0.Bounds.Y, hit1.Bounds.Y)
+	}
+	if diff := hit0.Bounds.Width - hit1.Bounds.Width; diff < -1 || diff > 1 {
+		t.Fatalf("row 1 columns are not equal width: w0=%v w1=%v", hit0.Bounds.Width, hit1.Bounds.Width)
+	}
+	// Row 2 single card must align vertically with column 1 (same X and Width).
+	if hit2.Bounds.Y <= hit0.Bounds.Bottom() {
+		t.Fatalf("third card should be on row 2: row1 bottom=%v row2 y=%v", hit0.Bounds.Bottom(), hit2.Bounds.Y)
+	}
+	if diff := hit2.Bounds.X - hit0.Bounds.X; diff < -1 || diff > 1 {
+		t.Fatalf("row 2 card X misaligned with column 1: x0=%v x2=%v", hit0.Bounds.X, hit2.Bounds.X)
+	}
+	if diff := hit2.Bounds.Width - hit0.Bounds.Width; diff < -1 || diff > 1 {
+		t.Fatalf("row 2 card width misaligned with column 1: w0=%v w2=%v", hit0.Bounds.Width, hit2.Bounds.Width)
+	}
+}
