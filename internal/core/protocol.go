@@ -762,6 +762,8 @@ func (n *Node) pendingRouteLocked(p pending) (transport, wireID string, online b
 		}
 		if p.Envelope.Type == nativeGroupRosterDelivery || p.Envelope.Type == nativeGroupPhotoDelivery ||
 			p.Envelope.Type == nativeGroupInfoDelivery ||
+			p.Envelope.Type == nativeGroupExitDelivery || p.Envelope.Type == nativeGroupDismissDelivery ||
+			p.Envelope.Type == nativeGroupKickDelivery ||
 			p.Envelope.Type == nativeGroupInviteReplyDelivery || p.Envelope.Type == nativeGroupQueryUserDelivery {
 			transport = transportNWT
 		}

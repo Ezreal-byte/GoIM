@@ -456,6 +456,9 @@ func (n *Node) probeCompatibilityTransport(force bool, only string) {
 		}
 	}
 	for key := range n.compatProbeAt {
+		if strings.HasPrefix(key, "goim-route:") {
+			continue
+		}
 		if _, ok := liveKeys[key]; !ok {
 			delete(n.compatProbeAt, key)
 		}
@@ -661,6 +664,7 @@ func (n *Node) probeGoIMCompatibilityRoutes(force bool) {
 		n.compatProbeAt = make(map[string]time.Time)
 	}
 	now := time.Now()
+	liveGoIMKeys := make(map[string]struct{})
 	var targets []netip.AddrPort
 	seen := make(map[netip.AddrPort]bool)
 	for _, peer := range n.data.State.Peers {
@@ -671,6 +675,8 @@ func (n *Node) probeGoIMCompatibilityRoutes(force bool) {
 		if !nativeMembers[peer.ID] && !nativeMembers[wire] {
 			continue
 		}
+		key := "goim-route:" + wire
+		liveGoIMKeys[key] = struct{}{}
 		if route, ok := n.compatPeers[compatibilityEndpoint{transportNWT, wire}]; ok && route.Online {
 			continue
 		}
@@ -682,7 +688,6 @@ func (n *Node) probeGoIMCompatibilityRoutes(force bool) {
 		if !ip.Is4() || ip.IsUnspecified() || ip.IsLoopback() {
 			continue
 		}
-		key := "goim-route:" + wire
 		if !force {
 			if last, ok := n.compatProbeAt[key]; ok && now.Sub(last) < 15*time.Second {
 				continue
@@ -693,6 +698,13 @@ func (n *Node) probeGoIMCompatibilityRoutes(force bool) {
 		if !seen[target] {
 			seen[target] = true
 			targets = append(targets, target)
+		}
+	}
+	for key := range n.compatProbeAt {
+		if strings.HasPrefix(key, "goim-route:") {
+			if _, ok := liveGoIMKeys[key]; !ok {
+				delete(n.compatProbeAt, key)
+			}
 		}
 	}
 	n.mu.Unlock()

@@ -19,6 +19,9 @@ func (n *Node) syncLegacyNativePeers() {
 			if endpoint.transport != transportNWT || !peer.Online {
 				continue
 			}
+			if goIMPeerForNativeID(&n.data.State, endpoint.id) != "" {
+				continue
+			}
 			if address, err := netip.ParseAddrPort(peer.Address); err == nil {
 				addresses = append(addresses, address.Addr())
 			}

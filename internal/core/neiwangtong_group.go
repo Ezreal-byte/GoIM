@@ -444,6 +444,14 @@ func (n *Node) acceptNativeGroupInviteLocked(p *persisted, fromID, groupName str
 		groupName = current.Info.Name
 	}
 	p.NativeGroups[current.GroupID] = existing
+	if peerIndex(s, fromID) < 0 {
+		name := "内网通联系人"
+		if route := n.compatPeers[compatibilityEndpoint{transportNWT, current.Owner}]; route.Name != "" {
+			name = route.Name
+		}
+		s.Peers = append(s.Peers, domain.Peer{ID: fromID, Name: name,
+			Transport: transportNWT, ClientType: domain.ClientNeiwangtong})
+	}
 	if idx := groupIndex(s, current.GroupID); idx < 0 {
 		g := domain.Group{
 			ID: current.GroupID, Name: groupName, OwnerID: fromID,
@@ -809,7 +817,7 @@ func (n *Node) syncNativeGroupRosters(service *neiwangtong.Service) {
 	now := time.Now()
 	type rosterQuery struct{ wire, groupWire string }
 	n.mu.Lock()
-	if n.closing || n.neiwangtong != service {
+	if n.closing || n.neiwangtong != service || n.data.State.Self.Presence == domain.PresenceInvisible {
 		n.mu.Unlock()
 		return
 	}
@@ -817,12 +825,14 @@ func (n *Node) syncNativeGroupRosters(service *neiwangtong.Service) {
 		n.nativeGroupSyncAt = make(map[string]time.Time)
 	}
 	state := &n.data.State
+	activeGroups := make(map[string]struct{})
 	var jobs []rosterQuery
 	for i := range state.Groups {
 		group := &state.Groups[i]
 		if group.Transport != transportNWT || group.Left || group.Dissolved || !contains(group.Members, state.Self.ID) {
 			continue
 		}
+		activeGroups[group.ID] = struct{}{}
 		room := n.data.NativeGroups[group.ID]
 		if room.WireID == "" || room.Owner == "" || group.OwnerID == "" || group.OwnerID == state.Self.ID {
 			continue
@@ -839,6 +849,11 @@ func (n *Node) syncNativeGroupRosters(service *neiwangtong.Service) {
 		}
 		n.nativeGroupSyncAt[group.ID] = now
 		jobs = append(jobs, rosterQuery{wire: wire, groupWire: room.WireID})
+	}
+	for gid := range n.nativeGroupSyncAt {
+		if _, ok := activeGroups[gid]; !ok {
+			delete(n.nativeGroupSyncAt, gid)
+		}
 	}
 	n.mu.Unlock()
 	for _, job := range jobs {
@@ -1022,16 +1037,38 @@ func (n *Node) restoreNeiwangtongFiles(peer string) {
 	n.mu.Lock()
 	service := n.neiwangtong
 	wire := wireCompatibilityID(&n.data, peer, transportNWT)
+	peerState, knownPeer := n.data.State.LookupPeer(peer)
+	peerTransport := peerState.Transport
+	hasWork := false
+	if service != nil && wire != "" && knownPeer {
+		if peerTransport == transportNWT {
+			hasWork = true
+		} else if peerTransport == domain.TransportGoIM && n.compatPeers[compatibilityEndpoint{transportNWT, wire}].Online {
+			for _, group := range n.data.State.Groups {
+				if group.OwnerID == peer && group.Transport == transportNWT && !group.Left && !group.Dissolved {
+					hasWork = true
+					break
+				}
+			}
+			if !hasWork {
+				for _, task := range n.data.State.Transfers {
+					if task.PeerID == peer && task.Direction == "send" && !task.Revoked && !terminalTransfer(task.Status) &&
+						task.LegacyTransport == transportNWT && task.RemotePacket != "" {
+						hasWork = true
+						break
+					}
+				}
+			}
+		}
+	}
 	n.mu.Unlock()
-	if service == nil || wire == "" {
+	if !hasWork {
 		return
 	}
 	state := n.snapshot(false)
-	peerTransport := state.Peer(peer).Transport
-	if peerTransport != transportNWT && peerTransport != domain.TransportGoIM {
-		return
+	if peerTransport == transportNWT {
+		n.syncNativeGroupsWithOwner(service, peer, wire)
 	}
-	n.syncNativeGroupsWithOwner(service, peer, wire)
 	for _, group := range state.Groups {
 		if group.OwnerID == peer && group.Transport == transportNWT && group.AvatarMD5 != "" && group.Avatar == "" {
 			n.fetchNativeGroupAvatar(wire, group.ID)

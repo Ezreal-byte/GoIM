@@ -2,6 +2,7 @@ package core
 
 import (
 	"crypto/ed25519"
+	"net/netip"
 	"strings"
 
 	"goim/internal/domain"
@@ -35,24 +36,43 @@ func canonicalNativeMember(s *domain.State, memberID string) string {
 // nativeGroupSenderLocked resolves the sender of a native Neiwangtong group
 // event to its canonical contact (including GoIM devices that also participate
 // in native Neiwangtong groups). It enforces an active online route in
-// compatPeers so unobserved or offline wire IDs cannot spoof group traffic.
+// compatPeers, never accepts a raw GoIM peer ID as a Neiwangtong wire ID, and
+// cross-checks the route's LAN IP against any active TLS connection for that
+// GoIM peer.
 func (n *Node) nativeGroupSenderLocked(peerID string) domain.Peer {
 	wire := strings.ToLower(strings.TrimSpace(peerID))
 	if wire == "" {
+		return domain.Peer{}
+	}
+	state := &n.data.State
+	// A GoIM peer's raw ID is broadcast in GoIM discovery and is never a valid
+	// Neiwangtong wire ID (its derived wire ID is sha256(goimID)[:16]).
+	if p, ok := state.LookupPeer(wire); ok && p.Transport == domain.TransportGoIM {
 		return domain.Peer{}
 	}
 	route, ok := n.compatPeers[compatibilityEndpoint{transportNWT, wire}]
 	if !ok || !route.Online || route.IsLegacyNeiwangtong() {
 		return domain.Peer{}
 	}
-	state := &n.data.State
-	canonical := canonicalNativeMember(state, wire)
+	canonical := wire
+	if id := goIMPeerForNativeID(state, wire); id != "" {
+		canonical = id
+	} else if p, found := state.LookupPeer(wire); found && p.CompatibilityAliasOf != "" {
+		if c, ok := state.LookupPeer(p.CompatibilityAliasOf); ok && c.ID != "" {
+			canonical = c.ID
+		}
+	}
 	if bridge, bridged := bridgeFor(&n.data, canonical); bridged {
 		canonical = bridge.CanonicalID
 	}
 	if p, found := state.LookupPeer(canonical); found && p.ID != "" {
 		if p.IsLegacyNeiwangtong() {
 			return domain.Peer{}
+		}
+		if p.Transport == domain.TransportGoIM {
+			if pc := n.connections[p.ID]; pc != nil && !nativeRouteMatchesTLSIP(route.Address, pc.peer.Address) {
+				return domain.Peer{}
+			}
 		}
 		p.Online = true
 		if p.Address == "" {
@@ -77,10 +97,24 @@ func (n *Node) nativeGroupSenderLocked(peerID string) domain.Peer {
 	}
 }
 
+func nativeRouteMatchesTLSIP(routeAddr, tlsAddr string) bool {
+	ra, err1 := netip.ParseAddrPort(routeAddr)
+	ta, err2 := netip.ParseAddrPort(tlsAddr)
+	if err1 != nil || err2 != nil {
+		return true
+	}
+	rip, tip := ra.Addr().Unmap(), ta.Addr().Unmap()
+	if !rip.Is4() || !tip.Is4() || rip.IsLoopback() || tip.IsLoopback() {
+		return true
+	}
+	return rip == tip
+}
+
 // migrateNativeGroupAliases rewrites stored native group owners, members,
-// senders, pending invites, and native outbox entries from derived wire aliases
-// to canonical GoIM contacts so conversations do not show offline duplicates
-// after the GoIM TLS link is established.
+// senders, transfers, files, message targets, collab metadata, nicknames,
+// pending invites, and native outbox entries from derived wire aliases to
+// canonical GoIM contacts so conversations do not show offline duplicates or
+// lose in-flight transfer/recall state after the GoIM TLS link is established.
 func migrateNativeGroupAliases(data *persisted) {
 	s := &data.State
 	remap := make(map[string]string)
@@ -99,12 +133,14 @@ func migrateNativeGroupAliases(data *persisted) {
 	if len(remap) == 0 {
 		return
 	}
+	nativeGroups := make(map[string]bool)
 	nativeConvs := make(map[string]bool)
 	for i := range s.Groups {
 		g := &s.Groups[i]
 		if g.Transport != transportNWT {
 			continue
 		}
+		nativeGroups[g.ID] = true
 		nativeConvs["group:"+g.ID] = true
 		if c, ok := remap[g.OwnerID]; ok {
 			g.OwnerID = c
@@ -123,18 +159,93 @@ func migrateNativeGroupAliases(data *persisted) {
 		}
 		g.Members = members
 	}
+	nativeMsgIDs := make(map[string]bool)
 	for i := range s.Messages {
 		m := &s.Messages[i]
 		if !nativeConvs[m.ConversationID] {
 			continue
 		}
+		nativeMsgIDs[m.ID] = true
 		if c, ok := remap[m.SenderID]; ok {
 			m.SenderID = c
 		}
 	}
+	for i := range s.Files {
+		f := &s.Files[i]
+		if !nativeConvs[f.ConversationID] {
+			continue
+		}
+		nativeMsgIDs[f.ID] = true
+		if c, ok := remap[f.SenderID]; ok {
+			f.SenderID = c
+		}
+	}
+	for i := range s.Transfers {
+		t := &s.Transfers[i]
+		if !nativeConvs[t.ConversationID] {
+			continue
+		}
+		if c, ok := remap[t.PeerID]; ok {
+			if t.LegacyTransport == "" {
+				t.LegacyTransport = transportNWT
+			}
+			if t.RemotePeerID == "" && t.LegacyTransport == transportNWT {
+				t.RemotePeerID = t.PeerID
+			}
+			t.PeerID = c
+		}
+	}
+	for msgID, targets := range data.MessageTargets {
+		if !nativeMsgIDs[msgID] {
+			continue
+		}
+		changed := false
+		updated := make([]string, 0, len(targets))
+		seen := make(map[string]bool, len(targets))
+		for _, target := range targets {
+			if c, ok := remap[target]; ok {
+				target = c
+				changed = true
+			}
+			if seen[target] {
+				changed = true
+				continue
+			}
+			seen[target] = true
+			updated = append(updated, target)
+		}
+		if changed {
+			data.MessageTargets[msgID] = updated
+		}
+	}
+	for i := range s.GroupCollab {
+		gc := &s.GroupCollab[i]
+		if !nativeGroups[gc.GroupID] {
+			continue
+		}
+		if gc.Announcement != nil {
+			if c, ok := remap[gc.Announcement.UpdatedBy]; ok {
+				gc.Announcement.UpdatedBy = c
+			}
+		}
+		for j := range gc.Pins {
+			if c, ok := remap[gc.Pins[j].SenderID]; ok {
+				gc.Pins[j].SenderID = c
+			}
+		}
+	}
+	for i := range s.GroupNicknames {
+		gn := &s.GroupNicknames[i]
+		if !nativeGroups[gn.GroupID] {
+			continue
+		}
+		if c, ok := remap[gn.PeerID]; ok {
+			gn.PeerID = c
+		}
+	}
 	for i := range s.Invitations {
 		inv := &s.Invitations[i]
-		if _, isNative := data.NativeGroupInvites[inv.ID]; !isNative && !nativeConvs["group:"+inv.GroupID] {
+		if _, isNative := data.NativeGroupInvites[inv.ID]; !isNative && !nativeGroups[inv.GroupID] {
 			continue
 		}
 		if c, ok := remap[inv.FromID]; ok {
@@ -143,7 +254,7 @@ func migrateNativeGroupAliases(data *persisted) {
 	}
 	for id, entry := range data.Outbox {
 		gid := deliveryGroup(data, entry)
-		if gid == "" || !nativeConvs["group:"+gid] {
+		if gid == "" || !nativeGroups[gid] {
 			continue
 		}
 		if c, ok := remap[entry.PeerID]; ok {

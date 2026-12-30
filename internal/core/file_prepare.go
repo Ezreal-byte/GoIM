@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -80,6 +81,8 @@ func appendPreparingTransfer(s *domain.State, peer, convID string, f domain.File
 	if p.Transport == legacyIPMSG {
 		t.LegacyTransport = legacyIPMSG
 	} else if p.Transport == domain.TransportNeiwangtong {
+		t.LegacyTransport = domain.TransportNeiwangtong
+	} else if gid, ok := strings.CutPrefix(convID, "group:"); ok && s.Group(gid).Transport == domain.TransportNeiwangtong {
 		t.LegacyTransport = domain.TransportNeiwangtong
 	}
 	s.Transfers = append(s.Transfers, t)

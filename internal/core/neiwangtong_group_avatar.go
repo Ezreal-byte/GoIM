@@ -50,7 +50,7 @@ func (n *Node) serveNativeGroupAvatar(peer, digest string) []byte {
 	}
 	n.mu.Lock()
 	var group domain.Group
-	member := n.compatibilitySenderLocked(transportNWT, peer).ID
+	member := n.nativeGroupSenderLocked(peer).ID
 	if !n.closing && member != "" {
 		for _, g := range n.data.State.Groups {
 			if g.Transport == transportNWT && g.OwnerID == n.data.State.Self.ID && !g.Left && !g.Dissolved &&
@@ -97,7 +97,7 @@ func (n *Node) receiveNativeGroupPhoto(peer, roomID, digest string, version uint
 // Caller holds n.mu.
 func (n *Node) canUpdateNativePhoto(peer, id string, version uint64) bool {
 	room, g := n.data.NativeGroups[id], n.data.State.Group(id)
-	owner := n.compatibilitySenderLocked(transportNWT, peer)
+	owner := n.nativeGroupSenderLocked(peer)
 	return room.WireID != "" && room.Owner == peer && owner.ID != "" && g.OwnerID == owner.ID &&
 		!g.Left && !g.Dissolved && contains(g.Members, n.data.State.Self.ID) &&
 		version >= room.InfoVersion && version > room.PhotoVersion

@@ -304,7 +304,7 @@ func (n *Node) sendFileWithLink(convID, path string, shared bool, target string,
 				if transport == legacyIPMSG && (peer.ClientType != domain.ClientFeiQ || f.MIME == "image/webp") {
 					f.InlineImage = false
 				}
-				if transport == transportNWT && f.MIME == "image/webp" {
+				if (transport == transportNWT || nativeGroup) && f.MIME == "image/webp" {
 					f.InlineImage = false
 				}
 			}
@@ -403,6 +403,8 @@ func appendFileOffer(s *domain.State, peer, convID string, f domain.File, tid st
 	if p.Transport == legacyIPMSG {
 		t.LegacyTransport = legacyIPMSG
 	} else if p.Transport == domain.TransportNeiwangtong {
+		t.LegacyTransport = domain.TransportNeiwangtong
+	} else if gid, ok := strings.CutPrefix(convID, "group:"); ok && s.Group(gid).Transport == domain.TransportNeiwangtong {
 		t.LegacyTransport = domain.TransportNeiwangtong
 	}
 	if i := transferIndex(s, tid); i < 0 {

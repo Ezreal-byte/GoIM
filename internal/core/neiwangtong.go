@@ -654,7 +654,10 @@ func (n *Node) receiveNeiwangtongAvatar(service *neiwangtong.Service, peerID str
 func (n *Node) refreshNeiwangtongAvatar(peerID string) error {
 	n.mu.Lock()
 	service := n.neiwangtong
-	wireID := wireCompatibilityID(&n.data, peerID, transportNWT)
+	var wireID string
+	if p, ok := n.data.State.LookupPeer(peerID); !ok || p.Transport != domain.TransportGoIM {
+		wireID = wireCompatibilityID(&n.data, peerID, transportNWT)
+	}
 	n.mu.Unlock()
 	if service == nil || wireID == "" {
 		return errors.New("刷新头像需要内网通原生连接")

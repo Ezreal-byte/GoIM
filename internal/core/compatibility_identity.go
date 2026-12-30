@@ -152,6 +152,11 @@ func (n *Node) observeGoIMCompatibilityRoute(value domain.Peer) {
 		n.mu.Unlock()
 		return
 	}
+	// Never accept a raw GoIM peer ID as a Neiwangtong wire route.
+	if p, ok := n.data.State.LookupPeer(value.ID); ok && p.Transport == domain.TransportGoIM {
+		n.mu.Unlock()
+		return
+	}
 	key := compatibilityEndpoint{value.Transport, value.ID}
 	previous, known := n.compatPeers[key]
 	if known && previous.Online == value.Online && previous.Address == value.Address &&
@@ -274,9 +279,6 @@ func (n *Node) observeCompatibilityPeer(value domain.Peer) {
 		}
 	}
 	if i >= 0 && s.Peers[i].Transport == domain.TransportGoIM {
-		if value.Transport == transportNWT {
-			n.rememberCompatibilityRouteLocked(value)
-		}
 		n.mu.Unlock()
 		return
 	}

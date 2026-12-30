@@ -2,8 +2,11 @@ package core
 
 import (
 	"crypto/ed25519"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"goim/internal/domain"
 	"goim/internal/neiwangtong"
@@ -153,6 +156,10 @@ func TestMigrateNativeGroupAliasesUpdatesOwnerMembersMessagesAndOutbox(t *testin
 				Envelope: envelope{ID: "env-1", Type: "message", Message: domain.Message{ID: "m-out", ConversationID: convID}},
 			},
 		},
+		MessageTargets: map[string][]string{
+			"m-1": {ownerWire, ownerGoIM},
+			"f-1": {ownerWire},
+		},
 		State: domain.State{
 			Self: domain.Peer{ID: selfID, Name: "Me"},
 			Peers: []domain.Peer{
@@ -164,6 +171,22 @@ func TestMigrateNativeGroupAliasesUpdatesOwnerMembersMessagesAndOutbox(t *testin
 			},
 			Messages: []domain.Message{
 				{ID: "m-1", ConversationID: convID, SenderID: ownerWire, Text: "hello"},
+			},
+			Files: []domain.File{
+				{ID: "f-1", ConversationID: convID, SenderID: ownerWire, Name: "doc.pdf"},
+			},
+			Transfers: []domain.Transfer{
+				{ID: "t-1", FileID: "f-1", ConversationID: convID, PeerID: ownerWire, Direction: "receive", Status: "offered", LegacyTransport: transportNWT},
+			},
+			GroupCollab: []domain.GroupCollab{
+				{
+					GroupID:      gid,
+					Announcement: &domain.GroupAnnouncement{Content: "notice", UpdatedBy: ownerWire},
+					Pins:         []domain.GroupPinnedMessage{{MessageID: "m-1", SenderID: ownerWire}},
+				},
+			},
+			GroupNicknames: []domain.GroupNickname{
+				{GroupID: gid, PeerID: ownerWire, Name: "群主昵称"},
 			},
 			Invitations: []domain.Invitation{
 				{ID: "inv-1", GroupID: gid, FromID: ownerWire, Status: "pending"},
@@ -182,6 +205,24 @@ func TestMigrateNativeGroupAliasesUpdatesOwnerMembersMessagesAndOutbox(t *testin
 	}
 	if data.State.Messages[0].SenderID != ownerGoIM {
 		t.Fatalf("message SenderID = %q, want %q", data.State.Messages[0].SenderID, ownerGoIM)
+	}
+	if data.State.Files[0].SenderID != ownerGoIM {
+		t.Fatalf("file SenderID = %q, want %q", data.State.Files[0].SenderID, ownerGoIM)
+	}
+	if tr := data.State.Transfers[0]; tr.PeerID != ownerGoIM || tr.RemotePeerID != ownerWire || tr.LegacyTransport != transportNWT {
+		t.Fatalf("transfer not migrated cleanly: %+v", tr)
+	}
+	if targets := data.MessageTargets["m-1"]; len(targets) != 1 || targets[0] != ownerGoIM {
+		t.Fatalf("message targets not deduplicated/migrated: %v", targets)
+	}
+	if targets := data.MessageTargets["f-1"]; len(targets) != 1 || targets[0] != ownerGoIM {
+		t.Fatalf("file targets not migrated: %v", targets)
+	}
+	if data.State.GroupCollab[0].Announcement.UpdatedBy != ownerGoIM || data.State.GroupCollab[0].Pins[0].SenderID != ownerGoIM {
+		t.Fatalf("group collab not migrated: %+v", data.State.GroupCollab[0])
+	}
+	if data.State.GroupNicknames[0].PeerID != ownerGoIM {
+		t.Fatalf("group nickname PeerID = %q, want %q", data.State.GroupNicknames[0].PeerID, ownerGoIM)
 	}
 	if data.State.Invitations[0].FromID != ownerGoIM {
 		t.Fatalf("invitation FromID = %q, want %q", data.State.Invitations[0].FromID, ownerGoIM)
@@ -246,5 +287,122 @@ func TestNativeGroupSenderRejectsOfflineRouteAndNonMember(t *testing.T) {
 	pc.mu.Unlock()
 	if directSender.ID != "" {
 		t.Fatalf("GoIM wire route leaked into direct compatibilitySenderLocked: %+v", directSender)
+	}
+
+	// Attacker advertising the raw GoIM peer ID on Neiwangtong must NEVER be stored
+	// in compatPeers or accepted as a native group sender (H1).
+	pc.receiveNeiwangtongPeer(neiwangtong.Peer{ID: otherID, Name: "冒充者", Address: "192.0.2.99:9012", Online: true, GoIM: false})
+	pc.receiveNeiwangtongPeer(neiwangtong.Peer{ID: otherID, Name: "冒充者", Address: "192.0.2.99:9012", Online: true, GoIM: true})
+	pc.mu.Lock()
+	_, rawStored := pc.compatPeers[compatibilityEndpoint{transportNWT, otherID}]
+	rawSender := pc.nativeGroupSenderLocked(otherID)
+	pc.mu.Unlock()
+	if rawStored || rawSender.ID != "" {
+		t.Fatalf("raw GoIM peer ID was accepted as NWT route/sender: stored=%t sender=%+v", rawStored, rawSender)
+	}
+	if err := pc.receiveNeiwangtongGroupText(otherID, neiwangtong.GroupMessage{
+		GroupID: wireGroup,
+		Message: neiwangtong.DirectMessage{PacketID: 90, Parts: []neiwangtong.MessagePart{{Text: "原始ID伪造"}}},
+	}); err == nil {
+		t.Fatal("expected native group text from raw GoIM peer ID to be rejected")
+	}
+
+	// Cross-IP LAN spoofing of a derived wire ID while TLS is connected from another LAN IP must be rejected.
+	pc.mu.Lock()
+	if conn := pc.connections[otherID]; conn != nil {
+		oldAddr := conn.peer.Address
+		conn.peer.Address = "192.0.2.20:47842"
+		pc.compatPeers[compatibilityEndpoint{transportNWT, alias}] = domain.Peer{
+			ID: alias, Name: "冒充者", Address: "192.0.2.99:9012", Online: true, Transport: transportNWT,
+		}
+		spoofed := pc.nativeGroupSenderLocked(alias)
+		conn.peer.Address = oldAddr
+		if spoofed.ID != "" {
+			pc.mu.Unlock()
+			t.Fatalf("cross-IP NWT route spoofed TLS-verified GoIM peer: %+v", spoofed)
+		}
+	}
+	pc.mu.Unlock()
+}
+
+func TestNativeGroupFolderAndControlRoutingForGoIMMembers(t *testing.T) {
+	pc, other := testNode(t, "pc"), testNode(t, "other")
+	const owner = "00112233445566778899aabbccddeeff"
+	const wireGroup = "abcdef0123456789abcdef0123456789"
+	pc.receiveNeiwangtongPeer(neiwangtong.Peer{ID: owner, Name: "群主", Online: true, Address: "192.0.2.10:9012"})
+	otherID := other.Snapshot().Self.ID
+	alias := keyIDFromNative(nativeIDForGoIM(otherID))
+	selfWire := keyIDFromNative(nativeIDForGoIM(pc.Snapshot().Self.ID))
+	if err := pc.change(func(s *domain.State) { s.Settings.AutoAcceptGroupInvites = true }); err != nil {
+		t.Fatal(err)
+	}
+	if err := pc.connectVia(domain.TransportAuto, other.Address()); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "GoIM TLS online", func() bool { return pc.Snapshot().Peer(otherID).Online })
+	pc.receiveNeiwangtongPeer(neiwangtong.Peer{ID: alias, Name: "同事", Address: "192.0.2.20:9012", Online: true, GoIM: true})
+	pc.receiveNeiwangtongGroupRoster(owner, neiwangtong.GroupRoster{
+		ID: wireGroup, OwnerID: owner, Name: "目录测试群", InfoVersion: 2, MembersVersion: 2,
+		Members: []neiwangtong.GroupMember{
+			{ID: owner, Name: "群主"},
+			{ID: selfWire, Name: "电脑"},
+			{ID: alias, Name: "同事"},
+		},
+	})
+	id := nativeGroupID(wireGroup)
+	convID := "group:" + id
+	eventually(t, "native group folded", func() bool {
+		return slices.Contains(pc.Snapshot().Group(id).Members, otherID)
+	})
+
+	// H3 + M7: Sending a folder to a native group containing a canonical GoIM member succeeds
+	// and marks LegacyTransport as transportNWT immediately.
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("hi"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := pc.sendNeiwangtongDirectory(convID, dir, "", nil); err != nil {
+		t.Fatalf("sendNeiwangtongDirectory failed with folded GoIM member: %v", err)
+	}
+	foundTransfer := false
+	for _, tr := range pc.Snapshot().Transfers {
+		if tr.ConversationID == convID && tr.PeerID == otherID && tr.LegacyTransport == transportNWT {
+			foundTransfer = true
+			break
+		}
+	}
+	if !foundTransfer {
+		t.Fatal("outgoing native group folder transfer to GoIM member missing LegacyTransport=neiwangtong")
+	}
+
+	// M4: Native exit/dismiss/kick frames must stay on transportNWT even if WireTransport was cleared.
+	pc.mu.Lock()
+	for _, kind := range []string{nativeGroupExitDelivery, nativeGroupDismissDelivery, nativeGroupKickDelivery} {
+		tr, wire, online := pc.pendingRouteLocked(pending{
+			PeerID:   otherID,
+			Envelope: envelope{Type: kind, Target: wireGroup},
+		})
+		if tr != transportNWT || wire != alias || !online {
+			pc.mu.Unlock()
+			t.Fatalf("%s misrouted: transport=%q wire=%q online=%t", kind, tr, wire, online)
+		}
+	}
+	// M1: probeCompatibilityTransport must not erase goim-route cooldown keys.
+	if pc.compatProbeAt == nil {
+		pc.compatProbeAt = make(map[string]time.Time)
+	}
+	pc.compatProbeAt["goim-route:"+alias] = time.Now()
+	pc.mu.Unlock()
+	pc.probePersistedCompatibility(false)
+	pc.mu.Lock()
+	_, kept := pc.compatProbeAt["goim-route:"+alias]
+	pc.mu.Unlock()
+	if !kept {
+		t.Fatal("probePersistedCompatibility wiped goim-route cooldown key")
+	}
+
+	// Low 2: refreshNeiwangtongAvatar must reject canonical GoIM peers.
+	if err := pc.refreshNeiwangtongAvatar(otherID); err == nil {
+		t.Fatal("refreshNeiwangtongAvatar should reject GoIM peers")
 	}
 }

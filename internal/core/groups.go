@@ -848,10 +848,19 @@ func (n *Node) receiveGroup(peer string, e envelope) error {
 			p.TypingSupported = false
 			p.GroupCollabSupported = false
 			p.GroupCollabVersion = 0
-			n.change(func(st *domain.State) {
+			_ = n.durable(func(data *persisted) []pending {
+				st := &data.State
 				if peerIndex(st, p.ID) < 0 {
 					st.Peers = append(st.Peers, p)
 				}
+				nativeID := keyIDFromNative(nativeIDForGoIM(p.ID))
+				if ni := peerIndex(st, nativeID); ni >= 0 && st.Peers[ni].Transport == transportNWT {
+					st.Peers[ni].CompatibilityAliasOf = p.ID
+					migrateContactPreferences(data, st.Peers[ni].ID, p.ID)
+					st.Peers[ni].Online = false
+				}
+				migrateNativeGroupAliases(data)
+				return nil
 			})
 			n.mu.Lock()
 			online := n.connections[p.ID] != nil

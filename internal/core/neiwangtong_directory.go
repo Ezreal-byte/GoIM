@@ -56,7 +56,8 @@ func (n *Node) sendNeiwangtongDirectory(conversationID, path, target string, dra
 			return nil
 		}
 		for _, id := range targets {
-			if s.Peer(id).Transport != transportNWT {
+			transport := s.Peer(id).Transport
+			if transport != transportNWT && !(nativeGroup && transport == domain.TransportGoIM) {
 				denied = errors.New("一个群只能选择同一种客户端的联系人")
 				return nil
 			}
