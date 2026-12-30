@@ -70,9 +70,9 @@ export function renderPage(route, page, release) {
   <link rel="preload" as="font" type="font/woff2" crossorigin href="${base}assets/fonts/inter-latin.woff2">
   ${path === '' ? `<link rel="preload" as="image" href="${base}horizon.webp">` : ''}
   <script>try { if(localStorage.getItem('goim-theme') === 'light') document.documentElement.dataset.theme = 'light' } catch {}</script>
-  <link rel="stylesheet" href="${base}style.css?v=11">
-  <link rel="stylesheet" href="${base}${css}.css?v=11">
-  <script src="${base}site.js?v=11" defer></script>
+  <link rel="stylesheet" href="${base}style.css?v=12">
+  <link rel="stylesheet" href="${base}${css}.css?v=12">
+  <script src="${base}site.js?v=12" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">${t('跳到正文', 'Skip to content')}</a>
@@ -84,7 +84,7 @@ export function renderPage(route, page, release) {
       <nav class="nav-links" aria-label="${t('主导航', 'Main navigation')}">${nav}</nav>
     </div>
     <div class="tools">
-      <button class="search-open scripted" aria-label="${search}" title="${search} (Ctrl K)">${icon('search',19)}</button>
+      <button class="search-open scripted" aria-label="${search}" title="${search} (Ctrl K)">${icon('search',16)}<span class="search-label">${t('搜索','Search')}</span><kbd>Ctrl K</kbd></button>
       <details class="language">
         <summary aria-label="${t('选择语言','Language')}">${icon('globe',19)}</summary>
         <div class="popover">
@@ -100,8 +100,10 @@ export function renderPage(route, page, release) {
       </details>
     </div>
   </div>
+  ${path !== '' ? '<div class="read-progress" aria-hidden="true"><span></span></div>' : ''}
 </header>
 <main id="main">${main}</main>
+<button class="back-top scripted" type="button" aria-label="${t('回到顶部','Back to top')}" title="${t('回到顶部','Back to top')}" hidden>${icon('chevron-down',18)}</button>
 <footer>
   <div class="wrap foot">
     <div>${brand}<p>${t('开源的原生局域网通讯工具', 'Open source, native LAN messaging')}</p></div>

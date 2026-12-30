@@ -18,9 +18,9 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
 
   <script>try { if(localStorage.getItem('goim-theme') === 'light') document.documentElement.dataset.theme = 'light' } catch {}</script>
-  <link rel="stylesheet" href="../../style.css?v=11">
-  <link rel="stylesheet" href="../../pages.css?v=11">
-  <script src="../../site.js?v=11" defer></script>
+  <link rel="stylesheet" href="../../style.css?v=12">
+  <link rel="stylesheet" href="../../pages.css?v=12">
+  <script src="../../site.js?v=12" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -33,7 +33,7 @@
       <nav class="nav-links" aria-label="Main navigation"><a href="../../en/docs/">Docs</a><a href="../../en/download/">Download</a><a href="../../en/changelog/" aria-current="page">Changelog</a><a href="../../en/compatibility/">Compatibility</a></nav>
     </div>
     <div class="tools">
-      <button class="search-open scripted" aria-label="Search site" title="Search site (Ctrl K)"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"/></svg></button>
+      <button class="search-open scripted" aria-label="Search site" title="Search site (Ctrl K)"><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#search"/></svg><span class="search-label">Search</span><kbd>Ctrl K</kbd></button>
       <details class="language">
         <summary aria-label="Language"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18"/></svg></summary>
         <div class="popover">
@@ -49,15 +49,16 @@
       </details>
     </div>
   </div>
+  <div class="read-progress" aria-hidden="true"><span></span></div>
 </header>
 <main id="main">    <div class="page-wide">
-      <div class="page-hero">
-        <h1>Changelog</h1>
-        <p>Every published stable release of GoIM, generated directly from the repository release notes.</p>
-      </div>
+      <h1 class="sr-only">Changelog</h1>
       <div class="changelog-shell">
         <aside class="changelog-sidebar changelog-sidebar-left" aria-label="Versions">
           <div class="changelog-sidebar-title"><span>Releases (49)</span></div>
+          <div class="changelog-filter scripted">
+            <input type="search" aria-label="Filter versions" placeholder="Filter version…" autocomplete="off">
+          </div>
           <nav class="changelog-version-list">
             <a class="changelog-version-link is-active" href="#v0-4-2" aria-current="true"><span>v0.4.2</span><small>Latest</small></a>
             <a class="changelog-version-link" href="#v0-4-1"><span>v0.4.1</span></a>
@@ -109,6 +110,7 @@
             <a class="changelog-version-link" href="#v0-1-3"><span>v0.1.3</span></a>
             <a class="changelog-version-link" href="#v0-1-0"><span>v0.1.0</span></a>
           </nav>
+          <p class="changelog-filter-empty" hidden>No matching version</p>
         </aside>
         <div class="changelog-content">
           <div class="callout" style="margin-bottom:28px"><p>Detailed release notes are authored in Simplified Chinese from GoIM’s repository history; download packages and version tags apply to both Chinese and English interfaces.</p></div>
@@ -1293,6 +1295,7 @@
         </aside>
       </div>
     </div></main>
+<button class="back-top scripted" type="button" aria-label="Back to top" title="Back to top" hidden><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../../assets/icons.svg#chevron-down"/></svg></button>
 <footer>
   <div class="wrap foot">
     <div><a class="brand" href="../../en/" aria-label="GoIM Home">

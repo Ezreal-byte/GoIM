@@ -1,161 +1,279 @@
 main {
   overflow-wrap: anywhere;
-  background: radial-gradient(ellipse 760px 480px at 58% -110px, var(--wash), transparent);
-  padding-bottom: 100px;
+  background: radial-gradient(ellipse 760px 420px at 58% -130px, var(--wash), transparent);
+  padding-bottom: 92px;
 }
 .page-wide { width: min(1280px, 92%); margin-inline: auto }
-.page-hero, .compat-page { padding-top: clamp(50px, 6.5vw, 92px) }
-.page-hero p, .compat-intro, .docs-lead { font-size: 17px; margin-top: 18px; line-height: 1.8; max-width: 760px }
-:is(.download-notes,.prose,.compat-section,.changelog-body) a:not(.changelog-dl-pill) { color: var(--link) }
-:is(.download-notes,.prose,.compat-section,.changelog-body) a:hover { text-decoration: underline; text-underline-offset: 4px }
-:is(.prose, .compat-section, .changelog-body) :is(p,li) { color: var(--body); line-height: 1.95 }
+
+/* Compact utility bar shared by subpages (replaces space-wasting giant heroes) */
+.subpage-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap;
+  padding: 22px 0 18px; border-bottom: 1px solid var(--line);
+}
+.subpage-bar-main { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap }
+.subpage-bar-note { font-size: 13.5px; color: var(--muted) }
+.subpage-bar-links { display: flex; align-items: center; gap: 16px; font-size: 13.5px; color: var(--muted) }
+.subpage-bar-links a { display: inline-flex; align-items: center; gap: 5px }
+.subpage-bar-links a:hover { color: var(--link) }
+
+:is(.download-notes,.prose,.compat-section,.changelog-body) a:not(.changelog-dl-pill):not(.docs-pager-card) { color: var(--link) }
+:is(.download-notes,.prose,.compat-section,.changelog-body) a:not(.changelog-dl-pill):hover { text-decoration: underline; text-underline-offset: 4px }
+:is(.prose, .compat-section, .changelog-body) :is(p,li) { color: var(--body); line-height: 1.9 }
 :is(.prose, .changelog-body) :is(ul,ol) { padding-left: 1.45em }
-:is(.prose, .changelog-body) li + li { margin-top: 10px }
+:is(.prose, .changelog-body) li + li { margin-top: 9px }
 :is(.prose, .changelog-body) li::marker { color: var(--muted) }
 strong { color: var(--text); font-weight: 600 }
-.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin-block: 23px; scrollbar-width: thin }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; margin-block: 20px; scrollbar-width: thin; background: color-mix(in srgb, var(--surface) 45%, transparent) }
 .data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; color: var(--body); line-height: 1.8 }
-.data-table :is(td,th) { padding: 14px 17px; min-width: 105px; vertical-align: top }
-.data-table th { font-weight: 550; color: var(--text) }
+.data-table :is(td,th) { padding: 13px 16px; min-width: 105px; vertical-align: top }
+.data-table td code { white-space: nowrap }
+.data-table th { font-weight: 560; color: var(--text) }
 .data-table thead { background: var(--surface) }
-.data-table tbody tr { border-top: 1px solid var(--line) }
+.data-table tbody tr { border-top: 1px solid var(--line); transition: background .15s }
 .data-table tbody tr:hover { background: var(--wash) }
 
 /* Platform downloads */
-.release-version, .docs-kicker { color: var(--link); font-size: 14px; font-weight: 500; display: inline-flex; gap: 6px; align-items: center; margin-bottom: 17px }
-.release-version:hover { color: var(--text) }
-.platforms { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin: 52px 0 }
-.platform { padding: 28px 23px 13px; border-radius: 17px; border: 1px solid var(--edge); background: var(--surface); display: flex; flex-direction: column }
-.platform.is-current, .platform:target { border-color: color-mix(in srgb, var(--link), transparent 48%); background: linear-gradient(var(--wash),transparent),var(--surface) }
-.platform h2 { font-size: 23px; display: flex; align-items: center; gap: 11px }
-.platform h2 small { font: 500 12px/1.5 Inter, sans-serif; color: var(--link); background: var(--wash); padding: 3px 7px; border-radius: 6px; margin-left: auto; letter-spacing: 0 }
-.platform p { font-size: 14px; margin: 18px 0 25px }
+.release-version {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 999px;
+  font-size: 13px; font-weight: 550; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--link), transparent 55%); background: var(--wash);
+}
+.release-version i { width: 6px; height: 6px; border-radius: 50%; background: var(--positive); box-shadow: 0 0 8px var(--positive) }
+.release-version:hover { border-color: var(--link); color: var(--link) }
+.docs-kicker { color: var(--link); font: 500 12.5px/1.4 var(--mono); letter-spacing: .04em; margin-bottom: 8px }
+.platforms { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin: 26px 0 32px }
+.platform {
+  padding: 24px 22px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
+  display: flex; flex-direction: column;
+  transition: border-color .22s, transform .24s var(--ease-out), box-shadow .24s;
+}
+.platform:hover { border-color: var(--edge); transform: translateY(-2px); box-shadow: 0 14px 36px #0003 }
+[data-theme=light] .platform:hover { box-shadow: 0 12px 30px #1b366412 }
+.platform.is-current, .platform:target {
+  border-color: color-mix(in srgb, var(--link), transparent 42%);
+  background: linear-gradient(180deg, var(--wash), transparent 55%), var(--surface);
+  box-shadow: 0 12px 36px #1f5fd618;
+}
+.platform h2 { font-size: 21px; display: flex; align-items: center; gap: 10px }
+.platform h2 small {
+  font: 550 11.5px/1.4 Inter, sans-serif; color: var(--link); background: var(--wash);
+  border: 1px solid color-mix(in srgb, var(--link), transparent 65%);
+  padding: 2px 8px; border-radius: 999px; margin-left: auto; letter-spacing: 0;
+}
+.platform p { font-size: 13.5px; margin: 12px 0 20px; line-height: 1.65; min-height: 3.3em }
 .platform ul { margin-top: auto; padding: 0; list-style: none }
-.package-link { display: grid; grid-template-columns: 1fr .9fr auto 18px; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding: 17px 0; font-weight: 550; font-size: 14px }
-.package-link small { font-size: 13px; color: var(--muted); font-weight: 400 }
+.package-link {
+  display: grid; grid-template-columns: 1fr .85fr auto 18px; gap: 8px; align-items: center;
+  border-top: 1px solid var(--line); padding: 14px 8px; margin-inline: -8px; border-radius: 8px;
+  font-weight: 550; font-size: 14px;
+}
+.package-link small { font-size: 12.5px; color: var(--muted); font-weight: 400 }
 .package-link code { font-size: 12px }
-.package-link svg { color: var(--muted); margin-left: auto }
-.package-link:hover, .package-link:hover svg { color: var(--link) }
-.download-notes h2 { font-size: 22px }
-.download-notes p { margin-block: 16px; color: var(--body) }
-.download-notes nav { display: flex; gap: 7px 22px; font-size: 14px; flex-wrap: wrap }
+.package-link svg { color: var(--muted); margin-left: auto; transition: transform .2s var(--ease-out), color .18s }
+.package-link:hover { background: var(--hover); color: var(--link) }
+.package-link:hover svg { color: var(--link); transform: translateY(2px) }
+.download-notes {
+  padding: 20px 22px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface);
+}
+.download-notes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap }
+.download-notes h2 { font-size: 16px }
+.download-notes p { margin: 12px 0 0; font-size: 13.5px; color: var(--body); line-height: 1.75 }
+.download-notes nav { display: flex; gap: 6px 18px; font-size: 13px; flex-wrap: wrap }
 
 /* Docs and release navigation */
-.docs-shell, .changelog-shell { display: grid; grid-template-columns: 218px minmax(0,1fr) 200px; gap: clamp(26px, 4vw, 64px); align-items: start; padding-top: 54px }
+.docs-shell, .changelog-shell { display: grid; grid-template-columns: 218px minmax(0,1fr) 200px; gap: clamp(24px, 3.6vw, 56px); align-items: start; padding-top: 28px }
 .docs-sidebar, .docs-toc, .changelog-sidebar {
-  position: sticky; top: calc(var(--bar) + 36px); max-height: calc(100dvh - var(--bar) - 65px);
+  position: sticky; top: calc(var(--bar) + 24px); max-height: calc(100dvh - var(--bar) - 44px);
   scrollbar-width: thin; scrollbar-color: var(--edge) transparent; overflow: auto; padding: 4px 8px;
 }
-.docs-toc, .changelog-sidebar-right { border-left: 1px solid var(--line); padding-left: 20px }
-.docs-nav-group + .docs-nav-group { margin-top: 26px }
-.docs-nav-heading, .docs-toc-title, .changelog-sidebar-title, .changelog-toc-title { color: var(--text); font-weight: 600; font-size: 14px; margin-bottom: 12px }
+.docs-toc, .changelog-sidebar-right { border-left: 1px solid var(--line); padding-left: 18px }
+.docs-nav-group + .docs-nav-group { margin-top: 22px }
+.docs-nav-heading, .docs-toc-title, .changelog-sidebar-title, .changelog-toc-title { color: var(--text); font-weight: 600; font-size: 13.5px; margin-bottom: 10px }
 .docs-nav-heading, .changelog-sidebar-title { margin-left: 10px }
 .docs-nav-list { list-style: none; padding: 0 }
-.docs-nav-list a, .docs-toc-list a, .changelog-version-link, .changelog-toc-list a { display: block; color: var(--muted); font-size: 14px; padding: 8px 10px; border-radius: 7px; line-height: 1.55 }
-.docs-toc-list a, .changelog-toc-list a { font-size: 13px; padding: 6px 0 }
-.docs-nav-list [aria-current], .changelog-version-link.is-active { background: var(--wash); color: var(--link) }
-.docs-toc-list .is-active { color: var(--link) }
+.docs-nav-list a, .docs-toc-list a, .changelog-version-link, .changelog-toc-list a {
+  display: block; color: var(--muted); font-size: 13.5px; padding: 7px 10px; border-radius: 8px; line-height: 1.5;
+}
+.docs-toc-list a, .changelog-toc-list a { font-size: 13px; padding: 5px 0 5px 8px; margin-left: -9px; border-left: 2px solid transparent; border-radius: 0 }
+.docs-nav-list [aria-current], .changelog-version-link.is-active { background: var(--wash); color: var(--link); font-weight: 550 }
+.docs-toc-list .is-active, .changelog-toc-list .is-active { color: var(--link); border-left-color: var(--link); font-weight: 520 }
 .docs-nav-list a:hover, .changelog-version-link:hover { background: var(--hover); color: var(--text) }
 .docs-toc-list a:hover, .changelog-toc-list a:hover { color: var(--text) }
 .docs-mobile-nav { display: none }
-.docs-mobile-nav summary { justify-content: space-between; padding: 13px 17px; font-size: 14px }
+.docs-mobile-nav summary { justify-content: space-between; padding: 12px 16px; font-size: 14px }
 .docs-mobile-body { padding: 8px }
-.docs-article h1 { font-size: clamp(29px, 3.2vw, 42px) }
-.prose h2 { font-size: 25px; margin: 45px 0 18px; padding-top: 34px; border-top: 1px solid var(--line) }
-.prose h3 { margin: 31px 0 13px }
-.prose :is(p,ol,ul) + :is(p,ol,ul) { margin-top: 15px }
-.callout { padding: 18px 21px; margin: 25px 0; border-left: 3px solid var(--link); background: var(--wash); border-radius: 0 10px 10px 0; font-size: 14px }
-.docs-pager { display: flex; gap: 18px; border-top: 1px solid var(--line); margin-top: 48px; padding-top: 23px }
-.docs-pager a { flex: 1; font-size: 14px }
+.docs-article h1 { font-size: clamp(24px, 2.3vw, 31px); letter-spacing: -.03em; line-height: 1.25 }
+.docs-lead { font-size: 15px; margin-top: 10px; line-height: 1.75; color: var(--muted); max-width: 720px; padding-bottom: 20px; border-bottom: 1px solid var(--line) }
+.prose h2 { position: relative; font-size: 21px; margin: 36px 0 14px; padding-top: 26px; border-top: 1px solid var(--line) }
+.prose > h2:first-child { margin-top: 24px; padding-top: 0; border-top: 0 }
+.prose h3 { margin: 26px 0 11px; font-size: 17px }
+.prose :is(p,ol,ul) + :is(p,ol,ul) { margin-top: 13px }
+.heading-anchor {
+  margin-left: 8px; opacity: 0; font: 500 .78em var(--mono); color: var(--muted);
+  padding: 2px 5px; border-radius: 5px; transition: opacity .15s, color .15s, background .15s;
+}
+:is(.prose h2, .prose h3, .changelog-body h3, .compat-section h2):hover .heading-anchor,
+.heading-anchor:focus-visible { opacity: 1 }
+.heading-anchor:hover { color: var(--link); background: var(--wash); text-decoration: none !important }
+.callout { padding: 15px 18px; margin: 22px 0; border-left: 3px solid var(--link); background: var(--wash); border-radius: 0 10px 10px 0; font-size: 14px }
+.docs-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; border-top: 1px solid var(--line); margin-top: 44px; padding-top: 22px }
+.docs-pager a {
+  display: block; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); font-size: 14px; transition: border-color .2s, transform .2s var(--ease-out), background .2s;
+}
+.docs-pager a:hover { border-color: color-mix(in srgb, var(--link), transparent 50%); background: var(--wash); transform: translateY(-1px) }
 .docs-pager a:hover strong { color: var(--link) }
-.docs-pager small { color: var(--muted); display: block; margin-bottom: 7px }
-.docs-pager .next { text-align: right }
-.doc-details, .docs-mobile-nav, .code-block, .doc-figure { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-block: 20px; overflow: hidden }
+.docs-pager small { color: var(--muted); display: block; margin-bottom: 5px; font-size: 12px }
+.docs-pager .next { text-align: right; grid-column: 2 }
+.doc-details, .docs-mobile-nav, .code-block, .doc-figure { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-block: 18px; overflow: hidden }
 .doc-details { padding: 0 18px }
-.doc-details summary { font-weight: 550; padding-block: 16px; gap: 10px }
+.doc-details summary { font-weight: 550; padding-block: 14px; gap: 10px }
 .doc-details summary::before { content: '+'; font: 17px var(--mono); color: var(--link) }
 .doc-details[open] summary::before { content: '−' }
 .doc-details .code-block { margin-top: 0 }
-.code-head, .doc-figure-bar { padding: 10px 16px; font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line) }
-.code-copy { white-space: nowrap; color: var(--body); border: 1px solid var(--edge); padding: 3px 10px; border-radius: 6px }
-.code-copy:hover { background: var(--hover) }
-pre { padding: 19px; background: var(--bg); color: var(--body); max-width: 100%; overflow: auto; line-height: 1.8; font-size: 14px }
+.code-head, .doc-figure-bar { padding: 9px 15px; font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line) }
+.code-copy { white-space: nowrap; color: var(--body); border: 1px solid var(--edge); padding: 3px 10px; border-radius: 6px; font-size: 12px }
+.code-copy:hover { background: var(--hover); color: var(--text) }
+.code-copy.is-copied { border-color: color-mix(in srgb, var(--positive), transparent 45%); color: var(--positive); background: color-mix(in srgb, var(--positive) 10%, transparent) }
+.pre-wrap { position: relative; margin-block: 16px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden }
+.pre-wrap pre { margin: 0 }
+.pre-wrap .code-copy {
+  position: absolute; top: 10px; right: 10px; background: color-mix(in srgb, var(--panel) 88%, transparent);
+  backdrop-filter: blur(8px); opacity: 0; transition: opacity .18s, background .18s, color .18s;
+}
+.pre-wrap:is(:hover,:focus-within) .code-copy, .pre-wrap .code-copy.is-copied { opacity: 1 }
+pre { padding: 17px 19px; background: var(--bg); color: var(--body); max-width: 100%; overflow: auto; line-height: 1.75; font-size: 13.5px }
 .doc-figure-bar { flex-wrap: wrap }
 .doc-figure-meta, figcaption { font-size: 13px; color: var(--muted) }
 figcaption { padding: 12px 16px; border-top: 1px solid var(--line) }
-.doc-figure img { cursor: zoom-in }
+.doc-figure img { cursor: zoom-in; transition: transform .35s var(--ease-out) }
+.doc-figure:hover img { transform: scale(1.01) }
 
 /* Changelog */
-.changelog-shell { grid-template-columns: 171px minmax(0,1fr) 185px }
+.changelog-shell { grid-template-columns: 184px minmax(0,1fr) 186px; padding-top: 26px }
+.changelog-filter { margin: 0 0 10px }
+.changelog-filter input {
+  width: 100%; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 12.5px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--text);
+  transition: border-color .18s, box-shadow .18s;
+}
+.changelog-filter input::placeholder { color: var(--muted) }
+.changelog-filter input:focus { outline: none; border-color: var(--link); box-shadow: 0 0 0 3px var(--wash) }
+.changelog-filter-empty { font-size: 12.5px; color: var(--muted); padding: 8px 10px }
 .changelog-version-link, .changelog-release-head, .changelog-release-meta, .changelog-downloads-head, .changelog-downloads-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px }
 .changelog-version-link { font-variant-numeric: tabular-nums }
-.changelog-version-link small { font-size: 11px; color: var(--link) }
+.changelog-version-link small { font-size: 11px; color: var(--link); background: var(--wash); padding: 1px 6px; border-radius: 999px }
 .changelog-toc-subtitle, .changelog-release-date { color: var(--muted); font-size: 13px }
-.changelog-release + .changelog-release { border-top: 1px solid var(--edge); padding-top: 50px; margin-top: 60px }
-.changelog-version-pill { font-size: 32px; letter-spacing: -.045em; font-weight: 600 }
-.changelog-download { font-weight: 550; font-size: 13px; border: 1px solid var(--edge); color: var(--text); background: var(--surface); border-radius: 8px; padding: 7px 13px }
-.changelog-download:hover { background: var(--hover) }
-.changelog-body h3 { margin: 30px 0 15px; font-size: 20px }
-.changelog-body p { margin-top: 13px }
-.changelog-downloads { background: var(--surface); border: 1px solid var(--line); padding: 22px; border-radius: 14px; margin-top: 30px }
-.changelog-downloads-head h3 { margin: 0; font-size: 17px }
+.changelog-release { scroll-margin-top: calc(var(--bar) + 26px) }
+.changelog-release + .changelog-release { border-top: 1px solid var(--edge); padding-top: 44px; margin-top: 52px }
+.changelog-version-pill { display: inline-flex; align-items: center; gap: 10px; font-size: 28px; letter-spacing: -.04em; font-weight: 620 }
+.changelog-release:first-of-type .changelog-version-pill .dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--positive); box-shadow: 0 0 10px var(--positive);
+}
+.changelog-download {
+  font-weight: 550; font-size: 13px; border: 1px solid var(--edge); color: var(--text);
+  background: var(--surface); border-radius: 9px; padding: 7px 14px;
+}
+.changelog-download:hover { background: var(--hover); border-color: color-mix(in srgb, var(--link), transparent 45%); color: var(--link); transform: translateY(-1px) }
+.changelog-body h3 { margin: 26px 0 12px; font-size: 18px }
+.changelog-body p { margin-top: 12px }
+.changelog-downloads { background: var(--surface); border: 1px solid var(--line); padding: 20px; border-radius: 14px; margin-top: 26px }
+.changelog-downloads-head h3 { margin: 0; font-size: 16px }
 .changelog-downloads-meta, .changelog-downloads-note { font-size: 13px }
-.changelog-dl-row { margin-top: 17px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 95px 1fr; gap: 10px; font-size: 14px }
-.changelog-dl-links { display: flex; gap: 9px; flex-wrap: wrap }
-.changelog-dl-pill { background: var(--bg); display: inline-flex; align-items: center; border: 1px solid var(--line); padding: 5px 9px; border-radius: 7px; gap: 6px; font-size: 12px; color: var(--body) }
-.changelog-dl-pill:hover { color: var(--link); border-color: var(--edge) }
+.changelog-dl-row { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: center; font-size: 13.5px }
+.changelog-dl-os { color: var(--muted); font-weight: 500 }
+.changelog-dl-links { display: flex; gap: 8px; flex-wrap: wrap }
+.changelog-dl-pill {
+  background: var(--bg); display: inline-flex; align-items: center; border: 1px solid var(--line);
+  padding: 5px 10px; border-radius: 8px; gap: 6px; font-size: 12px; color: var(--body);
+}
+.changelog-dl-pill:hover { color: var(--link); border-color: color-mix(in srgb, var(--link), transparent 45%); background: var(--wash); transform: translateY(-1px) }
 
 /* Compatibility */
-.compat-page { width: min(1040px, 100% - 2 * var(--gutter)); margin-inline: auto }
-.compat-section { margin-top: 62px }
-.compat-section h2 { font-size: clamp(23px, 2.7vw, 30px); margin-bottom: 17px }
+.compat-page { width: min(1060px, 100% - 2 * var(--gutter)); margin-inline: auto }
+.compat-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap }
+.compat-pills a {
+  font-size: 13.5px; font-weight: 500; color: var(--muted); padding: 6px 12px;
+  border-radius: 999px; border: 1px solid transparent;
+}
+.compat-pills a:hover { color: var(--text); background: var(--hover) }
+.compat-pills a.is-active { color: var(--link); background: var(--wash); border-color: color-mix(in srgb, var(--link), transparent 60%) }
+.compat-section { margin-top: 28px }
+.compat-section + .compat-section { margin-top: 52px }
+.compat-section h2 { font-size: clamp(20px, 2.2vw, 25px); margin-bottom: 12px }
 .compat-section .data-table :is(td,th):last-child { min-width: 310px }
-.status-pill { color: var(--positive); background: color-mix(in srgb,var(--positive) 8%,transparent); display: inline-block; border-radius: 7px; padding: 2px 8px; font-size: 12px }
-.faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px 42px }
-.faq-grid .card { padding-top: 24px; border-top: 1px solid var(--line) }
-.faq-grid h3 { margin-bottom: 10px; font-size: 17px }
+.status-pill {
+  color: var(--positive); background: color-mix(in srgb,var(--positive) 10%,transparent);
+  border: 1px solid color-mix(in srgb, var(--positive) 25%, transparent);
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 9px; font-size: 12px; white-space: nowrap;
+}
+.status-pill::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--positive) }
+.faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px }
+.faq-grid .card {
+  padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  transition: border-color .22s, transform .22s var(--ease-out);
+}
+.faq-grid .card:hover { border-color: var(--edge); transform: translateY(-2px) }
+.faq-grid h3 { margin-bottom: 8px; font-size: 16px }
+.faq-grid p { font-size: 13.5px; line-height: 1.75 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .platforms .platform, .compat-section, .docs-article, .changelog-content {
+    animation: page-rise .36s var(--ease-out) both;
+  }
+  .platforms .platform:nth-child(2) { animation-delay: .05s }
+  .platforms .platform:nth-child(3) { animation-delay: .1s }
+}
+@keyframes page-rise {
+  from { opacity: 0; transform: translateY(8px) }
+  to { opacity: 1; transform: none }
+}
 
 @media (max-width: 1160px) {
   .docs-toc, .changelog-sidebar-right { display: none }
   .docs-shell { grid-template-columns: 210px minmax(0,1fr) }
-  .changelog-shell { grid-template-columns: 161px minmax(0,1fr) }
+  .changelog-shell { grid-template-columns: 172px minmax(0,1fr) }
   .platform { padding-inline: 16px }
 }
 @media (max-width: 960px) {
-  .platforms { grid-template-columns: 1fr; gap: 24px }
-  .platform { padding: 23px 25px 8px }
-  .platform p { margin: 15px 0 20px }
+  .platforms { grid-template-columns: 1fr; gap: 18px }
+  .platform { padding: 20px 22px 10px }
+  .platform p { margin: 10px 0 16px; min-height: 0 }
 }
 @media (max-width: 780px) {
   .page-wide { width: calc(100% - 2 * var(--gutter)) }
-  .docs-shell, .changelog-shell, .faq-grid { grid-template-columns: minmax(0,1fr); padding-top: 26px; gap: 24px }
+  .subpage-bar { padding: 16px 0 14px }
+  .docs-shell, .changelog-shell, .faq-grid { grid-template-columns: minmax(0,1fr); padding-top: 20px; gap: 18px }
   .docs-sidebar { display: none }
-  .docs-mobile-nav { display: block; margin: 0 0 35px }
+  .docs-mobile-nav { display: block; margin: 0 0 24px }
   .changelog-sidebar-left { position: static; padding: 0 }
   .changelog-sidebar-title { margin-left: 0 }
-  .changelog-version-list { display: flex; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin }
+  .changelog-version-list { display: flex; overflow-x: auto; padding-bottom: 8px; gap: 4px; scrollbar-width: thin }
   .changelog-version-link { flex: none }
   .changelog-dl-row { grid-template-columns: minmax(0,1fr) }
   .changelog-downloads { padding: 16px }
   .changelog-release-meta { gap: 0 10px }
-  .changelog-version-pill { font-size: 27px }
+  .changelog-version-pill { font-size: 24px }
   .changelog-release-date { display: none }
-  .platforms { margin-block: 34px }
-  .platform { padding-inline: 17px }
-  .compat-section { margin-top: 42px }
-  .js .compat-section .table-wrap { border: 0 }
+  .platforms { margin-block: 20px }
+  .platform { padding-inline: 16px }
+  .compat-section { margin-top: 22px }
+  .compat-section + .compat-section { margin-top: 38px }
+  .js .compat-section .table-wrap { border: 0; background: none }
   .js .compat-section :is(table,tbody,tr,td,th) { display: block }
   .js .compat-section .data-table :is(td,th) { min-width: 0; padding: 0; overflow-wrap: break-word }
   .js .compat-section thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-  .js .compat-section tbody tr { padding: 20px 0 }
-  .js .compat-section tbody th { font-size: 18px }
+  .js .compat-section tbody tr { padding: 18px 0 }
+  .js .compat-section tbody th { font-size: 17px }
   .js .compat-section tbody td { margin-top: 10px }
   .js .compat-section tbody td::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px }
   .js .compat-section tbody td:not(:last-child)::before { display: inline-block; min-width: 33%; padding-right: 10px }
   .data-table :is(td,th) { padding: 12px; min-width: 108px }
-  .docs-lead, .compat-intro, .page-hero p { font-size: 16px }
-  .prose h2 { font-size: 22px }
+  .docs-lead { font-size: 14.5px }
+  .prose h2 { font-size: 19px }
+  .docs-pager { grid-template-columns: 1fr }
+  .docs-pager .next { grid-column: auto }
   .doc-details { padding: 0 12px }
   .code-head { padding: 10px }
-  .download-notes nav { font-size: 13px }
+  .download-notes nav { font-size: 12.5px }
 }

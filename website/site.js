@@ -318,6 +318,11 @@ document.addEventListener('keydown', event => {
 })
 search.addEventListener('keydown', event => {
   if (event.isComposing) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    search.close()
+    return
+  }
   const links = results.filter(({ item }) => !item.hidden).map(({ link }) => link)
   const index = links.indexOf(document.activeElement)
   if (event.key === 'Enter' && document.activeElement === input) links[0]?.click()
@@ -437,23 +442,131 @@ if (find('.platforms')) {
   window.setInterval(refresh, 60000)
 }
 
-for (const button of all('.code-copy')) {
+function attachCopyButton(button, getText) {
   const label = button.textContent
   let timer
   button.addEventListener('click', async () => {
-    const code = find('pre code', button.closest('.code-block'))
+    const text = getText()
     try {
-      await navigator.clipboard.writeText(code.textContent)
+      await navigator.clipboard.writeText(text)
       button.textContent = en ? 'Copied' : '已复制'
+      button.classList.add('is-copied')
     } catch {
-      const range = document.createRange()
-      range.selectNodeContents(code)
-      window.getSelection().removeAllRanges()
-      window.getSelection().addRange(range)
-      button.textContent = en ? 'Selected · Copy manually' : '已选中，请手动复制'
+      const code = button.closest('.code-block, .pre-wrap')?.querySelector('pre code')
+      if (code) {
+        const range = document.createRange()
+        range.selectNodeContents(code)
+        window.getSelection().removeAllRanges()
+        window.getSelection().addRange(range)
+      }
+      button.textContent = en ? 'Selected' : '已选中'
     }
     clearTimeout(timer)
-    timer = setTimeout(() => { button.textContent = label }, 1800)
+    timer = setTimeout(() => {
+      button.textContent = label
+      button.classList.remove('is-copied')
+    }, 1800)
+  })
+}
+
+for (const button of all('.code-copy')) {
+  attachCopyButton(button, () => find('pre code', button.closest('.code-block')).textContent)
+}
+
+// Add floating copy buttons to standalone <pre><code> blocks outside .code-block.
+for (const pre of all('.prose pre')) {
+  if (pre.closest('.code-block') || !find('code', pre)) continue
+  const wrap = document.createElement('div')
+  wrap.className = 'pre-wrap'
+  pre.replaceWith(wrap)
+  wrap.append(pre)
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'code-copy'
+  button.textContent = en ? 'Copy' : '复制'
+  wrap.append(button)
+  attachCopyButton(button, () => find('code', pre).textContent)
+}
+
+// Subtle anchor copy buttons on section headings so links are easy to share.
+for (const heading of all('.prose h2[id], .prose h3[id], .compat-section h2, .changelog-body h3[id]')) {
+  const id = heading.id || heading.closest('section[id]')?.id
+  if (!id || find('.heading-anchor', heading)) continue
+  const anchor = document.createElement('a')
+  anchor.className = 'heading-anchor'
+  anchor.href = '#' + id
+  anchor.textContent = '#'
+  anchor.setAttribute('aria-label', en ? 'Copy section link' : '复制小节链接')
+  let timer
+  anchor.addEventListener('click', async event => {
+    event.preventDefault()
+    history.replaceState(null, '', '#' + id)
+    heading.scrollIntoView({ behavior: motion.matches ? 'smooth' : 'auto', block: 'start' })
+    try {
+      await navigator.clipboard.writeText(location.href)
+      anchor.textContent = '✓'
+      clearTimeout(timer)
+      timer = setTimeout(() => { anchor.textContent = '#' }, 1400)
+    } catch {}
+  })
+  heading.append(anchor)
+}
+
+// Smooth height animation for FAQ <details> accordions.
+for (const item of all('.faq details')) {
+  const summary = find('summary', item)
+  let anim
+  summary.addEventListener('click', event => {
+    if (!motion.matches || !item.animate) return
+    event.preventDefault()
+    anim?.cancel()
+    const startH = item.offsetHeight
+    if (item.open) {
+      const endH = summary.offsetHeight
+      anim = item.animate(
+        [{ height: startH + 'px' }, { height: endH + 'px' }],
+        { duration: 220, easing: 'cubic-bezier(.16, 1, .3, 1)' }
+      )
+      anim.onfinish = () => {
+        item.open = false
+        anim = null
+      }
+    } else {
+      item.open = true
+      const endH = item.offsetHeight
+      anim = item.animate(
+        [{ height: startH + 'px' }, { height: endH + 'px' }],
+        { duration: 240, easing: 'cubic-bezier(.16, 1, .3, 1)' }
+      )
+      anim.onfinish = () => { anim = null }
+    }
+  })
+}
+
+// Quick version filter on Changelog sidebar.
+const changelogFilter = find('.changelog-filter input')
+if (changelogFilter) {
+  const versionLinks = all('.changelog-version-link')
+  const emptyNote = find('.changelog-filter-empty')
+  changelogFilter.addEventListener('input', () => {
+    const q = changelogFilter.value.trim().toLowerCase()
+    let visible = 0
+    for (const link of versionLinks) {
+      const match = !q || link.textContent.toLowerCase().includes(q)
+      link.hidden = !match
+      if (match) visible++
+    }
+    if (emptyNote) emptyNote.hidden = visible > 0
+  })
+  changelogFilter.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      const first = versionLinks.find(link => !link.hidden)
+      if (first) first.click()
+    } else if (event.key === 'Escape') {
+      changelogFilter.value = ''
+      changelogFilter.dispatchEvent(new Event('input'))
+      changelogFilter.blur()
+    }
   })
 }
 
@@ -465,13 +578,51 @@ for (const table of all('.compat-section table')) {
   }
 }
 
-// Update the table of contents only when the active section changes.
-const navigation = all('.docs-toc-list a, .changelog-version-link')
+// Scroll-aware header shadow, reading progress bar, and back-to-top button.
+const mast = find('.mast')
+const progressWrap = find('.read-progress')
+const progressFill = progressWrap ? find('span', progressWrap) : null
+const backTop = find('.back-top')
+if (backTop) {
+  backTop.hidden = false
+  backTop.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: motion.matches ? 'smooth' : 'auto' })
+  })
+}
+{
+  let uiPending = false
+  function updateChrome() {
+    uiPending = false
+    const y = window.scrollY
+    mast?.classList.toggle('is-scrolled', y > 10)
+    backTop?.classList.toggle('is-visible', y > 480)
+    if (progressFill) {
+      const scrollable = root.scrollHeight - window.innerHeight
+      const ratio = scrollable > 80 ? clamp(y / scrollable) : 0
+      progressWrap.classList.toggle('is-active', y > 24 && scrollable > 80)
+      progressFill.style.transform = `scaleX(${ratio.toFixed(4)})`
+    }
+  }
+  function scheduleChrome() {
+    if (!uiPending) {
+      uiPending = true
+      requestAnimationFrame(updateChrome)
+    }
+  }
+  window.addEventListener('scroll', scheduleChrome, { passive: true })
+  window.addEventListener('resize', scheduleChrome)
+  window.addEventListener('load', scheduleChrome)
+  updateChrome()
+}
+
+// Update the table of contents / section pills only when the active section changes.
+const navigation = all('.docs-toc-list a, .changelog-version-link, .compat-pills a')
   .map(link => ({ link, target: document.getElementById(link.hash.slice(1)) }))
   .filter(entry => entry.target)
 if (navigation.length) {
   const sections = all('[data-changelog-toc]')
   let active
+  let activeSub
   let pending = false
   function measure() {
     pending = false
@@ -482,17 +633,38 @@ if (navigation.length) {
       current = entry
     }
     if (window.scrollY + window.innerHeight >= root.scrollHeight - 2) current = navigation.at(-1)
-    if (active === current) return
-    active = current
-    for (const { link } of navigation) {
-      link.classList.toggle('is-active', link === current.link)
-      if (link === current.link) link.setAttribute('aria-current','location')
-      else link.removeAttribute('aria-current')
+    if (active !== current) {
+      active = current
+      for (const { link } of navigation) {
+        link.classList.toggle('is-active', link === current.link)
+        if (link === current.link) link.setAttribute('aria-current','location')
+        else link.removeAttribute('aria-current')
+      }
+      for (const section of sections) section.hidden = section.dataset.changelogToc !== current.target.id
+      const menu = current.link.closest('aside')
+      if (menu && menu.scrollHeight > menu.clientHeight && !current.link.hidden) {
+        menu.scrollTop += current.link.getBoundingClientRect().top - menu.getBoundingClientRect().top - menu.clientHeight / 2
+      }
     }
-    for (const section of sections) section.hidden = section.dataset.changelogToc !== current.target.id
-    const menu = current.link.closest('aside')
-    if (menu.scrollHeight > menu.clientHeight) {
-      menu.scrollTop += current.link.getBoundingClientRect().top - menu.getBoundingClientRect().top - menu.clientHeight / 2
+    // Also highlight the active subsection inside the current changelog release TOC.
+    if (sections.length && active) {
+      const toc = sections.find(s => !s.hidden)
+      if (toc) {
+        const subLinks = all('.changelog-toc-list a', toc)
+          .map(link => ({ link, target: document.getElementById(link.hash.slice(1)) }))
+          .filter(entry => entry.target)
+        if (subLinks.length) {
+          let sub = subLinks[0]
+          for (const entry of subLinks) {
+            if (entry.target.getBoundingClientRect().top > top + 20) break
+            sub = entry
+          }
+          if (activeSub !== sub.link) {
+            activeSub = sub.link
+            for (const { link } of subLinks) link.classList.toggle('is-active', link === sub.link)
+          }
+        }
+      }
     }
   }
   function schedule() {

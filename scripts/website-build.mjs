@@ -1603,16 +1603,17 @@ function renderChangelogPage(lang, releases) {
     : "";
 
   const mainHtml = `    <div class="page-wide">
-      <div class="page-hero">
-        <h1>${isEn ? "Changelog" : "更新日志"}</h1>
-        <p>${isEn ? "Every published stable release of GoIM, generated directly from the repository release notes." : "记录 GoIM 每一个正式稳定版本的新功能、改进与问题修复，自动同步自仓库发布说明。"}</p>
-      </div>
+      <h1 class="sr-only">${isEn ? "Changelog" : "更新日志"}</h1>
       <div class="changelog-shell">
         <aside class="changelog-sidebar changelog-sidebar-left" aria-label="${isEn ? "Versions" : "版本列表"}">
           <div class="changelog-sidebar-title"><span>${isEn ? "Releases" : "全部版本"} (${releases.length})</span></div>
+          <div class="changelog-filter scripted">
+            <input type="search" aria-label="${isEn ? "Filter versions" : "筛选版本"}" placeholder="${isEn ? "Filter version…" : "筛选版本，如 0.4…"}" autocomplete="off">
+          </div>
           <nav class="changelog-version-list">
             ${versionListHtml}
           </nav>
+          <p class="changelog-filter-empty" hidden>${isEn ? "No matching version" : "无匹配版本"}</p>
         </aside>
         <div class="changelog-content">
           ${notice}
@@ -1642,8 +1643,18 @@ function renderCompatibilityPage(lang) {
 
   const mainHtml = isEn
     ? `    <div class="narrow compat-page">
-      <h1>Compatibility &amp; Interoperability</h1>
-      <p class="compat-intro">GoIM automatically detects the peer’s protocol on your LAN so teams can migrate smoothly from legacy intranet messengers while running across Windows, macOS, Linux, Kylin and UnionTech UOS.</p>
+      <h1 class="sr-only">Compatibility &amp; Interoperability</h1>
+      <div class="subpage-bar compat-bar">
+        <nav class="compat-pills" aria-label="Compatibility sections">
+          <a href="#clients" class="is-active">Client interop</a>
+          <a href="#os">OS &amp; Linux desktops</a>
+          <a href="#notes">Boundaries &amp; notes</a>
+        </nav>
+        <div class="subpage-bar-links">
+          <a href="${downloadHref}">Downloads</a>
+          <a href="${netHref}">Firewall ports</a>
+        </div>
+      </div>
 
       <section class="compat-section" id="clients">
         <h2>Cross-client interoperability matrix</h2>
@@ -1704,8 +1715,18 @@ function renderCompatibilityPage(lang) {
       </section>
     </div>`
     : `    <div class="narrow compat-page">
-      <h1>兼容性与跨客户端互通</h1>
-      <p class="compat-intro">GoIM 会按对端自动识别并选择协议，助力政企与办公团队从传统局域网工具平滑迁移，同时原生覆盖 Windows、macOS、Linux 以及银河麒麟、统信 UOS 桌面。</p>
+      <h1 class="sr-only">兼容性与跨客户端互通</h1>
+      <div class="subpage-bar compat-bar">
+        <nav class="compat-pills" aria-label="兼容性分区">
+          <a href="#clients" class="is-active">跨客户端互通</a>
+          <a href="#os">系统与信创桌面</a>
+          <a href="#notes">边界与迁移说明</a>
+        </nav>
+        <div class="subpage-bar-links">
+          <a href="${downloadHref}">前往下载</a>
+          <a href="${netHref}">防火墙端口</a>
+        </div>
+      </div>
 
       <section class="compat-section" id="clients">
         <h2>跨客户端互通矩阵</h2>

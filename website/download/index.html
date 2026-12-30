@@ -18,9 +18,9 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/inter-latin.woff2">
 
   <script>try { if(localStorage.getItem('goim-theme') === 'light') document.documentElement.dataset.theme = 'light' } catch {}</script>
-  <link rel="stylesheet" href="../style.css?v=11">
-  <link rel="stylesheet" href="../pages.css?v=11">
-  <script src="../site.js?v=11" defer></script>
+  <link rel="stylesheet" href="../style.css?v=12">
+  <link rel="stylesheet" href="../pages.css?v=12">
+  <script src="../site.js?v=12" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -33,7 +33,7 @@
       <nav class="nav-links" aria-label="主导航"><a href="../docs/">文档</a><a href="../download/" aria-current="page">下载</a><a href="../changelog/">更新日志</a><a href="../compatibility/">兼容性</a></nav>
     </div>
     <div class="tools">
-      <button class="search-open scripted" aria-label="搜索网站" title="搜索网站 (Ctrl K)"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"/></svg></button>
+      <button class="search-open scripted" aria-label="搜索网站" title="搜索网站 (Ctrl K)"><svg aria-hidden="true" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#search"/></svg><span class="search-label">搜索</span><kbd>Ctrl K</kbd></button>
       <details class="language">
         <summary aria-label="选择语言"><svg aria-hidden="true" class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18"/></svg></summary>
         <div class="popover">
@@ -49,12 +49,19 @@
       </details>
     </div>
   </div>
+  <div class="read-progress" aria-hidden="true"><span></span></div>
 </header>
 <main id="main"><div class="wrap downloads">
-    <div class="page-hero">
-      <a class="release-version" href="https://github.com/Ezreal-byte/GoIM/releases/tag/v0.4.2">稳定版 <span>v0.4.2</span> <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
-      <h1>下载 GoIM</h1>
-      <p>选择系统和处理器架构。安装版与便携版均支持签名更新。</p>
+    <div class="subpage-bar download-bar">
+      <h1 class="sr-only">下载 GoIM</h1>
+      <div class="subpage-bar-main">
+        <a class="release-version" href="https://github.com/Ezreal-byte/GoIM/releases/tag/v0.4.2"><i></i>稳定版 <span>v0.4.2</span> <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+        <span class="subpage-bar-note">安装版与便携版均支持官方签名自更新</span>
+      </div>
+      <div class="subpage-bar-links">
+        <a href="../changelog/">更新日志</a>
+        <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">SHA256SUMS <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+      </div>
     </div>
     <div class="platforms"><section class="platform" id="windows">
       <h2><svg aria-hidden="true" class="icon" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M2 2h9.4v9.4H2zm10.6 0H22v9.4h-9.4zM2 12.6h9.4V22H2zm10.6 0H22V22h-9.4z"/></svg>Windows<small hidden>当前系统</small></h2>
@@ -67,18 +74,21 @@
       <p>Ubuntu、Debian、银河麒麟与统信 UOS，需 GLIBC 2.28+。</p><ul><li><a class="package-link" data-package="linux_amd64.deb" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_linux_amd64.deb"><span>x64</span><small>安装包</small><code>.deb</code><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#download"/></svg></a></li><li><a class="package-link" data-package="linux_arm64.deb" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_linux_arm64.deb"><span>ARM64</span><small>安装包</small><code>.deb</code><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#download"/></svg></a></li><li><a class="package-link" data-package="linux_amd64.tar.gz" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_linux_amd64.tar.gz"><span>x64</span><small>便携包</small><code>.tar.gz</code><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#download"/></svg></a></li><li><a class="package-link" data-package="linux_arm64.tar.gz" href="https://github.com/Ezreal-byte/GoIM/releases/download/v0.4.2/GoIM_0.4.2_linux_arm64.tar.gz"><span>ARM64</span><small>便携包</small><code>.tar.gz</code><svg aria-hidden="true" class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#download"/></svg></a></li></ul>
     </section></div>
     <aside class="download-notes">
-      <h2>安装与校验</h2>
+      <div class="download-notes-head">
+        <h2>安装与校验</h2>
+        <nav>
+          <a href="../docs/install/">安装说明</a>
+          <a href="../docs/updates/">局域网更新源</a>
+          <a href="../compatibility/">兼容性矩阵</a>
+          <a href="../changelog/">历史版本</a>
+          <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">GitHub Releases <svg aria-hidden="true" class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+        </nav>
+      </div>
       <p>Linux 需要 X11 或 XWayland。运行 <code>uname -m</code> 查看架构，<code>x86_64</code> 选 x64，<code>aarch64</code> 选 ARM64。
       <a href="../docs/install/#linux">麒麟、统信与 Linux 运行条件</a></p>
-      <nav>
-        <a href="../docs/install/">安装说明</a>
-        <a href="../docs/updates/">局域网更新源</a>
-        <a href="../compatibility/">兼容性矩阵</a>
-        <a href="../changelog/">历史版本</a>
-        <a href="https://github.com/Ezreal-byte/GoIM/releases/latest">GitHub Releases &amp; SHA256SUMS <svg aria-hidden="true" class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
-      </nav>
     </aside>
   </div></main>
+<button class="back-top scripted" type="button" aria-label="回到顶部" title="回到顶部" hidden><svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="../assets/icons.svg#chevron-down"/></svg></button>
 <footer>
   <div class="wrap foot">
     <div><a class="brand" href="../" aria-label="GoIM 首页">

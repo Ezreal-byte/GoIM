@@ -24,23 +24,31 @@ export function download({ release, t, icon, repo }) {
     </section>`
   })
   return `<div class="wrap downloads">
-    <div class="page-hero">
-      <a class="release-version" href="${release.html_url}">${t('稳定版','Stable')} <span>${release.tag_name}</span> ${icon('launch',14)}</a>
-      <h1>${t('下载 GoIM','Download GoIM')}</h1>
-      <p>${t('选择系统和处理器架构。安装版与便携版均支持签名更新。','Choose your system and processor. Installed and portable builds support signed updates.')}</p>
+    <div class="subpage-bar download-bar">
+      <h1 class="sr-only">${t('下载 GoIM','Download GoIM')}</h1>
+      <div class="subpage-bar-main">
+        <a class="release-version" href="${release.html_url}"><i></i>${t('稳定版','Stable')} <span>${release.tag_name}</span> ${icon('launch',13)}</a>
+        <span class="subpage-bar-note">${t('安装版与便携版均支持官方签名自更新','Installed and portable builds support signed in-app updates')}</span>
+      </div>
+      <div class="subpage-bar-links">
+        <a href="../changelog/">${t('更新日志','Changelog')}</a>
+        <a href="${repo}/releases/latest">SHA256SUMS ${icon('launch',13)}</a>
+      </div>
     </div>
     <div class="platforms">${cards.join('')}</div>
     <aside class="download-notes">
-      <h2>${t('安装与校验','Installation and verification')}</h2>
+      <div class="download-notes-head">
+        <h2>${t('安装与校验','Installation and verification')}</h2>
+        <nav>
+          <a href="../docs/install/">${t('安装说明','Installation guide')}</a>
+          <a href="../docs/updates/">${t('局域网更新源','LAN updates')}</a>
+          <a href="../compatibility/">${t('兼容性矩阵','Compatibility matrix')}</a>
+          <a href="../changelog/">${t('历史版本','Version history')}</a>
+          <a href="${repo}/releases/latest">GitHub Releases ${icon('launch',13)}</a>
+        </nav>
+      </div>
       <p>${t('Linux 需要 X11 或 XWayland。运行 <code>uname -m</code> 查看架构，<code>x86_64</code> 选 x64，<code>aarch64</code> 选 ARM64。','Linux requires X11 or XWayland. Run <code>uname -m</code> and choose x64 for <code>x86_64</code> or ARM64 for <code>aarch64</code>.')}
       <a href="../docs/install/#linux">${t('麒麟、统信与 Linux 运行条件','Kylin, UOS and Linux requirements')}</a></p>
-      <nav>
-        <a href="../docs/install/">${t('安装说明','Installation guide')}</a>
-        <a href="../docs/updates/">${t('局域网更新源','LAN updates')}</a>
-        <a href="../compatibility/">${t('兼容性矩阵','Compatibility matrix')}</a>
-        <a href="../changelog/">${t('历史版本','Version history')}</a>
-        <a href="${repo}/releases/latest">GitHub Releases &amp; SHA256SUMS ${icon('launch',14)}</a>
-      </nav>
     </aside>
   </div>`
 }
