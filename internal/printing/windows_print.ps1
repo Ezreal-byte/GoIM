@@ -111,11 +111,28 @@ function Write-PrinterCatalog {
     }
 }
 
-function Test-MissingWinRtPdfRuntime($err) {
+function Test-MissingWinRtPdfRuntime($err, [bool]$duringInit = $false) {
     $current = $err
     while ($null -ne $current) {
+        if ($current -is [System.AggregateException]) {
+            foreach ($inner in $current.Flatten().InnerExceptions) {
+                if (Test-MissingWinRtPdfRuntime $inner $duringInit) {
+                    return $true
+                }
+            }
+        }
+        if ($current.HResult -eq -2147221164) {
+            # REGDB_E_CLASSNOTREG (0x80040154)
+            return $true
+        }
+        if ($current -is [System.TypeLoadException] -or ($duringInit -and $current -is [System.IO.FileNotFoundException])) {
+            return $true
+        }
         $msg = [string]$current.Message
-        if ($msg -match '未注册|not registered|REGDB_E_CLASSNOTREG|0x80040154|Windows\.Data\.Pdf|System\.Runtime\.WindowsRuntime') {
+        if ($msg -match '未注册|not registered|REGDB_E_CLASSNOTREG|0x80040154|System\.Runtime\.WindowsRuntime') {
+            return $true
+        }
+        if ($duringInit -and $msg -match 'Windows\.Data\.Pdf') {
             return $true
         }
         $current = $current.InnerException
@@ -146,7 +163,7 @@ function Initialize-PdfTypes {
                 $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction'
             })[0]
     } catch {
-        if (Test-MissingWinRtPdfRuntime $_.Exception) {
+        if (Test-MissingWinRtPdfRuntime $_.Exception $true) {
             Throw-WinRtPdfUnavailable
         }
         throw
@@ -154,6 +171,25 @@ function Initialize-PdfTypes {
     if ($null -eq $script:AsTaskGeneric -or $null -eq $script:AsTaskAction) {
         Throw-WinRtPdfUnavailable
     }
+}
+
+function Unwrap-TaskException($ex) {
+    $current = $ex
+    while ($null -ne $current) {
+        if ($current -is [System.AggregateException]) {
+            $flat = $current.Flatten()
+            if ($flat.InnerExceptions.Count -gt 0) {
+                $current = $flat.InnerExceptions[0]
+                continue
+            }
+        }
+        if ($current -is [System.Reflection.TargetInvocationException] -and $null -ne $current.InnerException) {
+            $current = $current.InnerException
+            continue
+        }
+        break
+    }
+    return $current
 }
 
 function Wait-WinRt($operation, [Type]$resultType, [int]$timeoutMs = 60000) {
@@ -164,10 +200,7 @@ function Wait-WinRt($operation, [Type]$resultType, [int]$timeoutMs = 60000) {
             throw 'Windows PDF 处理超时。'
         }
     } catch {
-        if ($null -ne $_.Exception.InnerException) {
-            throw $_.Exception.InnerException
-        }
-        throw
+        throw (Unwrap-TaskException $_.Exception)
     }
     return $task.Result
 }
@@ -179,10 +212,7 @@ function Wait-WinRtAction($operation, [int]$timeoutMs = 60000) {
             throw 'Windows PDF 页面渲染超时。'
         }
     } catch {
-        if ($null -ne $_.Exception.InnerException) {
-            throw $_.Exception.InnerException
-        }
-        throw
+        throw (Unwrap-TaskException $_.Exception)
     }
 }
 
@@ -236,7 +266,12 @@ function Read-TextDocument([string]$source) {
         return ''
     }
     $text = $null
-    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+    if ($bytes.Length -ge 4 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE -and $bytes[2] -eq 0x00 -and $bytes[3] -eq 0x00) {
+        $text = [System.Text.Encoding]::UTF32.GetString($bytes, 4, $bytes.Length - 4)
+    } elseif ($bytes.Length -ge 4 -and $bytes[0] -eq 0x00 -and $bytes[1] -eq 0x00 -and $bytes[2] -eq 0xFE -and $bytes[3] -eq 0xFF) {
+        $utf32be = New-Object System.Text.UTF32Encoding($true, $true)
+        $text = $utf32be.GetString($bytes, 4, $bytes.Length - 4)
+    } elseif ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
         $text = [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
     } elseif ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) {
         $text = [System.Text.Encoding]::Unicode.GetString($bytes, 2, $bytes.Length - 2)
@@ -294,7 +329,7 @@ function New-TextPrintFont([float]$pixelSize) {
 function Save-TextPages([string]$source, [string]$working, [string]$paper, [bool]$landscape, [string]$range) {
     Add-Type -AssemblyName System.Drawing
     $text = Read-TextDocument $source
-    if ([string]::IsNullOrEmpty($text)) {
+    if ([string]::IsNullOrWhiteSpace($text)) {
         throw '空文件无法打印。'
     }
     $canvas = Get-PaperPixelSize $paper $landscape
@@ -302,15 +337,20 @@ function Save-TextPages([string]$source, [string]$working, [string]$paper, [bool
     $marginY = 140.0
     $layoutRect = New-Object System.Drawing.RectangleF($marginX, $marginY, [float]($canvas.Width - $marginX * 2), [float]($canvas.Height - $marginY * 2))
     $layoutSize = New-Object System.Drawing.SizeF($layoutRect.Width, $layoutRect.Height)
-    $font = New-TextPrintFont 29.0
-    $sf = New-Object System.Drawing.StringFormat([System.Drawing.StringFormat]::GenericTypographic)
-    $sf.FormatFlags = $sf.FormatFlags -bor [System.Drawing.StringFormatFlags]::MeasureTrailingSpaces
-    $sf.Trimming = [System.Drawing.StringTrimming]::None
-    $measureBmp = New-Object System.Drawing.Bitmap(1, 1, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $measureGfx = [System.Drawing.Graphics]::FromImage($measureBmp)
-    $measureGfx.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $font = $null
+    $sf = $null
+    $measureBmp = $null
+    $measureGfx = $null
     $pageSlices = New-Object System.Collections.Generic.List[object]
     try {
+        $font = New-TextPrintFont 29.0
+        $sf = New-Object System.Drawing.StringFormat([System.Drawing.StringFormat]::GenericTypographic)
+        $sf.FormatFlags = $sf.FormatFlags -bor [System.Drawing.StringFormatFlags]::MeasureTrailingSpaces
+        $sf.Trimming = [System.Drawing.StringTrimming]::None
+        $measureBmp = New-Object System.Drawing.Bitmap(1, 1, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $measureGfx = [System.Drawing.Graphics]::FromImage($measureBmp)
+        $measureGfx.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+
         $offset = 0
         $totalLen = $text.Length
         $maxPages = 500
@@ -318,16 +358,25 @@ function Save-TextPages([string]$source, [string]$working, [string]$paper, [bool
             if ($pageSlices.Count -ge $maxPages) {
                 throw "纯文本页数超过 $maxPages 页上限，请拆分后再打印。"
             }
-            $window = [Math]::Min(16384, $totalLen - $offset)
-            $chunk = $text.Substring($offset, $window)
+            $remaining = $totalLen - $offset
+            $window = [Math]::Min(16384, $remaining)
             $charsFitted = 0
             $linesFilled = 0
-            [void]$measureGfx.MeasureString($chunk, $font, $layoutSize, $sf, [ref]$charsFitted, [ref]$linesFilled)
+            while ($true) {
+                $chunk = $text.Substring($offset, $window)
+                $charsFitted = 0
+                $linesFilled = 0
+                [void]$measureGfx.MeasureString($chunk, $font, $layoutSize, $sf, [ref]$charsFitted, [ref]$linesFilled)
+                if ($charsFitted -lt $window -or $window -ge $remaining) {
+                    break
+                }
+                $window = [Math]::Min($window * 2, $remaining)
+            }
             if ($charsFitted -le 0) {
                 $charsFitted = 1
             }
             # Avoid splitting a UTF-16 surrogate pair across pages.
-            if ($charsFitted -lt $chunk.Length -and [char]::IsHighSurrogate($chunk[$charsFitted - 1])) {
+            if (($offset + $charsFitted) -lt $totalLen -and [char]::IsHighSurrogate($text[$offset + $charsFitted - 1])) {
                 if ($charsFitted -gt 1) {
                     $charsFitted--
                 } else {
@@ -364,12 +413,12 @@ function Save-TextPages([string]$source, [string]$working, [string]$paper, [bool
             [void]$outputs.Add($output)
             $number++
         }
-        return @($outputs)
+        return $outputs.ToArray()
     } finally {
-        $measureGfx.Dispose()
-        $measureBmp.Dispose()
-        $sf.Dispose()
-        $font.Dispose()
+        if ($null -ne $measureGfx) { $measureGfx.Dispose() }
+        if ($null -ne $measureBmp) { $measureBmp.Dispose() }
+        if ($null -ne $sf) { $sf.Dispose() }
+        if ($null -ne $font) { $font.Dispose() }
     }
 }
 

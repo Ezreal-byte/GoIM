@@ -234,15 +234,23 @@ func migrateNativeGroupAliases(data *persisted) {
 			}
 		}
 	}
-	for i := range s.GroupNicknames {
-		gn := &s.GroupNicknames[i]
-		if !nativeGroups[gn.GroupID] {
+	type nicknameKey struct{ groupID, peerID string }
+	seenNicknames := make(map[nicknameKey]bool, len(s.GroupNicknames))
+	dedupNicknames := make([]domain.GroupNickname, 0, len(s.GroupNicknames))
+	for _, gn := range s.GroupNicknames {
+		if nativeGroups[gn.GroupID] {
+			if c, ok := remap[gn.PeerID]; ok {
+				gn.PeerID = c
+			}
+		}
+		key := nicknameKey{gn.GroupID, gn.PeerID}
+		if seenNicknames[key] {
 			continue
 		}
-		if c, ok := remap[gn.PeerID]; ok {
-			gn.PeerID = c
-		}
+		seenNicknames[key] = true
+		dedupNicknames = append(dedupNicknames, gn)
 	}
+	s.GroupNicknames = dedupNicknames
 	for i := range s.Invitations {
 		inv := &s.Invitations[i]
 		if _, isNative := data.NativeGroupInvites[inv.ID]; !isNative && !nativeGroups[inv.GroupID] {
@@ -254,7 +262,16 @@ func migrateNativeGroupAliases(data *persisted) {
 	}
 	for id, entry := range data.Outbox {
 		gid := deliveryGroup(data, entry)
-		if gid == "" || !nativeGroups[gid] {
+		if gid == "" {
+			switch entry.Envelope.Type {
+			case nativeGroupExitDelivery, nativeGroupDismissDelivery, nativeGroupKickDelivery,
+				nativeGroupInviteReplyDelivery, nativeGroupQueryUserDelivery:
+				if entry.Envelope.Target != "" {
+					gid = nativeGroupID(entry.Envelope.Target)
+				}
+			}
+		}
+		if gid == "" || (!nativeGroups[gid] && data.NativeGroups[gid].WireID == "") {
 			continue
 		}
 		if c, ok := remap[entry.PeerID]; ok {

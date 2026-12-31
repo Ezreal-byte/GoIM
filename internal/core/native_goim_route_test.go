@@ -155,6 +155,10 @@ func TestMigrateNativeGroupAliasesUpdatesOwnerMembersMessagesAndOutbox(t *testin
 				PeerID:   ownerWire,
 				Envelope: envelope{ID: "env-1", Type: "message", Message: domain.Message{ID: "m-out", ConversationID: convID}},
 			},
+			"env-exit": {
+				PeerID:   ownerWire,
+				Envelope: envelope{ID: "env-exit", Type: nativeGroupExitDelivery, Target: wireGroup},
+			},
 		},
 		MessageTargets: map[string][]string{
 			"m-1": {ownerWire, ownerGoIM},
@@ -187,6 +191,7 @@ func TestMigrateNativeGroupAliasesUpdatesOwnerMembersMessagesAndOutbox(t *testin
 			},
 			GroupNicknames: []domain.GroupNickname{
 				{GroupID: gid, PeerID: ownerWire, Name: "群主昵称"},
+				{GroupID: gid, PeerID: ownerGoIM, Name: "群主昵称"},
 			},
 			Invitations: []domain.Invitation{
 				{ID: "inv-1", GroupID: gid, FromID: ownerWire, Status: "pending"},
@@ -221,8 +226,8 @@ func TestMigrateNativeGroupAliasesUpdatesOwnerMembersMessagesAndOutbox(t *testin
 	if data.State.GroupCollab[0].Announcement.UpdatedBy != ownerGoIM || data.State.GroupCollab[0].Pins[0].SenderID != ownerGoIM {
 		t.Fatalf("group collab not migrated: %+v", data.State.GroupCollab[0])
 	}
-	if data.State.GroupNicknames[0].PeerID != ownerGoIM {
-		t.Fatalf("group nickname PeerID = %q, want %q", data.State.GroupNicknames[0].PeerID, ownerGoIM)
+	if len(data.State.GroupNicknames) != 1 || data.State.GroupNicknames[0].PeerID != ownerGoIM {
+		t.Fatalf("group nicknames not deduplicated/migrated: %+v", data.State.GroupNicknames)
 	}
 	if data.State.Invitations[0].FromID != ownerGoIM {
 		t.Fatalf("invitation FromID = %q, want %q", data.State.Invitations[0].FromID, ownerGoIM)
@@ -230,6 +235,10 @@ func TestMigrateNativeGroupAliasesUpdatesOwnerMembersMessagesAndOutbox(t *testin
 	out := data.Outbox["env-1"]
 	if out.PeerID != ownerGoIM || out.WireTransport != transportNWT || out.WirePeerID != ownerWire {
 		t.Fatalf("outbox entry not migrated cleanly: %+v", out)
+	}
+	outExit := data.Outbox["env-exit"]
+	if outExit.PeerID != ownerGoIM || outExit.WireTransport != transportNWT || outExit.WirePeerID != ownerWire {
+		t.Fatalf("native group control outbox entry not migrated cleanly: %+v", outExit)
 	}
 }
 
@@ -399,6 +408,49 @@ func TestNativeGroupFolderAndControlRoutingForGoIMMembers(t *testing.T) {
 	pc.mu.Unlock()
 	if !kept {
 		t.Fatal("probePersistedCompatibility wiped goim-route cooldown key")
+	}
+
+	// Native group recall must succeed when a member was folded to its canonical GoIM peer
+	// with an active online NWT wire route, and must route message_recall over transportNWT.
+	if err := pc.sendText(convID, "可撤回的原生群消息"); err != nil {
+		t.Fatalf("sendText in native group failed: %v", err)
+	}
+	var sentMsgID string
+	for _, m := range pc.Snapshot().ChatMessages(convID) {
+		if m.Text == "可撤回的原生群消息" {
+			sentMsgID = m.ID
+			break
+		}
+	}
+	if sentMsgID == "" {
+		t.Fatal("missing sent native group message")
+	}
+	if err := pc.change(func(s *domain.State) {
+		if i := peerIndex(s, owner); i >= 0 {
+			s.Peers[i].Online = true
+			s.Peers[i].Version = "3.4.3055"
+		}
+		if i := messageIndex(s, convID, sentMsgID); i >= 0 {
+			s.Messages[i].Status = "sent"
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pc.recallMessage(convID, sentMsgID); err != nil {
+		t.Fatalf("recallMessage in native group with folded GoIM member failed: %v", err)
+	}
+	foundRecall := false
+	pc.mu.Lock()
+	for _, entry := range pc.data.Outbox {
+		if entry.Envelope.Type == "message_recall" && entry.PeerID == otherID &&
+			entry.WireTransport == transportNWT && entry.WirePeerID == alias {
+			foundRecall = true
+			break
+		}
+	}
+	pc.mu.Unlock()
+	if !foundRecall {
+		t.Fatal("native group recall for canonical GoIM member was not queued with WireTransport=neiwangtong and WirePeerID=alias")
 	}
 
 	// Low 2: refreshNeiwangtongAvatar must reject canonical GoIM peers.

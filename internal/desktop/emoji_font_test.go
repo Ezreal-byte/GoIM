@@ -26,7 +26,14 @@ func TestBundledEmojiFallbackRendersColorAndOverridesSystem(t *testing.T) {
 	cleanup := registerEmojiFallback()
 	defer cleanup()
 
-	for _, sample := range []string{"测试 🥳 emoji", "A 🥶 B", "收到 🫡", "🌹 ❤️", "bare ❤ heart"} {
+	samples := []string{"测试 🥳 emoji", "A 🥶 B", "收到 🫡", "🌹 ❤️"}
+	if runtime.GOOS != "linux" {
+		// On Linux, system sans fonts (e.g. DejaVu Sans on Ubuntu) provide a monochrome
+		// text-presentation glyph for bare U+2764 without U+FE0F, which takes precedence
+		// over fallback fonts per Unicode/Pango rules. GoIM's picker emits "❤️" (with FE0F).
+		samples = append(samples, "bare ❤ heart")
+	}
+	for _, sample := range samples {
 		bitmap, err := engine.RasterizeText(sample, style, 1, 280, 40)
 		if err != nil {
 			t.Fatal(err)

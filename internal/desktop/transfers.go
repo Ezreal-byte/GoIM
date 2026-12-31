@@ -498,6 +498,7 @@ func (p *Panels) saveTransferAs(canvas *gfx.Canvas, submit func(domain.Command),
 	canvas.AfterPaint(func() {
 		defer func() { p.transferPickerOpen = false; canvas.RequestFrame() }()
 		isFolder := directory || transfer.ShareFolder
+		name := safeSaveBaseName(transfer.Name, "")
 		var path string
 		var err error
 		if isFolder {
@@ -505,18 +506,18 @@ func (p *Panels) saveTransferAs(canvas *gfx.Canvas, submit func(domain.Command),
 				Title: i18n.T("选择接收目录"),
 			})
 			err = pickErr
-			if err == nil && strings.TrimSpace(parentDir) != "" && transfer.Name != "" {
-				path = filepath.Join(parentDir, transfer.Name)
+			if err == nil && strings.TrimSpace(parentDir) != "" && name != "" {
+				path = filepath.Join(parentDir, name)
 			}
 		} else {
 			path, err = app.SaveFile(app.SaveFileOptions{
 				Title:            i18n.T("选择接收文件位置"),
-				SuggestedName:    transfer.Name,
-				DefaultExtension: strings.TrimPrefix(filepath.Ext(transfer.Name), "."),
+				SuggestedName:    name,
+				DefaultExtension: saveDefaultExtension(name),
 			})
 		}
 		switch {
-		case errors.Is(err, app.ErrCanceled):
+		case errors.Is(err, app.ErrCanceled), errors.Is(err, app.ErrNoDriverResponse):
 			return
 		case err != nil:
 			p.showError(i18n.T("无法选择保存位置"), filePickerProblem(err))

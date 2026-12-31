@@ -146,7 +146,25 @@ $landscapeH = $imgLandscape.Height
 $imgLandscape.Dispose()
 
 $missingWinRtDetected = Test-MissingWinRtPdfRuntime (New-Object System.Exception('所请求的 Windows 运行时类型“Windows.Data.Pdf.PdfDocument”未注册。'))
+$regdbErr = New-Object System.Runtime.InteropServices.COMException('Class not registered', -2147221164)
+$hresultDetected = Test-MissingWinRtPdfRuntime $regdbErr
 $otherErrDetected = Test-MissingWinRtPdfRuntime (New-Object System.Exception('Invalid PDF password'))
+$runtimeErrNotInit = Test-MissingWinRtPdfRuntime (New-Object System.Exception('Windows.Data.Pdf corrupt stream')) $false
+
+# Verify UTF-32 LE BOM decoding and dense A3 text surrogate boundary safety.
+$utf32Path = Join-Path $PSScriptRoot 'sample-utf32.txt'
+$utf32Bytes = [byte[]]@(0xFF, 0xFE, 0x00, 0x00) + [System.Text.Encoding]::UTF32.GetBytes('UTF32中文')
+[System.IO.File]::WriteAllBytes($utf32Path, $utf32Bytes)
+$utf32Text = Read-TextDocument $utf32Path
+
+$blankPath = Join-Path $PSScriptRoot 'blank.txt'
+[System.IO.File]::WriteAllText($blankPath, "   ` + "`r`n`r`n" + `   ", (New-Object System.Text.UTF8Encoding($false)))
+$blankRejected = $false
+try {
+    [void](Save-TextPages $blankPath $outDirGbk 'A4' $false '')
+} catch {
+    $blankRejected = $true
+}
 
 $results = [ordered]@{
     sensitiveLeaked = ($docSensitive -like '*secret*' -or $docSensitive -like '*薪资*')
@@ -162,8 +180,12 @@ $results = [ordered]@{
     landscapeHeight = $landscapeH
     gbkText = $gbkText
     gbkPageCount = $gbkPages.Count
+    utf32Text = $utf32Text
+    blankRejected = $blankRejected
     missingWinRtDetected = $missingWinRtDetected
+    hresultDetected = $hresultDetected
     otherErrDetected = $otherErrDetected
+    runtimeErrNotInit = $runtimeErrNotInit
 }
 $results | ConvertTo-Json -Compress
 `
@@ -200,8 +222,12 @@ $results | ConvertTo-Json -Compress
 		LandscapeHeight      int     `json:"landscapeHeight"`
 		GBKText              string  `json:"gbkText"`
 		GBKPageCount         int     `json:"gbkPageCount"`
+		UTF32Text            string  `json:"utf32Text"`
+		BlankRejected        bool    `json:"blankRejected"`
 		MissingWinRtDetected bool    `json:"missingWinRtDetected"`
+		HResultDetected      bool    `json:"hresultDetected"`
 		OtherErrDetected     bool    `json:"otherErrDetected"`
+		RuntimeErrNotInit    bool    `json:"runtimeErrNotInit"`
 	}
 	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
 		t.Fatalf("probe output is not valid JSON: %v\nraw: %s", err, raw)
@@ -221,8 +247,15 @@ $results | ConvertTo-Json -Compress
 	if parsed.GBKPageCount != 1 {
 		t.Fatalf("gbkPageCount = %d, want 1", parsed.GBKPageCount)
 	}
-	if !parsed.MissingWinRtDetected || parsed.OtherErrDetected {
-		t.Fatalf("WinRT missing detection unexpected: missing=%v other=%v", parsed.MissingWinRtDetected, parsed.OtherErrDetected)
+	if parsed.UTF32Text != "UTF32中文" {
+		t.Fatalf("utf32Text = %q, want UTF32中文", parsed.UTF32Text)
+	}
+	if !parsed.BlankRejected {
+		t.Fatal("whitespace-only TXT should be rejected")
+	}
+	if !parsed.MissingWinRtDetected || !parsed.HResultDetected || parsed.OtherErrDetected || parsed.RuntimeErrNotInit {
+		t.Fatalf("WinRT missing detection unexpected: missing=%v hresult=%v other=%v runtimeErr=%v",
+			parsed.MissingWinRtDetected, parsed.HResultDetected, parsed.OtherErrDetected, parsed.RuntimeErrNotInit)
 	}
 	if parsed.SensitiveLeaked {
 		t.Fatal("New-PrintDocumentName leaked sensitive user filename")

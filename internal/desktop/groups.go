@@ -1040,7 +1040,7 @@ func (u *UI) drawTransferRowActions(transfer domain.Transfer) {
 			saveLabel, rejectLabel := i18n.T("另存为"), i18n.T("拒绝")
 			u.drawerActionPair(cardWidth, fontSize, saveLabel, rejectLabel,
 				func(paired bool) {
-					if drawerSizedButton(namedButton(u.fileSaveIDs[transfer.ID], saveLabel), paired).Height(height).FontSize(fontSize).Outline().Clicked() {
+					if drawerSizedButton(namedButton(u.fileSaveIDs[transfer.ID], saveLabel), paired).Height(height).FontSize(fontSize).Outline().Disabled(u.filePickerOpen).Clicked() {
 						u.chooseTransferDestination(ui.Canvas(), transfer)
 					}
 				},
@@ -1088,7 +1088,7 @@ func (u *UI) drawTransferRowActions(transfer domain.Transfer) {
 						}
 					},
 					func(paired bool) {
-						if drawerSizedButton(namedButton(u.fileSaveIDs[transfer.ID], saveLabel), paired).Height(height).FontSize(fontSize).Outline().Clicked() {
+						if drawerSizedButton(namedButton(u.fileSaveIDs[transfer.ID], saveLabel), paired).Height(height).FontSize(fontSize).Outline().Disabled(u.filePickerOpen).Clicked() {
 							u.chooseTransferDestination(ui.Canvas(), transfer)
 						}
 					},
@@ -1221,6 +1221,7 @@ func (u *UI) chooseTransferDestination(canvas *gfx.Canvas, transfer domain.Trans
 				break
 			}
 		}
+		name := safeSaveBaseName(file.Name, transfer.Name)
 		var path string
 		var err error
 		if file.Folder || file.ShareFolder || transfer.ShareFolder {
@@ -1228,14 +1229,14 @@ func (u *UI) chooseTransferDestination(canvas *gfx.Canvas, transfer domain.Trans
 				Title: i18n.T("选择接收目录"),
 			})
 			err = pickErr
-			if err == nil && parentDir != "" && file.Name != "" {
-				path = filepath.Join(parentDir, file.Name)
+			if err == nil && strings.TrimSpace(parentDir) != "" && name != "" {
+				path = filepath.Join(parentDir, name)
 			}
 		} else {
 			path, err = app.SaveFile(app.SaveFileOptions{
 				Title:            i18n.T("选择接收位置"),
-				SuggestedName:    file.Name,
-				DefaultExtension: strings.TrimPrefix(filepath.Ext(file.Name), "."),
+				SuggestedName:    name,
+				DefaultExtension: saveDefaultExtension(name),
 			})
 		}
 		if err != nil {

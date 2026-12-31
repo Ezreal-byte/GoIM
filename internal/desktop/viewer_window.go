@@ -143,11 +143,11 @@ func copyViewerImage(source, destination string) error {
 		return err
 	}
 	defer input.Close()
+	original, err := input.Stat()
+	if err != nil {
+		return err
+	}
 	if existing, err := os.Stat(destination); err == nil {
-		original, err := input.Stat()
-		if err != nil {
-			return err
-		}
 		if os.SameFile(original, existing) {
 			return nil
 		}
@@ -158,7 +158,9 @@ func copyViewerImage(source, destination string) error {
 	}
 	defer os.Remove(output.Name())
 	_, copyErr := io.Copy(output, input)
-	if err := errors.Join(copyErr, output.Close()); err != nil {
+	mode := original.Mode().Perm() | 0o600
+	chmodErr := output.Chmod(mode)
+	if err := errors.Join(copyErr, chmodErr, output.Close()); err != nil {
 		return err
 	}
 	return os.Rename(output.Name(), destination)

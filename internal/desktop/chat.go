@@ -993,6 +993,7 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 							if namedButton(u.fileRetryIDs[t.ID], i18n.T("重新下载")).Height(u.textExtent(30, 12)).FontSize(textSize(12)).Outline().Clicked() {
 								u.submit(domain.Command{Kind: domain.RetryTransfer, TransferID: t.ID})
 							}
+							u.messageContextPointer(ui.Canvas(), u.fileRetryIDs[t.ID], message)
 						}
 					}
 				})

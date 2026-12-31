@@ -143,9 +143,19 @@ func (n *Node) recallMessage(conversation, id string) error {
 		}
 		for _, peer := range targets {
 			remote := s.Peer(peer)
-			if remote.SupportsNeiwangtongRecall() {
+			nativeMember := remote.SupportsNeiwangtongRecall()
+			if !nativeMember && group.Transport == transportNWT && remote.Transport == domain.TransportGoIM {
+				wire := wireCompatibilityID(p, peer, transportNWT)
+				nativeMember = wire != "" && n.compatPeers[compatibilityEndpoint{transportNWT, wire}].Online
+			}
+			if nativeMember {
 				sameChat := group.Transport == transportNWT || conv.Kind == "direct" && conv.PeerID == peer
-				if !sameChat || !remote.Online || !m.CanRecallNeiwangtongText(time.Now()) {
+				online := remote.Online
+				if group.Transport == transportNWT && remote.Transport == domain.TransportGoIM {
+					wire := wireCompatibilityID(p, peer, transportNWT)
+					online = wire != "" && n.compatPeers[compatibilityEndpoint{transportNWT, wire}].Online
+				}
+				if !sameChat || !online || !m.CanRecallNeiwangtongText(time.Now()) {
 					rejected = errors.New("内网通只能撤回两分钟内已发送的文字，且对方需要在线")
 					return nil
 				}
@@ -163,7 +173,7 @@ func (n *Node) recallMessage(conversation, id string) error {
 			delivery := pending{PeerID: peer, Envelope: envelope{Type: "message_recall", Message: domain.Message{
 				ID: id, SenderID: m.SenderID, ConversationID: conversation,
 			}}}
-			if s.Peer(peer).SupportsNeiwangtongRecall() {
+			if group.Transport == transportNWT || s.Peer(peer).SupportsNeiwangtongRecall() {
 				delivery.WireTransport = transportNWT
 				delivery.WirePeerID = wireCompatibilityID(p, peer, transportNWT)
 			}

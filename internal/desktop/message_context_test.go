@@ -5,7 +5,9 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"goim/internal/domain"
 )
@@ -184,12 +186,50 @@ func TestPendingAndCompletedFileSaveAsFromContextMenuAndDrawer(t *testing.T) {
 	if err := copySavedDirectory(srcDir, filepath.Join(srcDir, "nested")); err == nil {
 		t.Fatal("expected copySavedDirectory into child path to fail")
 	}
+	if err := copySavedDirectory(srcDir, filepath.Join(strings.ToUpper(srcDir), "nested")); err == nil {
+		t.Fatal("expected copySavedDirectory into case-variant child path to fail")
+	}
+	if err := copySavedDirectory(srcDir, srcDir); err != nil {
+		t.Fatalf("copySavedDirectory onto self should be a no-op, got %v", err)
+	}
 	dstDir := filepath.Join(t.TempDir(), "项目资料")
 	if err := copySavedDirectory(srcDir, dstDir); err != nil {
 		t.Fatalf("copySavedDirectory failed: %v", err)
 	}
 	if got, err := os.ReadFile(filepath.Join(dstDir, "sub", "note.txt")); err != nil || string(got) != "hello" {
 		t.Fatalf("copied directory content mismatch: %q, err=%v", string(got), err)
+	}
+
+	// 4. Safe filename / DefaultExtension sanitization for cross-platform SaveFile dialogs.
+	for _, tc := range []struct {
+		name string
+		want string
+	}{
+		{"report.pdf", "pdf"},
+		{"archive.tar.gz", "gz"},
+		{"archive.v2[final]", ""},
+		{"data.a;b", ""},
+		{".gitignore", ""},
+		{"Makefile", ""},
+	} {
+		if got := saveDefaultExtension(tc.name); got != tc.want {
+			t.Fatalf("saveDefaultExtension(%q) = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	if got := safeSaveBaseName("..", "/tmp/fallback.txt"); got != "fallback.txt" {
+		t.Fatalf("safeSaveBaseName traversal fallback = %q, want fallback.txt", got)
+	}
+
+	// 5. Desktop recall menu allows recalling in native NWT groups with online folded GoIM members.
+	nwtGroupState := shellTestState(t)
+	nwtGroupState.Peers[0].Online = true
+	nwtGroupState.Peers[0].Transport = domain.TransportGoIM
+	nwtGroupState.Groups[0].Transport = domain.TransportNeiwangtong
+	nwtGroupState.Groups[0].Members = []string{nwtGroupState.Self.ID, nwtGroupState.Peers[0].ID}
+	hn := newShellTestHarness(t, nwtGroupState)
+	msg := domain.Message{ID: "m-nwt", ConversationID: nwtGroupState.Conversations[0].ID, SenderID: nwtGroupState.Self.ID, Kind: "text", Text: "hi", Status: "sent", CreatedAt: time.Now()}
+	if !hn.ui.canRecallMessage(nwtGroupState.Conversations[0], domain.Peer{}, msg) {
+		t.Fatal("canRecallMessage rejected native NWT group with online folded GoIM member")
 	}
 
 	if shotDir := os.Getenv("GOIM_SAVE_AS_QA_SCREENSHOTS"); shotDir != "" {

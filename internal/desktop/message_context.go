@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -375,7 +376,7 @@ func (u *UI) canRecallMessage(conv domain.Conversation, peer domain.Peer, m doma
 		for _, id := range group.Members {
 			if id != u.state.Self.ID {
 				p := u.state.Peer(id)
-				if !p.Online || !p.SupportsNeiwangtongRecall() {
+				if !p.Online || (!p.SupportsNeiwangtongRecall() && p.Transport != domain.TransportGoIM) {
 					return false
 				}
 			}
@@ -392,6 +393,36 @@ func (u *UI) canRecallMessage(conv domain.Conversation, peer domain.Peer, m doma
 	}
 }
 
+func safeSaveBaseName(name, fallback string) string {
+	for _, raw := range []string{name, fallback} {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+		base := filepath.Base(raw)
+		if base == "" || base == "." || base == ".." || base == string(filepath.Separator) || strings.ContainsAny(base, `/\`) {
+			continue
+		}
+		return base
+	}
+	return ""
+}
+
+func saveDefaultExtension(name string) string {
+	base := safeSaveBaseName(name, "")
+	if base == "" {
+		return ""
+	}
+	if strings.HasPrefix(base, ".") && strings.Count(base, ".") == 1 {
+		return ""
+	}
+	ext := strings.TrimPrefix(filepath.Ext(base), ".")
+	if ext == "" || strings.ContainsAny(ext, "*?[]/\\;\x00 \t\r\n") {
+		return ""
+	}
+	return ext
+}
+
 func (u *UI) saveMessageAttachment(canvas *gfx.Canvas, file domain.File, source string) {
 	if u.filePickerOpen {
 		return
@@ -399,10 +430,7 @@ func (u *UI) saveMessageAttachment(canvas *gfx.Canvas, file domain.File, source 
 	u.filePickerOpen = true
 	canvas.AfterPaint(func() {
 		defer func() { u.filePickerOpen = false; canvas.RequestFrame() }()
-		name := filepath.Base(file.Name)
-		if name == "" || name == "." {
-			name = filepath.Base(source)
-		}
+		name := safeSaveBaseName(file.Name, source)
 		directory := isDirectoryFile(file)
 		if !directory {
 			if info, err := os.Stat(source); err == nil && info.IsDir() {
@@ -416,14 +444,14 @@ func (u *UI) saveMessageAttachment(canvas *gfx.Canvas, file domain.File, source 
 				Title: i18n.T("选择保存目录"),
 			})
 			err = pickErr
-			if err == nil && strings.TrimSpace(parentDir) != "" && name != "" && name != "." {
+			if err == nil && strings.TrimSpace(parentDir) != "" && name != "" {
 				path = filepath.Join(parentDir, name)
 			}
 		} else {
 			path, err = app.SaveFile(app.SaveFileOptions{
 				Title:            i18n.T("另存为…"),
 				SuggestedName:    name,
-				DefaultExtension: strings.TrimPrefix(filepath.Ext(name), "."),
+				DefaultExtension: saveDefaultExtension(name),
 			})
 		}
 		if errors.Is(err, app.ErrCanceled) || errors.Is(err, app.ErrNoDriverResponse) || (err == nil && strings.TrimSpace(path) == "") {
@@ -451,6 +479,18 @@ func (u *UI) saveMessageAttachment(canvas *gfx.Canvas, file domain.File, source 
 	})
 }
 
+func isPathSameOrChild(base, target string) bool {
+	if runtime.GOOS == "windows" {
+		base = strings.ToLower(base)
+		target = strings.ToLower(target)
+	}
+	rel, err := filepath.Rel(base, target)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+}
+
 func copySavedDirectory(source, destination string) error {
 	srcAbs, err := filepath.Abs(source)
 	if err != nil {
@@ -467,9 +507,6 @@ func copySavedDirectory(source, destination string) error {
 	if !srcInfo.IsDir() {
 		return copyViewerImage(srcAbs, dstAbs)
 	}
-	if rel, err := filepath.Rel(srcAbs, dstAbs); err == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))) {
-		return errors.New(i18n.T("目标文件夹不能位于源文件夹内"))
-	}
 	if existing, err := os.Stat(dstAbs); err == nil {
 		if os.SameFile(srcInfo, existing) {
 			return nil
@@ -478,7 +515,25 @@ func copySavedDirectory(source, destination string) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := os.MkdirAll(dstAbs, 0o755); err != nil {
+	srcReal := srcAbs
+	if resolved, err := filepath.EvalSymlinks(srcAbs); err == nil {
+		srcReal = resolved
+	}
+	dstParent := filepath.Dir(dstAbs)
+	if err := os.MkdirAll(dstParent, 0o755); err != nil {
+		return err
+	}
+	dstReal := dstAbs
+	if resolvedParent, err := filepath.EvalSymlinks(dstParent); err == nil {
+		dstReal = filepath.Join(resolvedParent, filepath.Base(dstAbs))
+	}
+	if isPathSameOrChild(srcReal, dstReal) {
+		return errors.New(i18n.T("目标文件夹不能位于源文件夹内"))
+	}
+	if err := os.Mkdir(dstAbs, 0o755); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return errors.New(i18n.T("目标位置已存在同名文件夹"))
+		}
 		return err
 	}
 	cleanup := true
@@ -501,6 +556,9 @@ func copySavedDirectory(source, destination string) error {
 		target := filepath.Join(dstAbs, rel)
 		if entry.IsDir() {
 			return os.MkdirAll(target, 0o755)
+		}
+		if !entry.Type().IsRegular() {
+			return nil
 		}
 		return copyViewerImage(path, target)
 	})

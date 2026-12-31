@@ -709,7 +709,10 @@ func (n *Node) receiveNeiwangtongGroupQuery(service *neiwangtong.Service, peerID
 		}
 	case group.OwnerID != state.Self.ID:
 		// Only the group owner authoritatively answers 3004/3006 queries.
-	case sender == "" || !contains(group.Members, sender):
+	case sender == "":
+		// Ignore queries from unobserved or offline wire routes instead of
+		// replying NOT_MEMBER and causing a valid peer to mark itself kicked.
+	case !contains(group.Members, sender):
 		reply = neiwangtong.GroupQueryReply{Kind: replyKind, Ret: neiwangtong.GroupQueryNotMember, GroupID: wireGroupID}
 		shouldReply = true
 	default:
@@ -1050,7 +1053,8 @@ func (n *Node) restoreNeiwangtongFiles(peer string) {
 			hasWork = true
 		} else if peerTransport == domain.TransportGoIM && n.compatPeers[compatibilityEndpoint{transportNWT, wire}].Online {
 			for _, group := range n.data.State.Groups {
-				if group.OwnerID == peer && group.Transport == transportNWT && !group.Left && !group.Dissolved {
+				if group.OwnerID == peer && group.Transport == transportNWT && !group.Left && !group.Dissolved &&
+					group.AvatarMD5 != "" && group.Avatar == "" {
 					hasWork = true
 					break
 				}
