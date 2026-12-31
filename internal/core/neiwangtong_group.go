@@ -807,6 +807,11 @@ func (n *Node) syncNativeGroupsWithOwner(service *neiwangtong.Service, peer, wir
 	}
 }
 
+// nativeGroupRosterRefresh throttles periodic roster pulls from stock owners.
+// Roster queries are only needed to recover from missed pushes; polling the
+// owner too often is heavy on stock clients.
+const nativeGroupRosterRefresh = 5 * time.Minute
+
 // syncNativeGroupRosters gently polls the owner of each joined native group
 // for roster updates so members that missed a push catch up without hammering
 // stock Neiwangtong clients.
@@ -844,7 +849,7 @@ func (n *Node) syncNativeGroupRosters(service *neiwangtong.Service) {
 		if route := n.compatPeers[compatibilityEndpoint{transportNWT, wire}]; !route.Online {
 			continue
 		}
-		if last := n.nativeGroupSyncAt[group.ID]; !last.IsZero() && now.Sub(last) < 60*time.Second {
+		if last := n.nativeGroupSyncAt[group.ID]; !last.IsZero() && now.Sub(last) < nativeGroupRosterRefresh {
 			continue
 		}
 		n.nativeGroupSyncAt[group.ID] = now

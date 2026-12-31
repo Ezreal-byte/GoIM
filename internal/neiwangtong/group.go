@@ -554,7 +554,7 @@ func ParseGroupMessage(data []byte) (GroupMessage, error) {
 		return GroupMessage{}, errors.New("invalid native group message")
 	}
 	message, err := parseChatParts(wire.Packet, wire.Content, true)
-	return GroupMessage{strings.ToLower(wire.ID), message}, err
+	return GroupMessage{GroupID: strings.ToLower(wire.ID), Message: message}, err
 }
 
 func (s *Service) SendGroupText(peerID, groupID string, packet uint64, id, text string) error {
