@@ -651,8 +651,19 @@ func TestRobotHardeningHostOriginContentTypeLegacyOutboxAndRestart(t *testing.T)
 		t.Fatalf("robots did not persist across restart: %+v", rbots)
 	}
 
-	// Idempotent replay after restart must return original msgId without bumping revision!
-	revBefore := rsnap.Revision
+	// Background reconnects can advance the global revision independently of this request.
+	// Check HTTP replay against robot-owned state, then test the no-write fast path
+	// on an isolated copy with no background workers.
+	reopened.mu.Lock()
+	persistedJSON, cloneErr := json.Marshal(reopened.data)
+	reopened.mu.Unlock()
+	if cloneErr != nil {
+		t.Fatal(cloneErr)
+	}
+	probe := &Node{}
+	if err := json.Unmarshal(persistedJSON, &probe.data); err != nil {
+		t.Fatal(err)
+	}
 	newEndpoint := rsnap.RobotServer.LocalBaseURL + "/api/v1/robot/send?access_token=" + bot.WebhookToken
 	status, res = postRobotJSON(t, newEndpoint, map[string]interface{}{
 		"msgtype":     "text",
@@ -662,8 +673,17 @@ func TestRobotHardeningHostOriginContentTypeLegacyOutboxAndRestart(t *testing.T)
 	if status != http.StatusOK || res["data"].(map[string]interface{})["idempotent"] != true || res["data"].(map[string]interface{})["msgId"].(string) != preMsgID {
 		t.Fatalf("expected post-restart idempotent replay of %s, got %d %+v", preMsgID, status, res)
 	}
-	if reopened.Snapshot().Revision != revBefore {
-		t.Fatalf("idempotent replay unnecessarily bumped revision from %d to %d", revBefore, reopened.Snapshot().Revision)
+	if got := reopened.Snapshot().RobotsForGroup(groupID)[0].TotalSentCount; got != 1 {
+		t.Fatalf("idempotent replay changed robot send count to %d", got)
+	}
+	parsed := parsedRobotWebhookMsg{ClientMsgID: "persist-key-1"}
+	revBefore := probe.data.State.Revision
+	data, replayErr := probe.dispatchRobotWebhookMessage(groupID, bot.ID, bot.WebhookToken, parsed, time.Now())
+	if replayErr != nil || !data.Idempotent || data.MsgID != preMsgID {
+		t.Fatalf("isolated idempotent replay failed: %+v %v", data, replayErr)
+	}
+	if probe.data.State.Revision != revBefore {
+		t.Fatalf("idempotent replay unnecessarily bumped revision from %d to %d", revBefore, probe.data.State.Revision)
 	}
 
 	// Reset token -> old token rejected, new token accepted.
