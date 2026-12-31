@@ -406,3 +406,33 @@ func TestNativeGroupFolderAndControlRoutingForGoIMMembers(t *testing.T) {
 		t.Fatal("refreshNeiwangtongAvatar should reject GoIM peers")
 	}
 }
+
+func TestGoIMTLSConnectionMigratesNativeGroupOwnerAliases(t *testing.T) {
+	pc, other := testNode(t, "pc"), testNode(t, "other")
+	selfID := pc.Snapshot().Self.ID
+	otherID := other.Snapshot().Self.ID
+	alias := keyIDFromNative(nativeIDForGoIM(otherID))
+	const groupID = "native-group-live-migration"
+	if err := pc.change(func(s *domain.State) {
+		s.Peers = append(s.Peers, domain.Peer{ID: alias, Name: "群主设备", Transport: transportNWT})
+		s.Groups = append(s.Groups, domain.Group{
+			ID: groupID, Name: "迁移群", Transport: transportNWT, OwnerID: alias,
+			Members: []string{alias, selfID},
+		})
+		s.Messages = append(s.Messages, domain.Message{
+			ID: "m1", ConversationID: "group:" + groupID, SenderID: alias, Text: "旧消息",
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pc.connectVia(domain.TransportAuto, other.Address()); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "TLS connection migrates native group owner and member aliases", func() bool {
+		s := pc.Snapshot()
+		g := s.Group(groupID)
+		return s.Peer(otherID).Online && g.OwnerID == otherID &&
+			slices.Equal(g.Members, []string{otherID, selfID}) &&
+			len(s.Messages) == 1 && s.Messages[0].SenderID == otherID
+	})
+}
