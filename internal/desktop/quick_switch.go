@@ -89,7 +89,7 @@ func (u *UI) closeQuickSwitch() {
 }
 
 // peerMatches reports whether query finds peer by nickname, remark, contact
-// group, their pinyin initials or IP address. The IP is matched without its
+// group, their pinyin or IP address. The IP is matched without its
 // port, so "18.49" finds 18.49.0.7:47842 and a trailing colon does not match
 // every address.
 func peerMatches(peer domain.Peer, query string) bool {
@@ -97,8 +97,8 @@ func peerMatches(peer domain.Peer, query string) bool {
 		nameMatches(peer.ContactGroup, query) || strings.Contains(peerHost(peer.Address), query)
 }
 
-// nameMatches finds query in a name as typed or as the name's pinyin initials,
-// so "zs" finds 张三.
+// nameMatches finds query in a name as typed or by its pinyin, so "zs",
+// "zhangsan" and "zhang三" all find 张三.
 func nameMatches(name, query string) bool {
 	return containsFold(name, query) || pinyin.Matches(name, query)
 }

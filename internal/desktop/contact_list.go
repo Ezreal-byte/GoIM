@@ -287,13 +287,13 @@ func (u *UI) indexContacts(query string) {
 	}
 	hasHeaderMatch := false
 	if !hidden && query != "" {
-		hasHeaderMatch = containsFold(u.selfDisplayName(), query) ||
+		hasHeaderMatch = nameMatches(u.selfDisplayName(), query) ||
 			containsFold(i18n.T("我"), query) ||
 			containsFold(i18n.T("个人资料"), query) ||
 			u.pendingInvitesMatches(query)
 		if !hasHeaderMatch {
 			for _, conv := range u.groupChats {
-				if containsFold(u.conversationTitle(conv), query) {
+				if nameMatches(u.conversationTitle(conv), query) {
 					hasHeaderMatch = true
 					break
 				}

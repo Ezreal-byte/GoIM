@@ -64,3 +64,95 @@ func TestTableCoversTheBlock(t *testing.T) {
 		t.Fatalf("%d characters have no initial", missing)
 	}
 }
+
+func TestSyllable(t *testing.T) {
+	for r, want := range map[rune]string{
+		'张': "zhang", '三': "san", '吕': "lv", 'A': "", '😀': "",
+	} {
+		if got := Syllable(r); got != want {
+			t.Errorf("Syllable(%q) = %q, want %q", r, got, want)
+		}
+	}
+}
+
+func TestMatchesFullPinyin(t *testing.T) {
+	for _, test := range []struct {
+		text, query string
+		want        bool
+	}{
+		{"张三", "zhangsan", true},
+		{"张三", "ZhangSan", true},
+		{"张三", "zhangs", true},
+		{"张三", "zhang", true},
+		{"张三", "san", true},
+		{"张三", "zhang三", true},
+		{"张三", "张san", true},
+		{"张三", "zs", true},
+		{"张三", "zhangsi", false},
+		{"张三", "sanzhang", false},
+		{"研发部", "yanfabu", true},
+		{"研发部", "yanfa", true},
+		{"单雄信", "shanxiongxin", true},
+		{"单雄信", "danxiongxin", true},
+		{"覃先生", "tanxiansheng", true},
+		{"覃先生", "qinxiansheng", true},
+		{"沈括", "shenkuo", true},
+		{"沈括", "chenkuo", true},
+		{"解缙", "xiejin", true},
+		{"曾国藩", "zengguofan", true},
+		{"仇英", "qiuying", true},
+		{"区先生", "ouxiansheng", true},
+		{"朴树", "piaoshu", true},
+		{"查良镛", "zhaliangyong", true},
+		{"翟天临", "zhaitianlin", true},
+		{"盖聂", "genie", true},
+		{"乐毅", "yueyi", true},
+		{"长城", "zhangcheng", true},
+		{"重庆", "chongqing", true},
+		{"银行", "yinhang", true},
+		{"李四2", "lisi2", true},
+		{"李Work", "liwork", true},
+		{"李Work", "liwor", true},
+		{"Alice张", "alicezhang", true},
+		{"张三", "18.49", false},
+		{"张三", "zhang san", false},
+	} {
+		if got := Matches(test.text, test.query); got != test.want {
+			t.Errorf("Matches(%q, %q) = %v, want %v", test.text, test.query, got, test.want)
+		}
+	}
+}
+
+func TestSyllableTableCoversTheBlock(t *testing.T) {
+	table := syllableTable()
+	if len(table.index) != lastHan-firstHan+1 {
+		t.Fatalf("table has %d entries", len(table.index))
+	}
+	missing := 0
+	for i, entry := range table.index {
+		if entry == 0 {
+			missing++
+			continue
+		}
+		if int(entry) > len(table.dictionary) {
+			t.Fatalf("entry %U points outside the dictionary", rune(firstHan+i))
+		}
+		syllable := table.dictionary[entry-1]
+		if syllable == "" || syllable[0] != initials[i] {
+			t.Fatalf("entry %U is %q, initial %q", rune(firstHan+i), syllable, initials[i])
+		}
+	}
+	if missing > 200 {
+		t.Fatalf("%d characters have no syllable", missing)
+	}
+}
+
+func BenchmarkMatches(b *testing.B) {
+	names := []string{"张三", "单雄信", "研发部", "李Work", "欧阳娜娜", "王小明"}
+	for b.Loop() {
+		for _, name := range names {
+			Matches(name, "zhangsan")
+			Matches(name, "zs")
+		}
+	}
+}
