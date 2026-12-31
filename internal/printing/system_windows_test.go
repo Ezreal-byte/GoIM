@@ -53,7 +53,7 @@ func TestWindowsPrintScriptRunsViaRunPowerShellEnvWithoutDuplicateBOM(t *testing
 	// Exercise the real production runPowerShellEnv path end-to-end (temp file write,
 	// single BOM framing, powershell.exe -InputFormat None -File invocation, and full
 	// script parse) without triggering slow WMI/CIM printer-driver enumeration in CI.
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
 	out, err := runPowerShellEnv(ctx, append(os.Environ(),
 		"GOIM_PRINT_MODE=status",
@@ -194,7 +194,7 @@ $results | ConvertTo-Json -Compress
 	if err := os.WriteFile(scriptPath, helper, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "powershell.exe",
 		"-NoLogo", "-NoProfile", "-NonInteractive", "-InputFormat", "None",

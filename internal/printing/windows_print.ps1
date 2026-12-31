@@ -793,13 +793,13 @@ function Submit-PrintJob {
 }
 
 function Write-PrintJobStatus {
-    Add-Type -AssemblyName System.Printing
     $printer = [string]$env:GOIM_PRINT_PRINTER
     $jobID = 0
-    if (-not [int]::TryParse([string]$env:GOIM_PRINT_JOB, [ref]$jobID)) {
+    if ([string]::IsNullOrWhiteSpace($printer) -or -not [int]::TryParse([string]$env:GOIM_PRINT_JOB, [ref]$jobID)) {
         Write-Output 'unknown'
         return
     }
+    Add-Type -AssemblyName System.Printing
     $server = New-Object System.Printing.LocalPrintServer
     $queue = $null
     try {
