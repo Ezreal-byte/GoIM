@@ -53,9 +53,9 @@ func (u *UI) pendingInvitesMatches(query string) bool {
 		return true
 	}
 	for _, inv := range u.invitations {
-		if containsFold(inv.GroupName, query) ||
-			containsFold(inv.FromName, query) ||
-			containsFold(u.invitationSenderName(inv), query) {
+		if nameMatches(inv.GroupName, query) ||
+			nameMatches(inv.FromName, query) ||
+			nameMatches(u.invitationSenderName(inv), query) {
 			return true
 		}
 	}

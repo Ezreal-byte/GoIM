@@ -2325,7 +2325,7 @@ func (u *UI) selfContactRow() {
 	}
 	name := u.selfDisplayName()
 	query := strings.TrimSpace(u.sidebarSearch.Text())
-	if query != "" && !containsFold(name, query) && !containsFold(i18n.T("我"), query) &&
+	if query != "" && !nameMatches(name, query) && !containsFold(i18n.T("我"), query) &&
 		!containsFold(i18n.T("个人资料"), query) {
 		return
 	}
@@ -2501,7 +2501,7 @@ func (u *UI) drawGroupChats() {
 	if query != "" {
 		shown = make([]domain.Conversation, 0, len(u.groupChats))
 		for _, conversation := range u.groupChats {
-			if containsFold(u.conversationTitle(conversation), query) {
+			if nameMatches(u.conversationTitle(conversation), query) {
 				shown = append(shown, conversation)
 			}
 		}
@@ -2619,7 +2619,7 @@ func (u *UI) drawConversationList() {
 			}
 		}
 		title := u.conversationTitle(conversation)
-		if query != "" && !containsFold(title, query) && !containsFold(conversation.Preview, query) {
+		if query != "" && !nameMatches(title, query) && !containsFold(conversation.Preview, query) {
 			if conversation.Kind != "direct" || !peerMatches(u.state.Peer(conversation.PeerID), query) {
 				continue
 			}

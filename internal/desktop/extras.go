@@ -576,7 +576,7 @@ func (u *UI) syncMention() {
 	group := u.state.Group(conversation.GroupID)
 	candidates := u.mention.candidates[:0]
 	if group.OwnerID != "" && group.OwnerID == u.state.Self.ID {
-		if query == "" || containsFold("所有人", query) || strings.EqualFold(query, "all") {
+		if query == "" || nameMatches("所有人", query) || strings.EqualFold(query, "all") {
 			candidates = append(candidates, mentionCandidate{
 				peerID:     mentionAllPeerID,
 				name:       i18n.T("所有人"),
@@ -591,7 +591,7 @@ func (u *UI) syncMention() {
 		}
 		name := u.groupMemberName(group.ID, peer.ID)
 		nick := u.groupNickname(group.ID, peer.ID)
-		if name == "" || query != "" && !containsFold(name, query) && !containsFold(peer.Name, query) && !containsFold(nick, query) {
+		if name == "" || query != "" && !nameMatches(name, query) && !nameMatches(peer.Name, query) && !nameMatches(nick, query) {
 			continue
 		}
 		// Never leak private local contact remarks into outgoing @mention text.

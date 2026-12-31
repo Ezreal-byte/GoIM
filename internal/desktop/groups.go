@@ -134,7 +134,7 @@ func (u *UI) drawMemberContent(canvas *gfx.Canvas, body ui.Rect, conversation do
 						if peer.ID == u.state.Self.ID && nick == "" {
 							name = i18n.T("我")
 						}
-						if query != "" && !containsFold(peer.Name, query) && !containsFold(name, query) && !containsFold(nick, query) {
+						if query != "" && !nameMatches(peer.Name, query) && !nameMatches(name, query) && !nameMatches(nick, query) {
 							continue
 						}
 						shown++
@@ -1705,7 +1705,7 @@ func (u *UI) composeSelectableOnlinePeers(create bool, group domain.Group) []str
 			if !create && (containsString(group.Members, peer.ID) || containsString(group.Pending, peer.ID)) {
 				continue
 			}
-			if query != "" && !containsFold(peer.Name, query) && !containsFold(peer.Remark, query) && !containsFold(peer.ContactGroup, query) {
+			if query != "" && !peerMatches(peer, query) {
 				continue
 			}
 			if !peer.Online || peer.ContactHidden || !peer.SupportsGroups() {
@@ -1762,7 +1762,7 @@ func (u *UI) drawComposeCandidates(create bool, group domain.Group) {
 			if !create && (containsString(group.Members, peer.ID) || containsString(group.Pending, peer.ID)) {
 				continue
 			}
-			if query != "" && !containsFold(peer.Name, query) && !containsFold(peer.Remark, query) && !containsFold(peer.ContactGroup, query) {
+			if query != "" && !peerMatches(peer, query) {
 				continue
 			}
 			peers = append(peers, peer)
