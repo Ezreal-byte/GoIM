@@ -36,16 +36,16 @@
   ],
   "upgrades": [
     {
+      "label": "Viva 引擎优化",
+      "desc_html": "同步上游 Viva 列表复用、低内存渲染与空闲内存回收优化，启动与滚动更轻快。"
+    },
+    {
       "label": "群名单温和同步",
       "desc_html": "GoIM 线路主动唤醒与 5 分钟温和群名单补同步，避免高频轮询原版群主。"
     },
     {
       "label": "PDF 报错更清晰",
       "desc_html": "精简版 LTSC 与 Windows Server 缺少内置 PDF 运行时时给出明确中文提示。"
-    },
-    {
-      "label": "跨平台桌面",
-      "desc_html": "Windows、macOS、Linux，支持 amd64 与 arm64。"
     }
   ],
   "fixes": [
