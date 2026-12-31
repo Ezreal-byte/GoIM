@@ -1146,6 +1146,10 @@ func (u *UI) drawFileActions(file domain.File) {
 					}
 				},
 			)
+			if namedButton(u.ids.fileSave, i18n.T("另存为")).FillWidth().Height(height).FontSize(fontSize).Outline().
+				Disabled(u.filePickerOpen).Clicked() {
+				u.saveMessageAttachment(ui.Canvas(), file, localPath)
+			}
 		}
 		if cancellable > 1 {
 			label := i18n.T("取消全部（") + intString(cancellable) + "）…"
@@ -1229,7 +1233,9 @@ func (u *UI) chooseTransferDestination(canvas *gfx.Canvas, transfer domain.Trans
 			}
 		} else {
 			path, err = app.SaveFile(app.SaveFileOptions{
-				Title: i18n.T("选择接收位置"), SuggestedName: file.Name,
+				Title:            i18n.T("选择接收位置"),
+				SuggestedName:    file.Name,
+				DefaultExtension: strings.TrimPrefix(filepath.Ext(file.Name), "."),
 			})
 		}
 		if err != nil {

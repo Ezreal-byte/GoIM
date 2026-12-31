@@ -510,8 +510,9 @@ func (p *Panels) saveTransferAs(canvas *gfx.Canvas, submit func(domain.Command),
 			}
 		} else {
 			path, err = app.SaveFile(app.SaveFileOptions{
-				Title:         i18n.T("选择接收文件位置"),
-				SuggestedName: transfer.Name,
+				Title:            i18n.T("选择接收文件位置"),
+				SuggestedName:    transfer.Name,
+				DefaultExtension: strings.TrimPrefix(filepath.Ext(transfer.Name), "."),
 			})
 		}
 		switch {

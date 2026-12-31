@@ -64,6 +64,7 @@ func (u *UI) drawVideoMessage(conversation domain.Conversation, message domain.M
 							if namedButton(u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Small().Clicked() {
 								u.submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: transfer.ID})
 							}
+							u.messageContextPointer(ui.Canvas(), u.fileAcceptIDs[transfer.ID], message)
 						}
 					})
 				}

@@ -3,6 +3,8 @@ package desktop
 import (
 	"errors"
 	"github.com/vivaui/viva/gfx"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -210,7 +212,7 @@ func (u *UI) drawMessageContextMenu(c *gfx.Canvas, viewport ui.Rect) {
 	var offer domain.Transfer
 	if isAttachment && !available {
 		for _, t := range u.transfersFor[f.ID] {
-			if (t.Direction == "receive" && t.Status == "offered" && !t.Revoked) || t.CanRelocateFailedReceive() {
+			if (t.Direction == "receive" && (t.Status == "offered" || t.Status == "waiting") && !t.Revoked) || t.CanRelocateFailedReceive() {
 				offer = t
 				break
 			}
@@ -401,9 +403,30 @@ func (u *UI) saveMessageAttachment(canvas *gfx.Canvas, file domain.File, source 
 		if name == "" || name == "." {
 			name = filepath.Base(source)
 		}
-		path, err := app.SaveFile(app.SaveFileOptions{Title: i18n.T("另存为…"), SuggestedName: name,
-			DefaultExtension: strings.TrimPrefix(filepath.Ext(name), ".")})
-		if errors.Is(err, app.ErrCanceled) || (err == nil && path == "") {
+		directory := isDirectoryFile(file)
+		if !directory {
+			if info, err := os.Stat(source); err == nil && info.IsDir() {
+				directory = true
+			}
+		}
+		var path string
+		var err error
+		if directory {
+			parentDir, pickErr := app.OpenDirectory(app.OpenDirectoryOptions{
+				Title: i18n.T("选择保存目录"),
+			})
+			err = pickErr
+			if err == nil && strings.TrimSpace(parentDir) != "" && name != "" && name != "." {
+				path = filepath.Join(parentDir, name)
+			}
+		} else {
+			path, err = app.SaveFile(app.SaveFileOptions{
+				Title:            i18n.T("另存为…"),
+				SuggestedName:    name,
+				DefaultExtension: strings.TrimPrefix(filepath.Ext(name), "."),
+			})
+		}
+		if errors.Is(err, app.ErrCanceled) || errors.Is(err, app.ErrNoDriverResponse) || (err == nil && strings.TrimSpace(path) == "") {
 			return
 		}
 		if err != nil {
@@ -411,9 +434,79 @@ func (u *UI) saveMessageAttachment(canvas *gfx.Canvas, file domain.File, source 
 			return
 		}
 		go func() {
-			if err := copyViewerImage(source, path); err != nil {
-				u.submit(domain.Command{Kind: domain.ReportError, Text: i18n.T("无法保存文件：") + err.Error()})
+			var copyErr error
+			if directory {
+				copyErr = copySavedDirectory(source, path)
+			} else {
+				copyErr = copyViewerImage(source, path)
 			}
+			if copyErr != nil {
+				u.submit(domain.Command{Kind: domain.ReportError, Text: i18n.T("无法保存文件：") + copyErr.Error()})
+				return
+			}
+			u.postUI(func() {
+				u.showToast(i18n.T("已另存为"), path, components.ToastSuccess)
+			})
 		}()
 	})
+}
+
+func copySavedDirectory(source, destination string) error {
+	srcAbs, err := filepath.Abs(source)
+	if err != nil {
+		return err
+	}
+	dstAbs, err := filepath.Abs(destination)
+	if err != nil {
+		return err
+	}
+	srcInfo, err := os.Stat(srcAbs)
+	if err != nil {
+		return err
+	}
+	if !srcInfo.IsDir() {
+		return copyViewerImage(srcAbs, dstAbs)
+	}
+	if rel, err := filepath.Rel(srcAbs, dstAbs); err == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))) {
+		return errors.New(i18n.T("目标文件夹不能位于源文件夹内"))
+	}
+	if existing, err := os.Stat(dstAbs); err == nil {
+		if os.SameFile(srcInfo, existing) {
+			return nil
+		}
+		return errors.New(i18n.T("目标位置已存在同名文件夹"))
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.MkdirAll(dstAbs, 0o755); err != nil {
+		return err
+	}
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.RemoveAll(dstAbs)
+		}
+	}()
+	err = filepath.WalkDir(srcAbs, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, err := filepath.Rel(srcAbs, path)
+		if err != nil || rel == "." {
+			return err
+		}
+		if entry.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
+		target := filepath.Join(dstAbs, rel)
+		if entry.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		return copyViewerImage(path, target)
+	})
+	if err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }

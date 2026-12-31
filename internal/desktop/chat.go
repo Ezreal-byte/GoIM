@@ -983,6 +983,7 @@ func (u *UI) drawFileMessage(conversation domain.Conversation, message domain.Me
 									if namedButton(u.fileAcceptIDs[transfer.ID], i18n.T("接收文件")).Height(u.textExtent(30, 12)).FontSize(textSize(12)).Clicked() {
 										u.submit(domain.Command{Kind: domain.AcceptTransfer, TransferID: transfer.ID})
 									}
+									u.messageContextPointer(ui.Canvas(), u.fileAcceptIDs[transfer.ID], message)
 									ui.Text(i18n.T("更多操作 ›")).FontSize(textSize(11.5)).Color(u.palette.selectedText)
 								})
 								break
