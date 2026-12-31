@@ -14,6 +14,7 @@ import (
 	"github.com/vivaui/viva/ui"
 
 	"goim/internal/domain"
+	"goim/internal/i18n"
 	"goim/internal/shareclient"
 )
 
@@ -458,6 +459,88 @@ func TestShareDeviceMenuCopiesDistinctLinkAndOpensNativeInbox(t *testing.T) {
 	}
 }
 
+func TestDeviceShareMenuCopyInBothLanguages(t *testing.T) {
+	previous := i18n.Language()
+	t.Cleanup(func() { i18n.SetLanguage(previous) })
+
+	wide := ui.Rect{X: 68, Y: 0, Width: 1372, Height: 960}
+	compact := ui.Rect{X: 68, Y: 0, Width: 652, Height: 520}
+	cases := []struct {
+		name, language, mainLabel, startLabel string
+		bounds                                ui.Rect
+		enabled, automatic                    []string
+	}{
+		{
+			name: "wide-chinese", language: i18n.Chinese, bounds: wide,
+			mainLabel: "局域网 Web 共享", startLabel: "开启共享",
+			enabled:   []string{"复制分享链接", "分享二维码", "接收文件夹", "免确认接收（10 分钟）", "关闭共享"},
+			automatic: []string{"复制分享链接", "分享二维码", "接收文件夹", "恢复接收确认", "关闭共享"},
+		},
+		{
+			name: "compact-chinese", language: i18n.Chinese, bounds: compact,
+			mainLabel: "局域网Web共享", startLabel: "开启共享",
+			enabled:   []string{"复制分享链接", "分享二维码", "接收文件夹", "免确认接收（10 分钟）", "关闭共享"},
+			automatic: []string{"复制分享链接", "分享二维码", "接收文件夹", "恢复接收确认", "关闭共享"},
+		},
+		{
+			name: "wide-english", language: i18n.English, bounds: wide,
+			mainLabel: "LAN Web sharing", startLabel: "Start sharing",
+			enabled:   []string{"Copy share link", "Share QR code", "Receive folder", "Skip approval (10 min)", "Stop sharing"},
+			automatic: []string{"Copy share link", "Share QR code", "Receive folder", "Require approval again", "Stop sharing"},
+		},
+		{
+			name: "compact-english", language: i18n.English, bounds: compact,
+			mainLabel: "LAN sharing", startLabel: "Start sharing",
+			enabled:   []string{"Copy share link", "Share QR code", "Receive folder", "Skip approval (10 min)", "Stop sharing"},
+			automatic: []string{"Copy share link", "Share QR code", "Receive folder", "Require approval again", "Stop sharing"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			i18n.SetLanguage(tc.language)
+			state := panelTestDefaultState(t)
+			state.DeviceShare = domain.DeviceShare{URL: "http://192.0.2.1/d/device", ReceiveDir: t.TempDir()}
+			h := panelTestNewHarnessBounds(t, panelModuleShares, state, tc.bounds)
+			p := h.panels
+			requireLabel := func(id gfx.ID, want string) {
+				t.Helper()
+				hit, ok := h.findHit(id)
+				if !ok || hit.Label != want {
+					t.Fatalf("control %v label = %q (found=%v), want %q", id, hit.Label, ok, want)
+				}
+			}
+			requireMenu := func(labels []string) {
+				t.Helper()
+				for _, label := range labels {
+					if !h.hasText(label) {
+						t.Fatalf("device share menu is missing %q", label)
+					}
+				}
+			}
+
+			requireLabel(p.ids.deviceShareMenu, tc.mainLabel)
+			h.click(p.ids.deviceShareMenu)
+			requireMenu(tc.enabled)
+			h.click(p.ids.deviceShareMenu)
+
+			state.DeviceShare.AutoAcceptUntil = time.Now().Add(time.Minute)
+			state.Revision++
+			h.publish(state)
+			requireLabel(p.ids.deviceShareMenu, tc.mainLabel)
+			h.click(p.ids.deviceShareMenu)
+			requireMenu(tc.automatic)
+			h.click(p.ids.deviceShareMenu)
+
+			state.DeviceShare = domain.DeviceShare{}
+			state.Revision++
+			h.publish(state)
+			requireLabel(p.ids.deviceShareMenu, tc.mainLabel)
+			h.click(p.ids.deviceShareMenu)
+			requireMenu([]string{tc.startLabel})
+		})
+	}
+}
+
 func filePageSampleState(t *testing.T) domain.State {
 	state := panelTestDefaultState(t)
 	state.DeviceShare = domain.DeviceShare{URL: "http://192.0.2.1/d/device"}
@@ -522,6 +605,8 @@ func TestMemberShareToolbar(t *testing.T) {
 }
 
 func TestShareListDesignScreenshots(t *testing.T) {
+	previousLanguage := i18n.Language()
+	t.Cleanup(func() { i18n.SetLanguage(previousLanguage) })
 	dir := os.Getenv("GOIM_SHARE_LIST_QA")
 	if dir == "" {
 		t.Skip("set GOIM_SHARE_LIST_QA to save screenshots")
@@ -577,6 +662,16 @@ func TestShareListDesignScreenshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	shot("shares-light")
+	click(shell.panels.ids.deviceShareMenu)
+	if err := session.Expect("layout", "clean"); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Screenshot(filepath.Join(dir, "shares-device-menu.png")); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Keys("esc"); err != nil {
+		t.Fatal(err)
+	}
 	entry := shell.panels.sharesMine[0]
 	click(entry.copyID)
 	click(entry.moreID)
@@ -606,5 +701,26 @@ func TestShareListDesignScreenshots(t *testing.T) {
 	shot("shares-dark")
 	if session.HasText("输入文件夹路径") {
 		t.Fatal("obsolete local directory field appeared in the full shell")
+	}
+	state.Settings.Language = i18n.English
+	state.Revision++
+	backend.setState(state)
+	shell.invalidator.Invalidate()
+	if err := session.WaitFor(func(snapshot app.Snapshot) bool {
+		for _, text := range snapshot.Texts {
+			if text.Value == "LAN Web sharing" {
+				return true
+			}
+		}
+		return false
+	}, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	click(shell.panels.ids.deviceShareMenu)
+	if err := session.Expect("layout", "clean"); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Screenshot(filepath.Join(dir, "shares-device-menu-en.png")); err != nil {
+		t.Fatal(err)
 	}
 }

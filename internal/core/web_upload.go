@@ -75,7 +75,7 @@ func (n *Node) closeWebUploads(s *domain.State) {
 		if cancel := n.transfers[t.ID]; cancel != nil {
 			cancel()
 		}
-		updateTransferProgress(t, "cancelled", t.Done, 0, "设备主页已关闭")
+		updateTransferProgress(t, "cancelled", t.Done, 0, "局域网 Web 共享已关闭")
 	}
 }
 func expiredWebRequest(t domain.Transfer, now time.Time) bool {

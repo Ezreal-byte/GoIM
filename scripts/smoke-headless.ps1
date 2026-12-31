@@ -469,15 +469,15 @@ try {
     $taskFolderDownload=Join-Path $taskRunDir 'browser-folder-download.txt'
     Invoke-WebRequest -UseBasicParsing -Uri ([uri]::new([uri]$taskFolderURL,$taskDownloadHref)) -OutFile $taskFolderDownload -TimeoutSec 8
     if((Get-FileHash -LiteralPath $taskFolderDownload).Hash -ne (Get-FileHash -LiteralPath $taskSamplePath).Hash){throw 'Folder share download SHA256 differs'}
-    Send-Command $taskAlice 'click "设备分享主页"'
-    Send-Command $taskAlice 'click "启用设备主页"'
-    Send-Command $taskAlice 'waitfor "设备主页已启用" 10000'
-    Send-Command $taskAlice 'click "设备分享主页"'
-    Send-Command $taskAlice 'click "复制设备主页"'
+    Send-Command $taskAlice 'click "局域网 Web 共享"'
+    Send-Command $taskAlice 'click "开启共享"'
+    Send-Command $taskAlice 'waitfor "局域网 Web 共享已启用" 10000'
+    Send-Command $taskAlice 'click "局域网 Web 共享"'
+    Send-Command $taskAlice 'click "复制分享链接"'
     $taskDeviceURL=[regex]::Match((Send-Command $taskAlice 'clip'),'http://127\.0\.0\.1:\d+/d/[a-zA-Z0-9_-]+').Value
-    if(!$taskDeviceURL){throw 'No browser device homepage was copied'}
+    if(!$taskDeviceURL){throw 'No LAN Web sharing link was copied'}
     $taskDeviceHome=Invoke-WebRequest -UseBasicParsing -Uri $taskDeviceURL -TimeoutSec 8
-    if($taskDeviceHome.Content -notmatch '交付资料' -or $taskDeviceHome.Content -notmatch '真实文件.txt' -or $taskDeviceHome.Content -notmatch '需密码'){throw 'Device page did not list both active shares'}
+    if($taskDeviceHome.Content -notmatch '交付资料' -or $taskDeviceHome.Content -notmatch '真实文件.txt' -or $taskDeviceHome.Content -notmatch '需密码'){throw 'LAN Web sharing page did not list both active shares'}
     $taskUploadExpectedHash=(Get-FileHash -LiteralPath $taskSamplePath).Hash
     $taskFileInfo=Get-Item -LiteralPath $taskSamplePath
     $taskOffer=Invoke-RestMethod -Uri ($taskDeviceURL+'/upload/request') -Method Post -ContentType 'application/json; charset=utf-8' -Body (@{name=$taskFileInfo.Name; size=$taskFileInfo.Length}|ConvertTo-Json)
@@ -494,8 +494,8 @@ try {
     $taskInboxFile=Join-Path (Join-Path $taskRunDir '我-downloads/网页接收') '真实文件.txt'
     if((Get-FileHash -LiteralPath $taskInboxFile).Hash -ne $taskUploadExpectedHash){throw 'Browser upload SHA256 differs'}
     if($BrowserScreenshots){
-        Send-Command $taskAlice 'click "设备分享主页"'
-        Send-Command $taskAlice 'click "临时免确认（10 分钟）"'
+        Send-Command $taskAlice 'click "局域网 Web 共享"'
+        Send-Command $taskAlice 'click "免确认接收（10 分钟）"'
     }
     if($BrowserScreenshots){
         Copy-Item -LiteralPath 'website/assets/goim.png' -Destination (Join-Path $taskFolderShare '项目标识.png')
@@ -511,19 +511,19 @@ try {
         }
     }
     if($BrowserScreenshots){
-        Send-Command $taskAlice 'click "设备分享主页"'
-        Send-Command $taskAlice 'click "恢复网页接收确认"'
+        Send-Command $taskAlice 'click "局域网 Web 共享"'
+        Send-Command $taskAlice 'click "恢复接收确认"'
     }
     Send-Command $taskAlice 'wait 300'
     Send-Command $taskAlice 'expect layout clean'
     Save-Screenshot $taskAlice 'device-share-toolbar.png'
-    Send-Command $taskAlice 'click "设备分享主页"'
-    Send-Command $taskAlice 'click "关闭主页"'
-    Send-Command $taskAlice 'waitfor "设备主页已关闭" 10000'
+    Send-Command $taskAlice 'click "局域网 Web 共享"'
+    Send-Command $taskAlice 'click "关闭共享"'
+    Send-Command $taskAlice 'waitfor "局域网 Web 共享已关闭" 10000'
     $taskClosedHome=Invoke-WebRequest -UseBasicParsing -Uri $taskDeviceURL -SkipHttpErrorCheck -TimeoutSec 8
-    if($taskClosedHome.StatusCode -ne 404){throw 'Disabled device page did not return 404'}
+    if($taskClosedHome.StatusCode -ne 404){throw 'Disabled LAN Web sharing did not return 404'}
     $taskProject=Invoke-WebRequest -UseBasicParsing -Uri $taskFolderURL -TimeoutSec 8
-    if($taskProject.Content -notmatch '界面设计'){throw 'Closing the device homepage revoked a direct project link'}
+    if($taskProject.Content -notmatch '界面设计'){throw 'Stopping LAN Web sharing revoked a direct project link'}
     Send-Command $taskBob 'click "button:文件共享"'
     Send-Command $taskBob 'click "交付资料"'
     Send-Command $taskBob 'expect exists "checkbox:选择 清单.txt" within 15000'

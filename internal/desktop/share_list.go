@@ -168,9 +168,9 @@ func (p *Panels) drawShareToolbar(theme ui.Theme, device domain.DeviceShare, wid
 	if compact {
 		height, labelSize = 39, 13
 	}
-	label := i18n.T("设备分享主页")
+	label := i18n.T("局域网 Web 共享")
 	if compact {
-		label = i18n.T("设备主页")
+		label = i18n.T("局域网Web共享")
 	}
 	fontSize := textSize(labelSize)
 	height = max(height, fontSize+14)
@@ -438,20 +438,20 @@ func (p *Panels) drawShareMenu(c *gfx.Canvas, theme ui.Theme, viewport ui.Rect, 
 	case shareMenuDevice:
 		width = 228
 		if device.URL == "" {
-			add(p.ids.deviceShareStart, "启用设备主页", shareHomeIcon, func() { submit(domain.Command{Kind: domain.SetDeviceShare, Bool: true}) })
+			add(p.ids.deviceShareStart, "开启共享", shareHomeIcon, func() { submit(domain.Command{Kind: domain.SetDeviceShare, Bool: true}) })
 		} else {
-			add(p.ids.deviceShareCopy, "复制设备主页", Copy, func() { p.copyShareLink(c, device.URL) })
-			add(p.ids.deviceShareQR, "主页二维码", shareQRIcon, func() {
-				p.openShareQR(domain.File{ID: "device-home", Name: i18n.T("设备分享主页"), ShareURL: device.URL, ShareQR: device.QR})
+			add(p.ids.deviceShareCopy, "复制分享链接", Copy, func() { p.copyShareLink(c, device.URL) })
+			add(p.ids.deviceShareQR, "分享二维码", shareQRIcon, func() {
+				p.openShareQR(domain.File{ID: "device-home", Name: i18n.T("局域网 Web 共享"), ShareURL: device.URL, ShareQR: device.QR})
 			})
-			add(p.ids.deviceShareInbox, "接收目录", FolderOpen, func() { p.requestLocalAction(device.ReceiveDir, true, true) })
-			label := "临时免确认（10 分钟）"
+			add(p.ids.deviceShareInbox, "接收文件夹", FolderOpen, func() { p.requestLocalAction(device.ReceiveDir, true, true) })
+			label := "免确认接收（10 分钟）"
 			automatic := !device.AutoAcceptUntil.IsZero()
 			if automatic {
-				label = "恢复网页接收确认"
+				label = "恢复接收确认"
 			}
 			add(p.ids.deviceShareApproval, label, shareHomeIcon, func() { submit(domain.Command{Kind: domain.SetWebUploadApproval, Bool: automatic}) })
-			addDanger(p.ids.deviceShareStop, "关闭主页", X, func() { submit(domain.Command{Kind: domain.SetDeviceShare}) })
+			addDanger(p.ids.deviceShareStop, "关闭共享", X, func() { submit(domain.Command{Kind: domain.SetDeviceShare}) })
 		}
 	case shareMenuProject:
 		entry, ok := p.shareEntry(p.shareMenu.project)

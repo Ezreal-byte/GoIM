@@ -367,9 +367,9 @@ func (n *Node) execute(c domain.Command) error {
 	case domain.SetWebUploadApproval:
 		return n.setWebApproval(c.Bool)
 	case domain.SetDeviceShare:
-		title := "设备主页已关闭"
+		title := "局域网 Web 共享已关闭"
 		if c.Bool {
-			title = "设备主页已启用"
+			title = "局域网 Web 共享已启用"
 		}
 		n.finishShareCommand(title, n.setDeviceShare(c.Bool))
 	case domain.RemoveShare:

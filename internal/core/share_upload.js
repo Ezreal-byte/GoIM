@@ -55,7 +55,7 @@
   }
   async function request(url, options) {
     const response = await fetch(url, {...options, cache:'no-store'});
-    if (!response.ok) throw new Error(response.status === 404 ? '设备主页已关闭或请求已失效' : (await response.text()).trim() || '请求失败');
+    if (!response.ok) throw new Error(response.status === 404 ? '局域网 Web 共享已关闭或请求已失效' : (await response.text()).trim() || '请求失败');
     return response.json();
   }
   function send(row, url) {

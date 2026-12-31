@@ -57,6 +57,11 @@ func TestSettingsSearchNavigatesToLiveControl(t *testing.T) {
 	if cmd := h.requireLastCommand(); cmd.Kind != domain.SetSetting || cmd.Setting != "native_direct_receive" || cmd.Bool {
 		t.Fatalf("wrong direct receipt command: %+v", cmd)
 	}
+	h.typeInto(search, "免确认接收")
+	h.clickLabelRole("网页上传需要确认", gfx.RoleButton)
+	if !h.hasText("在传入列表逐个确认。临时关闭 10 分钟后自动恢复。") {
+		t.Fatal("new no-approval wording did not find the web upload setting")
+	}
 }
 
 func TestMainTitleGitHubAndContactRefresh(t *testing.T) {

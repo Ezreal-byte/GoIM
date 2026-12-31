@@ -157,7 +157,7 @@ func (n *Node) handleDeviceShare(w http.ResponseWriter, r *http.Request) {
 	}
 	page, _, ok := n.deviceSharePage(token)
 	if !ok {
-		renderShare(w, r, http.StatusNotFound, sharePageData{Error: "设备主页已关闭或链接无效。"})
+		renderShare(w, r, http.StatusNotFound, sharePageData{Error: "局域网 Web 共享已关闭或链接无效。"})
 		return
 	}
 	if tail == "" {

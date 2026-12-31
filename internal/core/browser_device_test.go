@@ -122,7 +122,7 @@ func TestDeviceHomeRoutesAndUpload(t *testing.T) {
 		}
 		return check(r, expected)
 	}
-	if n.Snapshot().DeviceShare.URL != "" || strings.Contains(get(unlocked.ShareURL, 200), "设备主页") {
+	if n.Snapshot().DeviceShare.URL != "" || strings.Contains(get(unlocked.ShareURL, 200), "局域网 Web 共享") {
 		t.Fatal("an upgrade exposed the device home before it was enabled")
 	}
 	root, _ := url.Parse(unlocked.ShareURL)
@@ -145,13 +145,13 @@ func TestDeviceHomeRoutesAndUpload(t *testing.T) {
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		return check(r, status)
 	}
-	if html := get(unlocked.ShareURL, 200); strings.Contains(html, "设备主页") {
+	if html := get(unlocked.ShareURL, 200); strings.Contains(html, "局域网 Web 共享") {
 		t.Fatal("the public project exposed a device home link to a new browser")
 	}
-	if html := login("wrong-password", 401); strings.Contains(html, "设备主页") {
+	if html := login("wrong-password", 401); strings.Contains(html, "局域网 Web 共享") {
 		t.Fatal("the failed login exposed a device home link")
 	}
-	if html := login("project-password", 200); !strings.Contains(html, "归档说明.txt") || strings.Contains(html, "设备主页") {
+	if html := login("project-password", 200); !strings.Contains(html, "归档说明.txt") || strings.Contains(html, "局域网 Web 共享") {
 		t.Fatal("project authentication did not stay within the requested project")
 	}
 	client.Jar, _ = cookiejar.New(nil)
@@ -160,17 +160,17 @@ func TestDeviceHomeRoutesAndUpload(t *testing.T) {
 		!strings.Contains(home, "上传文件") || strings.Contains(home, "归档说明.txt") || strings.Contains(home, device.ReceiveDir) {
 		t.Fatal("device catalog did not reflect the published shares")
 	}
-	if html := get(unlocked.ShareURL, 200); !strings.Contains(html, "设备主页") || strings.Contains(html, "上传文件") || strings.Contains(html, "设计归档") {
+	if html := get(unlocked.ShareURL, 200); !strings.Contains(html, "局域网 Web 共享") || strings.Contains(html, "上传文件") || strings.Contains(html, "设计归档") {
 		t.Fatal("a direct link did not open only the requested project")
 	}
 	if got := get(unlocked.ShareURL+"/download", 200); got != "published contents" {
 		t.Fatalf("unprotected file bytes = %q", got)
 	}
-	if html := get(protected.ShareURL, 200); !strings.Contains(html, "输入分享密码") || strings.Contains(html, "归档说明.txt") || strings.Contains(html, "设备主页") {
+	if html := get(protected.ShareURL, 200); !strings.Contains(html, "输入分享密码") || strings.Contains(html, "归档说明.txt") || strings.Contains(html, "局域网 Web 共享") {
 		t.Fatal("a protected project leaked contents before authentication")
 	}
 	get(protected.ShareURL+"/download?file=1", 401)
-	if html := login("project-password", 200); !strings.Contains(html, "归档说明.txt") || !strings.Contains(html, "设备主页") {
+	if html := login("project-password", 200); !strings.Contains(html, "归档说明.txt") || !strings.Contains(html, "局域网 Web 共享") {
 		t.Fatal("the correct password did not open the project")
 	}
 	upload(unlocked.ShareURL+"/upload", "", 404, "unexpected.txt")

@@ -103,7 +103,7 @@ Automatic update checks run at startup and every 6 hours (retrying after 30 minu
 1. Run GoIM on two devices on the same LAN (or routed private network).
 2. Use the search field at the top of **Contacts** to find devices, or click **Connect by IP** at the bottom of the sidebar and enter an IP or `IP:47842` (GoIM, Neiwangtong, and FeiQ/IPMSG are detected automatically).
 3. Send text, images, videos, or files; right-click any bubble to quote-reply or recall. Chat videos under 500 MiB download automatically for instant playback.
-4. Add files or folders under **File sharing** to copy LAN links/QR codes or enable **Device share homepage** for browser-based browsing, downloads, and uploads.
+4. Add files or folders under **File sharing** to copy LAN links/QR codes or enable **LAN Web sharing** for browser-based browsing, downloads, and uploads.
 5. Open **Print sharing** to choose a shared printer and submit print jobs, then track status under **Recent prints**.
 
 ### Discover devices across routed subnets

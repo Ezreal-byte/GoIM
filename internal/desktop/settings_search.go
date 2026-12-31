@@ -61,7 +61,7 @@ var searchableSettings = []settingSearchItem{
 	{panelSettingsTransfers, "文件归类方式", "子文件夹 按用户 按时间 按天 发送者 备注 日期 organize folder sender date"},
 	{panelSettingsTransfers, "同名文件", "重命名 duplicate rename"},
 	{panelSettingsTransfers, "允许接收方重复下载", "聊天文件 再次下载 download again repeat"},
-	{panelSettingsTransfers, "网页上传需要确认", "网页接收 临时免确认 web upload approval"},
+	{panelSettingsTransfers, "网页上传需要确认", "网页接收 免确认接收 web upload approval"},
 	{panelSettingsTransfers, "自动接收聊天视频", "视频下载 video"},
 	{panelSettingsTransfers, "允许内网通同事直接发送文件", "主动发送 自动接收 neiwangtong direct send"},
 	{panelSettingsTransfers, "统计共享文件下载次数", "被下载 计数 下载量 下载统计 download count statistics"},

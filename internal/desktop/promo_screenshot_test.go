@@ -206,7 +206,7 @@ func TestPromoScreenshots(t *testing.T) {
 
 	// 5. Shares (light)
 	click(shell.ids.navShares)
-	for _, label := range []string{"文件共享", "设备分享主页", "Q4_核心平台交付资料", "技术评审会议纪要.pdf", "密码访问"} {
+	for _, label := range []string{"文件共享", "局域网 Web 共享", "Q4_核心平台交付资料", "技术评审会议纪要.pdf", "密码访问"} {
 		waitText(label)
 		if err := session.Expect("text", label); err != nil {
 			t.Fatal(err)
