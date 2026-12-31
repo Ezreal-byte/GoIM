@@ -1,6 +1,10 @@
 package pinyin
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"time"
+)
 
 func TestInitials(t *testing.T) {
 	for text, want := range map[string]string{
@@ -17,6 +21,10 @@ func TestInitials(t *testing.T) {
 		"":       "",
 		"😀":      "",
 		"中文 ABC": "zwabc",
+		"万先生":    "wxs",
+		"长城":     "cc",
+		"沈括":     "sk",
+		"晟睿":     "cr",
 	} {
 		if got := Initials(text); got != want {
 			t.Errorf("Initials(%q) = %q, want %q", text, got, want)
@@ -107,7 +115,26 @@ func TestMatchesFullPinyin(t *testing.T) {
 		{"翟天临", "zhaitianlin", true},
 		{"盖聂", "genie", true},
 		{"乐毅", "yueyi", true},
+		{"万", "wan", true},
+		{"万", "mo", true},
+		{"万先生", "wxs", true},
+		{"万先生", "wanxiansheng", true},
+		{"沈括", "sk", true},
+		{"晟", "cheng", true},
+		{"晟", "sheng", true},
+		{"长城", "changcheng", true},
 		{"长城", "zhangcheng", true},
+		{"长城", "chang", true},
+		{"长城", "cc", true},
+		{"长江", "changjiang", true},
+		{"长", "chang", true},
+		{"长", "zhang", true},
+		{"王长", "wangchang", true},
+		{"都", "du", true},
+		{"都", "dou", true},
+		{"首都", "shoudu", true},
+		{"成都", "chengdu", true},
+		{"王都", "wangdu", true},
 		{"重庆", "chongqing", true},
 		{"银行", "yinhang", true},
 		{"李四2", "lisi2", true},
@@ -144,6 +171,21 @@ func TestSyllableTableCoversTheBlock(t *testing.T) {
 	}
 	if missing > 200 {
 		t.Fatalf("%d characters have no syllable", missing)
+	}
+}
+
+func TestMatchesWorstCaseIsBounded(t *testing.T) {
+	name := strings.Repeat("员", 28)
+	query := strings.Repeat("yu", 28) + "z"
+	start := time.Now()
+	if Matches(name, query) {
+		t.Fatal("worst-case query unexpectedly matched")
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("worst-case query took %v, want bounded time", elapsed)
+	}
+	if !Matches(strings.Repeat("员", 4), "yuanyuanyuanyuan") {
+		t.Fatal("positive multi-reading case stopped matching")
 	}
 }
 
